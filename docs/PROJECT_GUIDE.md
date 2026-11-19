@@ -14,7 +14,7 @@
 ## 2. مكونات النظام
 
 ```
-restaurant-system/
+RMan/
 ├── backend/          ← Node.js API (Express + PostgreSQL + WebSocket)
 ├── frontend/         ← 7 واجهات HTML جاهزة للاستخدام
 ├── print-agent/      ← خدمة محلية للطباعة الحرارية (ESC/POS) على جهاز الكاشير/المطبخ
@@ -138,9 +138,9 @@ restaurant-system/
 |---------|-------|
 | HTML/CSS/JS خالص | بلا build step، يعمل على أي جهاز، ويُخدَّم من نفس Express |
 | IBM Plex Sans Arabic | خط عربي واضح في بيئة العمل |
-| Chart.js 4 | رسوم لوحة التحكم |
+| Chart.js 4 | رسوم لوحة التحكم — **ملف محلي في `frontend/js/vendor/`**، لا CDN |
 | WebSocket API | real-time بين POS والمطبخ على نفس الدومين (`wss://`) |
-| Service Worker + IndexedDB (idb) | عمل بلا شبكة + مزامنة ما بعدها (§16.11) |
+| Service Worker + IndexedDB (idb) | عمل بلا شبكة + مزامنة ما بعدها (§16.11) — `idb` محلي في `frontend/js/vendor/` |
 
 **قرار مهم:** الـ API يخدم `frontend/` كملفات ثابتة على نفس الأصل (`express.static`). النتيجة: **لا CORS**، الـ WebSocket على نفس الدومين، والـ Service Worker يعمل على scope الجذر — وهو شرط لعمل `sw.js` في §16.11.
 
@@ -158,6 +158,7 @@ restaurant-system/
 | التقنية | الوظيفة |
 |---------|---------|
 | Jest 30 | Test runner |
+| ESLint 9 (flat config) | `npm run lint` — بوابة CI، بلا حزم إضافية في الإنتاج |
 | Supertest 7 | اختبار HTTP endpoints |
 | Jest Mocks | محاكاة DB بلا اتصال حقيقي |
 
@@ -204,6 +205,13 @@ restaurant-system/
 ---
 
 ## 5. الـ API Endpoints
+
+### Health (بلا مصادقة)
+```
+GET /health   ← 200 + حالة DB — يستخدمه Coolify Health Check و§17
+```
+
+> كل مسارات الـ API تحت `/api`، أما `/health` و`/ws` فعلى الجذر ويجب تسجيلهما **قبل** `express.static` وإلا التقطهما ملف ثابت.
 
 ### Auth
 ```
@@ -464,8 +472,8 @@ GET  /api/sync/state          ← وقت السيرفر + آخر seq لكل جه
 **التوفير المتحقق من هذه الحزمة:** بلا Redis وبلا حاوية nginx وبقاعدة واحدة يديرها Coolify، الاستهلاك المستقر ≈ **1.5–2 GB** من أصل 4 GB — هامش كافٍ لفرع واحد أو فرعين.
 
 ### للتطوير المحلي
-- Node.js 24 LTS
-- PostgreSQL 17 (عبر `deployment/docker-compose.yml`)
+- Node.js 24 LTS (نفس نسخة الصورة — لا تخلط 22/24 محليًا)
+- PostgreSQL 17 — `docker compose up -d postgres` من `deployment/` (أو تثبيت محلي مباشر)
 - npm 11+
 
 ---
@@ -491,12 +499,13 @@ cd backend/
 # 2. ثبّت الحزم
 npm install
 
-# 3. اعمل .env
-cp .env.example .env
+# 3. اعمل .env من القالب الوحيد
+cp ../deployment/.env.example .env
 # عدّل DATABASE_URL ليشير لـ PostgreSQL المحلي
 
-# 4. شغّل قاعدة البيانات
-# أنشئ database اسمها restaurant في PostgreSQL
+# 4. شغّل قاعدة البيانات (خدمة postgres في compose)
+cd ../deployment && docker compose up -d postgres && cd ../backend
+# بديل: PostgreSQL مثبّت محليًا — أنشئ قاعدة restaurant ودور restaurant_user
 
 # 5. شغّل الـ Schema والـ Seed
 # سكربتات SQL موجودة في مجلد database/ بأعلى المشروع (وليس داخل backend/)
@@ -534,17 +543,16 @@ npm run dev
 
 **1) تجهيز المستودع (مرة واحدة)**
 ```bash
-git init
-git add .
-git commit -m "Initial commit"
+# المستودع موجود مسبقًا باسم RMan — لا git init ولا commit تأسيسي جديد
 git branch -M main
-git remote add origin git@github.com:<owner>/restaurant-system.git
+git remote add origin git@github.com:<owner>/RMan.git
 git push -u origin main
 ```
+- المستودع اسمه **`RMan`**، وهو الوحيد الذي نعمل عليه — لا نلمس أي مستودع آخر.
 - مستودع **واحد** (monorepo): `backend/` + `frontend/` + `database/` + `deployment/` + `docs/`.
 - خاص (private) — فيه منطق الأسعار والصلاحيات.
-- يُرفع `deployment/Dockerfile` و`deployment/docker-compose.yml` (للتطوير المحلي/الطريقة A) و`.env.example` — ولا يُرفع `.env` أبدًا.
-- أضف `.dockerignore` (`node_modules`, `.env`, `tests`, `.git`) و`.gitignore` و`README.md` قصير فيه خطوات النشر.
+- يُرفع `deployment/Dockerfile` و`deployment/docker-compose.yml` (للتطوير المحلي/الطريقة A) و**`deployment/.env.example`** — القالب **الوحيد** للمتغيرات السبعة بلا قيم سرية. لا يُرفع `.env` أبدًا.
+- `.dockerignore` يوضع في **جذر المستودع** (سياق البناء هو الجذر، لا `deployment/`): `node_modules`, `.git`, `.env`, `docs`, `print-agent`, `tests`. **لا تستثنِ `database/`** — `migrate.sh` وملفات SQL يجب أن تكون داخل الصورة. وأضف `.gitignore` و`README.md` قصير فيه خطوات النشر.
 - حماية `main`: لا دمج بدون PR وCI ناجح (الخطوة 10).
 
 **2) موارد المشروع في Coolify — اثنان فقط**
@@ -565,7 +573,10 @@ Project → + New Resource
 → Base Directory: /
 → Dockerfile Location: deployment/Dockerfile
 ```
-- الصورة متعددة المراحل: مرحلة بناء (`npm ci --omit=dev`) ومرحلة تشغيل `node:24-alpine` بمستخدم غير جذري.
+- **سياق البناء = جذر المستودع** (لأن Base Directory هو `/`): الـ Dockerfile ينسخ `backend/` و`frontend/` و`database/`، وليس ملفات `deployment/` فقط.
+- الصورة متعددة المراحل: مرحلة بناء (`npm ci --omit=dev` من `backend/package-lock.json`) ومرحلة تشغيل `node:24-alpine` بمستخدم غير جذري.
+- **صورة التشغيل تحتاج `postgresql-client` (و`bash` أو `sh` صريح في `migrate.sh`)** لأن الـ Pre-deployment Command يُنفَّذ داخل الحاوية بنفس `DATABASE_URL`؛ بدونها تفشل الهجرات في الخطوة 8.
+- `HEALTHCHECK` داخل الصورة على `/health` مع `--start-period` كافٍ، إضافة إلى Health Check في Coolify (§7C-13).
 - الـ API يخدم `frontend/` من نفس الأصل؛ لا خدمة static منفصلة.
 
 **4) الدومين والـ SSL — لا nginx ولا certbot**
@@ -579,6 +590,7 @@ Coolify يشغّل `coolify-proxy` (Traefik) ويتولى الدومين وشه�
 - `DATABASE_URL` يؤخذ من مورد PostgreSQL: **Internal URL** على الشبكة الداخلية لـ Coolify (لا اسم مضيف عام ولا SSL خارجي).
 - المتغيرات المطلوبة: `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `RESTAURANT_ID`, `NODE_ENV=production`, `TZ=Asia/Riyadh`, `PORT=3000`.
 - `POSTGRES_PASSWORD` يعيش داخل مورد PostgreSQL نفسه ولا يُمرَّر للتطبيق منفصلًا.
+- `deployment/.env.example` يطابق هذه السبعة بالاسم فقط (بلا أسرار)، ويُستخدم محليًا وفي الطريقة A.
 - لا متغيرات Redis إطلاقًا — Redis غير مستخدم (§3).
 
 **6) التخزين الدائم**
@@ -602,7 +614,7 @@ Application → Advanced → Deployment → Auto deploy: Deploy on push (webhook
 - نسخة على نفس VPS فقط ليست نسخة احتياطية (§11)؛ وجرّب الاستعادة شهريًا.
 
 **10) جودة التحديثات (CI قبل النشر)**
-- `.github/workflows/ci.yml`: على كل PR وpush إلى `main` شغّل `npm ci` + `npm test` + lint في `backend/`.
+- `.github/workflows/ci.yml`: على كل PR وpush إلى `main` ثبّت **Node 24** (`actions/setup-node`) ثم `npm ci` + `npm test` + `npm run lint` في `backend/`.
 - عند النجاح، Coolify ينشر من `main`؛ عند الفشل لا شيء يُنشر.
 
 **11) قيد النسخة الواحدة (مهم)**
@@ -782,11 +794,11 @@ cd backend && npm run test:cov
 ## 13. هيكل الملفات الكامل
 
 ```
-restaurant-system/
+RMan/
 │
 ├── backend/                        ← Node.js API (يخدم الواجهات أيضًا)
-│   ├── package.json
-│   ├── .env.example
+│   ├── package.json                ← `engines.node: 24` + سكربتات dev/start/test/lint
+│   ├── package-lock.json           ← إلزامي: `npm ci` في الصورة وCI
 │   ├── src/
 │   │   ├── index.js                ← نقطة الدخول
 │   │   ├── app.js                  ← Express app + helmet/rate-limit/express.static
@@ -857,7 +869,9 @@ restaurant-system/
 │   ├── menu-admin.html
 │   ├── api-docs.html
 │   ├── sw.js                       ← Service Worker (offline)
-│   └── js/offline-queue.js         ← طابور عمليات offline
+│   └── js/
+│       ├── offline-queue.js        ← طابور عمليات offline
+│       └── vendor/                 ← Chart.js وidb محليًا (لا CDN — يعمل offline)
 │
 ├── database/                       ← SQL بالترتيب
 │   ├── 01_schema.sql               ← الجداول الرئيسية + Triggers
@@ -895,7 +909,7 @@ restaurant-system/
 │   │   ├── nginx.conf
 │   │   └── conf.d/restaurant.conf  ← SSL + WebSocket + Rate limiting
 │   └── postgres/
-│       └── init.sql
+│       └── init.sql                ← دور/قاعدة للتطوير المحلي فقط (المخطط من database/setup.sh)
 │
 └── docs/
     └── PROJECT_GUIDE.md            ← هذا الملف
@@ -906,7 +920,7 @@ restaurant-system/
 ## 14. Checklist قبل الإطلاق
 
 **الأمان:**
-- [ ] تغيير كل كلمات السر في `.env`
+- [ ] تغيير كلمات سر الموظفين التجريبية في قاعدة البيانات (`05_seed.sql` أو من `menu-admin`/الإعدادات) — لا توجد كلمات سر في `.env`
 - [ ] شهادة SSL حقيقية من Let's Encrypt (Traefik في Coolify — تلقائي)
 - [ ] تغيير بيانات الدخول التجريبية في `05_seed.sql`
 
@@ -1273,9 +1287,9 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 
 | الدفعة | الملفات | لماذا في هذا الموضع | شرط الانتقال للدفعة التالية |
 |--------|---------|---------------------|------------------------------|
-| 0 | `.gitignore`، `.dockerignore`، `README.md`، `deployment/Dockerfile`، `deployment/.env.example` | بلاها لا صورة ولا نشر | بناء الصورة محليًا ينجح وتعمل محليًا |
+| 0 | `.gitignore`، `.dockerignore`، `README.md`، `deployment/Dockerfile`، `deployment/.env.example`، `backend/package.json`، `backend/package-lock.json` | بلاها لا صورة: `npm ci --omit=dev` يحتاج `package.json` + lockfile قبل أي كود | بناء الصورة محليًا ينجح (بلا تشغيل — نقطة الدخول تأتي في الدفعة 2) |
 | 1 | `database/01_schema.sql` … `12_printing.sql`، `setup.sh`، `migrate.sh` | المخطط أولًا: كل endpoint يفترض 31 جدولًا | `setup.sh` على قاعدة فارغة + `migrate.sh` مرتين بلا خطأ |
-| 2 | `backend/package.json`، `src/index.js`، `src/app.js`، `src/db/pool.js`، `src/docs/` | **الهيكل اليمشي**: خدمة واحدة تخدم `/health` و`express.static` | `/health` يرجع 200 مع حالة DB |
+| 2 | `src/index.js`، `src/app.js`، `src/db/pool.js`، `src/docs/` | **الهيكل اليمشي**: خدمة واحدة تخدم `/health` و`express.static` | `/health` يرجع 200 مع حالة DB |
 | 3 | `middleware/auth.js`، `middleware/validate.js`، `controllers/auth.js`، `routes/auth.js`، `frontend/login.html` | أول مسار مستخدم حقيقي (JWT + PIN) | دخول `admin` ثم التوكن ثم فتح صفحة محمية |
 | 4 | `ws/server.js`، `ws/client.js`، غرفة `pos` فقط | إثبات أن Traefik يمرّر WebSocket قبل بناء أي real-time | اتصال `wss` من المتصفح + حدث تجريبي يصل |
 | 5 | `menu`، `tables`، `orders` + `frontend/pos.html`، `frontend/kds.html` | دورة البيع الأساسية | طلب من POS يظهر فورًا في KDS |
@@ -1284,6 +1298,12 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 | 8 | `modifiers`، `splits`، `discounts` + شاشاتها | تعقيد البيع فوق أساس ثابت | تعديل صنف وتقسيم فاتورة بلا كسر الإجمالي |
 | 9 | `printing`، `print-agent/`، `frontend/sw.js`، `frontend/js/offline-queue.js` | الاعتماد التشغيلي أخيرًا | طباعة تذكرة + 10 طلبات offline تُزامن بلا تكرار |
 | 10 | `tests/`، `.github/workflows/ci.yml` | بوابة النشر | CI أخضر على PR |
+
+**صورة الدفعة 0 يجب أن تحقق (وإلا لا تُعتبر منتهية):**
+- `node:24-alpine` + مستخدم غير جذري + `HEALTHCHECK` على `/health`.
+- `postgresql-client` و`sh`/`bash` مثبّتان — بدونها تفشل هجرات Pre-deployment.
+- `.dockerignore` في جذر المستودع ولا يستثني `database/`.
+- `npm ci --omit=dev` ينجح من `backend/package-lock.json`، و`engines.node = 24`.
 
 **قاعدة الملفات:** لا يُنشأ ملف قبل أن يكون له مسار مستخدم أو اختبار يستهلكه؛ الملفات اليتيمة تُحذف لا تُترك.
 
