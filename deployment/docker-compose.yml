@@ -1,0 +1,30 @@
+# Local development database only — production uses the Coolify PostgreSQL resource (§7C).
+# Usage (from deployment/):  docker compose up -d postgres
+# Connection string for backend/.env:
+#   postgres://restaurant_user:<password>@localhost:5432/restaurant
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: rman-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: restaurant
+      POSTGRES_USER: restaurant_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
+      TZ: Asia/Riyadh
+      PGTZ: Asia/Riyadh
+    ports:
+      # Loopback only: never expose the dev database to the network.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U restaurant_user -d restaurant"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  pgdata:

@@ -12,7 +12,7 @@
     "dev": "node --watch src/index.js",
     "test": "jest",
     "test:cov": "jest --coverage",
-    "lint": "eslint src tests"
+    "lint": "eslint ."
   },
   "dependencies": {
     "bcryptjs": "^3.0.0",
