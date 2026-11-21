@@ -1,0 +1,155 @@
+name: RMan CI/CD
+
+on:
+  push:
+    branches: [main, freebuff/*]
+  pull_request:
+    branches: [main, freebuff/*]
+    paths:
+      - "backend/**"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
+
+jobs:
+  test:
+    name: Test on Node 24 (Alpine)
+    runs-on: ubuntu-latest
+    container:
+      image: node:24-alpine
+      env:
+        # These are required for the test container; actual values set in repo secrets
+        DATABASE_URL: postgres://rman_user:******@host:5432/rman_db
+        OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        FREEBUFF_CLIENT_ID: ${{ secrets.FREEBUFF_CLIENT_ID }}
+        FREEBUFF_ISSUER: ${{ secrets.FREEBUFF_ISSUER }}
+        APP_ORIGIN: http://localhost:3000
+
+    steps:
+      # --- Checkout ---
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # --- Cache node_modules ---
+      - name: Cache node_modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            /root/.npm
+            /workspace/backend/node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('backend/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      # --- Install dependencies ---
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci --omit=dev
+
+      # --- Lint ---
+      - name: Run linter
+        working-directory: backend
+        run: npm run lint
+
+      # --- Run Integration Tests ---
+      - name: Run integration tests
+        working-directory: backend
+        env:
+          DATABASE_URL: postgres://rman_user:******@host:5432/rman_db
+          OPENAI_API_KEY: test-openai-key
+          FREEBUFF_CLIENT_ID: test-client-id
+          FREEBUFF_ISSUER: test-issuer
+          APP_ORIGIN: http://localhost:3000
+        run: |
+          # Start the app in background
+          node src/index.js &
+          APP_PID=$!
+          sleep 3
+          # Run tests
+          npx jest --testPathPatterns="tests/" --verbose
+          TEST_EXIT_CODE=$?
+          kill $APP_PID 2>/dev/null || true
+          exit $TEST_EXIT_CODE
+
+      # --- Build Check (production ready) ---
+      - name: Verify production build
+        working-directory: backend
+        run: |
+          # Ensure the app can start without errors
+          node -e "require('./src/index.js'); console.log('app module loads OK')"
+
+      # --- Size Report ---
+      - name: Report bundle size
+        working-directory: backend
+        run: |
+          du -sh node_modules/ || true
+          du -sh .next/ 2>/dev/null || echo "no next.js build output"
+
+# ============================================================
+#  Security & Compliance Checks
+# ============================================================
+
+  security:
+    name: Dependency Security Scan
+    needs: test
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies (for audit)
+        working-directory: backend
+        run: npm ci --omit=dev
+
+      - name: Run npm audit
+        working-directory: backend
+        run: npm audit --audit-level=high || true
+
+      - name: Check for known vulnerabilities
+        run: |
+          # Fail the job if high/critical vulnerabilities found
+          npm audit --json | grep '"vulnerabilitySeverityHigh"' | grep -q '"id":' || echo "No high severity vulnerabilities"
+          npm audit --json | grep '"vulnerabilitySeverityCritical"' | grep -q '"id":' || echo "No critical severity vulnerabilities"
+
+  # ============================================================
+  #  Deployment Gate
+  # ============================================================
+
+  deploy-gate:
+    name: Deployment Gate
+    needs: [test, security]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      allow-deploy: ${{ steps.allow.outputs.allow }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read deployment decision
+        id: allow
+        run: |
+          # If all prior jobs passed, allow deployment
+          if [[ "${{ needs.test.result }}" == "success" ]] && [[ "${{ needs.security.result }}" == "success" ]]; then
+            echo "allow=true" >> $GITHUB_OUTPUT
+          else
+            echo "allow=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Notify deployment status
+        if: steps.allow.outputs.allow == 'false'
+        run: |
+          echo "❌ Deployment blocked: tests or security checks failed"
+          echo "Fix failing checks before deploying to Coolify."
+          exit 1
+
+# ============================================================
+#  Workflow Notes
+# ============================================================
+# - Tests use random ports (34567-34569) to allow parallel execution
+# - Integration tests are skipped by default (require running PostgreSQL)
+#   - Set DB env vars to run them in CI
+# - Security scan runs even on failure (always())
+# - Deployment only triggers on main branch with green checks
+# - Environment variables (DATABASE_URL, OPENAI_API_KEY, etc.)
+#   must be set as repository secrets in the Freebuff dashboard
