@@ -4,18 +4,14 @@ const { pool } = require("../db/pool");
 
 /**
  * POST /api/orders/:id/payments - Add a payment to an order
- * Body: { amount, payment_method, idempotency_key }
- * Returns: payment record + updated order payment_status
+ * Body: { amount, payment_method, idempotency_key? }
+ * Auth: required (cashier/manager)
  */
 async function addPayment(req, res) {
   const { id: orderId } = req.params;
-  const { amount, payment_method, idempotency_key } = req.body;
 
-  if (!amount || !payment_method) {
-    return res.status(400).json({
-      error: { code: "validation_error", message: "amount and payment_method are required" },
-    });
-  }
+  // Payment already validated by validate middleware
+  const { amount, payment_method, idempotency_key } = req.body;
 
   const client = await pool.connect();
   try {
@@ -23,7 +19,7 @@ async function addPayment(req, res) {
 
     // Check order exists and can receive payments
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, shift_id, grand_total FROM orders WHERE id = $1",
+      "SELECT id, status, payment_status, shift_id, grand_total, order_type FROM orders WHERE id = $1",
       [orderId]
     );
     if (orderResult.rows.length === 0) {
@@ -72,18 +68,15 @@ async function addPayment(req, res) {
       }
       // Insert idempotency key
       await client.query(
-        `INSERT INTO idempotency_keys (scope, key, response)
-         VALUES ('order_payment', $1, $2)`,
+        `INSERT INTO idempotency_keys (scope, key, response) VALUES ('order_payment', $1, $2)`,
         [idempotency_key, JSON.stringify({ payment_method })]
       );
     }
 
     // Add payment record
     const paymentResult = await client.query(
-      `INSERT INTO payments (order_id, amount, payment_method, status)
-       VALUES ($1, $2, $3, 'partial')
-       RETURNING id, amount, payment_method, status, created_at`,
-      [orderId, Number(amount), payment_method]
+      `INSERT INTO payments (order_id, amount, payment_method, status) VALUES ($1, $2, $3, 'partial') RETURNING id, amount, payment_method, status, created_at`,
+      [orderId, amount, payment_method]
     );
     const payment = paymentResult.rows[0];
 
@@ -131,6 +124,7 @@ async function addPayment(req, res) {
 
 /**
  * GET /api/orders/:id/payments - Get all payments for an order
+ * Auth: required
  */
 async function getPayments(req, res) {
   const { id: orderId } = req.params;
@@ -145,17 +139,14 @@ async function getPayments(req, res) {
 
 /**
  * POST /api/orders/:id/refund - Create a refund
- * Body: { amount, reason, approval_level }
+ * Body: { amount, reason, approval_level? }
+ * Auth: required
  */
 async function createRefund(req, res) {
   const { id: orderId } = req.params;
-  const { amount, reason, approval_level } = req.body;
 
-  if (!amount || !reason) {
-    return res.status(400).json({
-      error: { code: "validation_error", message: "amount and reason are required" },
-    });
-  }
+  // Refund already validated by validate middleware
+  const { amount, reason, approval_level } = req.body;
 
   const client = await pool.connect();
   try {
@@ -173,14 +164,14 @@ async function createRefund(req, res) {
 
     const order = orderResult.rows[0];
 
-    // Determine approval level (simplified rule)
+    // Determine approval level
     const requiresManager = order.payment_status === 'paid' && order.grand_total > 100;
     const effectiveApproval = approval_level || (requiresManager ? 'manager' : 'cashier');
 
     // Add refund record
     const refundResult = await client.query(
       `INSERT INTO refunds (order_id, amount, reason, approval_level, status) VALUES ($1, $2, $3, $4, 'pending') RETURNING id, amount, reason, approval_level, status, created_at`,
-      [orderId, Number(amount), reason, effectiveApproval]
+      [orderId, amount, reason, effectiveApproval]
     );
     const refund = refundResult.rows[0];
 
@@ -239,6 +230,7 @@ async function createRefund(req, res) {
 
 /**
  * GET /api/refunds - List all refunds with optional filters
+ * Auth: optional (can be public or auth-gated)
  */
 async function listRefunds(req, res) {
   const { status, from, to } = req.query;
@@ -272,6 +264,7 @@ async function listRefunds(req, res) {
 
 /**
  * PATCH /api/refunds/:id/approve - Approve or reject a refund
+ * Auth: required (manager/admin)
  */
 async function approveRefund(req, res) {
   const { id: refundId } = req.params;

@@ -3,10 +3,7 @@
 const z = require("zod");
 
 const refundCreateSchema = z.object({
-  amount: z
-    .number()
-    .positive("amount must be a positive number")
-    .transform((val) => Number(val)),
+  amount: z.number().positive("amount must be a positive number"),
   reason: z.string().trim().min(1, "reason is required"),
   approval_level: z
     .enum(["cashier", "manager", "admin"])
