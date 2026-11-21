@@ -1,25 +1,10 @@
+# Environment files (never commit real secrets)
+.env
+
 # Dependencies
 node_modules/
 
-# Secrets — never commit real env files (the template lives in deployment/.env.example)
-.env
-.env.*
-!.env.example
-!deployment/.env.example
-
-# Logs and runtime output
+# Build output
 *.log
-npm-debug.log*
-coverage/
-.pino/
-
-# Editor / OS
-.vscode/
-.idea/
-.DS_Store
-
-# Local build and backup artifacts
 dist/
-build/
-*.tar.gz
-/backups/
+out/
