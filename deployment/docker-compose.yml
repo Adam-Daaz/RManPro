@@ -2,14 +2,14 @@
 # This file is used when Coolify selects "Docker Compose" application type.
 # It defines two services: app (Node.js backend) and db (PostgreSQL 17).
 # - DATABASE_URL connects the app to the db service (auto-injected by Coolify).
-# - On local dev: run `docker compose up -d` from the deployment/ folder.
+# - On local dev: run `docker compose up -d` from the project root.
 # - Production: Coolify builds both containers and runs migrate.sh as pre-deployment command.
 
 services:
   app:
     build:
-      context: ../..
-      dockerfile: deployment/Dockerfile
+      context: .
+      dockerfile: Dockerfile
     container_name: rman-app
     restart: unless-stopped
     environment:

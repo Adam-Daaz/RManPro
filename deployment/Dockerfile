@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # RMan API — multi-stage image used by Coolify.
-# Build context: repository root. Dockerfile location: deployment/Dockerfile.
+# Build context: repository root. Dockerfile at project root.
 # Frontend and database/ are copied in on purpose: the API serves frontend/ itself,
 # and the pre-deployment migrate.sh needs the SQL files inside the image.
 
