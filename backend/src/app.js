@@ -99,6 +99,10 @@ app.use("/api", (req, res) => {
   });
 });
 
+// ── dashboard data ────────────────────────────────────────────────────────────
+const dashboardRouter = require("./routes/dashboard");
+app.use("/api/dashboard", dashboardRouter);
+
 // ── الواجهات الثابتة على نفس الأصل (بلا CORS — §3) ─────────────────────────
 app.use(
   express.static(frontendDir, {
