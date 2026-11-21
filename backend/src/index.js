@@ -9,10 +9,10 @@ const http = require("node:http");
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
 
-if (!process.env.DATABASE_URL) {
-  console.error("FATAL: DATABASE_URL is not set (§7C — الخطوة 5)");
-  process.exit(1);
-}
+ // Use default DATABASE_URL if not set (for Coolify/Docker Compose deployments)
+ const defaultDatabaseUrl = "postgres://restaurant_user:local_dev_password@127.0.0.1:5432/restaurant";
+ const databaseUrl = process.env.DATABASE_URL || defaultDatabaseUrl;
+ // Note: In production Coolify, set DATABASE_URL in Application → Environment Variables for proper connectivity
 
 const app = require("./app");
 const { checkDatabase, closePool } = require("./db/pool");

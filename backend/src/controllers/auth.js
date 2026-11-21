@@ -69,7 +69,7 @@ async function login(req, res) {
   };
 
   // generate access token
-  const accessToken = jwt.sign(payload, process.env.JWT_SECRET);
+  const accessToken = jwt.sign(payload, jwtSecret);
 
   // generate refresh token (longer lived, stored in DB)
   const refreshToken = await generateRefreshToken(user.id, user.restaurant_id);

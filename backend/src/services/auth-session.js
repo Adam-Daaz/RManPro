@@ -38,7 +38,7 @@ async function generateRefreshToken(userId, restaurantId) {
     exp: Math.floor((Date.now() + 15 * 60 * 1000) / 1000),
   };
 
-  const accessToken = jwt.sign(payload, process.env.JWT_SECRET);
+  const accessToken = jwt.sign(payload, jwtSecret);
 
   // the refresh token string we return is the family (we'll look it up by family)
   // but conventionally we return a JWT refresh token too; however we store the family in DB
@@ -51,7 +51,7 @@ async function generateRefreshToken(userId, restaurantId) {
     exp: Math.floor((Date.now() + 30 * 24 * 60 * 60 * 1000) / 1000), // 30 days
   };
 
-  const refreshToken = jwt.sign(refreshPayload, process.env.JWT_SECRET);
+  const refreshToken = jwt.sign(refreshPayload, jwtSecret);
 
   return { access_token: accessToken, refresh_token: refreshToken };
 }
@@ -67,7 +67,7 @@ async function generateRefreshToken(userId, restaurantId) {
 async function parseRefreshToken(token) {
   let payload;
   try {
-    payload = jwt.verify(token, process.env.JWT_SECRET);
+    payload = jwt.verify(token, jwtSecret);
   } catch (e) {
     throw new Error("invalid refresh token");
   }

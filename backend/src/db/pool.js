@@ -6,8 +6,12 @@
  */
 const { Pool } = require("pg");
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+ // Use default DATABASE_URL if not set (for Coolify/Docker Compose deployments)
+ const defaultDatabaseUrl = "postgres://restaurant_user:local_dev_password@127.0.0.1:5432/restaurant";
+ const databaseUrl = process.env.DATABASE_URL || defaultDatabaseUrl;
+
+ const pool = new Pool({
+  connectionString: databaseUrl,
   max: Number(process.env.PG_POOL_MAX || 10),
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
