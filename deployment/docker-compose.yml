@@ -1,9 +1,42 @@
-# Local development database only — production uses the Coolify PostgreSQL resource (§7C).
-# Usage (from deployment/):  docker compose up -d postgres
-# Connection string for backend/.env:
-#   postgres://restaurant_user:<password>@localhost:5432/restaurant
+# RMan — combined app + PostgreSQL deployment with Docker Compose.
+# This file is used when Coolify selects "Docker Compose" application type.
+# It defines two services: app (Node.js backend) and db (PostgreSQL 17).
+# - DATABASE_URL connects the app to the db service (auto-injected by Coolify).
+# - On local dev: run `docker compose up -d` from the deployment/ folder.
+# - Production: Coolify builds both containers and runs migrate.sh as pre-deployment command.
 
 services:
+  app:
+    build:
+      context: ../..
+      dockerfile: deployment/Dockerfile
+    container_name: rman-app
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - FREEBUFF_CLIENT_ID=${FREEBUFF_CLIENT_ID}
+      - FREEBUFF_ISSUER=${FREEBUFF_ISSUER}
+      - APP_ORIGIN=${APP_ORIGIN}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - NODE_ENV=production
+      - TZ=Asia/Riyadh
+      - PORT=3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://127.0.0.1:3000/health" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   postgres:
     image: postgres:17-alpine
     container_name: rman-postgres
@@ -20,7 +53,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U restaurant_user -d restaurant"]
+      test: [ "CMD-SHELL", "pg_isready -U restaurant_user -d restaurant" ]
       interval: 10s
       timeout: 5s
       retries: 5
