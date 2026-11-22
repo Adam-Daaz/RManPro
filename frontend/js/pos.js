@@ -9,8 +9,37 @@ function authHeaders(extra = {}) {
   return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
 }
 
-function showError(message) {
-  console.error(message);
+function showStatus(message, type = "error") {
+  const el = document.getElementById("posStatus");
+  if (!el) return;
+  el.textContent = message;
+  el.className = type === "success" ? "alert alert-success" : "alert alert-error";
+  el.style.display = "block";
+}
+
+function clearStatus() {
+  const el = document.getElementById("posStatus");
+  if (!el) return;
+  el.style.display = "none";
+  el.textContent = "";
+}
+
+async function parseError(res) {
+  try {
+    const data = await res.json();
+    return data?.error?.message || data?.message || `HTTP ${res.status}`;
+  } catch {
+    return `HTTP ${res.status}`;
+  }
+}
+
+function handleUnauthorized(res) {
+  if (res && res.status === 401) {
+    localStorage.removeItem("access_token");
+    window.location.href = "/login.html";
+    return true;
+  }
+  return false;
 }
 
 // Load tables
@@ -19,11 +48,12 @@ async function loadTables() {
   try {
     res = await fetch("/api/tables", { headers: authHeaders() });
   } catch (err) {
-    showError(`failed to load tables: ${err.message}`);
+    showStatus(`فشل تحميل الطاولات: ${err.message}`);
     return;
   }
+  if (handleUnauthorized(res)) return;
   if (!res.ok) {
-    showError(`failed to load tables: ${res.status}`);
+    showStatus(`فشل تحميل الطاولات: ${await parseError(res)}`);
     return;
   }
   const data = await res.json();
@@ -43,10 +73,14 @@ async function loadTables() {
 function selectTable(table, btn) {
   currentTable = table.id;
   document.querySelectorAll(".table-btn").forEach((b) => {
-    b.classList.remove("free", "occupied");
+    b.classList.remove("selected");
   });
-  btn.classList.add(table.status === "free" ? "free" : "occupied");
+  btn.classList.add("selected");
   document.getElementById("menuSection").style.display = "block";
+  document.getElementById("orderSection").style.display = "none";
+  orderItems = [];
+  renderOrder();
+  clearStatus();
   loadMenu();
 }
 
@@ -56,11 +90,12 @@ async function loadMenu() {
   try {
     res = await fetch("/api/menu", { headers: authHeaders() });
   } catch (err) {
-    showError(`failed to load menu: ${err.message}`);
+    showStatus(`فشل تحميل القائمة: ${err.message}`);
     return;
   }
+  if (handleUnauthorized(res)) return;
   if (!res.ok) {
-    showError(`failed to load menu: ${res.status}`);
+    showStatus(`فشل تحميل القائمة: ${await parseError(res)}`);
     return;
   }
   const data = await res.json();
@@ -72,9 +107,10 @@ async function loadMenu() {
     catDiv.innerHTML = `<div><strong>${cat.name}</strong></div>`;
     container.appendChild(catDiv);
     (cat.items || []).forEach((mi) => {
+      if (mi.is_available === false) return;
       const el = document.createElement("div");
       el.className = "menu-item";
-      el.textContent = `${mi.name} — ${mi.price} ريال`;
+      el.textContent = `${mi.name} — ${Number(mi.price).toFixed(2)} ريال`;
       el.addEventListener("click", () => addItemToOrder(mi));
       container.appendChild(el);
     });
@@ -90,12 +126,16 @@ function addItemToOrder(item) {
   } else {
     orderItems.push({ ...item, quantity: 1 });
   }
+  document.getElementById("orderSection").style.display = "block";
   renderOrder();
 }
 
 // Remove item
 function removeItem(id) {
   orderItems = orderItems.filter((i) => i.id !== id);
+  if (orderItems.length === 0) {
+    document.getElementById("orderSection").style.display = "none";
+  }
   renderOrder();
 }
 
@@ -105,8 +145,6 @@ function renderOrder() {
   const payBtn = document.getElementById("payBtn");
 
   let subtotal = 0;
-  let discount = 0;
-  let tax = 0;
 
   container.innerHTML = "";
   orderItems.forEach((it) => {
@@ -126,39 +164,113 @@ function renderOrder() {
     btn.addEventListener("click", () => removeItem(btn.dataset.remove));
   });
 
-  // calculate discount/tax (simple: 0 for now, can be enhanced)
-  tax = subtotal * 0.15; // 15% tax estimate
+  const tax = subtotal * 0.15;
+  const grandTotal = subtotal + tax;
 
   document.getElementById("subtotal").textContent = subtotal.toFixed(2);
-  document.getElementById("discount").textContent = discount.toFixed(2);
+  document.getElementById("discount").textContent = "0.00";
   document.getElementById("tax").textContent = tax.toFixed(2);
-  document.getElementById("grandTotal").textContent = (subtotal - discount + tax).toFixed(2);
+  document.getElementById("grandTotal").textContent = grandTotal.toFixed(2);
 
-  payBtn.disabled = orderItems.length === 0;
+  payBtn.disabled = orderItems.length === 0 || !currentTable;
 }
 
 // Pay order
 async function payOrder() {
-  const res = await fetch("/api/orders/:id/pay", {
-    method: "POST",
-    headers: authHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({
-      amount: Number(document.getElementById("grandTotal").textContent),
-      payment_method: "cash",
-    }),
-  });
-  const data = await res.json();
-  if (res.ok) {
-    alert("تم الدفع successfully");
-    orderItems = [];
-    renderOrder();
-    loadTables();
-  } else {
-    alert(data.error?.message || "فشل الدفع");
+  if (!currentTable || orderItems.length === 0) {
+    showStatus("اختر طاولة وأضف أصنافاً قبل الدفع.");
+    return;
   }
+
+  const payBtn = document.getElementById("payBtn");
+  payBtn.disabled = true;
+  clearStatus();
+
+  const grandTotal = Number(document.getElementById("grandTotal").textContent);
+
+  // 1. Create the order.
+  let orderId;
+  try {
+    const res = await fetch("/api/orders", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        table_id: currentTable,
+        items: orderItems.map((it) => ({
+          menu_item_id: it.id,
+          quantity: it.quantity,
+          unit_price: Number(it.price || 0),
+        })),
+      }),
+    });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) {
+      showStatus(`فشل إنشاء الطلب: ${await parseError(res)}`);
+      payBtn.disabled = false;
+      return;
+    }
+    const data = await res.json();
+    orderId = data?.order?.id;
+    if (!orderId) {
+      showStatus("استجابة غير متوقعة من الخادم (لا يوجد معرّف طلب).");
+      payBtn.disabled = false;
+      return;
+    }
+  } catch (err) {
+    showStatus(`فشل إنشاء الطلب: ${err.message}`);
+    payBtn.disabled = false;
+    return;
+  }
+
+  // 2. Record the payment.
+  try {
+    const res = await fetch(`/api/orders/${orderId}/payments`, {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        amount: grandTotal,
+        payment_method: "cash",
+      }),
+    });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) {
+      showStatus(`فشل تسجيل الدفع: ${await parseError(res)}`);
+      payBtn.disabled = false;
+      return;
+    }
+  } catch (err) {
+    showStatus(`فشل تسجيل الدفع: ${err.message}`);
+    payBtn.disabled = false;
+    return;
+  }
+
+  // 3. Free the table.
+  try {
+    const res = await fetch(`/api/tables/${currentTable}`, {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ status: "free" }),
+    });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) {
+      // Payment succeeded; table status is secondary but surface the issue.
+      showStatus(`تم الدفع، لكن فشل تحديث حالة الطاولة: ${await parseError(res)}`, "error");
+    }
+  } catch (err) {
+    showStatus(`تم الدفع، لكن فشل تحديث حالة الطاولة: ${err.message}`, "error");
+  }
+
+  showStatus("تم الدفع بنجاح.", "success");
+  orderItems = [];
+  currentTable = null;
+  document.getElementById("menuSection").style.display = "none";
+  document.getElementById("orderSection").style.display = "none";
+  renderOrder();
+  await loadTables();
+  payBtn.disabled = true;
 }
 
 document.getElementById("payBtn").addEventListener("click", payOrder);
 
 // Init
-loadTables().catch((err) => showError(err.message));
+loadTables().catch((err) => showStatus(err.message));
