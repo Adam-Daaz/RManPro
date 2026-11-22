@@ -147,6 +147,16 @@ async function recordInventoryTransaction(req, res) {
         return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
       }
     }
+    if (refund_id) {
+      const refundResult = await client.query(
+        "SELECT id FROM refunds WHERE id = $1 AND restaurant_id = $2",
+        [refund_id.trim(), restaurantId]
+      );
+      if (refundResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: { code: "not_found", message: "refund not found" } });
+      }
+    }
 
     const newQty = Number(itemResult.rows[0].quantity) + qty_change;
     await client.query(
@@ -268,6 +278,15 @@ async function createInventoryUsage(req, res) {
     );
     if (menuCheck.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "menu item not found" } });
+    }
+  }
+  if (modifier_id) {
+    const modCheck = await pool.query(
+      "SELECT id FROM modifiers WHERE id = $1 AND restaurant_id = $2",
+      [modifier_id.trim(), restaurantId]
+    );
+    if (modCheck.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "modifier not found" } });
     }
   }
 
