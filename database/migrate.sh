@@ -58,6 +58,7 @@ MIGRATIONS="
 10_modifiers.sql
 11_splits_discounts.sql
 12_printing.sql
+13_inventory_idempotency.sql
 "
 
 psql_run() {

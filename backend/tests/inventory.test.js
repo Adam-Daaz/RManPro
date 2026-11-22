@@ -86,6 +86,17 @@ describe("inventory transactions", () => {
     expect(res.status).toBe(404);
   });
 
+  it("is idempotent with key", async () => {
+    const key = "inv-idem-" + Date.now();
+    const payload = { inventory_item_id: itemId, type: "purchase", qty_change: 1, idempotency_key: key };
+    const r1 = await request(app).post("/api/inventory/transactions").set(auth()).send(payload);
+    const r2 = await request(app).post("/api/inventory/transactions").set(auth()).send(payload);
+    expect(r1.status).toBe(201);
+    expect(r2.status).toBe(200);
+    expect(r2.body.message).toMatch(/idempotent/i);
+    expect(r1.body.transaction.id).toBe(r2.body.transaction.id);
+  });
+
   it("rejects zero qty_change", async () => {
     const res = await request(app)
       .post("/api/inventory/transactions")

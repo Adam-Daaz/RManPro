@@ -1,5 +1,6 @@
 "use strict";
 
+const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
@@ -103,7 +104,12 @@ async function recordInventoryTransaction(req, res) {
     note,
     order_id,
     refund_id,
+    idempotency_key,
   } = req.body || {};
+
+  const key = idempotency_key && String(idempotency_key).trim()
+    ? String(idempotency_key).trim()
+    : crypto.randomUUID();
 
   if (!isUuid(inventory_item_id)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid inventory_item_id" } });
@@ -127,6 +133,20 @@ async function recordInventoryTransaction(req, res) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    const existing = await client.query(
+      `SELECT id, inventory_item_id, type, qty_change, qty_after, unit_cost, order_id, refund_id, staff_id, note, created_at, idempotency_key
+         FROM inventory_transactions
+        WHERE restaurant_id = $1 AND idempotency_key = $2`,
+      [restaurantId, key]
+    );
+    if (existing.rows.length > 0) {
+      await client.query("ROLLBACK");
+      return res.status(200).json({
+        transaction: existing.rows[0],
+        message: "movement already recorded (idempotent)",
+      });
+    }
 
     const itemResult = await client.query(
       "SELECT id, quantity FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
@@ -166,9 +186,9 @@ async function recordInventoryTransaction(req, res) {
 
     const txResult = await client.query(
       `INSERT INTO inventory_transactions
-         (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, order_id, refund_id, staff_id, note)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-       RETURNING id, inventory_item_id, type, qty_change, qty_after, unit_cost, order_id, refund_id, staff_id, note, created_at`,
+         (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, order_id, refund_id, staff_id, note, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING id, inventory_item_id, type, qty_change, qty_after, unit_cost, order_id, refund_id, staff_id, note, idempotency_key, created_at`,
       [
         restaurantId,
         inventory_item_id.trim(),
@@ -180,6 +200,7 @@ async function recordInventoryTransaction(req, res) {
         refund_id ? refund_id.trim() : null,
         req.user ? req.user.sub : null,
         note ? String(note).trim() : null,
+        key,
       ]
     );
 
