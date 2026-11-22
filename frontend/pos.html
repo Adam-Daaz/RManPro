@@ -87,7 +87,7 @@
 
       //Load tables
       async function loadTables() {
-        const res = await fetch('/api/tables');
+        const res = await fetch('/api/tables', { headers: { Authorization: `Bearer ${localStorage.getItem('access_token') || ''}` } });
         const tables = await res.json();
         const container = document.getElementById('tableList');
         container.innerHTML = '';
@@ -114,7 +114,7 @@
 
       // Load menu items
       async function loadMenu() {
-        const res = await fetch('/api/menu');
+        const res = await fetch('/api/menu', { headers: { Authorization: `Bearer ${localStorage.getItem('access_token') || ''}` } });
         const items = await res.json();
         const container = document.getElementById('menuList');
         container.innerHTML = '';
