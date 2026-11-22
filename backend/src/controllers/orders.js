@@ -109,8 +109,7 @@ async function createOrder(req, res) {
       };
       ws.broadcastToRoom(room, payload);
     } catch (e) {
-      // WebSocket not fully initialized yet; ignore
-      console.warn("WebSocket broadcast not available yet:", e.message);
+      // WebSocket broadcast is optional (not available in tests); ignore.
     }
 
     await client.query("COMMIT");
@@ -225,7 +224,7 @@ async function changeOrderStatus(req, res) {
         };
         ws.broadcastToRoom(room, payload);
       } catch (e) {
-        console.warn("WS broadcast failed:", e.message);
+        // WebSocket broadcast is optional; ignore.
       }
     }
 
@@ -359,7 +358,7 @@ async function payOrder(req, res) {
       };
       ws.broadcastToRoom(room, payload);
     } catch (e) {
-      console.warn("WS payment broadcast failed:", e.message);
+      // WebSocket broadcast is optional; ignore.
     }
 
     res.json({
