@@ -8,7 +8,7 @@ const paymentCreateSchema = z.object({
     .string()
     .trim()
     .min(1, "payment_method is required")
-    .regex(/^(cash|card|transfer|mobile|credit)$/, "invalid payment method"),
+    .regex(/^(cash|card|transfer|wallet|online)$/, "invalid payment method"),
   idempotency_key: z.string().trim().optional(),
 });
 

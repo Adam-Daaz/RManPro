@@ -1,71 +1,12 @@
 "use strict";
 
+const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 
-// Helper: recalculate order totals (line_total subtotal grand_total)
-async function recalculateOrderTotals(orderId) {
-  const itemsResult = await pool.query(
-    `SELECT id, line_total, discount_amount, tax_amount, modifier_total, split_total
-       FROM order_items WHERE order_id = $1`,
-    [orderId]
-  );
-  const items = itemsResult.rows;
-
-  let subtotal = 0;
-  let discountTotal = 0;
-  let taxTotal = 0;
-  let modifierTotal = 0;
-  let splitTotal = 0;
-
-  for (const it of items) {
-    const lt = Number(it.line_total || 0);
-    const da = Number(it.discount_amount || 0);
-    const ta = Number(it.tax_amount || 0);
-    const mt = Number(it.modifier_total || 0);
-    const st = Number(it.split_total || 0);
-    subtotal += lt;
-    discountTotal += da;
-    taxTotal += ta;
-    modifierTotal += mt;
-    splitTotal += st;
-  }
-
-  const grandTotal = subtotal - discountTotal + taxTotal + modifierTotal + splitTotal;
-
-  await pool.query(
-    `UPDATE orders SET subtotal = $1, discount_total = $2, tax_amount = $3,
-       grand_total = $4, updated_at = now()
-     WHERE id = $5`,
-    [subtotal, discountTotal, taxTotal, grandTotal, orderId]
-  );
-}
-
-// Helper: check if order can transition to new status
-async function canTransitionOrder(orderId, newStatus) {
-  const orderResult = await pool.query(
-    "SELECT status FROM orders WHERE id = $1",
-    [orderId]
-  );
-  if (orderResult.rows.length === 0) return { ok: false, message: "order not found" };
-
-  const currentStatus = orderResult.rows[0].status;
-
-  // transition matrix
-  const transitions = {
-    pending: ["confirmed", "cancelled"],
-    confirmed: ["preparing", "cancelled"],
-    preparing: ["ready", "cancelled"],
-    ready: ["served", "cancelled"],
-    served: ["paid", "cancelled"],
-    paid: [], // terminal
-  };
-
-  const allowed = transitions[currentStatus] || [];
-  if (allowed.includes(newStatus)) return { ok: true };
-  return {
-    ok: false,
-    message: `cannot transition from "${currentStatus}" to "${newStatus}"`,
-  };
+// Helper: recalculate order totals via the DB-side recalc_order_total() function,
+// which is the single source of truth for subtotal/tax_amount/grand_total.
+async function recalculateOrderTotals(orderId, client = pool) {
+  await client.query("SELECT recalc_order_total($1)", [orderId]);
 }
 
 // POST /api/orders - Create new order
@@ -98,9 +39,9 @@ async function createOrder(req, res) {
     // create new customer
     const newCust = await pool.query(
       `INSERT INTO customers (restaurant_id, phone, loyalty_points)
-       VALUES ((SELECT restaurant_id FROM staff WHERE id = (SELECT staff_id FROM shifts WHERE status = 'open' LIMIT 1)), $1, 0)
+       VALUES ($2, $1, 0)
        RETURNING id, phone`,
-      [customer_phone]
+      [customer_phone, req.restaurant_id]
     );
     customerRow = newCust.rows[0];
   }
@@ -112,11 +53,12 @@ async function createOrder(req, res) {
 
     // create order
     const orderResult = await client.query(
-      `INSERT INTO orders (restaurant_id, table_id, customer_id, status, notes, shift_id)
-       VALUES ((SELECT restaurant_id FROM staff WHERE id = (SELECT staff_id FROM shifts WHERE status = 'open' LIMIT 1)),
-               $1, $2, 'pending', $3, (SELECT shift_id FROM shifts WHERE status = 'open' LIMIT 1))
-       RETURNING id, status, subtotal, discount_total, tax_amount, grand_total`,
-      [table_id, customer_id || null, notes || null]
+      `INSERT INTO orders (restaurant_id, table_id, customer_id, status, notes, shift_id, created_by)
+       VALUES ($4, $1, $2, 'pending', $3,
+               (SELECT id FROM shifts WHERE status = 'open' AND restaurant_id = $4 LIMIT 1),
+               $5)
+       RETURNING id, status, subtotal, discount_total, tax_amount, grand_total, restaurant_id`,
+      [table_id, customerRow ? customerRow.id : (customer_id || null), notes || null, req.restaurant_id, req.user.sub]
     );
     const order = orderResult.rows[0];
     const orderId = order.id;
@@ -129,20 +71,25 @@ async function createOrder(req, res) {
       const lineTotal = Number(quantity) * Number(unit_price || 0);
 
       await client.query(
-        `INSERT INTO order_items (order_id, menu_item_id, quantity, unit_price, line_total, discount_amount, tax_amount, modifier_total, split_id)
-         VALUES ($1, $2, $3, $4, $5, 0, 0, 0, $6)`,
-        [orderId, menu_item_id, quantity, unit_price, lineTotal, split_id || null]
-      );
-
-      // deduct inventory (trigger should handle this, but we explicitly call the function)
-      await client.query(
-        `SELECT deduct_inventory_on_confirm($1, $2, $3)`,
-        [menu_item_id, quantity, orderId]
+        `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name_snapshot, unit_price, qty, line_total, line_discount, line_tax_rate, line_tax_amount, modifier_delta, split_id)
+         VALUES ($7, $1, $2, COALESCE((SELECT name FROM menu_items WHERE id = $2), 'Item'), $4, $3, $5, 0, 0.15, 0, 0, $6)`,
+        [orderId, menu_item_id, quantity, unit_price, lineTotal, split_id || null, req.restaurant_id]
       );
     }
 
-    // recalculate totals
-    await recalculateOrderTotals(orderId);
+    // recalculate totals (within the same transaction)
+    await recalculateOrderTotals(orderId, client);
+
+    // refresh totals for the response
+    const totalsResult = await client.query(
+      "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1",
+      [orderId]
+    );
+    const totals = totalsResult.rows[0] || {};
+    order.subtotal = totals.subtotal;
+    order.discount_total = totals.discount_total;
+    order.tax_amount = totals.tax_amount;
+    order.grand_total = totals.grand_total;
 
     // mark table as occupied (first order on this table)
     await client.query(
@@ -202,16 +149,41 @@ async function changeOrderStatus(req, res) {
     });
   }
 
-  const transitionCheck = await canTransitionOrder(id, status);
-  if (!transitionCheck.ok) {
-    return res.status(400).json({
-      error: { code: "validation_error", message: transitionCheck.message },
-    });
-  }
-
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    // fetch current status for transition check + log
+    const beforeResult = await client.query(
+      "SELECT status, restaurant_id FROM orders WHERE id = $1",
+      [id]
+    );
+    if (beforeResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({
+        error: { code: "not_found", message: "order not found" },
+      });
+    }
+    const fromStatus = beforeResult.rows[0].status;
+    const restaurantId = beforeResult.rows[0].restaurant_id;
+
+    const transitions = {
+      pending: ["confirmed", "cancelled"],
+      confirmed: ["preparing", "cancelled"],
+      preparing: ["ready", "cancelled"],
+      ready: ["served", "out_for_delivery", "cancelled"],
+      served: ["paid", "cancelled"],
+      out_for_delivery: ["delivered", "cancelled"],
+      delivered: ["paid", "cancelled"],
+      paid: [],
+      cancelled: [],
+    };
+    if (!(transitions[fromStatus] || []).includes(status)) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: { code: "validation_error", message: `cannot transition from "${fromStatus}" to "${status}"` },
+      });
+    }
 
     // update order status
     const orderResult = await client.query(
@@ -228,9 +200,18 @@ async function changeOrderStatus(req, res) {
 
     const order = orderResult.rows[0];
 
+    // write to order_status_log (append-only)
+    if (fromStatus !== status) {
+      await client.query(
+        `INSERT INTO order_status_log (restaurant_id, order_id, from_status, to_status, changed_by, role_at_time, source)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pos')`,
+        [restaurantId, id, fromStatus, status, req.user ? req.user.sub : null, req.user ? req.user.role : null]
+      );
+    }
+
     // if status -> confirmed, recalc totals and broadcast
     if (status === "confirmed") {
-      await recalculateOrderTotals(id);
+      await recalculateOrderTotals(id, client);
 
       // broadcast to kitchen
       try {
@@ -292,7 +273,10 @@ async function payOrder(req, res) {
     await client.query("BEGIN");
 
     // check order status can be paid
-    const orderResult = await client.query("SELECT status, grand_total FROM orders WHERE id = $1", [id]);
+    const orderResult = await client.query(
+      "SELECT id, status, grand_total, restaurant_id, payment_status FROM orders WHERE id = $1",
+      [id]
+    );
     if (orderResult.rows.length === 0) {
       await client.query("ROLLBACK");
       return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
@@ -306,11 +290,15 @@ async function payOrder(req, res) {
       });
     }
 
-    // check idempotency key
+    // idempotency: if a payment with this key already exists, return it
+    const paymentKey = idempotency_key || crypto.randomUUID();
     if (idempotency_key) {
       const existing = await client.query(
-        "SELECT id FROM idempotency_keys WHERE scope = 'order_pay' AND key = $1 AND restaurant_id = (SELECT restaurant_id FROM orders WHERE id = $1)",
-        [idempotency_key]
+        `SELECT id, amount, method, status
+           FROM payments
+          WHERE idempotency_key = $1
+            AND restaurant_id = (SELECT restaurant_id FROM orders WHERE id = $2)`,
+        [idempotency_key, id]
       );
       if (existing.rows.length > 0) {
         await client.query("ROLLBACK");
@@ -321,35 +309,29 @@ async function payOrder(req, res) {
             payment_status: order.payment_status,
             grand_total: order.grand_total,
           },
+          payment: existing.rows[0],
           message: "payment already recorded (idempotent)",
         });
       }
-      // insert idempotency key
-      await client.query(
-        `INSERT INTO idempotency_keys (restaurant_id, scope, key, response)
-         VALUES ((SELECT restaurant_id FROM orders WHERE id = $1), 'order_pay', $2, $3)`,
-        [id, idempotency_key, JSON.stringify({ status: "pending" })]
-      );
     }
 
     // add payment record
     const paymentResult = await client.query(
-      `INSERT INTO payments (restaurant_id, order_id, amount, payment_method, status)
-       VALUES ((SELECT restaurant_id FROM orders WHERE id = $1), $1, $2, $3, 'partial')
-       RETURNING id, amount, payment_method, status`,
-      [id, Number(amount), payment_method]
+      `INSERT INTO payments (restaurant_id, order_id, amount, method, status, idempotency_key, received_by)
+       VALUES ($1, $2, $3, $4, 'captured', $5, $6)
+       RETURNING id, amount, method, status`,
+      [order.restaurant_id, id, Number(amount), payment_method, paymentKey, req.user ? req.user.sub : null]
     );
 
     const payment = paymentResult.rows[0];
 
     // recalculate order payment status
     const paymentsResult = await client.query(
-      `SELECT sum(amount) as total_amount, count(*) as paid_count, array_agg(status) as statuses
+      `SELECT COALESCE(SUM(amount), 0) AS total_amount
          FROM payments WHERE order_id = $1`,
       [id]
     );
-    const payments = paymentsResult.rows[0];
-    const totalPaid = Number(payments.total_amount || 0);
+    const totalPaid = Number(paymentsResult.rows[0].total_amount || 0);
     const grandTotal = Number(order.grand_total || 0);
 
     let newPaymentStatus = "partial";
@@ -406,10 +388,10 @@ async function getOrderStatusHistory(req, res) {
   const { id } = req.params;
 
   const result = await pool.query(
-    `SELECT id, status, changed_at, changed_by
+    `SELECT id, from_status, to_status, changed_by, created_at
        FROM order_status_log
       WHERE order_id = $1
-      ORDER BY changed_at DESC`,
+      ORDER BY created_at DESC`,
     [id]
   );
 
@@ -417,9 +399,10 @@ async function getOrderStatusHistory(req, res) {
     order_id: id,
     history: result.rows.map((r) => ({
       id: r.id,
-      status: r.status,
-      changed_at: r.changed_at,
+      from_status: r.from_status,
+      to_status: r.to_status,
       changed_by: r.changed_by,
+      changed_at: r.created_at,
     })),
   });
 }

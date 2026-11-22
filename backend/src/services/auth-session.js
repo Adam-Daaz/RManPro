@@ -5,31 +5,29 @@ const jwt = require("jsonwebtoken");
 
 const { pool } = require("../db/pool");
 
-// Use default JWT_SECRET if not set (for Coolify/Docker Compose deployments)
 const jwtSecret = process.env.JWT_SECRET || "rman-dev-jwt-secret-change-in-production";
+const jwtRefreshSecret = process.env.JWT_REFRESH_SECRET || jwtSecret;
+
+const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const ACCESS_TTL_MS = 15 * 60 * 1000; // 15 min
+
+function hashToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
 
 /**
- * Generate a refresh token pair:
- * - Insert a row in refresh_tokens with family, user_id, restaurant_id
- * - Return a short-lived access token + the refresh token string
+ * Generate a refresh token pair and persist a row in refresh_tokens.
  * @param {string} userId - staff id
  * @param {string} restaurantId - restaurant id
  * @returns {{access_token: string, refresh_token: string}}
  */
 async function generateRefreshToken(userId, restaurantId) {
-  const family = crypto.randomUUID(); // one family per login session
+  const familyId = crypto.randomUUID();
 
-  // wipe any existing refresh tokens for this user+restau (except already revoked)
+  // wipe any existing active refresh tokens for this staff+restaurant
   await pool.query(
-    `DELETE FROM refresh_tokens WHERE user_id = $1 AND restaurant_id = $2 AND revoked_at IS NULL`,
+    `DELETE FROM refresh_tokens WHERE staff_id = $1 AND restaurant_id = $2 AND revoked_at IS NULL`,
     [userId, restaurantId]
-  );
-
-  // insert new refresh token row
-  await pool.query(
-    `INSERT INTO refresh_tokens (family, user_id, restaurant_id)
-     VALUES ($1, $2, $3)`,
-    [family, userId, restaurantId]
   );
 
   // look up user role from DB
@@ -39,45 +37,46 @@ async function generateRefreshToken(userId, restaurantId) {
   );
   const role = userResult.rows[0]?.role || "staff";
 
-  // build access token payload (15 min TTL)
-  const payload = {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const accessPayload = {
     sub: userId,
-    role: role,
+    role,
     restaurant_id: restaurantId,
-    iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor((Date.now() + 15 * 60 * 1000) / 1000),
+    iat: nowSec,
+    exp: Math.floor((Date.now() + ACCESS_TTL_MS) / 1000),
   };
+  const accessToken = jwt.sign(accessPayload, jwtSecret);
 
-  const accessToken = jwt.sign(payload, jwtSecret);
-
-  // the refresh token string we return is the family (we'll look it up by family)
-  // but conventionally we return a JWT refresh token too; however we store the family in DB
-  // For simplicity, we'll return a short-lived JWT refresh token that also stores family in payload
   const refreshPayload = {
-    family,
+    family: familyId,
     sub: userId,
     restaurant_id: restaurantId,
-    iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor((Date.now() + 30 * 24 * 60 * 60 * 1000) / 1000), // 30 days
+    iat: nowSec,
+    exp: Math.floor((Date.now() + REFRESH_TTL_MS) / 1000),
   };
+  const refreshToken = jwt.sign(refreshPayload, jwtRefreshSecret);
+  const tokenHash = hashToken(refreshToken);
+  const expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
 
-  const refreshToken = jwt.sign(refreshPayload, jwtSecret);
+  await pool.query(
+    `INSERT INTO refresh_tokens (restaurant_id, staff_id, token_hash, family_id, expires_at)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [restaurantId, userId, tokenHash, familyId, expiresAt]
+  );
 
   return { access_token: accessToken, refresh_token: refreshToken };
 }
 
 /**
- * Verify a refresh token and issue new access/refresh pair.
- * The refresh token is a JWT containing the `family` claim.
- * We look up the row, check it's not revoked, and issue a new pair.
+ * Verify a refresh token and issue a new access/refresh pair (rotation).
  * @param {string} token - refresh token JWT
  * @returns {{access_token: string, refresh_token: string}}
- * @throws {Error} if token invalid/revoked
+ * @throws {Error} if token invalid/revoked/expired
  */
 async function parseRefreshToken(token) {
   let payload;
   try {
-    payload = jwt.verify(token, jwtSecret);
+    payload = jwt.verify(token, jwtRefreshSecret);
   } catch (e) {
     throw new Error("invalid refresh token");
   }
@@ -86,18 +85,72 @@ async function parseRefreshToken(token) {
     throw new Error("invalid refresh token payload");
   }
 
-  // look up the row
+  const tokenHash = hashToken(token);
+
+  // look up the row by token_hash (and family/staff for safety)
   const result = await pool.query(
-    `SELECT revoked_at FROM refresh_tokens WHERE family = $1 AND user_id = $2`,
-    [payload.family, payload.sub]
+    `SELECT id, revoked_at, expires_at, family_id
+       FROM refresh_tokens
+      WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3`,
+    [tokenHash, payload.sub, payload.family]
   );
 
-  if (result.rows.length === 0 || result.rows[0].revoked_at !== null) {
-    throw new Error("refresh token revoked or expired");
+  if (result.rows.length === 0) {
+    throw new Error("refresh token not found");
   }
+
+  const row = result.rows[0];
+  if (row.revoked_at !== null) {
+    throw new Error("refresh token revoked");
+  }
+  if (new Date(row.expires_at) <= new Date()) {
+    throw new Error("refresh token expired");
+  }
+
+  // revoke old row (rotation)
+  await pool.query(
+    `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'rotated'
+      WHERE id = $1`,
+    [row.id]
+  );
 
   // issue new pair
   return generateRefreshToken(payload.sub, payload.restaurant_id);
 }
 
-module.exports = { generateRefreshToken, parseRefreshToken };
+/**
+ * Revoke a refresh token (logout). Best-effort; verifies JWT to get family.
+ * @param {string} token
+ */
+async function revokeRefreshToken(token) {
+  let payload;
+  try {
+    payload = jwt.verify(token, jwtRefreshSecret);
+  } catch (e) {
+    // fall back to hash-based revoke
+    const tokenHash = hashToken(token);
+    await pool.query(
+      `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout'
+        WHERE token_hash = $1 AND revoked_at IS NULL`,
+      [tokenHash]
+    );
+    return;
+  }
+
+  if (payload.family) {
+    await pool.query(
+      `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout'
+        WHERE family_id = $1 AND revoked_at IS NULL`,
+      [payload.family]
+    );
+  } else {
+    const tokenHash = hashToken(token);
+    await pool.query(
+      `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout'
+        WHERE token_hash = $1 AND revoked_at IS NULL`,
+      [tokenHash]
+    );
+  }
+}
+
+module.exports = { generateRefreshToken, parseRefreshToken, revokeRefreshToken };

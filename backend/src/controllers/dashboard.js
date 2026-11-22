@@ -7,49 +7,50 @@ const { pool } = require("../db/pool");
  */
 async function overview(req, res) {
   try {
-    // Get inventory items and count low stock
+    const restaurantId = req.restaurant_id;
+
     const inventoryResult = await pool.query(
-      `SELECT i.id, i.name, i.unit,
-         COALESCE(current_stock.current_stock, 0) as current_stock,
-         i.min_quantity AS minimum_stock,
-         CASE WHEN COALESCE(current_stock.current_stock, 0) <= i.min_quantity THEN 'low'
-              ELSE 'ok' END AS status
-       FROM inventory_items i
-       LEFT JOIN (
-         SELECT inventory_item_id, SUM(quantity) as current_stock
-         FROM inventory_transactions
-         WHERE type = 'usage'
-         GROUP BY inventory_item_id
-       ) AS current_stock ON i.id = current_stock.inventory_item_id`
+      `SELECT i.id, i.name, i.unit, i.quantity AS current_stock, i.min_quantity AS minimum_stock,
+              (i.quantity <= i.min_quantity) AS is_low
+         FROM inventory_items i
+        WHERE i.restaurant_id = $1 AND i.is_active`,
+      [restaurantId]
     );
     const inventory = inventoryResult.rows;
-    const lowStockCount = inventory.filter(i => i.status === 'low').length;
+    const lowStockCount = inventory.filter((i) => i.is_low).length;
 
-    // Get shifts (open only)
     const shiftsResult = await pool.query(
       `SELECT s.id, s.staff_id, st.name AS staff_name, st.role AS staff_role,
-              s.opened_at, s.opening_cash, s.counted_cash,
-              (s.counted_cash - s.opening_cash)::numeric AS difference,
-              s.status
-       FROM shifts s
-       LEFT JOIN staff st ON s.staff_id = st.id
-       WHERE s.restaurant_id = (SELECT restaurant_id FROM staff WHERE id = (SELECT staff_id FROM shifts WHERE status = 'open' LIMIT 1))
-       AND s.status = 'open'`
+              s.opened_at, s.opening_cash, s.expected_cash, s.counted_cash, s.difference, s.status
+         FROM shifts s
+         LEFT JOIN staff st ON s.staff_id = st.id
+        WHERE s.restaurant_id = $1 AND s.status = 'open'
+        ORDER BY s.opened_at DESC`,
+      [restaurantId]
     );
     const shifts = shiftsResult.rows;
     const openShifts = shifts.length;
 
-    // Calculate revenue (simplified: sum of differences from open shifts)
-    const revenue = (shifts.reduce((sum, s) => sum + Number(s.difference || 0), 0) || 0).toFixed(2);
+    const ordersCountResult = await pool.query(
+      "SELECT COUNT(*)::int AS total FROM orders WHERE restaurant_id = $1",
+      [restaurantId]
+    );
+    const totalOrders = ordersCountResult.rows[0]?.total || 0;
+
+    const revenueResult = await pool.query(
+      "SELECT COALESCE(SUM(amount), 0) AS revenue FROM payments WHERE restaurant_id = $1",
+      [restaurantId]
+    );
+    const revenue = Number(revenueResult.rows[0]?.revenue || 0);
 
     res.json({
       metrics: {
-        total_orders: inventory.length,
-        total_revenue: parseFloat(revenue),
+        total_orders: totalOrders,
+        total_revenue: revenue,
         open_shifts: openShifts,
         low_stock_alerts: lowStockCount,
       },
-      low_stock_alerts: inventory.filter(i => i.status === 'low'),
+      low_stock_alerts: inventory.filter((i) => i.is_low),
       shifts,
     });
   } catch (err) {
@@ -62,9 +63,11 @@ async function overview(req, res) {
  */
 async function recentOrders(req, res) {
   try {
-    // Get current shift
+    const restaurantId = req.restaurant_id;
+
     const shiftResult = await pool.query(
-      `SELECT id FROM shifts WHERE status = 'open' LIMIT 1`
+      "SELECT id FROM shifts WHERE restaurant_id = $1 AND status = 'open' ORDER BY opened_at DESC LIMIT 1",
+      [restaurantId]
     );
     const shiftId = shiftResult.rows[0]?.id;
 
@@ -72,13 +75,13 @@ async function recentOrders(req, res) {
     if (shiftId) {
       const ordersResult = await pool.query(
         `SELECT o.id, o.table_id, o.status, o.payment_status, o.grand_total,
-                 p.amount AS payment_amount, p.payment_method
+                 p.amount AS payment_amount, p.method AS payment_method
           FROM orders o
           LEFT JOIN payments p ON p.order_id = o.id
-         WHERE o.shift_id = $1
+         WHERE o.shift_id = $1 AND o.restaurant_id = $2
          ORDER BY o.created_at DESC
          LIMIT 10`,
-        [shiftId]
+        [shiftId, restaurantId]
       );
       orders = ordersResult.rows;
     }

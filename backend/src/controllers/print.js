@@ -51,11 +51,17 @@ async function createPrintJob(req, res) {
     }
 
     // Create print job
+    const restaurantId = req.restaurant_id || (order_id ? (await client.query("SELECT restaurant_id FROM orders WHERE id = $1", [order_id])).rows[0]?.restaurant_id : null);
+    if (!restaurantId) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: { code: "validation_error", message: "restaurant context required" } });
+    }
+
     const result = await client.query(
       `INSERT INTO print_jobs (restaurant_id, type, station, order_id, payload, status)
-       VALUES ((SELECT restaurant_id FROM orders ORDER BY created_at DESC LIMIT 1), $1, $2, $3, $4::jsonb, 'queued')
+       VALUES ($1, $2, $3, $4, $5::jsonb, 'queued')
        RETURNING id, type, station, order_id, status, created_at, attempts, reprint_count`,
-      [type, station, order_id, JSON.stringify(payload || {})]
+      [restaurantId, type, station, order_id || null, JSON.stringify(payload || {})]
     );
 
     await client.query("COMMIT");

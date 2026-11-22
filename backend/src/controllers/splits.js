@@ -1,12 +1,10 @@
 "use strict";
 
+const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 
 /**
  * POST /api/orders/:id/splits - Divide order into splits by amount or items
- * Body: { label, type, amount_or_item_ids }
- * type: "amount" | "item"
- * returns: split record + updated order
  */
 async function createSplit(req, res) {
   const { id: orderId } = req.params;
@@ -22,9 +20,8 @@ async function createSplit(req, res) {
   try {
     await client.query("BEGIN");
 
-    // Check order exists and is not paid
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, grand_total FROM orders WHERE id = $1",
+      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1",
       [orderId]
     );
     if (orderResult.rows.length === 0) {
@@ -33,42 +30,32 @@ async function createSplit(req, res) {
     }
 
     const order = orderResult.rows[0];
-    if (order.payment_status === 'paid') {
+    if (order.payment_status === "paid") {
       await client.query("ROLLBACK");
       return res.status(409).json({
         error: { code: "order_paid", message: "cannot split a paid order" },
       });
     }
 
-    let splitData;
-    if (type === 'amount') {
-      // Divide by specified amounts
-      const { amounts } = amount_or_item_ids; // { amounts: [num1, num2, ...] }
+    let amountDue = 0;
+
+    if (type === "amount") {
+      const { amounts } = amount_or_item_ids || {};
       if (!amounts || !Array.isArray(amounts) || amounts.length === 0) {
         await client.query("ROLLBACK");
         return res.status(400).json({
           error: { code: "validation_error", message: "amounts array is required for amount-type split" },
         });
       }
-      const totalAmount = amounts.reduce((sum, a) => sum + Number(a), 0);
-      if (totalAmount > Number(order.grand_total)) {
+      amountDue = amounts.reduce((sum, a) => sum + Number(a), 0);
+      if (amountDue > Number(order.grand_total)) {
         await client.query("ROLLBACK");
         return res.status(400).json({
           error: { code: "validation_error", message: "split total exceeds order total" },
         });
       }
-
-      // Create the split
-      const result = await client.query(
-        `INSERT INTO order_splits (restaurant_id, order_id, label, amount_due, status)
-         VALUES ((SELECT restaurant_id FROM orders WHERE id = $1), $1, $2, $3, 'open')
-         RETURNING *`,
-        [orderId, label, totalAmount]
-      );
-      splitData = result.rows[0];
-    } else if (type === 'item') {
-      // Divide by items - item_ids array
-      const { item_ids } = amount_or_item_ids; // { item_ids: [uuid, uuid, ...] }
+    } else if (type === "item") {
+      const { item_ids } = amount_or_item_ids || {};
       if (!item_ids || !Array.isArray(item_ids) || item_ids.length === 0) {
         await client.query("ROLLBACK");
         return res.status(400).json({
@@ -76,9 +63,8 @@ async function createSplit(req, res) {
         });
       }
 
-      // Verify items belong to this order
       const itemsResult = await client.query(
-        `SELECT id, price FROM order_items WHERE order_id = $1 AND id = ANY($2)`,
+        `SELECT id, line_total FROM order_items WHERE order_id = $1 AND id = ANY($2::uuid[])`,
         [orderId, item_ids]
       );
       if (itemsResult.rows.length !== item_ids.length) {
@@ -87,21 +73,21 @@ async function createSplit(req, res) {
           error: { code: "validation_error", message: "some items do not belong to this order" },
         });
       }
-
-      // Create split
-      const result = await client.query(
-        `INSERT INTO order_splits (restaurant_id, order_id, label, amount_due, status)
-         VALUES ((SELECT restaurant_id FROM orders WHERE id = $1), $1, $2, 0, 'open')
-         RETURNING *`,
-        [orderId, label]
-      );
-      splitData = result.rows[0];
+      amountDue = itemsResult.rows.reduce((sum, r) => sum + Number(r.line_total || 0), 0);
     } else {
       await client.query("ROLLBACK");
       return res.status(400).json({
         error: { code: "validation_error", message: "invalid split type, use 'amount' or 'item'" },
       });
     }
+
+    const result = await client.query(
+      `INSERT INTO order_splits (restaurant_id, order_id, label, amount_due, status)
+       VALUES ($1, $2, $3, $4, 'open')
+       RETURNING id, restaurant_id, order_id, label, amount_due, status, created_at`,
+      [order.restaurant_id, orderId, label, amountDue]
+    );
+    const splitData = result.rows[0];
 
     await client.query("COMMIT");
 
@@ -117,9 +103,7 @@ async function createSplit(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({
-      error: { code: "internal_error", message: err.message },
-    });
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
   } finally {
     client.release();
   }
@@ -143,17 +127,15 @@ async function listSplits(req, res) {
 
 /**
  * POST /api/orders/:id/splits/:splitId/pay - Pay a specific split
- * Body: { amount, payment_method }
  */
 async function paySplit(req, res) {
   const { id: orderId, splitId } = req.params;
-  const { amount } = req.body;
+  const { amount, payment_method } = req.body;
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
-    // Check split exists and is open
     const splitResult = await client.query(
       "SELECT id, order_id, amount_due, status, payment_id, paid_at FROM order_splits WHERE id = $1",
       [splitId]
@@ -164,7 +146,7 @@ async function paySplit(req, res) {
     }
 
     const split = splitResult.rows[0];
-    if (split.status !== 'open') {
+    if (split.status !== "open") {
       await client.query("ROLLBACK");
       return res.status(409).json({
         error: { code: "split_already_processed", message: "split is already paid/void" },
@@ -172,7 +154,7 @@ async function paySplit(req, res) {
     }
 
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, grand_total FROM orders WHERE id = $1",
+      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1",
       [orderId]
     );
     if (orderResult.rows.length === 0) {
@@ -181,59 +163,46 @@ async function paySplit(req, res) {
     }
 
     const order = orderResult.rows[0];
-
-    // Record payment
     const paymentAmount = Number(amount) || Number(split.amount_due);
+    const method = payment_method || "cash";
+    const key = crypto.randomUUID();
 
     const paymentResult = await client.query(
-      `INSERT INTO payments (order_id, amount, payment_method, status)
-       VALUES ($1, $2, 'cash', 'partial')
-       RETURNING id, amount, payment_method, status, created_at`,
-      [orderId, paymentAmount]
+      `INSERT INTO payments (restaurant_id, order_id, amount, method, status, idempotency_key, received_by)
+       VALUES ($1, $2, $3, $4, 'captured', $5, $6)
+       RETURNING id, amount, method, status, created_at`,
+      [order.restaurant_id, orderId, paymentAmount, method, key, req.user ? req.user.sub : null]
     );
     const payment = paymentResult.rows[0];
 
-    // Update split status
     await client.query(
       "UPDATE order_splits SET status = 'paid', payment_id = $1, paid_at = now() WHERE id = $2",
       [payment.id, splitId]
     );
 
-    // Recalculate order payment status
-    const paymentsResult = await client.query(
-      `SELECT sum(amount) as total_amount FROM payments WHERE order_id = $1`,
-      [orderId]
-    );
-    const totalPaid = Number(paymentsResult.rows[0].total_amount || 0);
-    const grandTotal = Number(order.grand_total || 0);
-
-    let newPaymentStatus = "partial";
-    if (totalPaid >= grandTotal) newPaymentStatus = "paid";
-    else if (totalPaid > 0) newPaymentStatus = "partial";
-
-    await client.query(
-      "UPDATE orders SET payment_status = $1, updated_at = now() WHERE id = $2",
-      [newPaymentStatus, orderId]
-    );
+    await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
 
     await client.query("COMMIT");
 
+    const updatedOrder = await pool.query(
+      "SELECT payment_status, grand_total FROM orders WHERE id = $1",
+      [orderId]
+    );
+
     res.json({
-      split: { ...split, status: 'paid', payment_id: payment.id },
+      split: { ...split, status: "paid", payment_id: payment.id },
       payment,
       order: {
         id: order.id,
-        payment_status: newPaymentStatus,
-        grand_total: order.grand_total,
-        total_paid: totalPaid,
+        payment_status: updatedOrder.rows[0].payment_status,
+        grand_total: updatedOrder.rows[0].grand_total,
+        total_paid: paymentAmount,
       },
-      message: `split paid: ${newPaymentStatus}`,
+      message: "split paid",
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({
-      error: { code: "internal_error", message: err.message },
-    });
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
   } finally {
     client.release();
   }
@@ -243,13 +212,12 @@ async function paySplit(req, res) {
  * DELETE /api/orders/:id/splits/:splitId - Cancel a split before payment
  */
 async function cancelSplit(req, res) {
-  const { id: splitId } = req.params;
+  const { splitId } = req.params;
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
-    // Check split exists and is open
     const splitResult = await client.query(
       "SELECT id, order_id, amount_due, status, payment_id, paid_at FROM order_splits WHERE id = $1",
       [splitId]
@@ -260,14 +228,13 @@ async function cancelSplit(req, res) {
     }
 
     const split = splitResult.rows[0];
-    if (split.status !== 'open') {
+    if (split.status !== "open") {
       await client.query("ROLLBACK");
       return res.status(409).json({
         error: { code: "split_already_processed", message: "split is already paid/void" },
       });
     }
 
-    // Mark split as void
     await client.query(
       "UPDATE order_splits SET status = 'void', void_reason = 'cancelled by user', updated_at = now() WHERE id = $1",
       [splitId]
@@ -276,14 +243,12 @@ async function cancelSplit(req, res) {
     await client.query("COMMIT");
 
     res.json({
-      split: { ...split, status: 'void', void_reason: 'cancelled by user' },
+      split: { ...split, status: "void", void_reason: "cancelled by user" },
       message: "split cancelled",
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({
-      error: { code: "internal_error", message: err.message },
-    });
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
   } finally {
     client.release();
   }

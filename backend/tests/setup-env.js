@@ -1,0 +1,8 @@
+"use strict";
+
+if (!process.env.DATABASE_URL) {
+  process.env.DATABASE_URL = "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant";
+}
+if (!process.env.JWT_SECRET) {
+  process.env.JWT_SECRET = "rman-dev-jwt-secret-change-in-production";
+}

@@ -1,13 +1,9 @@
 "use strict";
 
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
 
 const { pool } = require("../db/pool");
-const { generateRefreshToken, parseRefreshToken } = require("../services/auth-session");
-
-// Use default JWT_SECRET if not set (for Coolify/Docker Compose deployments)
-const jwtSecret = process.env.JWT_SECRET || "rman-dev-jwt-secret-change-in-production";
+const { generateRefreshToken, parseRefreshToken, revokeRefreshToken } = require("../services/auth-session");
 
 /**
  * POST /api/auth/login
@@ -62,21 +58,10 @@ async function login(req, res) {
     });
   }
 
-  // build payload
-  const payload = {
-    sub: user.id,
-    role: user.role,
-    restaurant_id: user.restaurant_id,
-    iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor((Date.now() + 15 * 60 * 1000) / 1000), // 15 min access token
-  };
-
-  // generate access token
-  const accessToken = jwt.sign(payload, jwtSecret);
-
-  // generate refresh token (longer lived, stored in DB)
-  const refreshTokenResult = await generateRefreshToken(user.id, user.restaurant_id);
-  const refreshToken = refreshTokenResult.refresh_token;
+  // generate access + refresh tokens (refresh token is persisted in DB)
+  const tokens = await generateRefreshToken(user.id, user.restaurant_id);
+  const accessToken = tokens.access_token;
+  const refreshToken = tokens.refresh_token;
 
   // return user info (exclude password_hash)
   const safeUser = { ...user };
@@ -124,13 +109,10 @@ async function refresh(req, res) {
  * Returns: 204 No Content
  */
 async function logout(req, res) {
-  const { refresh_token } = req.body;
+  const { refresh_token } = req.body || {};
   if (refresh_token) {
     try {
-      await pool.query(
-        "UPDATE refresh_tokens SET revoked_reason = 'explicit_logout' WHERE family = (SELECT family FROM refresh_tokens WHERE token = $1 AND revoked_at IS NULL LIMIT 1)",
-        [refresh_token]
-      );
+      await revokeRefreshToken(refresh_token);
     } catch (e) {
       // ignore; best-effort
     }
