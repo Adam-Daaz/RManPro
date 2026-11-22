@@ -10,8 +10,9 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
 
  // Use default DATABASE_URL if not set (for Coolify/Docker Compose deployments)
- const defaultDatabaseUrl = "postgres://restaurant_user:local_dev_password@127.0.0.1:5432/restaurant";
- const databaseUrl = process.env.DATABASE_URL || defaultDatabaseUrl;
+ if (!process.env.DATABASE_URL) {
+   process.env.DATABASE_URL = "postgres://restaurant_user:local_dev_password@postgres:5432/restaurant";
+ }
  // Note: In production Coolify, set DATABASE_URL in Application → Environment Variables for proper connectivity
 
 const app = require("./app");

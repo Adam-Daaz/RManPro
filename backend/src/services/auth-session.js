@@ -1,9 +1,12 @@
 "use strict";
 
-const { v4: uuidv4 } = require("uuid");
+const crypto = require("node:crypto");
 const jwt = require("jsonwebtoken");
 
-const pool = require("../db/pool");
+const { pool } = require("../db/pool");
+
+// Use default JWT_SECRET if not set (for Coolify/Docker Compose deployments)
+const jwtSecret = process.env.JWT_SECRET || "rman-dev-jwt-secret-change-in-production";
 
 /**
  * Generate a refresh token pair:
@@ -14,7 +17,7 @@ const pool = require("../db/pool");
  * @returns {{access_token: string, refresh_token: string}}
  */
 async function generateRefreshToken(userId, restaurantId) {
-  const family = uuidv4(); // one family per login session
+  const family = crypto.randomUUID(); // one family per login session
 
   // wipe any existing refresh tokens for this user+restau (except already revoked)
   await pool.query(
@@ -29,10 +32,17 @@ async function generateRefreshToken(userId, restaurantId) {
     [family, userId, restaurantId]
   );
 
+  // look up user role from DB
+  const userResult = await pool.query(
+    `SELECT role FROM staff WHERE id = $1`,
+    [userId]
+  );
+  const role = userResult.rows[0]?.role || "staff";
+
   // build access token payload (15 min TTL)
   const payload = {
     sub: userId,
-    role: "staff", // will be overwritten by controller; keep generic
+    role: role,
     restaurant_id: restaurantId,
     iat: Math.floor(Date.now() / 1000),
     exp: Math.floor((Date.now() + 15 * 60 * 1000) / 1000),

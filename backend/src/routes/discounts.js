@@ -15,7 +15,7 @@ const router = express.Router();
 // POST /api/discounts - Define promotion code or offer
 // Auth: required (admin)
 router.post(
-  "/",
+  "/discounts",
   authenticateToken,
   express.json({ limit: "1mb" }),
   async (req, res) => {
@@ -25,20 +25,20 @@ router.post(
 
 // GET /api/discounts - List discounts with optional filters
 // Auth: optional (public can view active discounts)
-router.get("/", async (req, res) => {
+router.get("/discounts", async (req, res) => {
   await listDiscounts(req, res);
 });
 
 // GET /api/discounts/validate - Validate discount code for POS
 // Auth: optional (POS needs to validate codes)
-router.get("/validate", authenticateToken, async (req, res) => {
+router.get("/discounts/validate", authenticateToken, async (req, res) => {
   await validateDiscountCode(req, res);
 });
 
 // POST /api/orders/:id/discounts - Apply discount to order
 // Auth: required (cashier/manager)
 router.post(
-  "/:id/discounts",
+  "/orders/:id/discounts",
   authenticateToken,
   express.json({ limit: "1mb" }),
   async (req, res) => {
@@ -49,7 +49,7 @@ router.post(
 // DELETE /api/orders/:id/discounts/:rowId - Remove discount line
 // Auth: required (cashier/manager)
 router.delete(
-  "/:id/discounts/:rowId",
+  "/orders/:id/discounts/:rowId",
   authenticateToken,
   async (req, res) => {
     await removeDiscount(req, res);

@@ -22,14 +22,14 @@ const router = express.Router();
 
 // GET /api/menu/modifier-groups - List modifier groups with options
 // Auth: optional (public - POS needs to read menu)
-router.get("/", async (req, res) => {
+router.get("/modifier-groups", async (req, res) => {
   await listModifierGroups(req, res);
 });
 
 // POST /api/menu/modifier-groups - Create new modifier group
 // Auth: required (admin)
 router.post(
-  "/",
+  "/modifier-groups",
   authenticateToken,
   express.json({ limit: "1mb" }),
   validate(modifierGroupCreateSchema, "body"),
@@ -40,20 +40,20 @@ router.post(
 
 // PATCH /api/menu/modifier-groups/:id - Update modifier group
 // Auth: required (admin)
-router.patch("/:id", authenticateToken, async (req, res) => {
+router.patch("/modifier-groups/:id", authenticateToken, async (req, res) => {
   await updateModifierGroup(req, res);
 });
 
 // DELETE /api/menu/modifier-groups/:id - Delete modifier group
 // Auth: required (admin)
-router.delete("/:id", authenticateToken, async (req, res) => {
+router.delete("/modifier-groups/:id", authenticateToken, async (req, res) => {
   await deleteModifierGroup(req, res);
 });
 
 // POST /api/menu/modifier-groups/:id/modifiers - Add modifier option
 // Auth: required (admin)
 router.post(
-  "/:id/modifiers",
+  "/modifier-groups/:id/modifiers",
   authenticateToken,
   express.json({ limit: "1mb" }),
   validate(modifierOptionCreateSchema, "body"),

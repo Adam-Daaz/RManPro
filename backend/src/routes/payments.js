@@ -18,7 +18,7 @@ const router = express.Router();
 // POST /api/orders/:id/payments - Add payment to order
 // Auth: required (cashier/manager)
 router.post(
-  "/:id/payments",
+  "/orders/:id/payments",
   authenticateToken,
   express.json({ limit: "1mb" }),
   validate(paymentCreateSchema, "body"),
@@ -30,14 +30,14 @@ router.post(
 
 // GET /api/orders/:id/payments - Get payments for order
 // Auth: required
-router.get("/:id/payments", authenticateToken, async (req, res) => {
+router.get("/orders/:id/payments", authenticateToken, async (req, res) => {
   await getPayments(req, res);
 });
 
 // POST /api/orders/:id/refund - Create refund
 // Auth: required
 router.post(
-  "/:id/refund",
+  "/orders/:id/refund",
   authenticateToken,
   express.json({ limit: "1mb" }),
   validate(refundCreateSchema, "body"),

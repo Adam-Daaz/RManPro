@@ -15,6 +15,20 @@ const pino = require("pino");
 const { checkDatabase } = require("./db/pool");
 const docsRouter = require("./docs/swagger");
 
+// Route modules
+const authRouter = require("./routes/auth");
+const dashboardRouter = require("./routes/dashboard");
+const discountsRouter = require("./routes/discounts");
+const inventoryRouter = require("./routes/inventory");
+const menuRouter = require("./routes/menu");
+const modifiersRouter = require("./routes/modifiers");
+const ordersRouter = require("./routes/orders");
+const paymentsRouter = require("./routes/payments");
+const printRouter = require("./routes/print");
+const shiftsRouter = require("./routes/shifts");
+const splitsRouter = require("./routes/splits");
+const tablesRouter = require("./routes/tables");
+
 const isProduction = process.env.NODE_ENV === "production";
 const frontendDir = path.join(__dirname, "..", "..", "frontend");
 
@@ -90,18 +104,30 @@ app.get("/health", async (req, res) => {
   }
 });
 
-// ── API ─────────────────────────────────────────────────────────────────────
+// ── API docs ─────────────────────────────────────────────────────────────────
 app.use("/api/docs", docsRouter);
+
+// ── API routes (mounted BEFORE catch-all) ────────────────────────────────────
+app.use("/api/auth", authRouter);
+app.use("/api/dashboard", dashboardRouter);
+app.use("/api", discountsRouter);
+app.use("/api/inventory", inventoryRouter);
+app.use("/api/menu", menuRouter);
+app.use("/api/menu", modifiersRouter);
+app.use("/api/orders", ordersRouter);
+app.use("/api", paymentsRouter);
+app.use("/api/orders", splitsRouter);
+app.use("/api/print", printRouter);
+app.use("/api/shifts", shiftsRouter);
+app.use("/api/tables", tablesRouter);
+
+// ── API catch-all (returns 404 for unmatched /api/* paths) ───────────────────
 app.use("/api", apiLimiter);
 app.use("/api", (req, res) => {
   res.status(404).json({
     error: { code: "not_found", message: `no route for ${req.method} ${req.originalUrl}` },
   });
 });
-
-// ── dashboard data ────────────────────────────────────────────────────────────
-const dashboardRouter = require("./routes/dashboard");
-app.use("/api/dashboard", dashboardRouter);
 
 // ── الواجهات الثابتة على نفس الأصل (بلا CORS — §3) ─────────────────────────
 app.use(

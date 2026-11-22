@@ -7,7 +7,7 @@
 const { Pool } = require("pg");
 
  // Use default DATABASE_URL if not set (for Coolify/Docker Compose deployments)
- const defaultDatabaseUrl = "postgres://restaurant_user:local_dev_password@127.0.0.1:5432/restaurant";
+ const defaultDatabaseUrl = "postgres://restaurant_user:local_dev_password@postgres:5432/restaurant";
  const databaseUrl = process.env.DATABASE_URL || defaultDatabaseUrl;
 
  const pool = new Pool({

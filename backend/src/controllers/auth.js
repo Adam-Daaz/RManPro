@@ -4,7 +4,10 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
 const { pool } = require("../db/pool");
-const { generateRefreshToken, pruneOldRefreshTokens } = require("../services/auth-session");
+const { generateRefreshToken, parseRefreshToken } = require("../services/auth-session");
+
+// Use default JWT_SECRET if not set (for Coolify/Docker Compose deployments)
+const jwtSecret = process.env.JWT_SECRET || "rman-dev-jwt-secret-change-in-production";
 
 /**
  * POST /api/auth/login
@@ -72,7 +75,8 @@ async function login(req, res) {
   const accessToken = jwt.sign(payload, jwtSecret);
 
   // generate refresh token (longer lived, stored in DB)
-  const refreshToken = await generateRefreshToken(user.id, user.restaurant_id);
+  const refreshTokenResult = await generateRefreshToken(user.id, user.restaurant_id);
+  const refreshToken = refreshTokenResult.refresh_token;
 
   // return user info (exclude password_hash)
   res.json({
@@ -100,7 +104,7 @@ async function refresh(req, res) {
   }
 
   try {
-    const newTokens = await pruneOldRefreshTokens(refresh_token);
+    const newTokens = await parseRefreshToken(refresh_token);
     res.json(newTokens);
   } catch (err) {
     res.status(401).json({
