@@ -2,7 +2,6 @@
 
 let currentTable = null;
 let orderItems = [];
-let customerPhone = "";
 
 // Every /api call needs the bearer token stored by login.js.
 function authHeaders(extra = {}) {
@@ -10,17 +9,32 @@ function authHeaders(extra = {}) {
   return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
 }
 
+function showError(message) {
+  console.error(message);
+}
+
 // Load tables
 async function loadTables() {
-  const res = await fetch("/api/tables", { headers: authHeaders() });
-  const tables = await res.json();
+  let res;
+  try {
+    res = await fetch("/api/tables", { headers: authHeaders() });
+  } catch (err) {
+    showError(`failed to load tables: ${err.message}`);
+    return;
+  }
+  if (!res.ok) {
+    showError(`failed to load tables: ${res.status}`);
+    return;
+  }
+  const data = await res.json();
+  const tables = Array.isArray(data) ? data : (data?.tables || []);
   const container = document.getElementById("tableList");
   container.innerHTML = "";
   tables.forEach((t) => {
     const btn = document.createElement("button");
     btn.className = `table-btn ${t.status}`;
-    btn.textContent = `طاولة ${t.id} ${t.capacity} مقاعد`;
-    btn.onclick = (event) => selectTable(t, event.currentTarget);
+    btn.textContent = `طاولة ${t.table_number} ${t.capacity} مقاعد`;
+    btn.addEventListener("click", () => selectTable(t, btn));
     container.appendChild(btn);
   });
 }
@@ -28,7 +42,9 @@ async function loadTables() {
 // Select table
 function selectTable(table, btn) {
   currentTable = table.id;
-  document.querySelectorAll(".table-btn").forEach((b) => b.classList.remove("occupied", "free"));
+  document.querySelectorAll(".table-btn").forEach((b) => {
+    b.classList.remove("free", "occupied");
+  });
   btn.classList.add(table.status === "free" ? "free" : "occupied");
   document.getElementById("menuSection").style.display = "block";
   loadMenu();
@@ -36,18 +52,30 @@ function selectTable(table, btn) {
 
 // Load menu items
 async function loadMenu() {
-  const res = await fetch("/api/menu", { headers: authHeaders() });
-  const items = await res.json();
+  let res;
+  try {
+    res = await fetch("/api/menu", { headers: authHeaders() });
+  } catch (err) {
+    showError(`failed to load menu: ${err.message}`);
+    return;
+  }
+  if (!res.ok) {
+    showError(`failed to load menu: ${res.status}`);
+    return;
+  }
+  const data = await res.json();
+  const categories = Array.isArray(data) ? data : (data?.categories || []);
   const container = document.getElementById("menuList");
   container.innerHTML = "";
-  items.forEach((cat) => {
+  categories.forEach((cat) => {
     const catDiv = document.createElement("div");
     catDiv.innerHTML = `<div><strong>${cat.name}</strong></div>`;
-    cat.menu_items.forEach((mi) => {
+    container.appendChild(catDiv);
+    (cat.items || []).forEach((mi) => {
       const el = document.createElement("div");
       el.className = "menu-item";
       el.textContent = `${mi.name} — ${mi.price} ريال`;
-      el.onclick = () => addItemToOrder(mi);
+      el.addEventListener("click", () => addItemToOrder(mi));
       container.appendChild(el);
     });
   });
@@ -56,7 +84,7 @@ async function loadMenu() {
 
 // Add item to order
 function addItemToOrder(item) {
-  const exists = orderItems.find((i) => i.menu_item_id === item.id);
+  const exists = orderItems.find((i) => i.id === item.id);
   if (exists) {
     exists.quantity += 1;
   } else {
@@ -67,7 +95,7 @@ function addItemToOrder(item) {
 
 // Remove item
 function removeItem(id) {
-  orderItems = orderItems.filter((i) => i.menu_item_id !== id);
+  orderItems = orderItems.filter((i) => i.id !== id);
   renderOrder();
 }
 
@@ -82,13 +110,13 @@ function renderOrder() {
 
   container.innerHTML = "";
   orderItems.forEach((it) => {
-    const lineTotal = Number(it.quantity) * Number(it.unit_price || 0);
+    const lineTotal = Number(it.quantity) * Number(it.price || 0);
     subtotal += lineTotal;
 
     const div = document.createElement("div");
     div.className = "menu-item";
     div.innerHTML = `
-      ${it.name} × ${it.quantity} = ${lineTotal} ريال
+      ${it.name} × ${it.quantity} = ${lineTotal.toFixed(2)} ريال
       <button class="btn-small" data-remove="${it.id}">حذف</button>
     `;
     container.appendChild(div);
@@ -133,4 +161,4 @@ async function payOrder() {
 document.getElementById("payBtn").addEventListener("click", payOrder);
 
 // Init
-loadTables();
+loadTables().catch((err) => showError(err.message));
