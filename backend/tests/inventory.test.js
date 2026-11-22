@@ -97,6 +97,26 @@ describe("inventory transactions", () => {
     expect(r1.body.transaction.id).toBe(r2.body.transaction.id);
   });
 
+  it("does not double-count stock on repeated idempotent posts", async () => {
+    const key = "inv-stock-" + Date.now();
+    const before = await pool.query("SELECT quantity FROM inventory_items WHERE id = $1", [itemId]);
+    const beforeQty = Number(before.rows[0].quantity);
+
+    const payload = { inventory_item_id: itemId, type: "purchase", qty_change: 2, idempotency_key: key };
+    const r1 = await request(app).post("/api/inventory/transactions").set(auth()).send(payload);
+    expect(r1.status).toBe(201);
+
+    const afterFirst = await pool.query("SELECT quantity FROM inventory_items WHERE id = $1", [itemId]);
+    expect(Number(afterFirst.rows[0].quantity)).toBe(beforeQty + 2);
+
+    const r2 = await request(app).post("/api/inventory/transactions").set(auth()).send(payload);
+    expect(r2.status).toBe(200);
+    expect(r2.body.message).toMatch(/idempotent/i);
+
+    const afterSecond = await pool.query("SELECT quantity FROM inventory_items WHERE id = $1", [itemId]);
+    expect(Number(afterSecond.rows[0].quantity)).toBe(beforeQty + 2);
+  });
+
   it("rejects zero qty_change", async () => {
     const res = await request(app)
       .post("/api/inventory/transactions")
