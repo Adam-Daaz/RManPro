@@ -51,6 +51,10 @@ const databaseUrl =
   process.env.DATABASE_URL ||
   "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant";
 
+if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL) {
+  fail("DATABASE_URL is required in production");
+}
+
 const pool = new Pool({
   connectionString: databaseUrl,
   max: 1,
@@ -82,10 +86,10 @@ async function main() {
       console.log(`create-admin: created restaurant "${restaurantName}" (${restaurantId})`);
     }
 
-    // Idempotent on phone: do not overwrite an existing account.
+    // Idempotent on phone within this restaurant: do not overwrite an existing account.
     const existingStaff = await client.query(
-      "SELECT id, role FROM staff WHERE phone = $1",
-      [phone]
+      "SELECT id, role FROM staff WHERE restaurant_id = $1 AND phone = $2",
+      [restaurantId, phone]
     );
     if (existingStaff.rows.length > 0) {
       await client.query("ROLLBACK");
