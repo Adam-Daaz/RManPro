@@ -1,38 +1,39 @@
 # RMan — نظام إدارة مطعم
 
-API واحد (Express + PostgreSQL + WebSocket) يخدم واجهات `frontend/` من نفس الأصل، ومنشور على VPS واحد عبر **Coolify**.
-الدليل الكامل والمرجع لكل قرار: [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md) — حين يختلف هذا الملف مع الدليل، الدليل هو الحاكم.
+API واحد (Express 5 + PostgreSQL) يخدم واجهات `frontend/` من نفس الأصل، ومنشور على VPS عبر **Coolify**.
+المرجع الكامل للتصميم: [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md).
 
-## الحزمة المعتمدة
-Node 24 LTS · Express 5 · PostgreSQL 17 (مورد يديره Coolify) · `ws` · Zod 4 · بلا Redis وبلا nginx وبلا ORM/PM2/TypeScript.
-نسخة API واحدة (`replicas=1`) لأن غرف WebSocket في ذاكرة العملية (§3).
+## الحالة (2026-11-22)
+| يعمل ومُختبر | لا يعمل بعد |
+|---|---|
+| الإقلاع، `/health`، هجرات القاعدة (31 جدولًا) | استعلامات SQL في عدة controllers لا تطابق المخطط: `menu`، `inventory`، `dashboard/overview`، `refunds`، `modifiers`، وإنشاء الطلب (`shift_id`) |
+| الدخول (كلمة سر / PIN)، تدوير refresh token، كشف إعادة الاستخدام | WebSocket (بث المطبخ) غير مبني |
+| تركيب كل المسارات خلف المصادقة، الواجهات الثابتة، CSP | مسارات موجودة في الدليل وغير منفذة: delivery, customers, staff, reports |
+| صورة Docker، CI، سكربت إنشاء أول admin | `tests/legacy/` اختبارات قديمة معطوبة (لا تُشغَّل) |
 
-## الحالة
-الدفعة 0 من §17 مكتملة: هيكل المستودع + صورة Docker + قالب البيئة + الاعتماديات. لا يوجد كود تشغيلي بعد —
-`src/` تأتي في الدفعة 2، والجداول في الدفعة 1.
-
-| الدفعة | المحتوى | الحالة |
-|--------|---------|--------|
-| 0 | `.gitignore` · `.dockerignore` · `README` · `deployment/Dockerfile` · `deployment/.env.example` · `backend/package*.json` | ✅ |
-| 1–10 | المخطط، الهيكل اليمشي، الدخول، WebSocket، البيع، المال، ZATCA، الإضافات، الطباعة/offline، CI | ⏳ |
+الفحص السريع: `cd backend && npm test` (يحتاج PostgreSQL مهيأ بالـ seed).
 
 ## التشغيل المحلي
 ```bash
-cd backend && npm ci
-cp ../deployment/.env.example .env        # عدّل DATABASE_URL
-cd ../deployment && docker compose up -d postgres && cd ../backend   # بعد إضافة docker-compose.yml في الدفعة 1؛ قبلها استخدم PostgreSQL محليًا
-cd ../database && ./setup.sh && cd ../backend
-npm run dev                                # http://localhost:3000/health
+docker compose up --build        # http://localhost:3000  — admin: 0501111111 / Admin@1234 (seed محلي فقط)
 ```
-تفاصيل الطريقة B في §7 من الدليل.
 
-## النشر على Coolify
-مستودع خاص واحد (`RMan`) → Build Pack **Dockerfile** → Branch `main` → Base Directory `/` → Dockerfile `deployment/Dockerfile` → port `3000`.
-سياق البناء هو **جذر المستودع**، و`.dockerignore` في الجذر ولا يستثني `database/` (الهجرات تعمل داخل الصورة).
-المتغيرات السبعة في `deployment/.env.example` تُضبط في Coolify UI، و`DATABASE_URL` من **Internal URL** لمورد PostgreSQL.
-الخطوات الكاملة ومعايير القبول: §7C و§17.
+## النشر على Coolify (Build Pack = Dockerfile)
+1. **قاعدة البيانات:** Resources → New → PostgreSQL 17 (مورد منفصل؛ فعّل النسخ الاحتياطي).
+2. **التطبيق:** New Resource → Private Repository (GitHub App) → Branch `main` → Build Pack **Dockerfile**
+   → Base Directory `/` → Dockerfile Location `/Dockerfile` → Port `3000` → Health Check Path `/health`.
+3. **المتغيرات** (Environment Variables):
+   - `DATABASE_URL` = **Postgres URL (internal)** من مورد القاعدة.
+   - `JWT_SECRET` = ناتج `openssl rand -hex 32` (التشغيل يفشل بدونه عمدًا).
+   - **لا** تضع `RUN_SEED` (للتطوير المحلي فقط).
+4. فعّل **Auto Deploy**: أي push على `main` يعيد النشر تلقائيًا. الهجرات تعمل عند كل تشغيل للحاوية.
+5. **أول مدير** (مرة واحدة، من Application → Terminal):
+   ```bash
+   ADMIN_PHONE=05xxxxxxxx ADMIN_PASSWORD='كلمة-سر-قوية-10+' RESTAURANT_NAME='اسم المطعم' node scripts/create-admin.js
+   ```
+6. اترك عدد النسخ `1` (غرف WebSocket المستقبلية في ذاكرة العملية).
 
 ## ملاحظات
-- لا تُرفع `.env` أبدًا (`.gitignore` يمنعها ويبقي `deployment/.env.example`).
-- صورة التشغيل تحتوي `postgresql-client` لتشغيل `database/migrate.sh` كـ Pre-deployment Command.
-- الرجوع: Redeploy لإصدار سابق من Coolify، أو `git revert` — لا `push --force` على `main`.
+- لا تُرفع `.env` أبدًا. الأسرار لا قيم افتراضية لها في الإنتاج.
+- الرجوع لإصدار سابق: Redeploy من Coolify، أو `git revert` — لا `push --force` على `main`.
+- هجرة مُطبَّقة لا تُعدَّل: أنشئ ملف هجرة جديد (migrate.sh يرفض تغيّر بصمة ملف مُطبَّق).

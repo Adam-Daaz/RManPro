@@ -1,39 +1,41 @@
 # syntax=docker/dockerfile:1
-# RMan API — multi-stage image used by Coolify.
-# Build context: repository root. Dockerfile at project root.
-# Frontend and database/ are copied in on purpose: the API serves frontend/ itself,
-# and the pre-deployment migrate.sh needs the SQL files inside the image.
+# RMan API — صورة واحدة متعددة المراحل لـ Coolify.
+# سياق البناء = جذر المستودع (Coolify: Base Directory "/" ، Dockerfile Location "/Dockerfile").
+#
+# مهم: نحافظ على نفس هيكل المستودع داخل الصورة (/app/backend ، /app/frontend ، /app/database)
+# لأن app.js يخدم الواجهات من ../../frontend بالنسبة لمجلد src.
 
 FROM node:24-alpine AS deps
-WORKDIR /app
+WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 FROM node:24-alpine AS runtime
-WORKDIR /app
+WORKDIR /app/backend
 
 ENV NODE_ENV=production \
     PORT=3000 \
     TZ=Asia/Riyadh
 
-# postgresql-client: required by database/migrate.sh (Coolify pre-deployment command).
-# tini: correct signal handling so the container stops cleanly.
+# postgresql-client: لازم لـ database/migrate.sh   |   tini: إيقاف نظيف للحاوية عند الـ redeploy
 RUN apk add --no-cache postgresql-client tini
 
-COPY --from=deps /app/node_modules ./node_modules
-COPY backend/package.json ./
+COPY --from=deps /app/backend/node_modules ./node_modules
 COPY backend/ ./
-COPY frontend ./frontend
-COPY database ./database
+COPY frontend /app/frontend
+COPY database /app/database
 
 RUN chown -R node:node /app
 USER node
 
 EXPOSE 3000
 
-# Uses the same /health contract as Coolify's health check (no curl in the image).
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+# نفس عقد /health الذي يستخدمه Coolify (لا curl في الصورة).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["sh", "-c", "./database/migrate.sh && node src/index.js"]
+
+# الهجرات تعمل عند كل تشغيل (آمنة: idempotent + قفل) ثم الخادم. RUN_SEED=true للتطوير المحلي فقط.
+# نستدعي migrate.sh عبر sh فلا نعتمد على صلاحية التنفيذ التي قد تضيع عبر Git.
+CMD ["sh", "-c", "sh /app/database/migrate.sh ${RUN_SEED:+--with-seed} && exec node src/index.js"]
