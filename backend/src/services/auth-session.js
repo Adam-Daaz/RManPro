@@ -100,16 +100,4 @@ async function parseRefreshToken(token) {
   return generateRefreshToken(payload.sub, payload.restaurant_id);
 }
 
-/**
- * Prune old expired revoked refresh tokens (call periodically or on login).
- * Keeps the table small.
- */
-async function pruneOldRefreshTokens() {
-  const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000; // 30 days ago
-  await pool.query(
-    `DELETE FROM refresh_tokens WHERE created_at < to_timestamp($1) OR (revoked_at IS NOT NULL AND revoked_at < to_timestamp($1))`,
-    [cutoff / 1000]
-  );
-}
-
-module.exports = { generateRefreshToken, parseRefreshToken, pruneOldRefreshTokens };
+module.exports = { generateRefreshToken, parseRefreshToken };

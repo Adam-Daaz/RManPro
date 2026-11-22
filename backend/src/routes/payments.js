@@ -20,7 +20,6 @@ const router = express.Router();
 router.post(
   "/orders/:id/payments",
   authenticateToken,
-  express.json({ limit: "1mb" }),
   validate(paymentCreateSchema, "body"),
   async (req, res) => {
     // req.body is Zod-validated; controller reads req.params and req.body internally
@@ -39,7 +38,6 @@ router.get("/orders/:id/payments", authenticateToken, async (req, res) => {
 router.post(
   "/orders/:id/refund",
   authenticateToken,
-  express.json({ limit: "1mb" }),
   validate(refundCreateSchema, "body"),
   async (req, res) => {
     await createRefund(req, res);

@@ -11,7 +11,6 @@ const router = express.Router();
 router.post(
   "/:id/splits",
   authenticateToken,
-  express.json({ limit: "1mb" }),
   async (req, res) => {
     await createSplit(req, res);
   }
@@ -28,7 +27,6 @@ router.get("/:id/splits", async (req, res) => {
 router.post(
   "/:id/splits/:splitId/pay",
   authenticateToken,
-  express.json({ limit: "1mb" }),
   async (req, res) => {
     await paySplit(req, res);
   }

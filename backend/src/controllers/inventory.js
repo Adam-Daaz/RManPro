@@ -7,9 +7,9 @@ const { pool } = require("../db/pool");
  */
 async function listInventory(req, res) {
   const result = await pool.query(
-    `SELECT i.id, i.name, i.unit, COALESCE.current_stock.current_stock, 
-       i.minimum_stock, 
-       CASE WHEN COALESCE.current_stock.current_stock <= i.minimum_stock THEN 'low' 
+    `SELECT i.id, i.name, i.unit, COALESCE(current_stock.current_stock, 0) AS current_stock,
+       i.min_quantity AS minimum_stock,
+       CASE WHEN COALESCE(current_stock.current_stock, 0) <= i.min_quantity THEN 'low'
             ELSE 'ok' END AS status
        FROM inventory_items i
        LEFT JOIN (
@@ -49,7 +49,7 @@ async function deductInventory(req, res) {
  */
 async function listLowStockAlerts(req, res) {
   const result = await pool.query(
-    `SELECT i.id, i.name, i.unit, COALESCE.current_stock.current_stock, i.minimum_stock
+    `SELECT i.id, i.name, i.unit, COALESCE(current_stock.current_stock, 0) AS current_stock, i.min_quantity AS minimum_stock
        FROM inventory_items i
        LEFT JOIN (
          SELECT inventory_item_id, SUM(quantity) as current_stock
@@ -57,7 +57,7 @@ async function listLowStockAlerts(req, res) {
          WHERE type = 'usage'
          GROUP BY inventory_item_id
        ) AS current_stock ON i.id = current_stock.inventory_item_id
-       WHERE COALESCE.current_stock.current_stock <= i.minimum_stock
+       WHERE COALESCE(current_stock.current_stock, 0) <= i.min_quantity
        ORDER BY i.name`
   );
   res.json({ alerts: result.rows });

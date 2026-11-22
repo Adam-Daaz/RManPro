@@ -17,7 +17,6 @@ const router = express.Router();
 router.post(
   "/jobs",
   authenticateToken,
-  express.json({ limit: "1mb" }),
   async (req, res) => {
     await createPrintJob(req, res);
   }

@@ -11,8 +11,8 @@ async function overview(req, res) {
     const inventoryResult = await pool.query(
       `SELECT i.id, i.name, i.unit,
          COALESCE(current_stock.current_stock, 0) as current_stock,
-         i.minimum_stock,
-         CASE WHEN COALESCE.current_stock.current_stock <= i.minimum_stock THEN 'low'
+         i.min_quantity AS minimum_stock,
+         CASE WHEN COALESCE(current_stock.current_stock, 0) <= i.min_quantity THEN 'low'
               ELSE 'ok' END AS status
        FROM inventory_items i
        LEFT JOIN (

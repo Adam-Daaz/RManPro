@@ -79,10 +79,12 @@ async function login(req, res) {
   const refreshToken = refreshTokenResult.refresh_token;
 
   // return user info (exclude password_hash)
+  const safeUser = { ...user };
+  delete safeUser.password_hash;
   res.json({
     access_token: accessToken,
     refresh_token: refreshToken,
-    user: user,
+    user: safeUser,
   });
 }
 

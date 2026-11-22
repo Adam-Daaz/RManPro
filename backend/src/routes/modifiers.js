@@ -31,7 +31,6 @@ router.get("/modifier-groups", async (req, res) => {
 router.post(
   "/modifier-groups",
   authenticateToken,
-  express.json({ limit: "1mb" }),
   validate(modifierGroupCreateSchema, "body"),
   async (req, res) => {
     await createModifierGroup(req, res);
@@ -55,7 +54,6 @@ router.delete("/modifier-groups/:id", authenticateToken, async (req, res) => {
 router.post(
   "/modifier-groups/:id/modifiers",
   authenticateToken,
-  express.json({ limit: "1mb" }),
   validate(modifierOptionCreateSchema, "body"),
   async (req, res) => {
     await addModifierOption(req, res);

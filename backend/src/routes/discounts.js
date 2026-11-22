@@ -17,7 +17,6 @@ const router = express.Router();
 router.post(
   "/discounts",
   authenticateToken,
-  express.json({ limit: "1mb" }),
   async (req, res) => {
     await createDiscount(req, res);
   }
@@ -40,7 +39,6 @@ router.get("/discounts/validate", authenticateToken, async (req, res) => {
 router.post(
   "/orders/:id/discounts",
   authenticateToken,
-  express.json({ limit: "1mb" }),
   async (req, res) => {
     await applyDiscount(req, res);
   }

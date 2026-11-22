@@ -107,6 +107,9 @@ app.get("/health", async (req, res) => {
 // ── API docs ─────────────────────────────────────────────────────────────────
 app.use("/api/docs", docsRouter);
 
+// ── API rate limit (applies to all /api/* routes) ─────────────────────────────
+app.use("/api", apiLimiter);
+
 // ── API routes (mounted BEFORE catch-all) ────────────────────────────────────
 app.use("/api/auth", authRouter);
 app.use("/api/dashboard", dashboardRouter);
@@ -122,7 +125,6 @@ app.use("/api/shifts", shiftsRouter);
 app.use("/api/tables", tablesRouter);
 
 // ── API catch-all (returns 404 for unmatched /api/* paths) ───────────────────
-app.use("/api", apiLimiter);
 app.use("/api", (req, res) => {
   res.status(404).json({
     error: { code: "not_found", message: `no route for ${req.method} ${req.originalUrl}` },
