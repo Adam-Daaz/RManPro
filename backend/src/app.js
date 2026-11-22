@@ -49,8 +49,8 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        // The static HTML pages use inline <script> blocks; allow them so client-side login/POS works.
-        scriptSrc: ["'self'", "'unsafe-inline'"],
+        // كل السكربتات في frontend/ ملفات خارجية على نفس الأصل، فلا حاجة لـ 'unsafe-inline'.
+        scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:"],
         fontSrc: ["'self'"],
