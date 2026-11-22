@@ -2,7 +2,15 @@
 
 const express = require("express");
 const { authenticateToken } = require("../middleware/auth");
-const { listInventory, listLowStockAlerts } = require("../controllers/inventory");
+const {
+  listInventory,
+  listLowStockAlerts,
+  listInventoryTransactions,
+  recordInventoryTransaction,
+  listInventoryUsage,
+  createInventoryUsage,
+  deleteInventoryUsage,
+} = require("../controllers/inventory");
 
 const router = express.Router();
 
@@ -11,10 +19,34 @@ router.get("/", authenticateToken, async (req, res) => {
   await listInventory(req, res);
 });
 
-
 // GET /api/inventory/alerts - low stock alerts
 router.get("/alerts", authenticateToken, async (req, res) => {
   await listLowStockAlerts(req, res);
+});
+
+// GET /api/inventory/transactions - auditable stock movement log
+router.get("/transactions", authenticateToken, async (req, res) => {
+  await listInventoryTransactions(req, res);
+});
+
+// POST /api/inventory/transactions - record a manual stock movement
+router.post("/transactions", authenticateToken, async (req, res) => {
+  await recordInventoryTransaction(req, res);
+});
+
+// GET /api/inventory/usage - list usage mappings
+router.get("/usage", authenticateToken, async (req, res) => {
+  await listInventoryUsage(req, res);
+});
+
+// POST /api/inventory/usage - create a usage mapping
+router.post("/usage", authenticateToken, async (req, res) => {
+  await createInventoryUsage(req, res);
+});
+
+// DELETE /api/inventory/usage/:id - remove a usage mapping
+router.delete("/usage/:id", authenticateToken, async (req, res) => {
+  await deleteInventoryUsage(req, res);
 });
 
 module.exports = router;
