@@ -38,4 +38,4 @@ ENTRYPOINT ["/sbin/tini", "--"]
 
 # الهجرات تعمل عند كل تشغيل (آمنة: idempotent + قفل) ثم الخادم. RUN_SEED=true للتطوير المحلي فقط.
 # نستدعي migrate.sh عبر sh فلا نعتمد على صلاحية التنفيذ التي قد تضيع عبر Git.
-CMD ["sh", "-c", "sh /app/database/migrate.sh ${RUN_SEED:+--with-seed} && exec node src/index.js"]
+CMD ["sh", "-c", "if [ \"${RUN_SEED}\" = \"true\" ] || [ \"${RUN_SEED}\" = \"1\" ]; then sh /app/database/migrate.sh --with-seed; else sh /app/database/migrate.sh; fi && exec node src/index.js"]

@@ -134,6 +134,7 @@ app.use("/api", (req, res) => {
 // ── الواجهات الثابتة على نفس الأصل (بلا CORS — §3) ─────────────────────────
 app.use(
   express.static(frontendDir, {
+    index: "login.html",
     extensions: ["html"],
     maxAge: isProduction ? "1h" : 0,
   })
