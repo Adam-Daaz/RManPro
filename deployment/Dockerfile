@@ -36,4 +36,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["sh", "-c", "if [ \"${RUN_SEED:-true}\" = \"true\" ] || [ \"${RUN_SEED:-true}\" = \"1\" ]; then ./database/migrate.sh --with-seed; else ./database/migrate.sh; fi && node src/index.js"]
+# No demo data by default: 05_seed.sql only runs when RUN_SEED=true|1 (local dev).
+CMD ["sh", "-c", "if [ \"${RUN_SEED:-false}\" = \"true\" ] || [ \"${RUN_SEED:-false}\" = \"1\" ]; then ./database/migrate.sh --with-seed; else ./database/migrate.sh; fi && node src/index.js"]

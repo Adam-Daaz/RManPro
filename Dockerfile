@@ -36,6 +36,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 
 ENTRYPOINT ["/sbin/tini", "--"]
 
-# الهجرات تعمل عند كل تشغيل (آمنة: idempotent + قفل) ثم الخادم. RUN_SEED=true للتطوير المحلي فقط.
+# الهجرات تعمل عند كل تشغيل (آمنة: idempotent + قفل) ثم الخادم.
+# لا seed افتراضيًا: 05_seed.sql يُطبَّق فقط عندما RUN_SEED=true|1 (تطوير محلي).
 # نستدعي migrate.sh عبر sh فلا نعتمد على صلاحية التنفيذ التي قد تضيع عبر Git.
-CMD ["sh", "-c", "if [ \"${RUN_SEED:-true}\" = \"true\" ] || [ \"${RUN_SEED:-true}\" = \"1\" ]; then sh /app/database/migrate.sh --with-seed; else sh /app/database/migrate.sh; fi && exec node src/index.js"]
+CMD ["sh", "-c", "if [ \"${RUN_SEED:-false}\" = \"true\" ] || [ \"${RUN_SEED:-false}\" = \"1\" ]; then sh /app/database/migrate.sh --with-seed; else sh /app/database/migrate.sh; fi && exec node src/index.js"]
