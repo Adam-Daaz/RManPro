@@ -25,4 +25,12 @@ module.exports = [
       eqeqeq: ["error", "smart"],
     },
   },
+  {
+    files: ["tests/**/*.js"],
+    languageOptions: {
+      globals: {
+        ...globals.jest,
+      },
+    },
+  },
 ];

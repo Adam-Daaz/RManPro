@@ -1,7 +1,7 @@
 "use strict";
 
 const express = require("express");
-const { authenticateToken } = require("../middleware/auth");
+const { authenticateToken, optionalAuth } = require("../middleware/auth");
 const {
   createPrintJob,
   listPrintJobs,
@@ -24,13 +24,13 @@ router.post(
 
 // GET /api/print/jobs - List print jobs
 // Auth: optional (kitchen staff needs to read, cashier needs all)
-router.get("/jobs", async (req, res) => {
+router.get("/jobs", optionalAuth, async (req, res) => {
   await listPrintJobs(req, res);
 });
 
 // GET /api/print/jobs/:id - Get print job by ID
 // Auth: optional
-router.get("/jobs/:id", async (req, res) => {
+router.get("/jobs/:id", optionalAuth, async (req, res) => {
   await getPrintJob(req, res);
 });
 

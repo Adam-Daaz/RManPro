@@ -6,3 +6,4 @@ if (!process.env.DATABASE_URL) {
 if (!process.env.JWT_SECRET) {
   process.env.JWT_SECRET = "rman-dev-jwt-secret-change-in-production";
 }
+process.env.LOG_LEVEL = process.env.LOG_LEVEL || "silent";
