@@ -1,0 +1,68 @@
+name: CI
+
+# الهدف: فحص سريع قبل أن يصل الكود إلى Coolify. النشر نفسه تتولاه Coolify (GitHub App / webhook)
+# عند كل push على main — هذا الملف لا ينشر شيئًا.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Lint + migrations + smoke test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: restaurant
+          POSTGRES_USER: restaurant_user
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restaurant_user -d restaurant"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://restaurant_user:ci_password@localhost:5432/restaurant
+      JWT_SECRET: ci-only-secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install psql client (used by database/migrate.sh)
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Lint
+        working-directory: backend
+        run: npm run lint
+
+      - name: Apply migrations (with demo seed, CI only)
+        run: sh database/migrate.sh --with-seed
+
+      - name: Smoke test
+        working-directory: backend
+        run: npm test
+
+  docker-build:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image (no push)
+        run: docker build -t rman-api:ci .

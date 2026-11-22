@@ -1,0 +1,10 @@
+# Environment files (never commit real secrets)
+.env
+
+# Dependencies
+node_modules/
+
+# Build output
+*.log
+dist/
+out/
