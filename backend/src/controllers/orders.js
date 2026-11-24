@@ -406,4 +406,59 @@ async function getOrderStatusHistory(req, res) {
   });
 }
 
-module.exports = { createOrder, changeOrderStatus, payOrder, getOrderStatusHistory };
+// GET /api/orders - List recent orders (with items) for the restaurant
+async function listOrders(req, res) {
+  const restaurantId = req.restaurant_id;
+  try {
+    const ordersResult = await pool.query(
+      `SELECT id, order_number, status, payment_status, table_id, grand_total, created_at
+         FROM orders
+        WHERE restaurant_id = $1
+        ORDER BY created_at DESC
+        LIMIT 50`,
+      [restaurantId]
+    );
+    const orders = ordersResult.rows;
+    if (orders.length === 0) {
+      return res.json({ orders: [] });
+    }
+
+    const ids = orders.map((o) => o.id);
+    const itemsResult = await pool.query(
+      `SELECT id, order_id, name_snapshot, qty, unit_price, line_total, status
+         FROM order_items
+        WHERE order_id = ANY($1::uuid[])
+        ORDER BY created_at`,
+      [ids]
+    );
+    const itemsByOrder = new Map();
+    for (const it of itemsResult.rows) {
+      if (!itemsByOrder.has(it.order_id)) itemsByOrder.set(it.order_id, []);
+      itemsByOrder.get(it.order_id).push({
+        id: it.id,
+        name: it.name_snapshot,
+        quantity: Number(it.qty),
+        unit_price: Number(it.unit_price),
+        line_total: Number(it.line_total),
+        status: it.status,
+      });
+    }
+
+    res.json({
+      orders: orders.map((o) => ({
+        id: o.id,
+        order_number: o.order_number,
+        status: o.status,
+        payment_status: o.payment_status,
+        table_id: o.table_id,
+        grand_total: Number(o.grand_total),
+        created_at: o.created_at,
+        items: itemsByOrder.get(o.id) || [],
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+module.exports = { createOrder, changeOrderStatus, payOrder, getOrderStatusHistory, listOrders };
