@@ -177,6 +177,15 @@ function renderOrder() {
   payBtn.disabled = orderItems.length === 0 || !currentTable;
 }
 
+// Reset POS state after a completed/queued checkout.
+function resetOrderUI() {
+  orderItems = [];
+  currentTable = null;
+  document.getElementById("menuSection").style.display = "none";
+  document.getElementById("orderSection").style.display = "none";
+  renderOrder();
+}
+
 // Pay order
 async function payOrder() {
   if (!currentTable || orderItems.length === 0) {
@@ -199,11 +208,7 @@ async function payOrder() {
       idempotencyKey,
     });
     showStatus("أنت غير متصل — تم حفظ الطلب للمزامنة لاحقاً.", "success");
-    orderItems = [];
-    currentTable = null;
-    document.getElementById("menuSection").style.display = "none";
-    document.getElementById("orderSection").style.display = "none";
-    renderOrder();
+    resetOrderUI();
     await loadTables();
     payBtn.disabled = true;
     return;
@@ -246,11 +251,7 @@ async function payOrder() {
       idempotencyKey,
     });
     showStatus("فشل الاتصال — تم حفظ الطلب للمزامنة لاحقاً.", "error");
-    orderItems = [];
-    currentTable = null;
-    document.getElementById("menuSection").style.display = "none";
-    document.getElementById("orderSection").style.display = "none";
-    renderOrder();
+    resetOrderUI();
     await loadTables();
     payBtn.disabled = true;
     return;
@@ -281,11 +282,7 @@ async function payOrder() {
       idempotencyKey,
     });
     showStatus("فشل الاتصال — تم حفظ الطلب للمزامنة لاحقاً.", "error");
-    orderItems = [];
-    currentTable = null;
-    document.getElementById("menuSection").style.display = "none";
-    document.getElementById("orderSection").style.display = "none";
-    renderOrder();
+    resetOrderUI();
     await loadTables();
     payBtn.disabled = true;
     return;
@@ -308,11 +305,7 @@ async function payOrder() {
   }
 
   showStatus("تم الدفع بنجاح.", "success");
-  orderItems = [];
-  currentTable = null;
-  document.getElementById("menuSection").style.display = "none";
-  document.getElementById("orderSection").style.display = "none";
-  renderOrder();
+  resetOrderUI();
   await loadTables();
   payBtn.disabled = true;
 }
@@ -351,15 +344,11 @@ async function processCheckout(payload) {
   });
   if (!res2.ok) throw new Error("payment failed");
 
-  try {
-    await fetch(`/api/tables/${tableId}`, {
-      method: "PATCH",
-      headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ status: "free" }),
-    });
-  } catch (err) {
-    // table status is secondary
-  }
+  await fetch(`/api/tables/${tableId}`, {
+    method: "PATCH",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ status: "free" }),
+  }).catch(() => {});
 }
 
 offlineQueue.setCheckoutProcessor(processCheckout);
