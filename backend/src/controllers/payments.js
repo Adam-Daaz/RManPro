@@ -57,6 +57,73 @@ async function addPayment(req, res) {
       [restaurantId, orderId, order.shift_id, method, amount, key, req.user ? req.user.sub : null]
     );
 
+    // Auto-deduct inventory based on order items -> inventory_usage mappings.
+    // Idempotent: skip if usage transactions already exist for this order.
+    const already = await client.query(
+      `SELECT 1 FROM inventory_transactions
+        WHERE restaurant_id = $1 AND order_id = $2 AND type = 'usage' LIMIT 1`,
+      [restaurantId, orderId]
+    );
+    const lowStockAlerts = [];
+    if (already.rows.length === 0) {
+      const itemsRes = await client.query(
+        `SELECT menu_item_id, qty FROM order_items WHERE order_id = $1`,
+        [orderId]
+      );
+      // Aggregate required quantity per inventory item.
+      const required = new Map();
+      for (const it of itemsRes.rows) {
+        if (!it.menu_item_id) continue;
+        const usageRes = await client.query(
+          `SELECT inventory_item_id, qty_per_unit FROM inventory_usage
+            WHERE restaurant_id = $1 AND menu_item_id = $2`,
+          [restaurantId, it.menu_item_id]
+        );
+        for (const u of usageRes.rows) {
+          const q = Number(u.qty_per_unit) * Number(it.qty);
+          required.set(u.inventory_item_id, (required.get(u.inventory_item_id) || 0) + q);
+        }
+      }
+      for (const [invItemId, qty] of required.entries()) {
+        const itemRes = await client.query(
+          `SELECT id, quantity, min_quantity, name, unit FROM inventory_items
+            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE FOR UPDATE`,
+          [invItemId, restaurantId]
+        );
+        if (itemRes.rows.length === 0) continue;
+        const item = itemRes.rows[0];
+        const newQty = Number(item.quantity) - qty;
+        await client.query(
+          `UPDATE inventory_items SET quantity = $1 WHERE id = $2`,
+          [newQty, invItemId]
+        );
+        await client.query(
+          `INSERT INTO inventory_transactions
+             (restaurant_id, inventory_item_id, type, qty_change, qty_after, order_id, staff_id, note, idempotency_key)
+           VALUES ($1, $2, 'usage', $3, $4, $5, $6, $7, $8)`,
+          [
+            restaurantId,
+            invItemId,
+            -qty,
+            newQty,
+            orderId,
+            req.user ? req.user.sub : null,
+            "auto-deduct on payment",
+            `order-usage-${orderId}-${invItemId}`,
+          ]
+        );
+        if (newQty <= Number(item.min_quantity)) {
+          lowStockAlerts.push({
+            id: item.id,
+            name: item.name,
+            unit: item.unit,
+            current_stock: newQty,
+            minimum_stock: item.min_quantity,
+          });
+        }
+      }
+    }
+
     await client.query("COMMIT");
 
     const updatedOrder = await pool.query(
@@ -72,6 +139,7 @@ async function addPayment(req, res) {
         grand_total: updatedOrder.rows[0].grand_total,
       },
       message: "payment recorded",
+      low_stock_alerts: lowStockAlerts,
     });
   } catch (err) {
     await client.query("ROLLBACK");
