@@ -1,0 +1,39 @@
+# RMan — للتطوير المحلي فقط:  docker compose up --build   →  http://localhost:3000
+# على Coolify لا يُستخدم هذا الملف: نستخدم Build Pack = Dockerfile + مورد PostgreSQL منفصل.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: restaurant
+      POSTGRES_USER: restaurant_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
+      TZ: Asia/Riyadh
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U restaurant_user -d restaurant"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://restaurant_user:${POSTGRES_PASSWORD:-local_dev_password}@postgres:5432/restaurant
+      JWT_SECRET: ${JWT_SECRET:-local-dev-secret-change-me}
+      RUN_SEED: "true" # بيانات تجريبية (admin: 0501111111 / Admin@1234) — محلي فقط
+      TZ: Asia/Riyadh
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
