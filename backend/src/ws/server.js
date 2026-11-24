@@ -9,30 +9,23 @@ const jwtSecret =
 let wss = null;
 const rooms = new Map(); // room -> Set<WebSocket>
 
-function roomForRestaurant(restaurantId) {
-  return `restaurant:${restaurantId}`;
-}
-
 function attach(server) {
   wss = new WebSocketServer({ server, path: "/ws" });
 
   wss.on("connection", (socket, req) => {
     const url = new URL(req.url || "/", "http://localhost");
-    const token = url.searchParams.get("token");
     let user;
     try {
-      user = jwt.verify(token, jwtSecret, { ignoreExpiration: false });
+      user = jwt.verify(url.searchParams.get("token"), jwtSecret);
     } catch (err) {
       socket.close(4401, "unauthorized");
       return;
     }
 
-    socket.user = user;
     socket.rooms = new Set();
     socket.isAlive = true;
 
-    // Auto-subscribe to this user's restaurant room.
-    const room = roomForRestaurant(user.restaurant_id);
+    const room = `restaurant:${user.restaurant_id}`;
     if (!rooms.has(room)) rooms.set(room, new Set());
     rooms.get(room).add(socket);
     socket.rooms.add(room);
@@ -41,50 +34,17 @@ function attach(server) {
       socket.isAlive = true;
     });
 
-    socket.on("message", (raw) => {
-      // Client-driven subscribe/unsubscribe is optional; room is auto-assigned.
-      let msg;
-      try {
-        msg = JSON.parse(raw);
-      } catch (err) {
-        return;
-      }
-      if (msg && msg.type === "subscribe" && typeof msg.room === "string") {
-        if (msg.room !== room) return; // only own restaurant room
-        if (!rooms.has(msg.room)) rooms.set(msg.room, new Set());
-        rooms.get(msg.room).add(socket);
-        socket.rooms.add(msg.room);
-      } else if (msg && msg.type === "unsubscribe" && typeof msg.room === "string") {
-        rooms.get(msg.room)?.delete(socket);
-        socket.rooms.delete(msg.room);
-      }
-    });
-
     socket.on("close", () => {
-      for (const r of socket.rooms) {
-        rooms.get(r)?.delete(socket);
-      }
+      for (const r of socket.rooms) rooms.get(r)?.delete(socket);
       socket.rooms.clear();
-    });
-
-    socket.on("error", () => {
-      /* ignore per-socket errors */
     });
   });
 
   const heartbeat = setInterval(() => {
-    if (!wss) return;
     wss.clients.forEach((s) => {
-      if (s.isAlive === false) {
-        s.terminate();
-        return;
-      }
+      if (s.isAlive === false) return s.terminate();
       s.isAlive = false;
-      try {
-        s.ping();
-      } catch (err) {
-        /* ignore */
-      }
+      s.ping();
     });
   }, 30000);
   heartbeat.unref();
@@ -112,4 +72,4 @@ function broadcastToRoom(room, payload) {
   }
 }
 
-module.exports = { attach, broadcastToRoom, roomForRestaurant };
+module.exports = { attach, broadcastToRoom };

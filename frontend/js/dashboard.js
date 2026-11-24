@@ -122,8 +122,14 @@ function connectWs() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`);
   socket.onmessage = () => loadDashboard();
-  socket.onclose = () => setTimeout(connectWs, 5000);
-  socket.onerror = () => socket.close();
+  socket.onclose = (e) => {
+    if (e.code === 4401) {
+      localStorage.removeItem("access_token");
+      window.location.href = "/login.html";
+      return;
+    }
+    setTimeout(connectWs, 5000);
+  };
 }
 connectWs();
 
