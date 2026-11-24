@@ -14,15 +14,6 @@ function handleUnauthorized(res) {
   return false;
 }
 
-async function parseError(res) {
-  try {
-    const data = await res.json();
-    return data?.error?.message || data?.message || `HTTP ${res.status}`;
-  } catch {
-    return `HTTP ${res.status}`;
-  }
-}
-
 const statusLabels = {
   pending: "في انتظار التأكيد",
   confirmed: "مؤكد",

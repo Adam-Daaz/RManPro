@@ -411,7 +411,7 @@ async function listOrders(req, res) {
   const restaurantId = req.restaurant_id;
   try {
     const ordersResult = await pool.query(
-      `SELECT id, order_number, status, payment_status, table_id, grand_total, created_at
+      `SELECT id, status, payment_status, table_id, grand_total, created_at
          FROM orders
         WHERE restaurant_id = $1
         ORDER BY created_at DESC
@@ -447,7 +447,6 @@ async function listOrders(req, res) {
     res.json({
       orders: orders.map((o) => ({
         id: o.id,
-        order_number: o.order_number,
         status: o.status,
         payment_status: o.payment_status,
         table_id: o.table_id,

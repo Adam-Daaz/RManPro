@@ -111,14 +111,7 @@ for file in $MIGRATIONS; do
         continue
     fi
 
-    case "$file" in
-        05_seed.sql|14_modifiers_seed.sql)
-            if [ "$WITH_SEED" != "true" ]; then
-                echo "    - $file (seed skipped; use --with-seed for development)"
-                continue
-            fi
-            ;;
-    esac
+    if { [ "$file" = "05_seed.sql" ] || [ "$file" = "14_modifiers_seed.sql" ]; } && [ "$WITH_SEED" != "true" ]; then
         echo "    - $file (seed skipped; use --with-seed for development)"
         continue
     fi
