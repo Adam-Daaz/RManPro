@@ -1,0 +1,7 @@
+{
+  "name": "rman-e2e",
+  "private": true,
+  "description": "محاكاة متصفح (jsdom) لمسار الواجهات: دخول → POS → مطبخ → لوحة التحكم. يدوي، ويحتاج خادمًا يعمل ببيانات الـ seed.",
+  "scripts": { "start": "node e2e.js" },
+  "dependencies": { "jsdom": "^26.0.0" }
+}

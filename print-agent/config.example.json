@@ -1,0 +1,10 @@
+{
+  "api_url": "https://YOUR-DOMAIN",
+  "token": "RESTAURANT_UUID:PRINT_AGENT_TOKEN_VALUE",
+  "poll_ms": 2000,
+  "printers": [
+    { "name": "kitchen-1", "driver": "network", "host": "192.168.1.50", "port": 9100, "width": 80, "stations": ["kitchen"] },
+    { "name": "bar-1", "driver": "network", "host": "192.168.1.51", "port": 9100, "width": 58, "stations": ["bar"] },
+    { "name": "cashier-1", "driver": "network", "host": "192.168.1.52", "port": 9100, "width": 80, "stations": ["cashier"] }
+  ]
+}
