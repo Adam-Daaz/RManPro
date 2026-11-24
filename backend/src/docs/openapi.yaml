@@ -1,0 +1,70 @@
+openapi: 3.0.3
+info:
+  title: RMan API
+  version: 0.1.0
+  description: |
+    واجهة نظام إدارة المطعم RMan (Express + PostgreSQL).
+    كل المسارات تحت `/api`، و`/health` على الجذر لـ Health Check في Coolify.
+servers:
+  - url: /
+tags:
+  - name: system
+    description: فحوص التشغيل
+paths:
+  /health:
+    get:
+      tags: [system]
+      summary: حالة الخدمة وقاعدة البيانات
+      description: بلا مصادقة. يرجع 200 عندما تكون القاعدة متصلة، و503 إن تعذّر الوصول إليها.
+      operationId: getHealth
+      responses:
+        "200":
+          description: الخدمة والقاعدة تعملان
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+                uptime_s: 42
+                timestamp: "2026-11-21T10:00:00.000Z"
+                db:
+                  status: up
+                  latency_ms: 2
+        "503":
+          description: قاعدة البيانات غير متاحة
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: error
+                uptime_s: 42
+                timestamp: "2026-11-21T10:00:00.000Z"
+                db:
+                  status: down
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status, uptime_s, timestamp, db]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        uptime_s:
+          type: integer
+          description: عمر العملية بالثواني
+        timestamp:
+          type: string
+          format: date-time
+        db:
+          type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [up, down]
+            latency_ms:
+              type: integer
+              description: زمن استعلام الفحص بالمللي ثانية (عند status=up فقط)
