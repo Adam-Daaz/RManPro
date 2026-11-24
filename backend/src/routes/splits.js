@@ -1,7 +1,7 @@
 "use strict";
 
 const express = require("express");
-const { authenticateToken } = require("../middleware/auth");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 const { createSplit, listSplits, paySplit, cancelSplit } = require("../controllers/splits");
 
 const router = express.Router();
@@ -11,6 +11,7 @@ const router = express.Router();
 router.post(
   "/:id/splits",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await createSplit(req, res);
   }
@@ -27,6 +28,7 @@ router.get("/:id/splits", async (req, res) => {
 router.post(
   "/:id/splits/:splitId/pay",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await paySplit(req, res);
   }
@@ -37,6 +39,7 @@ router.post(
 router.delete(
   "/:id/splits/:splitId",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await cancelSplit(req, res);
   }

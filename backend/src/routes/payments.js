@@ -1,7 +1,7 @@
 "use strict";
 
 const express = require("express");
-const { authenticateToken } = require("../middleware/auth");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 const { paymentCreateSchema, refundCreateSchema } = require("../schemas");
 const { validate } = require("../middleware/validate");
 
@@ -20,6 +20,7 @@ const router = express.Router();
 router.post(
   "/orders/:id/payments",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   validate(paymentCreateSchema, "body"),
   async (req, res) => {
     // req.body is Zod-validated; controller reads req.params and req.body internally
@@ -29,7 +30,7 @@ router.post(
 
 // GET /api/orders/:id/payments - Get payments for order
 // Auth: required
-router.get("/orders/:id/payments", authenticateToken, async (req, res) => {
+router.get("/orders/:id/payments", authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
   await getPayments(req, res);
 });
 
@@ -38,6 +39,7 @@ router.get("/orders/:id/payments", authenticateToken, async (req, res) => {
 router.post(
   "/orders/:id/refund",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   validate(refundCreateSchema, "body"),
   async (req, res) => {
     await createRefund(req, res);
@@ -52,7 +54,7 @@ router.get("/refunds", async (req, res) => {
 
 // PATCH /api/refunds/:id/approve - Approve/reject refund
 // Auth: required (manager/admin)
-router.patch("/refunds/:id/approve", authenticateToken, async (req, res) => {
+router.patch("/refunds/:id/approve", authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
   await approveRefund(req, res);
 });
 

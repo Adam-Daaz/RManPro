@@ -100,7 +100,7 @@ async function createOrder(req, res) {
     // broadcast to kitchen WebSocket room
     try {
       const ws = require("../ws/server");
-      const room = `kitchen:${orderId}`;
+      const room = `restaurant:${order.restaurant_id}`;
       const payload = {
         type: "order:new",
         orderId,
@@ -215,7 +215,7 @@ async function changeOrderStatus(req, res) {
       // broadcast to kitchen
       try {
         const ws = require("../ws/server");
-        const room = `kitchen:${id}`;
+        const room = `restaurant:${order.restaurant_id}`;
         const payload = {
           type: "order:confirmed",
           orderId: id,
@@ -348,13 +348,14 @@ async function payOrder(req, res) {
     // broadcast status change if needed
     try {
       const ws = require("../ws/server");
-      const room = `kitchen:${id}`;
+      const room = `restaurant:${order.restaurant_id}`;
       const payload = {
         type: "order:payment",
         orderId: id,
         paymentStatus: newPaymentStatus,
         amount: totalPaid,
         grandTotal,
+        restaurant_id: order.restaurant_id,
       };
       ws.broadcastToRoom(room, payload);
     } catch (e) {

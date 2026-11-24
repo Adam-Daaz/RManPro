@@ -109,9 +109,24 @@ async function loadDashboard() {
   }
 }
 
-// Auto-refresh every 15 seconds
-setInterval(loadDashboard, 15000);
-
 // Initial load
 loadDashboard();
+
+// Live updates over WebSocket (server pushes on order changes).
+function connectWs() {
+  const token = localStorage.getItem("access_token");
+  if (!token) {
+    window.location.href = "/login.html";
+    return;
+  }
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`);
+  socket.onmessage = () => loadDashboard();
+  socket.onclose = () => setTimeout(connectWs, 5000);
+  socket.onerror = () => socket.close();
+}
+connectWs();
+
+// Slow fallback poll in case the socket drops.
+setInterval(loadDashboard, 60000);
 "}

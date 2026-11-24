@@ -88,9 +88,24 @@ async function loadOrders() {
   container.innerHTML = html;
 }
 
-// Auto-refresh every 3 seconds
-setInterval(loadOrders, 3000);
-
 // Initial load
 loadOrders();
+
+// Live updates over WebSocket (server pushes on order changes).
+function connectWs() {
+  const token = localStorage.getItem("access_token");
+  if (!token) {
+    window.location.href = "/login.html";
+    return;
+  }
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`);
+  socket.onmessage = () => loadOrders();
+  socket.onclose = () => setTimeout(connectWs, 3000);
+  socket.onerror = () => socket.close();
+}
+connectWs();
+
+// Slow fallback poll in case the socket drops.
+setInterval(loadOrders, 60000);
 "}
