@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>نقاط البيع — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="nav"></div>
+  <div class="wrap">
+    <div class="card row" id="shiftBar"></div>
+
+    <div class="card">
+      <h3>اختر طاولة</h3>
+      <div class="grid" id="tableList"></div>
+    </div>
+
+    <div id="workArea" hidden>
+      <div class="card">
+        <h3 id="tableTitle">طلبات الطاولة</h3>
+        <div class="grid wide" id="orderList"></div>
+        <p class="muted" id="noOrders" hidden>لا توجد طلبات مفتوحة على هذه الطاولة.</p>
+      </div>
+
+      <div class="card">
+        <h3>القائمة</h3>
+        <div id="menuList"></div>
+      </div>
+
+      <div class="card">
+        <h3>طلب جديد</h3>
+        <div id="cartList"></div>
+        <div class="row"><strong>الإجمالي التقديري</strong><strong id="cartTotal">0.00</strong></div>
+        <button class="btn-primary" id="sendBtn" disabled>إرسال الطلب للمطبخ</button>
+      </div>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/pos.js"></script>
+</body>
+</html>
