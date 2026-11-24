@@ -199,7 +199,13 @@ async function payOrder() {
       idempotencyKey,
     });
     showStatus("أنت غير متصل — تم حفظ الطلب للمزامنة لاحقاً.", "success");
-    payBtn.disabled = false;
+    orderItems = [];
+    currentTable = null;
+    document.getElementById("menuSection").style.display = "none";
+    document.getElementById("orderSection").style.display = "none";
+    renderOrder();
+    await loadTables();
+    payBtn.disabled = true;
     return;
   }
 
@@ -240,7 +246,13 @@ async function payOrder() {
       idempotencyKey,
     });
     showStatus("فشل الاتصال — تم حفظ الطلب للمزامنة لاحقاً.", "error");
-    payBtn.disabled = false;
+    orderItems = [];
+    currentTable = null;
+    document.getElementById("menuSection").style.display = "none";
+    document.getElementById("orderSection").style.display = "none";
+    renderOrder();
+    await loadTables();
+    payBtn.disabled = true;
     return;
   }
 
@@ -269,7 +281,13 @@ async function payOrder() {
       idempotencyKey,
     });
     showStatus("فشل الاتصال — تم حفظ الطلب للمزامنة لاحقاً.", "error");
-    payBtn.disabled = false;
+    orderItems = [];
+    currentTable = null;
+    document.getElementById("menuSection").style.display = "none";
+    document.getElementById("orderSection").style.display = "none";
+    renderOrder();
+    await loadTables();
+    payBtn.disabled = true;
     return;
   }
 
