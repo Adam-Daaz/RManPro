@@ -1,9 +1,15 @@
 // RMan Offline Queue Management
 // Handles request queuing when user is offline, automatic sync when back online
 
+function authHeaders(extra = {}) {
+  const token = localStorage.getItem("access_token");
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+}
+
 class OfflineQueue {
   constructor() {
     this.queue = [];
+    this.checkoutProcessor = null;
     this.init();
   }
 
@@ -20,6 +26,25 @@ class OfflineQueue {
   setupEventListeners() {
     window.addEventListener("online", () => this.sync());
     window.addEventListener("offline", () => this.queueRequests());
+  }
+
+  // Register a function used to replay queued checkouts.
+  setCheckoutProcessor(fn) {
+    this.checkoutProcessor = fn;
+  }
+
+  // Queue a full POS checkout (order + payment) for later replay.
+  enqueueCheckout(payload) {
+    const entry = {
+      id: Date.now() + Math.random(),
+      kind: "checkout",
+      payload,
+      timestamp: new Date().toISOString(),
+      status: "pending",
+    };
+    this.queue.unshift(entry);
+    this.save();
+    return entry.id;
   }
 
   // Add a request to the queue
@@ -46,11 +71,6 @@ class OfflineQueue {
     }
   }
 
-  // Get all pending requests
-  getPending() {
-    return this.queue.filter((q) => q.status === "pending");
-  }
-
   // Clear the queue (call after successful sync)
   clear() {
     this.queue = [];
@@ -66,31 +86,34 @@ class OfflineQueue {
     }
   }
 
+  // Get all pending requests (including checkouts)
+  getPending() {
+    return this.queue.filter((q) => q.status === "pending");
+  }
+
   // Async sync with server
   async sync() {
     const pending = this.getPending();
     if (pending.length === 0) return;
 
-    for (const request of pending) {
+    for (const entry of pending) {
       try {
+        if (entry.kind === "checkout") {
+          if (typeof this.checkoutProcessor === "function") {
+            await this.checkoutProcessor(entry.payload);
+            this.markSent(entry.id);
+          }
+          continue;
+        }
         const fetchOptions = {
-          method: request.method,
-          headers: {
-            "Content-Type": "application/json",
-          },
+          method: entry.method,
+          headers: authHeaders({ "Content-Type": "application/json" }),
         };
-
-        if (request.body) {
-          fetchOptions.body = JSON.stringify(request.body);
-        }
-
-        const response = await fetch(request.url, fetchOptions);
-        if (response.ok) {
-          this.markSent(request.id);
-        }
+        if (entry.body) fetchOptions.body = JSON.stringify(entry.body);
+        const response = await fetch(entry.url, fetchOptions);
+        if (response.ok) this.markSent(entry.id);
       } catch (error) {
-        console.error("Failed to sync request:", error);
-        // Keep in queue for next online period
+        console.error("Failed to sync entry:", error);
       }
     }
     this.save();

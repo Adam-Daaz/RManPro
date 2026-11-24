@@ -15,6 +15,7 @@ const orderCreateSchema = z.object({
   customer_phone: z.string().trim().optional(),
   customer_id: z.string().trim().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u).optional(),
   notes: z.string().trim().optional(),
+  idempotency_key: z.string().trim().optional(),
   items: z.array(orderItemSchema).min(1, "at least one item is required"),
 });
 

@@ -11,7 +11,7 @@ async function recalculateOrderTotals(orderId, client = pool) {
 
 // POST /api/orders - Create new order
 async function createOrder(req, res) {
-  const { table_id, customer_phone, customer_id, items, notes } = req.body;
+  const { table_id, customer_phone, customer_id, items, notes, idempotency_key } = req.body;
 
   if (!table_id || !items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({
@@ -44,6 +44,38 @@ async function createOrder(req, res) {
       [customer_phone, req.restaurant_id]
     );
     customerRow = newCust.rows[0];
+  }
+
+  // Idempotency: if a key is supplied and already recorded, return the existing order.
+  if (idempotency_key) {
+    const existing = await pool.query(
+      `SELECT resource_id FROM idempotency_keys
+        WHERE restaurant_id = $1 AND scope = 'orders.create' AND key = $2
+          AND expires_at > now()`,
+      [req.restaurant_id, idempotency_key]
+    );
+    if (existing.rows.length > 0 && existing.rows[0].resource_id) {
+      const ord = await pool.query(
+        `SELECT id, status, subtotal, discount_total, tax_amount, grand_total
+           FROM orders WHERE id = $1`,
+        [existing.rows[0].resource_id]
+      );
+      if (ord.rows.length > 0) {
+        const o = ord.rows[0];
+        return res.status(200).json({
+          order: {
+            id: o.id,
+            status: o.status,
+            table_id,
+            subtotal: o.subtotal,
+            discount_total: o.discount_total,
+            tax_amount: o.tax_amount,
+            grand_total: o.grand_total,
+          },
+          message: "order already created (idempotent)",
+        });
+      }
+    }
   }
 
   // start transaction: create order + order_items + update table status
@@ -113,6 +145,37 @@ async function createOrder(req, res) {
     }
 
     await client.query("COMMIT");
+
+    // Record idempotency key (if supplied) so replays return the same order.
+    if (idempotency_key) {
+      try {
+        await pool.query(
+          `INSERT INTO idempotency_keys
+             (restaurant_id, scope, key, request_hash, response_status, response_body, resource_id, expires_at)
+           VALUES ($1, 'orders.create', $2, $3, 201, $4, $5, now() + interval '24 hours')
+           ON CONFLICT (restaurant_id, scope, key) DO NOTHING`,
+          [
+            req.restaurant_id,
+            idempotency_key,
+            crypto.createHash("sha256").update(JSON.stringify(req.body)).digest("hex"),
+            JSON.stringify({
+              order: {
+                id: order.id,
+                status: order.status,
+                table_id,
+                subtotal: order.subtotal,
+                discount_total: order.discount_total,
+                tax_amount: order.tax_amount,
+                grand_total: order.grand_total,
+              },
+            }),
+            orderId,
+          ]
+        );
+      } catch (e) {
+        // Idempotency recording is best-effort; do not fail the request.
+      }
+    }
 
     res.status(201).json({
       order: {
