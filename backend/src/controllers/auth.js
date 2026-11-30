@@ -32,7 +32,7 @@ async function login(req, res) {
   // Let's check staff table; if not found, return 401 (generic, no user enumeration)
 
   const staffResult = await pool.query(
-    "SELECT id, role, restaurant_id, password_hash, phone FROM staff WHERE phone = $1",
+    "SELECT id, role, restaurant_id, password_hash, pin_hash, phone FROM staff WHERE phone = $1 AND is_active = TRUE",
     [phone]
   );
 
@@ -47,8 +47,15 @@ async function login(req, res) {
 
   const user = staffResult.rows[0];
 
-  // compare password: bcryptjs compare
-  const match = await bcrypt.compare(password, user.password_hash);
+  // admin/manager log in with a password, the rest with a 6-digit PIN.
+  // A staff member may have either or both hashes stored.
+  let match = false;
+  for (const hash of [user.password_hash, user.pin_hash]) {
+    if (hash && (await bcrypt.compare(password, hash))) {
+      match = true;
+      break;
+    }
+  }
   if (!match) {
     return res.status(401).json({
       error: {
@@ -66,6 +73,7 @@ async function login(req, res) {
   // return user info (exclude password_hash)
   const safeUser = { ...user };
   delete safeUser.password_hash;
+  delete safeUser.pin_hash;
   res.json({
     access_token: accessToken,
     refresh_token: refreshToken,
