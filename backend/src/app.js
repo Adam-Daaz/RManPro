@@ -17,6 +17,8 @@ const docsRouter = require("./docs/swagger");
 
 // Route modules
 const authRouter = require("./routes/auth");
+const customersRouter = require("./routes/customers");
+const deliveryRouter = require("./routes/delivery");
 const dashboardRouter = require("./routes/dashboard");
 const discountsRouter = require("./routes/discounts");
 const inventoryRouter = require("./routes/inventory");
@@ -25,7 +27,9 @@ const modifiersRouter = require("./routes/modifiers");
 const ordersRouter = require("./routes/orders");
 const paymentsRouter = require("./routes/payments");
 const printRouter = require("./routes/print");
+const reportsRouter = require("./routes/reports");
 const shiftsRouter = require("./routes/shifts");
+const staffRouter = require("./routes/staff");
 const splitsRouter = require("./routes/splits");
 const tablesRouter = require("./routes/tables");
 
@@ -113,6 +117,8 @@ app.use("/api", apiLimiter);
 
 // ── API routes (mounted BEFORE catch-all) ────────────────────────────────────
 app.use("/api/auth", authRouter);
+app.use("/api/customers", customersRouter);
+app.use("/api/delivery", deliveryRouter);
 app.use("/api/dashboard", dashboardRouter);
 app.use("/api", discountsRouter);
 app.use("/api/inventory", inventoryRouter);
@@ -122,7 +128,9 @@ app.use("/api/orders", ordersRouter);
 app.use("/api", paymentsRouter);
 app.use("/api/orders", splitsRouter);
 app.use("/api/print", printRouter);
+app.use("/api/reports", reportsRouter);
 app.use("/api/shifts", shiftsRouter);
+app.use("/api/staff", staffRouter);
 app.use("/api/tables", tablesRouter);
 
 // ── API catch-all (returns 404 for unmatched /api/* paths) ───────────────────
