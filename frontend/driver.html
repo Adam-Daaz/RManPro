@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>واجهة السائق — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
+    .max{max-width:720px;margin:auto}
+    .navbar{background:#111827;color:#fff;padding:0.5rem 1rem;margin-bottom:1rem;border-radius:6px;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+    .navbar a{color:#fff;text-decoration:none;font-size:0.9rem}
+    .navbar a:hover{text-decoration:underline}
+    .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:0.8rem}
+    .header h1{font-size:1.2rem;margin:0}
+    .refresh-btn{padding:0.4rem 0.9rem;background:#111827;color:#fff;border:none;border-radius:4px;font-size:0.85rem;cursor:pointer;font-family:inherit}
+    .order-card{background:#fff;padding:1rem;border:2px solid #e5e7eb;border-radius:6px;margin-bottom:0.8rem}
+    .order-card.out_for_delivery{border-color:#f59e0b;background:#fffbeb}
+    .order-card.delivered{border-color:#10b981;background:#f0fdf4}
+    .order-card.failed{border-color:#dc2626;background:#fef2f2}
+    .order-head{display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.4rem}
+    .order-title{font-weight:600}
+    .status{font-size:0.7rem;padding:0.15rem 0.5rem;border-radius:4px;background:#e5e7eb;color:#374151;white-space:nowrap}
+    .status.out_for_delivery{background:#fef3c7;color:#92400e}
+    .status.delivered{background:#d1e7dd;color:#0f5132}
+    .status.failed{background:#fee2e2;color:#991b1b}
+    .line{font-size:0.9rem;margin:0.2rem 0}
+    .line .muted{color:#6b7280;font-size:0.8rem}
+    .actions{display:flex;gap:0.5rem;margin-top:0.7rem;flex-wrap:wrap}
+    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:#111827;color:#fff;cursor:pointer;font-size:0.85rem;font-family:inherit}
+    .btn:hover{background:#374151}
+    .btn-success{background:#059669}
+    .btn-success:hover{background:#047857}
+    .btn-danger{background:#dc2626}
+    .btn-danger:hover{background:#b91c1c}
+    .empty{padding:2rem;text-align:center;color:#6b7280;background:#fff;border-radius:6px}
+    .alert{padding:0.5rem;border-radius:4px;margin-bottom:0.8rem;display:none}
+    .alert.show{display:block}
+    .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+    .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badbcc}
+  </style>
+</head>
+<body>
+  <div class="max">
+    <div class="navbar">
+      <a href="/driver.html">طلبات التوصيل</a>
+      <a href="/pos.html">نقاط البيع</a>
+    </div>
+
+    <div class="header">
+      <h1>طلبات التوصيل المعيّنة لي</h1>
+      <button class="refresh-btn" id="refreshBtn">تحديث</button>
+    </div>
+
+    <div id="msg" class="alert"></div>
+    <div id="ordersList">
+      <div class="empty">جارٍ التحميل...</div>
+    </div>
+  </div>
+
+  <script src="/js/driver.js" defer></script>
+</body>
+</html>

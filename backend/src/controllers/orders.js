@@ -11,11 +11,33 @@ async function recalculateOrderTotals(orderId, client = pool) {
 
 // POST /api/orders - Create new order
 async function createOrder(req, res) {
-  const { table_id, customer_phone, customer_id, items, notes, idempotency_key } = req.body;
+  const {
+    table_id,
+    order_type,
+    delivery_address,
+    delivery_fee,
+    customer_phone,
+    customer_id,
+    items,
+    notes,
+    idempotency_key,
+  } = req.body;
 
-  if (!table_id || !items || !Array.isArray(items) || items.length === 0) {
+  const orderType = order_type || (table_id ? "dine_in" : "takeaway");
+
+  if (!items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({
-      error: { code: "validation_error", message: "table_id and items (non-empty array) are required" },
+      error: { code: "validation_error", message: "items (non-empty array) are required" },
+    });
+  }
+  if (orderType === "dine_in" && !table_id) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "table_id is required for dine_in orders" },
+    });
+  }
+  if (orderType === "delivery" && !delivery_address) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "delivery_address is required for delivery orders" },
     });
   }
 
@@ -85,12 +107,21 @@ async function createOrder(req, res) {
 
     // create order
     const orderResult = await client.query(
-      `INSERT INTO orders (restaurant_id, table_id, customer_id, status, notes, shift_id, created_by)
-       VALUES ($4, $1, $2, 'pending', $3,
+      `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by)
+       VALUES ($4, $1, $2, $6, $7, $8, 'pending', $3,
                (SELECT id FROM shifts WHERE status = 'open' AND restaurant_id = $4 LIMIT 1),
                $5)
        RETURNING id, status, subtotal, discount_total, tax_amount, grand_total, restaurant_id`,
-      [table_id, customerRow ? customerRow.id : (customer_id || null), notes || null, req.restaurant_id, req.user.sub]
+      [
+        table_id || null,
+        customerRow ? customerRow.id : (customer_id || null),
+        notes || null,
+        req.restaurant_id,
+        req.user.sub,
+        orderType,
+        delivery_address || null,
+        delivery_fee || 0,
+      ]
     );
     const order = orderResult.rows[0];
     const orderId = order.id;
@@ -124,10 +155,12 @@ async function createOrder(req, res) {
     order.grand_total = totals.grand_total;
 
     // mark table as occupied (first order on this table)
-    await client.query(
-      `UPDATE tables SET status = 'occupied' WHERE id = $1 AND status = 'free'`,
-      [table_id]
-    );
+    if (table_id) {
+      await client.query(
+        `UPDATE tables SET status = 'occupied' WHERE id = $1 AND status = 'free' AND restaurant_id = $2`,
+        [table_id, req.restaurant_id]
+      );
+    }
 
     // broadcast to kitchen WebSocket room
     try {
@@ -181,7 +214,8 @@ async function createOrder(req, res) {
       order: {
         id: order.id,
         status: order.status,
-        table_id,
+        order_type: orderType,
+        table_id: table_id || null,
         customer_id: customer_id || null,
         subtotal: order.subtotal,
         discount_total: order.discount_total,
