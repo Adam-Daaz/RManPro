@@ -3,13 +3,16 @@
 API واحد (Express 5 + PostgreSQL) يخدم واجهات `frontend/` من نفس الأصل، ومنشور على VPS عبر **Coolify**.
 المرجع الكامل للتصميم: [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md).
 
-## الحالة (2026-11-22)
-| يعمل ومُختبر | لا يعمل بعد |
+## الحالة (2026-12-01)
+
+| يعمل | ناقص / غير منفّذ |
 |---|---|
-| الإقلاع، `/health`، هجرات القاعدة (31 جدولًا) | استعلامات SQL في عدة controllers لا تطابق المخطط: `menu`، `inventory`، `dashboard/overview`، `refunds`، `modifiers`، وإنشاء الطلب (`shift_id`) |
-| الدخول (كلمة سر / PIN)، تدوير refresh token، كشف إعادة الاستخدام | WebSocket (بث المطبخ) غير مبني |
-| تركيب كل المسارات خلف المصادقة، الواجهات الثابتة، CSP | مسارات موجودة في الدليل وغير منفذة: delivery, customers, staff, reports |
-| صورة Docker، CI، سكربت إنشاء أول admin | `tests/legacy/` اختبارات قديمة معطوبة (لا تُشغَّل) |
+| الإقلاع، `/health` (يفحص القاعدة)، الهجرات (31 جدولًا) | **الفواتير وZATCA**: الجداول مهاجرة (`invoice_sequences`، `invoice_submissions`) لكن لا controller ولا service لها — لا ترقيم فواتير ولا إرسال للهيئة |
+| الدخول (كلمة سر / PIN)، تدوير refresh token، كشف إعادة الاستخدام | **`print-agent`**: يسحب `print_jobs` كل 3 ثوانٍ ثم **يحاكي** الطباعة ويعلّم المهمة `printed` بلا إخراج ESC/POS (`worker.js:60`) |
+| كل المسارات مركّبة خلف المصادقة (16 راوترًا)، الواجهات الثابتة، CSP | **WebSocket**: مبني (`ws/server.js` + بث من `orders`) لكنه غرفة واحدة `restaurant:<id>` في ذاكرة العملية (نسخة واحدة، بلا اختبار آلي)، وKDS يعود لـ polling كل 60 ثانية |
+| menu، inventory، tables، orders، payments/refunds، splits، discounts، modifiers، shifts، customers، delivery، staff، reports، dashboard | **تغطية الاختبارات**: لا اختبارات لمسارات customers، delivery، staff، reports، modifiers، shifts |
+| WebSocket لبث الطلبات إلى KDS، طابور offline مع إعادة إرسال idempotent | `tests/*.test.mjs` في الجذر لا تُشغّلها Jest ولا CI |
+| صورة Docker، CI (آخر تشغيل على `beam` أخضر)، سكربت أول admin | |
 
 الفحص السريع: `cd backend && npm test` (يحتاج PostgreSQL مهيأ بالـ seed).
 
@@ -34,7 +37,7 @@ docker compose up --build                 # بلا بيانات تجريبية؛
    ```bash
    ADMIN_PHONE=05xxxxxxxx ADMIN_PASSWORD='كلمة-سر-قوية-10+' RESTAURANT_NAME='اسم المطعم' node scripts/create-admin.js
    ```
-6. اترك عدد النسخ `1` (غرف WebSocket المستقبلية في ذاكرة العملية).
+6. اترك عدد النسخ `1` (غرف WebSocket في ذاكرة العملية — لا تعمل مع أكثر من نسخة).
 
 ## ملاحظات
 - لا تُرفع `.env` أبدًا. الأسرار لا قيم افتراضية لها في الإنتاج.
