@@ -40,18 +40,21 @@ RMan/
 | `src/controllers/modifiers.js` | مجموعات الإضافات والأحجام ومكونات الوجبات |
 | `src/controllers/splits.js` | تقسيم ودمج الفواتير ونقل الطاولات |
 | `src/controllers/discounts.js` | الخصومات والأكواد وسقوف الموافقة |
-| `src/controllers/printing.js` | طابور الطباعة وإعادة المحاولة والطابعات |
-| `src/controllers/invoices.js` | ترقيم الفواتير وإصدارها وإعادة إرسالها |
-| `src/services/tax.js` | حساب الضريبة والرسوم والتقريب على مستوى البند |
-| `src/services/zatca.js` | توليد XML/QR والتوقيع والإرسال لهيئة الزكاة |
+| `src/controllers/print.js` | طابور الطباعة وإعادة المحاولة والطابعات |
+| `src/controllers/dashboard.js` | ملخص اللوحة: مخزون منخفض، وردية مفتوحة، آخر الطلبات |
 | `src/controllers/staff.js` | الموظفين، الورديات، الحضور، الرواتب |
 | `src/controllers/reports.js` | تقارير اللوحة: KPIs، مبيعات، أفضل الأصناف، طرق الدفع |
+| `src/routes/*.js` | 16 راوترًا تُركَّب كلها في `app.js` |
+| `src/schemas/*.js` | مخططات Zod (+ `schemas/index.js`) |
+| `src/services/auth-session.js` | إصدار وتدوير refresh token وكشف إعادة الاستخدام |
 | `src/middleware/auth.js` | التحقق من JWT + Role guards |
 | `src/middleware/validate.js` | التحقق من المدخلات بـ Zod + Global error handler |
-| `src/ws/server.js` | WebSocket server: غرف، broadcast، auth |
-| `src/ws/client.js` | WebSocket client helper للـ frontend |
+| `src/ws/server.js` | WebSocket server: غرفة واحدة لكل مطعم + broadcast + auth |
 | `src/docs/openapi.yaml` | مواصفة كاملة لكل الـ API |
 | `src/docs/swagger.js` | Swagger UI على `/api/docs` |
+
+> **غير منفّذ بعد:** `src/controllers/invoices.js`، `src/services/tax.js`، `src/services/zatca.js` — جداولها موجودة في `09_invoices_zatca.sql` لكن لا كود يقرأها أو يكتبها.
+> **غير موجود:** `src/ws/client.js` — كل صفحة تفتح WebSocket مباشرة (مثال: `frontend/js/kds.js`).
 
 ### 2.2 الـ Frontend (7 واجهات)
 
@@ -64,6 +67,8 @@ RMan/
 | `driver.html` | واجهة السائق — طلبات التوصيل المعيّنة له + تحديث حالة التوصيل | السائق |
 | `menu-admin.html` | إدارة المنيو — إضافة وتعديل الفئات والأصناف | المدير |
 | `api-docs.html` | Swagger UI التفاعلي | المطوّر |
+
+منطق كل واجهة في `frontend/js/<الاسم>.js` (login، pos، kds، dashboard، driver، menu-admin، api-docs) بالإضافة إلى `frontend/js/offline-queue.js` و`frontend/sw.js` للعمل بلا شبكة.
 
 ### 2.3 قاعدة البيانات (31 جدول)
 
@@ -138,9 +143,9 @@ RMan/
 |---------|-------|
 | HTML/CSS/JS خالص | بلا build step، يعمل على أي جهاز، ويُخدَّم من نفس Express |
 | IBM Plex Sans Arabic | خط عربي واضح في بيئة العمل |
-| Chart.js 4 | رسوم لوحة التحكم — **ملف محلي في `frontend/js/vendor/`**، لا CDN |
+| **لا Chart.js** | `dashboard.html` يعرض بطاقات KPI فقط؛ لا رسوم بيانية ولا `frontend/js/vendor/` |
 | WebSocket API | real-time بين POS والمطبخ على نفس الدومين (`wss://`) |
-| Service Worker + IndexedDB (idb) | عمل بلا شبكة + مزامنة ما بعدها (§16.11) — `idb` محلي في `frontend/js/vendor/` |
+| Service Worker + `localStorage` | عمل بلا شبكة + مزامنة ما بعدها (§16.11) — الطابور في `localStorage` بمفتاح `rman-offline-queue`، بلا IndexedDB |
 
 **قرار مهم:** الـ API يخدم `frontend/` كملفات ثابتة على نفس الأصل (`express.static`). النتيجة: **لا CORS**، الـ WebSocket على نفس الدومين، والـ Service Worker يعمل على scope الجذر — وهو شرط لعمل `sw.js` في §16.11.
 
@@ -166,7 +171,7 @@ RMan/
 | غير مستخدم | السبب |
 |-----------|-------|
 | **Redis** | نسخة API واحدة: الغرف في الذاكرة، الكاش غير مطلوب، والطابور في Postgres. يُضاف فقط عند التوسع الأفقي أو إدخال BullMQ |
-| **nginx / certbot** | Traefik من Coolify يقوم بالمهمتين؛ `nginx/` يبقى في المستودع للطريقة A فقط |
+| **nginx / certbot** | Traefik من Coolify يقوم بالمهمتين؛ لا `nginx/` في المستودع |
 | **ORM (Prisma/Knex)** | ملفات SQL مرتبة + `pg_advisory_lock` كافية وتوفّر طبقة كاملة |
 | **PM2** | Docker/Coolify يدير العملية ويعيد تشغيلها عبر Healthcheck |
 | **TypeScript** | يفرض build step ويكسر مبدأ «بلا build»؛ يُعاد النظر عند دخول مطوّر ثانٍ أو تعقّد ZATCA |
@@ -486,8 +491,7 @@ GET  /api/sync/state          ← وقت السيرفر + آخر seq لكل جه
 
 > **غير موصى بها للحالة الحالية.** الخطة المعتمدة هي الطريقة C (Coolify): لا nginx ولا certbot ولا سكربتات نشر. استخدم A فقط لو كان السيرفر لا يستطيع تشغيل Coolify.
 
-الملفات تبقى في المستودع كمرجع: `deployment/docker-compose.yml`، `deployment/nginx/`، `deploy.sh`، `backup.sh`. النسخ إلى السيرفر ثم `.env` (بلا Redis) ثم `./deploy.sh`، والـ SSL مسؤولية nginx/certbot لا Traefik.
-
+الطريقة A تعتمد فقط على `deployment/docker-compose.yml` + `deployment/.env.example` الموجودَين في المستودع (لا يوجد `deploy.sh` ولا `backup.sh` ولا `deployment/nginx/` — احذفها من أي خطة قديمة)، والـ SSL مسؤولية nginx/certbot خارجيًا لا Traefik.
 ---
 
 ### الطريقة B: تشغيل محلي للتطوير
@@ -637,10 +641,10 @@ git push origin main        # → Coolify يبني وينشر تلقائيًا
 
 | | الطريقة A (Docker يدوي) | الطريقة C (Coolify) |
 |---|---|---|
-| مصدر النشر | `scp` + `deploy.sh` | `git push` |
+| مصدر النشر | `scp` + `docker compose` | `git push` |
 | SSL | certbot/nginx | Traefik تلقائي |
 | قاعدة البيانات | حاوية compose + volume | مورد Coolify + نسخ مجدول |
-| الرجوع | `deploy.sh rollback` | Redeploy سابق |
+| الرجوع | إعادة تشغيل صورة سابقة | Redeploy سابق |
 | تحديث الكود | نسخ ملفات | build من commit موثق |
 
 ---
@@ -669,40 +673,28 @@ git push origin main        # → Coolify يبني وينشر تلقائيًا
         ↓
   قاعدة البيانات تحفظ الطلب
         ↓
-  emitToRooms(['kitchen','manager'], 'order:new', order)
+  broadcastToRoom(`restaurant:<id>`, { type: 'order:new', ... })
         ↓
-  WebSocket Server يبثّ للغرف المعنية
+  WebSocket Server يبثّ لكل اتصالات المطعم نفسه
         ↓
   شاشة المطبخ تعرض الطلب فوراً 🔔
 ```
 
-**لما الشيف يضغط "جاهز":**
+**لما الشيف يغيّر الحالة:** لا بث. `PATCH /api/orders/:id/status` لا يرسل أي حدث WebSocket اليوم؛ شاشة الكاشير تعرف بالحالة الجديدة من الـ polling كل 60 ثانية أو عند إعادة التحميل.
+
+### WebSocket — ما هو منفّذ فعليًا
+
 ```
-  PATCH /api/orders/:id/status { status: 'ready' }
-        ↓
-  emitToRooms(['pos'], 'order:ready_alert')
-        ↓
-  شاشة الكاشير تعرض تنبيه صوتي + بصري 🔔
+ws(s)://<host>/ws?token=<JWT>     ← الغرفة تُشتق من التوكن: restaurant:<restaurant_id>
+
+البث الحالي (من controllers/orders.js فقط):
+  order:new        ← POST /api/orders (بعد COMMIT)
+  order:confirmed  ← تغيير الحالة إلى confirmed
+  order:payment    ← تسجيل دفعة على الطلب
 ```
 
-### WebSocket — الغرف والأحداث
-```
-wss://api.restaurant.com/ws?token=JWT
-
-Events:
-  subscribe            ← الانضمام لغرفة (kitchen / pos / manager / delivery)
-  order:new            ← POS → kitchen (طلب جديد)
-  order:status_changed ← أي غرفة (تغيير حالة)
-  order:ready_alert    ← kitchen → pos (الطلب جاهز 🔔)
-  delivery:assigned    ← الكاشير → السائق (طلب جديد معيّن له)
-  delivery:status_changed ← السائق → الكاشير (تحديث حالة التوصيل)
-  print:job_created    ← API → print-agent (تذكرة/فاتورة جديدة)
-  print:job_failed     ← agent → manager (طابعة متوقفة)
-  invoice:issued       ← API → dashboard (فاتورة صدرت أو رُفضت)
-  sync:conflict        ← API → POS (تعارض مزامنة بعد offline)
-  inventory:alert      ← تنبيه مخزون منخفض
-  ping / pong          ← keep-alive كل 25 ثانية
-```
+**غير منفّذ حاليًا:** رسالة `subscribe`، غرف `kitchen`/`pos`/`manager`/`delivery`، وأحداث `delivery:*`، `print:*`، `invoice:*`، `sync:conflict`، `inventory:alert`.
+العميل الحالي (`frontend/js/kds.js`) يعيد تحميل `/api/orders` عند أي رسالة، ويعيد الاتصال بعد 3 ثوانٍ، ويحوّل إلى login عند الإغلاق بالرمز `4401`.
 
 ---
 
@@ -735,7 +727,7 @@ Events:
 - نسخة على نفس VPS فقط ليست نسخة احتياطية.
 - احتفظ بـ 30 نسخة يومية + أرشيف شهري طويل الأمد.
 
-**الطريقة A فقط (سيرفر بدون Coolify):** `deployment/backup.sh` يُشغَّل يدويًا أو بمهمة مجدولة على السيرفر، والنسخ في `/var/backups/restaurant/` وتُحذف بعد 30 يومًا.
+**الطريقة A فقط (سيرفر بدون Coolify):** لا يوجد سكربت نسخ في المستودع — نفّذ `pg_dump` من حاوية القاعدة إلى مسار خارج السيرفر، ثم ارفعه إلى R2/S3.
 
 **استثناء نظامي:** الفواتير الضريبية (حقول الفاتورة في `orders` + `invoice_submissions`) والمرتجعات تحتاج احتفاظًا طويلًا (6 سنوات في السعودية)، فلا تُترك لدورة الحذف 30 يومًا. أرشِف تصديرًا شهريًا لها إلى تخزين منفصل قبل الحذف، ووثّق مكان الأرشيف.
 
@@ -766,10 +758,6 @@ curl -s https://api.restaurant.com/health
 curl -s -H "Authorization: Bearer $TOKEN" \
   "https://api.restaurant.com/api/shifts/report/differences?period=today"
 
-# إعادة إرسال فواتير مرفوضة من هيئة الزكاة
-curl -s -X POST -H "Authorization: Bearer $TOKEN" \
-  https://api.restaurant.com/api/invoices/$INVOICE_ID/retry
-
 # مهام طباعة فاشلة تحتاج تدخلًا
 curl -s -H "Authorization: Bearer $TOKEN" \
   "https://api.restaurant.com/api/print/jobs?status=failed"
@@ -780,7 +768,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 docker compose ps
 docker compose logs -f api
 docker compose exec postgres psql -U restaurant_user -d restaurant
-./deploy.sh update      # أو ./deploy.sh rollback
+docker compose up -d --build   # تحديث بعد سحب الكود (لا يوجد deploy.sh في المستودع)
 ```
 
 ### الاختبارات
@@ -793,127 +781,119 @@ cd backend && npm run test:cov
 
 ## 13. هيكل الملفات الكامل
 
+> الشجرة أدناه مطابقة للمستودع كما هو الآن (2026-12-01). ما لم يُنفَّذ بعد مذكور صراحةً كـ «غير منفّذ» في §2.1.
+
 ```
 RMan/
 │
-├── backend/                        ← Node.js API (يخدم الواجهات أيضًا)
-│   ├── package.json                ← `engines.node: 24` + سكربتات dev/start/test/lint
-│   ├── package-lock.json           ← إلزامي: `npm ci` في الصورة وCI
+├── backend/
+│   ├── package.json                ← engines.node: 24 + سكربتات dev/start/test/lint
+│   ├── package-lock.json           ← إلزامي: npm ci في الصورة وCI
+│   ├── eslint.config.js
+│   ├── jest.config.js
+│   ├── scripts/
+│   │   └── create-admin.js         ← إنشاء أول مدير
 │   ├── src/
-│   │   ├── index.js                ← نقطة الدخول
-│   │   ├── app.js                  ← Express app + helmet/rate-limit/express.static
-│   │   ├── controllers/
+│   │   ├── index.js                ← نقطة الدخول (HTTP + WebSocket على نفس الـ port)
+│   │   ├── app.js                  ← helmet/CSP، rate limit، /health، تركيب الـ routes، express.static
+│   │   ├── controllers/            ← 16 ملفًا
 │   │   │   ├── auth.js
-│   │   │   ├── orders.js
-│   │   │   ├── menu.js
-│   │   │   ├── inventory.js
-│   │   │   ├── tables.js
 │   │   │   ├── customers.js
+│   │   │   ├── dashboard.js
 │   │   │   ├── delivery.js
-│   │   │   ├── shifts.js
-│   │   │   ├── payments.js
-│   │   │   ├── modifiers.js
-│   │   │   ├── splits.js
 │   │   │   ├── discounts.js
-│   │   │   ├── printing.js
-│   │   │   ├── invoices.js
-│   │   │   ├── staff.js
-│   │   │   └── reports.js
-│   │   ├── routes/
-│   │   │   ├── auth.js
-│   │   │   ├── orders.js
-│   │   │   ├── menu.js
 │   │   │   ├── inventory.js
-│   │   │   ├── tables.js
-│   │   │   ├── customers.js
-│   │   │   ├── delivery.js
-│   │   │   ├── shifts.js
-│   │   │   ├── payments.js
+│   │   │   ├── menu.js
 │   │   │   ├── modifiers.js
+│   │   │   ├── orders.js
+│   │   │   ├── payments.js
+│   │   │   ├── print.js
+│   │   │   ├── reports.js
+│   │   │   ├── shifts.js
 │   │   │   ├── splits.js
-│   │   │   ├── discounts.js
-│   │   │   ├── printing.js
-│   │   │   ├── invoices.js
 │   │   │   ├── staff.js
-│   │   │   └── reports.js
+│   │   │   └── tables.js
+│   │   ├── routes/                 ← 16 ملفًا بنفس الأسماء أعلاه، تُركَّب في app.js
+│   │   ├── schemas/
+│   │   │   ├── index.js
+│   │   │   ├── auth-login.js
+│   │   │   ├── modifier-group-create.js
+│   │   │   ├── modifier-option-create.js
+│   │   │   ├── order-create.js
+│   │   │   ├── order-status.js
+│   │   │   ├── payment-create.js
+│   │   │   └── refund-create.js
+│   │   ├── services/
+│   │   │   └── auth-session.js     ← إصدار/تدوير refresh token وكشف إعادة الاستخدام
 │   │   ├── middleware/
 │   │   │   ├── auth.js             ← JWT + Role guards
-│   │   │   └── validate.js         ← Zod + Error handler
+│   │   │   └── validate.js         ← Zod
 │   │   ├── ws/
-│   │   │   ├── server.js           ← WebSocket server
-│   │   │   └── client.js           ← Client helper
-│   │   ├── services/
-│   │   │   ├── tax.js              ← الضريبة والرسوم والتقريب
-│   │   │   └── zatca.js            ← XML/QR + إرسال الهيئة
+│   │   │   └── server.js           ← غرفة واحدة لكل مطعم + auth + broadcast
 │   │   ├── db/
-│   │   │   └── pool.js             ← PostgreSQL connection
+│   │   │   └── pool.js
 │   │   └── docs/
-│   │       ├── openapi.yaml        ← API spec
-│   │       └── swagger.js          ← Swagger UI route
-│   └── tests/
-│       ├── helpers/setup.js        ← Factories + Mocks
-│       ├── unit/
-│       │   ├── auth.test.js
-│       │   └── validate.test.js
-│       └── integration/
-│           ├── auth.test.js
-│           ├── orders.test.js
-│           └── menu-inventory-staff.test.js
+│   │       ├── openapi.yaml
+│   │       └── swagger.js
+│   └── tests/                      ← Jest (مسطّحة، لا unit/ ولا integration/)
+│       ├── setup-env.js
+│       ├── global-setup.js
+│       ├── smoke.test.js
+│       ├── orders.test.js
+│       ├── payments.test.js
+│       ├── inventory.test.js
+│       ├── discounts.test.js
+│       ├── splits.test.js
+│       ├── print.test.js
+│       ├── offline-queue.test.js
+│       └── offline-replay.test.js
 │
-├── frontend/                       ← واجهات HTML خالصة يخدمها Express من نفس الأصل
-│   ├── login.html
-│   ├── pos.html
-│   ├── kds.html
-│   ├── dashboard.html
-│   ├── driver.html
-│   ├── menu-admin.html
-│   ├── api-docs.html
-│   ├── sw.js                       ← Service Worker (offline)
+├── frontend/
+│   ├── login.html · pos.html · kds.html · dashboard.html
+│   ├── driver.html · menu-admin.html · api-docs.html
+│   ├── sw.js                       ← Service Worker (تخزين مؤقت للواجهات)
 │   └── js/
-│       ├── offline-queue.js        ← طابور عمليات offline
-│       └── vendor/                 ← Chart.js وidb محليًا (لا CDN — يعمل offline)
+│       ├── login.js · pos.js · kds.js · dashboard.js
+│       ├── driver.js · menu-admin.js · api-docs.js
+│       └── offline-queue.js        ← الطابور في localStorage
 │
-├── database/                       ← SQL بالترتيب
-│   ├── 01_schema.sql               ← الجداول الرئيسية + Triggers
-│   ├── 02_auth_migration.sql       ← جداول الـ Auth
-│   ├── 03_staff_migration.sql      ← الجداول والحضور
-│   ├── 04_inventory_migration.sql  ← المخزون + View
-│   ├── 05_seed.sql                 ← بيانات تجريبية كاملة
-│   ├── 06_shifts_migration.sql     ← ورديات الكاشير والدرج
-│   ├── 07_payments_refunds.sql     ← المدفوعات والمرتجعات + المفاتيح الحاجزة
-│   ├── 08_order_status_log.sql     ← سجل تغيّر الحالة
-│   ├── 09_invoices_zatca.sql       ← تسلسل الفواتير + سجل الإرسال
-│   ├── 10_modifiers.sql            ← الإضافات والأحجام والوجبات
-│   ├── 11_splits_discounts.sql     ← التقسيم والخصومات
-│   ├── 12_printing.sql             ← طابور الطباعة
-│   ├── setup.sh                    ← تهيئة قاعدة محلية من الصفر
-│   └── migrate.sh                  ← هجرات idempotent (Pre-deployment في Coolify)
+├── tests/                          ← سكربتات .mjs لا تُشغّلها Jest ولا CI
+│   ├── auth.test.mjs
+│   ├── order-cycle.test.mjs
+│   └── splits-discounts.test.mjs
 │
-├── print-agent/                    ← خدمة الطباعة المحلية (على جهاز المطعم، ليست على VPS)
-│   ├── agent.js                    ← polling/WebSocket + تنفيذ ESC/POS
-│   ├── config.json                 ← الطابعات: usb | network، 58/80mm، stations
-│   ├── package.json
-│   └── README.md
+├── database/                       ← SQL بالترتيب (31 جدولًا)
+│   ├── 01_schema.sql
+│   ├── 02_auth_migration.sql
+│   ├── 03_staff_migration.sql
+│   ├── 04_inventory_migration.sql
+│   ├── 05_seed.sql                 ← لا يُطبَّق إلا بـ --with-seed
+│   ├── 06_shifts_migration.sql
+│   ├── 07_payments_refunds.sql
+│   ├── 08_order_status_log.sql
+│   ├── 09_invoices_zatca.sql       ← الجداول فقط؛ لا كود يستخدمها بعد
+│   ├── 10_modifiers.sql
+│   ├── 11_splits_discounts.sql
+│   ├── 12_printing.sql
+│   ├── 13_inventory_idempotency.sql
+│   ├── 14_modifiers_seed.sql
+│   ├── setup.sh
+│   └── migrate.sh
 │
-├── .github/
-│   └── workflows/
-│       └── ci.yml                  ← CI على PR: npm ci + test + lint
+├── print-agent/
+│   └── worker.js                   ← polling لـ print_jobs؛ الطباعة محاكاة (لا ESC/POS)
 │
+├── .github/workflows/ci.yml        ← npm ci + migrate --with-seed + lint + test
+├── Dockerfile                      ← الصورة التي يشير إليها README (الجذر)
+├── docker-compose.yml
 ├── deployment/
-│   ├── Dockerfile                  ← صورة API متعددة المراحل (يستخدمها Coolify)
-│   ├── docker-compose.yml          ← تطوير محلي / الطريقة A فقط (لا يُستخدم في Coolify)
-│   ├── .env.example
-│   ├── deploy.sh                   ← نشر / تحديث / rollback (الطريقة A)
-│   ├── backup.sh                   ← نسخ احتياطي (الطريقة A)
-│   ├── nginx/                      ← الطريقة A فقط — غير مستخدم مع Coolify
-│   │   ├── nginx.conf
-│   │   └── conf.d/restaurant.conf  ← SSL + WebSocket + Rate limiting
-│   └── postgres/
-│       └── init.sql                ← دور/قاعدة للتطوير المحلي فقط (المخطط من database/setup.sh)
-│
-└── docs/
-    └── PROJECT_GUIDE.md            ← هذا الملف
+│   ├── Dockerfile                  ← نسخة بديلة من الصورة
+│   ├── docker-compose.yml
+│   └── .env.example
+└── docs/PROJECT_GUIDE.md
 ```
+
+> **غير موجود في المستودع** رغم ذكره في نسخ سابقة من هذا الدليل: `deployment/deploy.sh`، `deployment/backup.sh`، `deployment/nginx/`، `deployment/postgres/`، `print-agent/agent.js`، `print-agent/config.json`، `print-agent/package.json`، `print-agent/README.md`، `frontend/js/vendor/`، `src/ws/client.js`، `src/controllers/invoices.js`، `src/services/tax.js`، `src/services/zatca.js`.
 
 ---
 
@@ -1190,9 +1170,9 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 ### 16.10 الطباعة الحرارية وطابور الطباعة
 
 **`print-agent/`** خدمة محلية على جهاز الكاشير/المطبخ (Node، خارج Docker الـ API):
-- تتصل بالـ API بتوكن جهاز (`X-Print-Token`)، تسحب المهام بـ polling كل ثانيتين أو WebSocket.
-- تقرأ الطابعات من `config.json`: `name`، `connection` (`usb` \| `network`)، `host`/`port`، `width` (`58` \| `80`)، `stations`.
-- تطبع ESC/POS وتُبلّغ بالنتيجة؛ ولا تحتاج وصولًا خارجيًا.
+- **المنفّذ الآن:** `print-agent/worker.js` يتصل بقاعدة البيانات مباشرة عبر `DATABASE_URL` ويسحب `print_jobs` كل 3 ثوانٍ.
+- **لا** يوجد `config.json` ولا تعريف طابعات: الملف الحالي **يحاكي** الطباعة (تعليق صريح في `worker.js:60`) ثم يعلّم المهمة `printed` بلا إخراج ESC/POS.
+- المطلوب قبل الإطلاق: إخراج ESC/POS حقيقي (usb/network)، وتكوين الطابعات والمحطات، وحالة «طابعة متوقفة» تظهر في POS.
 
 **`print_jobs`:** `restaurant_id`، `type` (`kitchen_ticket` \| `receipt` \| `credit_note` \| `shift_report`)، `order_id`، `station` (`kitchen` \| `bar` \| `cashier`)، `payload` (snapshot JSON)، `status` (`queued` \| `printing` \| `printed` \| `failed` \| `cancelled`)، `attempts`، `last_error`، `printer_name`، `reprint_count`، `created_at`/`printed_at`.
 
@@ -1210,7 +1190,7 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 
 ### 16.11 وضع OFFLINE والمزامنة
 
-**التخزين:** `frontend/sw.js` (Service Worker) + `frontend/js/offline-queue.js` (IndexedDB).
+**التخزين:** `frontend/sw.js` (Service Worker) + `frontend/js/offline-queue.js` (طابور في `localStorage`، لا IndexedDB).
 
 **المسموح أثناء الانقطاع:**
 - إنشاء طلب، تعديل حالته، دفع **نقدي** فقط — كلها تُخزَّن بـ `client_uuid` + `Idempotency-Key`.
@@ -1291,12 +1271,12 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 | 1 | `database/01_schema.sql` … `12_printing.sql`، `setup.sh`، `migrate.sh` | المخطط أولًا: كل endpoint يفترض 31 جدولًا | `setup.sh` على قاعدة فارغة + `migrate.sh` مرتين بلا خطأ |
 | 2 | `src/index.js`، `src/app.js`، `src/db/pool.js`، `src/docs/` | **الهيكل اليمشي**: خدمة واحدة تخدم `/health` و`express.static` | `/health` يرجع 200 مع حالة DB |
 | 3 | `middleware/auth.js`، `middleware/validate.js`، `controllers/auth.js`، `routes/auth.js`، `frontend/login.html` | أول مسار مستخدم حقيقي (JWT + PIN) | دخول `admin` ثم التوكن ثم فتح صفحة محمية |
-| 4 | `ws/server.js`، `ws/client.js`، غرفة `pos` فقط | إثبات أن Traefik يمرّر WebSocket قبل بناء أي real-time | اتصال `wss` من المتصفح + حدث تجريبي يصل |
+| 4 | `ws/server.js` (غرفة واحدة لكل مطعم) — **منفّذ** | إثبات أن Traefik يمرّر WebSocket قبل بناء أي real-time | اتصال `wss` من المتصفح + حدث تجريبي يصل |
 | 5 | `menu`، `tables`، `orders` + `frontend/pos.html`، `frontend/kds.html` | دورة البيع الأساسية | طلب من POS يظهر فورًا في KDS |
 | 6 | `shifts`، `payments`، `refunds`، `order_status_log` + شاشة الوردية في `pos.html` | المال والوردية قبل أي تقارير | طلب مدفوع + تقرير فرق درج صحيح |
-| 7 | `services/tax.js`، `services/zatca.js`، `invoice_sequences`، `invoices`، `dashboard.html` | الالتزام النظامي بعد صحة الحسابات | فاتورة مرقّمة بلا فجوة + QR صالح |
+| 7 | `services/tax.js`، `services/zatca.js`، `controllers/invoices.js` — **غير منفّذ** (الجداول فقط) | الالتزام النظامي بعد صحة الحسابات | فاتورة مرقّمة بلا فجوة + QR صالح |
 | 8 | `modifiers`، `splits`، `discounts` + شاشاتها | تعقيد البيع فوق أساس ثابت | تعديل صنف وتقسيم فاتورة بلا كسر الإجمالي |
-| 9 | `printing`، `print-agent/`، `frontend/sw.js`، `frontend/js/offline-queue.js` | الاعتماد التشغيلي أخيرًا | طباعة تذكرة + 10 طلبات offline تُزامن بلا تكرار |
+| 9 | `controllers/print.js`، `print-agent/worker.js` (محاكاة)، `frontend/sw.js`، `frontend/js/offline-queue.js` — **منفّذ** | الاعتماد التشغيلي أخيرًا | طباعة تذكرة + 10 طلبات offline تُزامن بلا تكرار |
 | 10 | `tests/`، `.github/workflows/ci.yml` | بوابة النشر | CI أخضر على PR |
 
 **صورة الدفعة 0 يجب أن تحقق (وإلا لا تُعتبر منتهية):**
