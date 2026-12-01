@@ -1,63 +1,59 @@
 // RMan Offline Queue Management
-// Handles request queuing when user is offline, automatic sync when back online
+// Queues POS checkouts while offline and replays them on reconnect.
 
 class OfflineQueue {
   constructor() {
     this.queue = [];
+    this.checkoutProcessor = null;
     this.init();
   }
 
   init() {
-    // Load any existing queue from localStorage
-    const stored = localStorage.getItem("rman-offline-queue");
-    if (stored) {
-      this.queue = JSON.parse(stored);
+    try {
+      const stored = localStorage.getItem("rman-offline-queue");
+      if (stored) this.queue = JSON.parse(stored);
+    } catch (e) {
+      console.error("Failed to load offline queue:", e);
+      this.queue = [];
     }
-    // Set up online/offline event listeners
-    this.setupEventListeners();
-  }
-
-  setupEventListeners() {
     window.addEventListener("online", () => this.sync());
-    window.addEventListener("offline", () => this.queueRequests());
   }
 
-  // Add a request to the queue
-  enqueue(method, url, body = null) {
-    const entry = {
+  setCheckoutProcessor(fn) {
+    this.checkoutProcessor = fn;
+  }
+
+  enqueueCheckout(payload) {
+    this.queue.unshift({
       id: Date.now() + Math.random(),
-      method,
-      url,
-      body: body || {},
+      kind: "checkout",
+      payload,
       timestamp: new Date().toISOString(),
       status: "pending",
-    };
-    this.queue.unshift(entry);
+    });
     this.save();
-    return entry.id;
   }
 
-  // Mark a queued request as sent
-  markSent(id) {
-    const entry = this.queue.find((q) => q.id === id);
-    if (entry) {
-      entry.status = "sent";
-      this.save();
-    }
-  }
-
-  // Get all pending requests
   getPending() {
     return this.queue.filter((q) => q.status === "pending");
   }
 
-  // Clear the queue (call after successful sync)
-  clear() {
-    this.queue = [];
+  async sync() {
+    if (typeof this.checkoutProcessor !== "function") return;
+    const pending = this.getPending();
+    if (!pending.length) return;
+
+    for (const entry of pending) {
+      try {
+        await this.checkoutProcessor(entry.payload);
+        this.queue = this.queue.filter((q) => q.id !== entry.id);
+      } catch (err) {
+        console.error("Failed to sync checkout:", err);
+      }
+    }
     this.save();
   }
 
-  // Save queue to localStorage
   save() {
     try {
       localStorage.setItem("rman-offline-queue", JSON.stringify(this.queue));
@@ -65,39 +61,8 @@ class OfflineQueue {
       console.error("Failed to save offline queue:", e);
     }
   }
-
-  // Async sync with server
-  async sync() {
-    const pending = this.getPending();
-    if (pending.length === 0) return;
-
-    for (const request of pending) {
-      try {
-        const fetchOptions = {
-          method: request.method,
-          headers: {
-            "Content-Type": "application/json",
-          },
-        };
-
-        if (request.body) {
-          fetchOptions.body = JSON.stringify(request.body);
-        }
-
-        const response = await fetch(request.url, fetchOptions);
-        if (response.ok) {
-          this.markSent(request.id);
-        }
-      } catch (error) {
-        console.error("Failed to sync request:", error);
-        // Keep in queue for next online period
-      }
-    }
-    this.save();
-  }
 }
 
-// Export for use in other modules
 if (typeof module !== "undefined" && module.exports) {
   module.exports = OfflineQueue;
 } else {

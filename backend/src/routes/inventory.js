@@ -1,7 +1,7 @@
 "use strict";
 
 const express = require("express");
-const { authenticateToken } = require("../middleware/auth");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 const {
   listInventory,
   listLowStockAlerts,
@@ -15,37 +15,37 @@ const {
 const router = express.Router();
 
 // GET /api/inventory - list all inventory items with stock levels
-router.get("/", authenticateToken, async (req, res) => {
+router.get("/", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await listInventory(req, res);
 });
 
 // GET /api/inventory/alerts - low stock alerts
-router.get("/alerts", authenticateToken, async (req, res) => {
+router.get("/alerts", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await listLowStockAlerts(req, res);
 });
 
 // GET /api/inventory/transactions - auditable stock movement log
-router.get("/transactions", authenticateToken, async (req, res) => {
+router.get("/transactions", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await listInventoryTransactions(req, res);
 });
 
 // POST /api/inventory/transactions - record a manual stock movement
-router.post("/transactions", authenticateToken, async (req, res) => {
+router.post("/transactions", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await recordInventoryTransaction(req, res);
 });
 
 // GET /api/inventory/usage - list usage mappings
-router.get("/usage", authenticateToken, async (req, res) => {
+router.get("/usage", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await listInventoryUsage(req, res);
 });
 
 // POST /api/inventory/usage - create a usage mapping
-router.post("/usage", authenticateToken, async (req, res) => {
+router.post("/usage", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await createInventoryUsage(req, res);
 });
 
 // DELETE /api/inventory/usage/:id - remove a usage mapping
-router.delete("/usage/:id", authenticateToken, async (req, res) => {
+router.delete("/usage/:id", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await deleteInventoryUsage(req, res);
 });
 

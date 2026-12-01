@@ -3,6 +3,8 @@
 let currentTable = null;
 let orderItems = [];
 
+const offlineQueue = new OfflineQueue();
+
 // Every /api call needs the bearer token stored by login.js.
 function authHeaders(extra = {}) {
   const token = localStorage.getItem("access_token");
@@ -175,6 +177,15 @@ function renderOrder() {
   payBtn.disabled = orderItems.length === 0 || !currentTable;
 }
 
+// Reset POS state after a completed/queued checkout.
+function resetOrderUI() {
+  orderItems = [];
+  currentTable = null;
+  document.getElementById("menuSection").style.display = "none";
+  document.getElementById("orderSection").style.display = "none";
+  renderOrder();
+}
+
 // Pay order
 async function payOrder() {
   if (!currentTable || orderItems.length === 0) {
@@ -187,6 +198,21 @@ async function payOrder() {
   clearStatus();
 
   const grandTotal = Number(document.getElementById("grandTotal").textContent);
+  const idempotencyKey = "co-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+
+  if (!navigator.onLine) {
+    offlineQueue.enqueueCheckout({
+      currentTable,
+      orderItems: orderItems.map((it) => ({ ...it })),
+      grandTotal,
+      idempotencyKey,
+    });
+    showStatus("أنت غير متصل — تم حفظ الطلب للمزامنة لاحقاً.", "success");
+    resetOrderUI();
+    await loadTables();
+    payBtn.disabled = true;
+    return;
+  }
 
   // 1. Create the order.
   let orderId;
@@ -201,6 +227,7 @@ async function payOrder() {
           quantity: it.quantity,
           unit_price: Number(it.price || 0),
         })),
+        idempotency_key: idempotencyKey,
       }),
     });
     if (handleUnauthorized(res)) return;
@@ -217,8 +244,16 @@ async function payOrder() {
       return;
     }
   } catch (err) {
-    showStatus(`فشل إنشاء الطلب: ${err.message}`);
-    payBtn.disabled = false;
+    offlineQueue.enqueueCheckout({
+      currentTable,
+      orderItems: orderItems.map((it) => ({ ...it })),
+      grandTotal,
+      idempotencyKey,
+    });
+    showStatus("فشل الاتصال — تم حفظ الطلب للمزامنة لاحقاً.", "error");
+    resetOrderUI();
+    await loadTables();
+    payBtn.disabled = true;
     return;
   }
 
@@ -230,6 +265,7 @@ async function payOrder() {
       body: JSON.stringify({
         amount: grandTotal,
         payment_method: "cash",
+        idempotency_key: idempotencyKey + "-pay",
       }),
     });
     if (handleUnauthorized(res)) return;
@@ -239,8 +275,16 @@ async function payOrder() {
       return;
     }
   } catch (err) {
-    showStatus(`فشل تسجيل الدفع: ${err.message}`);
-    payBtn.disabled = false;
+    offlineQueue.enqueueCheckout({
+      currentTable,
+      orderItems: orderItems.map((it) => ({ ...it })),
+      grandTotal,
+      idempotencyKey,
+    });
+    showStatus("فشل الاتصال — تم حفظ الطلب للمزامنة لاحقاً.", "error");
+    resetOrderUI();
+    await loadTables();
+    payBtn.disabled = true;
     return;
   }
 
@@ -261,16 +305,54 @@ async function payOrder() {
   }
 
   showStatus("تم الدفع بنجاح.", "success");
-  orderItems = [];
-  currentTable = null;
-  document.getElementById("menuSection").style.display = "none";
-  document.getElementById("orderSection").style.display = "none";
-  renderOrder();
+  resetOrderUI();
   await loadTables();
   payBtn.disabled = true;
 }
 
 document.getElementById("payBtn").addEventListener("click", payOrder);
+
+// Replay a queued checkout against the server (idempotent).
+async function processCheckout(payload) {
+  const { currentTable: tableId, orderItems: items, grandTotal, idempotencyKey } = payload;
+  const res = await fetch("/api/orders", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      table_id: tableId,
+      items: items.map((it) => ({
+        menu_item_id: it.id,
+        quantity: it.quantity,
+        unit_price: Number(it.price || 0),
+      })),
+      idempotency_key: idempotencyKey,
+    }),
+  });
+  if (!res.ok) throw new Error("order failed");
+  const data = await res.json();
+  const orderId = data?.order?.id;
+  if (!orderId) throw new Error("no order id");
+
+  const res2 = await fetch(`/api/orders/${orderId}/payments`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      amount: grandTotal,
+      payment_method: "cash",
+      idempotency_key: idempotencyKey + "-pay",
+    }),
+  });
+  if (!res2.ok) throw new Error("payment failed");
+
+  await fetch(`/api/tables/${tableId}`, {
+    method: "PATCH",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ status: "free" }),
+  }).catch(() => {});
+}
+
+offlineQueue.setCheckoutProcessor(processCheckout);
+if (navigator.onLine) offlineQueue.sync();
 
 // Init
 loadTables().catch((err) => showStatus(err.message));

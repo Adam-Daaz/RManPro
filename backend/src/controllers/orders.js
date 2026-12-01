@@ -11,11 +11,33 @@ async function recalculateOrderTotals(orderId, client = pool) {
 
 // POST /api/orders - Create new order
 async function createOrder(req, res) {
-  const { table_id, customer_phone, customer_id, items, notes } = req.body;
+  const {
+    table_id,
+    order_type,
+    delivery_address,
+    delivery_fee,
+    customer_phone,
+    customer_id,
+    items,
+    notes,
+    idempotency_key,
+  } = req.body;
 
-  if (!table_id || !items || !Array.isArray(items) || items.length === 0) {
+  const orderType = order_type || (table_id ? "dine_in" : "takeaway");
+
+  if (!items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({
-      error: { code: "validation_error", message: "table_id and items (non-empty array) are required" },
+      error: { code: "validation_error", message: "items (non-empty array) are required" },
+    });
+  }
+  if (orderType === "dine_in" && !table_id) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "table_id is required for dine_in orders" },
+    });
+  }
+  if (orderType === "delivery" && !delivery_address) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "delivery_address is required for delivery orders" },
     });
   }
 
@@ -46,6 +68,38 @@ async function createOrder(req, res) {
     customerRow = newCust.rows[0];
   }
 
+  // Idempotency: if a key is supplied and already recorded, return the existing order.
+  if (idempotency_key) {
+    const existing = await pool.query(
+      `SELECT resource_id FROM idempotency_keys
+        WHERE restaurant_id = $1 AND scope = 'orders.create' AND key = $2
+          AND expires_at > now()`,
+      [req.restaurant_id, idempotency_key]
+    );
+    if (existing.rows.length > 0 && existing.rows[0].resource_id) {
+      const ord = await pool.query(
+        `SELECT id, status, subtotal, discount_total, tax_amount, grand_total
+           FROM orders WHERE id = $1`,
+        [existing.rows[0].resource_id]
+      );
+      if (ord.rows.length > 0) {
+        const o = ord.rows[0];
+        return res.status(200).json({
+          order: {
+            id: o.id,
+            status: o.status,
+            table_id,
+            subtotal: o.subtotal,
+            discount_total: o.discount_total,
+            tax_amount: o.tax_amount,
+            grand_total: o.grand_total,
+          },
+          message: "order already created (idempotent)",
+        });
+      }
+    }
+  }
+
   // start transaction: create order + order_items + update table status
   const client = await pool.connect();
   try {
@@ -53,12 +107,21 @@ async function createOrder(req, res) {
 
     // create order
     const orderResult = await client.query(
-      `INSERT INTO orders (restaurant_id, table_id, customer_id, status, notes, shift_id, created_by)
-       VALUES ($4, $1, $2, 'pending', $3,
+      `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by)
+       VALUES ($4, $1, $2, $6, $7, $8, 'pending', $3,
                (SELECT id FROM shifts WHERE status = 'open' AND restaurant_id = $4 LIMIT 1),
                $5)
        RETURNING id, status, subtotal, discount_total, tax_amount, grand_total, restaurant_id`,
-      [table_id, customerRow ? customerRow.id : (customer_id || null), notes || null, req.restaurant_id, req.user.sub]
+      [
+        table_id || null,
+        customerRow ? customerRow.id : (customer_id || null),
+        notes || null,
+        req.restaurant_id,
+        req.user.sub,
+        orderType,
+        delivery_address || null,
+        delivery_fee || 0,
+      ]
     );
     const order = orderResult.rows[0];
     const orderId = order.id;
@@ -92,15 +155,17 @@ async function createOrder(req, res) {
     order.grand_total = totals.grand_total;
 
     // mark table as occupied (first order on this table)
-    await client.query(
-      `UPDATE tables SET status = 'occupied' WHERE id = $1 AND status = 'free'`,
-      [table_id]
-    );
+    if (table_id) {
+      await client.query(
+        `UPDATE tables SET status = 'occupied' WHERE id = $1 AND status = 'free' AND restaurant_id = $2`,
+        [table_id, req.restaurant_id]
+      );
+    }
 
     // broadcast to kitchen WebSocket room
     try {
       const ws = require("../ws/server");
-      const room = `kitchen:${orderId}`;
+      const room = `restaurant:${order.restaurant_id}`;
       const payload = {
         type: "order:new",
         orderId,
@@ -114,11 +179,43 @@ async function createOrder(req, res) {
 
     await client.query("COMMIT");
 
+    // Record idempotency key (if supplied) so replays return the same order.
+    if (idempotency_key) {
+      try {
+        await pool.query(
+          `INSERT INTO idempotency_keys
+             (restaurant_id, scope, key, request_hash, response_status, response_body, resource_id, expires_at)
+           VALUES ($1, 'orders.create', $2, $3, 201, $4, $5, now() + interval '24 hours')
+           ON CONFLICT (restaurant_id, scope, key) DO NOTHING`,
+          [
+            req.restaurant_id,
+            idempotency_key,
+            crypto.createHash("sha256").update(JSON.stringify(req.body)).digest("hex"),
+            JSON.stringify({
+              order: {
+                id: order.id,
+                status: order.status,
+                table_id,
+                subtotal: order.subtotal,
+                discount_total: order.discount_total,
+                tax_amount: order.tax_amount,
+                grand_total: order.grand_total,
+              },
+            }),
+            orderId,
+          ]
+        );
+      } catch (e) {
+        // Idempotency recording is best-effort; do not fail the request.
+      }
+    }
+
     res.status(201).json({
       order: {
         id: order.id,
         status: order.status,
-        table_id,
+        order_type: orderType,
+        table_id: table_id || null,
         customer_id: customer_id || null,
         subtotal: order.subtotal,
         discount_total: order.discount_total,
@@ -215,7 +312,7 @@ async function changeOrderStatus(req, res) {
       // broadcast to kitchen
       try {
         const ws = require("../ws/server");
-        const room = `kitchen:${id}`;
+        const room = `restaurant:${order.restaurant_id}`;
         const payload = {
           type: "order:confirmed",
           orderId: id,
@@ -348,13 +445,14 @@ async function payOrder(req, res) {
     // broadcast status change if needed
     try {
       const ws = require("../ws/server");
-      const room = `kitchen:${id}`;
+      const room = `restaurant:${order.restaurant_id}`;
       const payload = {
         type: "order:payment",
         orderId: id,
         paymentStatus: newPaymentStatus,
         amount: totalPaid,
         grandTotal,
+        restaurant_id: order.restaurant_id,
       };
       ws.broadcastToRoom(room, payload);
     } catch (e) {
@@ -406,4 +504,58 @@ async function getOrderStatusHistory(req, res) {
   });
 }
 
-module.exports = { createOrder, changeOrderStatus, payOrder, getOrderStatusHistory };
+// GET /api/orders - List recent orders (with items) for the restaurant
+async function listOrders(req, res) {
+  const restaurantId = req.restaurant_id;
+  try {
+    const ordersResult = await pool.query(
+      `SELECT id, status, payment_status, table_id, grand_total, created_at
+         FROM orders
+        WHERE restaurant_id = $1
+        ORDER BY created_at DESC
+        LIMIT 50`,
+      [restaurantId]
+    );
+    const orders = ordersResult.rows;
+    if (orders.length === 0) {
+      return res.json({ orders: [] });
+    }
+
+    const ids = orders.map((o) => o.id);
+    const itemsResult = await pool.query(
+      `SELECT id, order_id, name_snapshot, qty, unit_price, line_total, status
+         FROM order_items
+        WHERE order_id = ANY($1::uuid[])
+        ORDER BY created_at`,
+      [ids]
+    );
+    const itemsByOrder = new Map();
+    for (const it of itemsResult.rows) {
+      if (!itemsByOrder.has(it.order_id)) itemsByOrder.set(it.order_id, []);
+      itemsByOrder.get(it.order_id).push({
+        id: it.id,
+        name: it.name_snapshot,
+        quantity: Number(it.qty),
+        unit_price: Number(it.unit_price),
+        line_total: Number(it.line_total),
+        status: it.status,
+      });
+    }
+
+    res.json({
+      orders: orders.map((o) => ({
+        id: o.id,
+        status: o.status,
+        payment_status: o.payment_status,
+        table_id: o.table_id,
+        grand_total: Number(o.grand_total),
+        created_at: o.created_at,
+        items: itemsByOrder.get(o.id) || [],
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+module.exports = { createOrder, changeOrderStatus, payOrder, getOrderStatusHistory, listOrders };

@@ -1,0 +1,302 @@
+"use strict";
+
+const { pool } = require("../db/pool");
+const bcrypt = require("bcryptjs");
+const z = require("zod");
+
+const ROLES = ["admin", "manager", "cashier", "waiter", "chef", "driver"];
+
+const createSchema = z.object({
+  name: z.string().trim().min(1, "name is required"),
+  phone: z.string().trim().min(1, "phone is required"),
+  role: z.enum(ROLES),
+  password: z.string().min(6).optional(),
+  pin: z.string().regex(/^\d{6}$/).optional(),
+  monthly_salary: z.number().nonnegative().optional(),
+  hired_at: z.string().trim().optional(),
+});
+
+const updateSchema = z.object({
+  name: z.string().trim().min(1).optional(),
+  phone: z.string().trim().min(1).optional(),
+  role: z.enum(ROLES).optional(),
+  password: z.string().min(6).optional(),
+  pin: z.string().regex(/^\d{6}$/).optional(),
+  monthly_salary: z.number().nonnegative().optional(),
+  hired_at: z.string().trim().optional(),
+  is_active: z.boolean().optional(),
+});
+
+async function listStaff(req, res) {
+  try {
+    const result = await pool.query(
+      `SELECT id, name, phone, role, monthly_salary, hired_at, last_login_at, is_active, created_at
+         FROM staff WHERE restaurant_id = $1 ORDER BY name`,
+      [req.restaurant_id]
+    );
+    res.json({ staff: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+async function createStaff(req, res) {
+  const result = createSchema.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: result.error.format() } });
+  }
+  const data = result.data;
+  if (!data.password && !data.pin) {
+    return res.status(400).json({ error: { code: "validation_error", message: "password or pin is required" } });
+  }
+  try {
+    const password_hash = data.password ? await bcrypt.hash(data.password, 10) : null;
+    const pin_hash = data.pin ? await bcrypt.hash(data.pin, 10) : null;
+    const insert = await pool.query(
+      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, pin_hash, monthly_salary, hired_at, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE)
+       RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, created_at`,
+      [req.restaurant_id, data.name, data.phone, data.role, password_hash, pin_hash, data.monthly_salary || null, data.hired_at || null]
+    );
+    res.status(201).json({ staff: insert.rows[0] });
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(409).json({ error: { code: "conflict", message: "phone already in use" } });
+    }
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+async function updateStaff(req, res) {
+  const { id } = req.params;
+  const result = updateSchema.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: result.error.format() } });
+  }
+  const data = result.data;
+  const fields = [];
+  const values = [];
+  let idx = 1;
+  const setField = (col, val) => {
+    fields.push(`${col} = $${idx}`);
+    values.push(val);
+    idx++;
+  };
+  if (data.name !== undefined) setField("name", data.name);
+  if (data.phone !== undefined) setField("phone", data.phone);
+  if (data.role !== undefined) setField("role", data.role);
+  if (data.monthly_salary !== undefined) setField("monthly_salary", data.monthly_salary);
+  if (data.hired_at !== undefined) setField("hired_at", data.hired_at || null);
+  if (data.is_active !== undefined) setField("is_active", data.is_active);
+  if (data.password) setField("password_hash", await bcrypt.hash(data.password, 10));
+  if (data.pin) setField("pin_hash", await bcrypt.hash(data.pin, 10));
+
+  if (fields.length === 0) {
+    return res.status(400).json({ error: { code: "validation_error", message: "no fields to update" } });
+  }
+  fields.push("updated_at = now()");
+  values.push(id, req.restaurant_id);
+
+  try {
+    const update = await pool.query(
+      `UPDATE staff SET ${fields.join(", ")}
+        WHERE id = $${idx} AND restaurant_id = $${idx + 1}
+        RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, created_at, updated_at`,
+      values
+    );
+    if (update.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "staff not found" } });
+    }
+    res.json({ staff: update.rows[0] });
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(409).json({ error: { code: "conflict", message: "phone already in use" } });
+    }
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+async function deleteStaff(req, res) {
+  const { id } = req.params;
+  try {
+    const result = await pool.query(
+      `UPDATE staff SET is_active = FALSE, updated_at = now()
+        WHERE id = $1 AND restaurant_id = $2 RETURNING id`,
+      [id, req.restaurant_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "staff not found" } });
+    }
+    res.json({ message: "staff deactivated" });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+// ---- schedules ----
+async function listSchedules(req, res) {
+  const { week } = req.query;
+  const params = [req.restaurant_id];
+  let where = "WHERE s.restaurant_id = $1";
+  if (week) {
+    params.push(week);
+    where += ` AND s.work_date >= $${params.length}::date AND s.work_date < ($${params.length}::date + interval '7 days')`;
+  }
+  try {
+    const result = await pool.query(
+      `SELECT s.id, s.staff_id, st.name AS staff_name, s.work_date, s.start_time, s.end_time, s.role, s.notes
+         FROM schedules s JOIN staff st ON st.id = s.staff_id
+         ${where} ORDER BY s.work_date, s.start_time`,
+      params
+    );
+    res.json({ schedules: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+async function createSchedule(req, res) {
+  const schema = z.object({
+    staff_id: z.string().uuid(),
+    work_date: z.string().trim().min(1),
+    start_time: z.string().trim().min(1),
+    end_time: z.string().trim().min(1),
+    role: z.string().trim().optional(),
+    notes: z.string().trim().optional(),
+  });
+  const result = schema.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: result.error.format() } });
+  }
+  const data = result.data;
+  try {
+    const insert = await pool.query(
+      `INSERT INTO schedules (restaurant_id, staff_id, work_date, start_time, end_time, role, notes, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id, staff_id, work_date, start_time, end_time, role, notes`,
+      [req.restaurant_id, data.staff_id, data.work_date, data.start_time, data.end_time, data.role || null, data.notes || null, req.user.sub]
+    );
+    res.status(201).json({ schedule: insert.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+async function deleteSchedule(req, res) {
+  const { id } = req.params;
+  try {
+    const result = await pool.query(
+      "DELETE FROM schedules WHERE id = $1 AND restaurant_id = $2 RETURNING id",
+      [id, req.restaurant_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "schedule not found" } });
+    }
+    res.json({ message: "schedule deleted" });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+// ---- attendance ----
+async function checkIn(req, res) {
+  const { id } = req.params;
+  const { schedule_id, notes } = req.body || {};
+  try {
+    const staffCheck = await pool.query(
+      "SELECT id FROM staff WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+      [id, req.restaurant_id]
+    );
+    if (staffCheck.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "staff not found" } });
+    }
+    const insert = await pool.query(
+      `INSERT INTO attendance (restaurant_id, staff_id, schedule_id, notes)
+       VALUES ($1,$2,$3,$4) RETURNING id, staff_id, work_date, check_in, status`,
+      [req.restaurant_id, id, schedule_id || null, notes || null]
+    );
+    res.status(201).json({ attendance: insert.rows[0] });
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(409).json({ error: { code: "conflict", message: "open attendance already exists" } });
+    }
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+async function checkOut(req, res) {
+  const { id } = req.params;
+  try {
+    const result = await pool.query(
+      `UPDATE attendance SET check_out = now(), updated_at = now()
+        WHERE staff_id = $1 AND restaurant_id = $2 AND check_out IS NULL
+        RETURNING id, staff_id, check_in, check_out`,
+      [id, req.restaurant_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "no open attendance" } });
+    }
+    res.json({ attendance: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+async function getAttendance(req, res) {
+  const { id } = req.params;
+  const { month } = req.query;
+  const params = [id, req.restaurant_id];
+  let where = "WHERE staff_id = $1 AND restaurant_id = $2";
+  if (month) {
+    params.push(month);
+    where += ` AND to_char(work_date, 'YYYY-MM') = $${params.length}`;
+  }
+  try {
+    const result = await pool.query(
+      `SELECT id, work_date, check_in, check_out, status, minutes_late, notes
+         FROM attendance ${where} ORDER BY work_date DESC`,
+      params
+    );
+    res.json({ attendance: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+async function getPayroll(req, res) {
+  const { month } = req.query;
+  if (!month) {
+    return res.status(400).json({ error: { code: "validation_error", message: "month query param required (YYYY-MM)" } });
+  }
+  try {
+    const result = await pool.query(
+      `SELECT s.id, s.name, s.role, s.monthly_salary,
+              COUNT(a.id)::int AS days_present,
+              COALESCE(SUM(EXTRACT(EPOCH FROM (a.check_out - a.check_in))/3600), 0) AS hours_worked
+         FROM staff s
+         LEFT JOIN attendance a ON a.staff_id = s.id
+            AND to_char(a.work_date, 'YYYY-MM') = $2
+         WHERE s.restaurant_id = $1 AND s.is_active = TRUE
+         GROUP BY s.id
+         ORDER BY s.name`,
+      [req.restaurant_id, month]
+    );
+    res.json({ payroll: result.rows, month });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+module.exports = {
+  listStaff,
+  createStaff,
+  updateStaff,
+  deleteStaff,
+  listSchedules,
+  createSchedule,
+  deleteSchedule,
+  checkIn,
+  checkOut,
+  getAttendance,
+  getPayroll,
+};

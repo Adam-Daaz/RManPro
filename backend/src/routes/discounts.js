@@ -1,7 +1,7 @@
 "use strict";
 
 const express = require("express");
-const { authenticateToken } = require("../middleware/auth");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 const {
   createDiscount,
   listDiscounts,
@@ -17,6 +17,7 @@ const router = express.Router();
 router.post(
   "/discounts",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await createDiscount(req, res);
   }
@@ -30,7 +31,7 @@ router.get("/discounts", async (req, res) => {
 
 // GET /api/discounts/validate - Validate discount code for POS
 // Auth: optional (POS needs to validate codes)
-router.get("/discounts/validate", authenticateToken, async (req, res) => {
+router.get("/discounts/validate", authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
   await validateDiscountCode(req, res);
 });
 
@@ -39,6 +40,7 @@ router.get("/discounts/validate", authenticateToken, async (req, res) => {
 router.post(
   "/orders/:id/discounts",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await applyDiscount(req, res);
   }
@@ -49,6 +51,7 @@ router.post(
 router.delete(
   "/orders/:id/discounts/:rowId",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await removeDiscount(req, res);
   }

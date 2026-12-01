@@ -17,8 +17,10 @@ const HOST = process.env.HOST || "0.0.0.0";
 
 const app = require("./app");
 const { checkDatabase, closePool } = require("./db/pool");
+const wsServer = require("./ws/server");
 
 const server = http.createServer(app);
+wsServer.attach(server);
 
 server.listen(PORT, HOST, () => {
   console.log(`RMan API listening on http://${HOST}:${PORT}`);

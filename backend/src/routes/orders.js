@@ -6,6 +6,7 @@ const {
   changeOrderStatus,
   payOrder,
   getOrderStatusHistory,
+  listOrders,
 } = require("../controllers/orders");
 const { validate } = require("../middleware/validate");
 const { authenticateToken } = require("../middleware/auth");
@@ -15,6 +16,15 @@ const orderCreateSchema = require("../schemas/order-create").orderCreateSchema;
 const orderStatusSchema = require("../schemas/order-status").orderStatusSchema;
 
 const router = express.Router();
+
+// ── GET /api/orders ──────────────────────────────────────────────────────────
+router.get(
+  "/",
+  authenticateToken,
+  async (req, res) => {
+    await listOrders(req, res);
+  }
+);
 
 // ── POST /api/orders ─────────────────────────────────────────────────────────
 router.post(

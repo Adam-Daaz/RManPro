@@ -27,6 +27,24 @@
     .btn{padding:0.5rem 1rem;border:none;border-radius6;background:#111827;color:#fff;cursor:pointer;font-size:0.9rem}
     .btn-secondary{background:#6b7280}
     .refresh{text-align:right;margin:1rem 0}
+    .toolbar{display:flex;align-items:center;gap:0.8rem;flex-wrap:wrap;margin-bottom:1rem;font-size:0.85rem;color:#374151}
+    .toolbar select,.field input,.field select{padding:0.4rem;border:1px solid #d1d5db;border-radius:4px;font-family:inherit;font-size:0.85rem}
+    .report-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin-bottom:1rem}
+    .report-cols h3{font-size:0.95rem;margin:0 0 0.5rem}
+    .list-row{display:flex;justify-content:space-between;gap:0.5rem;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;font-size:0.85rem}
+    .list-row:last-child{border-bottom:none}
+    .list-row .muted{color:#6b7280}
+    .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
+    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.75rem;color:#6b7280}
+    .btn{padding:0.4rem 0.8rem;border:none;border-radius:4px;background:#111827;color:#fff;cursor:pointer;font-size:0.8rem;font-family:inherit}
+    .btn:hover{background:#374151}
+    .btn-sm{padding:0.2rem 0.5rem;font-size:0.72rem}
+    .btn-danger{background:#dc2626}
+    .btn-danger:hover{background:#b91c1c}
+    .staff-row{display:flex;align-items:center;gap:0.5rem;padding:0.45rem 0;border-bottom:1px solid #f3f4f6;font-size:0.85rem;flex-wrap:wrap}
+    .staff-row .grow{flex:1;min-width:140px}
+    .staff-row .inactive{color:#9ca3af;text-decoration:line-through}
+    .role-chip{font-size:0.7rem;background:#e5e7eb;color:#374151;padding:0.1rem 0.4rem;border-radius:4px}
   </style>
 </head>
 <body>
@@ -53,6 +71,118 @@
         <div class="metric-value">0</div>
         <div class="metric-label">تنبيهات نقص المخزون</div>
       </div>
+    </div>
+
+    <!-- reports -->
+    <div class="card">
+      <h2>التقارير</h2>
+      <div class="toolbar">
+        <label>الفترة
+          <select id="reportPeriod">
+            <option value="today">اليوم</option>
+            <option value="week">آخر 7 أيام</option>
+            <option value="month">هذا الشهر</option>
+          </select>
+        </label>
+        <span id="reportRange"></span>
+      </div>
+      <div class="grid" style="margin-bottom:1rem">
+        <div class="metric" id="reportRevenue">
+          <div class="metric-value">0</div>
+          <div class="metric-label">إيراد الفترة</div>
+        </div>
+        <div class="metric" id="reportOrders">
+          <div class="metric-value">0</div>
+          <div class="metric-label">عدد الطلبات</div>
+        </div>
+        <div class="metric" id="reportAvg">
+          <div class="metric-value">0</div>
+          <div class="metric-label">متوسط الطلب</div>
+        </div>
+        <div class="metric" id="reportNewCustomers">
+          <div class="metric-value">0</div>
+          <div class="metric-label">عملاء جدد</div>
+        </div>
+        <div class="metric" id="reportProfit">
+          <div class="metric-value">0</div>
+          <div class="metric-label">هامش الربح الإجمالي</div>
+        </div>
+      </div>
+
+      <div class="report-cols">
+        <div>
+          <h3>أفضل الأصناف مبيعاً</h3>
+          <div id="topItemsList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+        </div>
+        <div>
+          <h3>توزيع طرق الدفع</h3>
+          <div id="paymentBreakdownList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+        </div>
+      </div>
+
+      <h3 style="font-size:0.95rem;margin:0 0 0.5rem">المبيعات اليومية</h3>
+      <div id="salesList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+    </div>
+
+    <!-- staff -->
+    <div class="card" id="staffCard" style="display:none">
+      <h2>الموظفون</h2>
+      <form id="staffForm" class="form-row">
+        <label class="field">الاسم
+          <input name="name" required maxlength="100">
+        </label>
+        <label class="field">الجوال
+          <input name="phone" required maxlength="20">
+        </label>
+        <label class="field">الدور
+          <select name="role">
+            <option value="cashier">كاشير</option>
+            <option value="waiter">نادل</option>
+            <option value="chef">شيف</option>
+            <option value="driver">سائق</option>
+            <option value="manager">مدير</option>
+          </select>
+        </label>
+        <label class="field">كلمة المرور
+          <input name="password" type="password" minlength="6" autocomplete="new-password">
+        </label>
+        <label class="field">رمز PIN (6 أرقام)
+          <input name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6">
+        </label>
+        <label class="field">الراتب الشهري
+          <input name="monthly_salary" type="number" min="0" step="0.01" style="width:110px">
+        </label>
+        <button class="btn" type="submit">إضافة موظف</button>
+      </form>
+      <div id="staffMsg" class="alert" style="display:none"></div>
+      <div id="staffList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+
+      <h3 style="font-size:0.95rem;margin:1.2rem 0 0.5rem">جدول الورديات</h3>
+      <form id="scheduleForm" class="form-row">
+        <label class="field">الموظف
+          <select name="staff_id" id="scheduleStaff" required></select>
+        </label>
+        <label class="field">التاريخ
+          <input name="work_date" type="date" required>
+        </label>
+        <label class="field">من
+          <input name="start_time" type="time" required>
+        </label>
+        <label class="field">إلى
+          <input name="end_time" type="time" required>
+        </label>
+        <button class="btn" type="submit">إضافة وردية</button>
+      </form>
+      <div id="scheduleList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+
+      <h3 style="font-size:0.95rem;margin:1.2rem 0 0.5rem">الرواتب</h3>
+      <div class="form-row">
+        <label class="field">الشهر
+          <input id="payrollMonth" type="month">
+        </label>
+        <button class="btn" id="payrollBtn" type="button">عرض الرواتب</button>
+      </div>
+      <div id="payrollList"></div>
     </div>
 
     <!-- low stock alerts -->

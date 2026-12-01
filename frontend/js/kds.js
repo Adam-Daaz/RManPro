@@ -1,7 +1,49 @@
 "use strict";
 
+function authHeaders(extra = {}) {
+  const token = localStorage.getItem("access_token");
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+}
+
+function handleUnauthorized(res) {
+  if (res && res.status === 401) {
+    localStorage.removeItem("access_token");
+    window.location.href = "/login.html";
+    return true;
+  }
+  return false;
+}
+
+const statusLabels = {
+  pending: "في انتظار التأكيد",
+  confirmed: "مؤكد",
+  preparing: "ينتهي التحضير",
+  ready: "جاهز",
+  served: "تم التقديم",
+  paid: "مدفوع",
+};
+const statusColors = {
+  pending: "#6b7280",
+  confirmed: "#9ca3af",
+  preparing: "#f59e0b",
+  ready: "#10b981",
+  served: "#8b5cf6",
+  paid: "#6366f1",
+};
+
 async function loadOrders() {
-  const res = await fetch("/api/orders", { method: "GET" });
+  if (!localStorage.getItem("access_token")) {
+    window.location.href = "/login.html";
+    return;
+  }
+  let res;
+  try {
+    res = await fetch("/api/orders", { headers: authHeaders() });
+  } catch (err) {
+    return;
+  }
+  if (handleUnauthorized(res)) return;
+  if (!res.ok) return;
   const data = await res.json();
   const orders = data.orders || [];
   const container = document.getElementById("ordersList");
@@ -11,60 +53,65 @@ async function loadOrders() {
     return;
   }
 
-  // Group by status for better visualization
-  const statusOrder = {
-    pending: [],
-    confirmed: [],
-    preparing: [],
-    ready: [],
-    served: [],
-    paid: [],
-  };
-
+  // Group orders by status
+  const groups = {};
   orders.forEach((o) => {
-    if (statusOrder[o.status]) statusOrder[o.status].push(o);
+    if (!groups[o.status]) groups[o.status] = [];
+    groups[o.status].push(o);
   });
 
+  const statusOrder = ["pending", "confirmed", "preparing", "ready", "served", "paid"];
   let html = "";
-  const statusLabels = {
-    pending: "في انتظار التأكيد",
-    confirmed: "مؤكد",
-    preparing: "ينتهي التحضير",
-    ready: "جاهز",
-    served: "تمServing",
-    paid: "已完成支付",
-  };
-  const statusColors = {
-    pending: "#6b7280",
-    confirmed: "#9ca3af",
-    preparing: "#f59e0b",
-    ready: "#10b981",
-    served: "#8b5cf6",
-    paid: "#6366f1",
-  };
-
-  Object.keys(statusOrder).forEach((status) => {
-    const group = statusOrder[status];
-    if (group.length === 0) return;
-    html += `<div class="order-card ${status}" style="border-color: ${statusColors[status]}">
-                <div class="order-header">
-                  <span class="order-id">طلب #${group[0].id}</span>
-                  <span class="order-status">${statusLabels[status] || status}</span>
-                </div>
-                <div class="order-items">`;
-
+  statusOrder.forEach((status) => {
+    const group = groups[status];
+    if (!group || group.length === 0) return;
+    html += `<div class="status-group" style="margin-bottom:1rem">
+      <h3 style="color:${statusColors[status] || "#111"};margin:0.5rem 0">${statusLabels[status] || status}</h3>`;
     group.forEach((order) => {
-      html += `<div class="order-item"><span>${order.item_name || "صنف"}</span><span class="order-item-qty">${order.quantity || 1} وحدة</span></div>`;
+      const itemsHtml = (order.items || [])
+        .map(
+          (it) =>
+            `<div class="order-item"><span>${it.name || "صنف"}</span><span class="order-item-qty">${it.quantity || 1} وحدة</span></div>`
+        )
+        .join("");
+      html += `<div class="order-card ${status}" style="border-color: ${statusColors[status] || "#e5e7eb"}">
+        <div class="order-header">
+          <span class="order-id">طلب #${order.id}</span>
+          <span class="order-status">${statusLabels[status] || status}</span>
+        </div>
+        <div class="order-items">${itemsHtml || '<div class="order-item"><span>لا توجد أصناف</span></div>'}</div>
+      </div>`;
     });
-
-    html += `</div></div>`;
+    html += `</div>`;
   });
 
   container.innerHTML = html;
 }
 
-// Auto-refresh every 3 seconds
-setInterval(loadOrders, 3000);
-
 // Initial load
 loadOrders();
+
+// Live updates over WebSocket (server pushes on order changes).
+function connectWs() {
+  const token = localStorage.getItem("access_token");
+  if (!token) {
+    window.location.href = "/login.html";
+    return;
+  }
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`);
+  socket.onmessage = () => loadOrders();
+  socket.onclose = (e) => {
+    if (e.code === 4401) {
+      localStorage.removeItem("access_token");
+      window.location.href = "/login.html";
+      return;
+    }
+    setTimeout(connectWs, 3000);
+  };
+}
+connectWs();
+
+// Slow fallback poll in case the socket drops.
+setInterval(loadOrders, 60000);
+"}

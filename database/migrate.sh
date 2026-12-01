@@ -59,6 +59,7 @@ MIGRATIONS="
 11_splits_discounts.sql
 12_printing.sql
 13_inventory_idempotency.sql
+14_modifiers_seed.sql
 "
 
 psql_run() {
@@ -110,7 +111,7 @@ for file in $MIGRATIONS; do
         continue
     fi
 
-    if [ "$file" = "05_seed.sql" ] && [ "$WITH_SEED" != "true" ]; then
+    if { [ "$file" = "05_seed.sql" ] || [ "$file" = "14_modifiers_seed.sql" ]; } && [ "$WITH_SEED" != "true" ]; then
         echo "    - $file (seed skipped; use --with-seed for development)"
         continue
     fi
