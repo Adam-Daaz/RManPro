@@ -233,11 +233,9 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
   }
 });
 
-const user = currentUser();
-if (!user) {
+// Role-based access is enforced once by the page guard in nav.js.
+if (!currentUser()) {
   window.location.href = "/login.html";
-} else if (user.role !== "manager" && user.role !== "admin") {
-  window.location.href = "/pos.html";
 } else {
   document.getElementById("stationSelect").innerHTML = options(STATIONS);
   loadMenu();

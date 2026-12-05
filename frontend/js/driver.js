@@ -140,11 +140,9 @@ document.getElementById("ordersList").addEventListener("click", async (event) =>
 
 document.getElementById("refreshBtn").addEventListener("click", loadOrders);
 
-const user = currentUser();
-if (!user) {
+// Role-based access is enforced once by the page guard in nav.js.
+if (!currentUser()) {
   window.location.href = "/login.html";
-} else if (!["driver", "manager", "admin"].includes(user.role)) {
-  window.location.href = "/pos.html";
 } else {
   loadOrders();
 }

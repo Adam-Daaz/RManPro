@@ -8,7 +8,7 @@ const { generateRefreshToken, parseRefreshToken, revokeRefreshToken } = require(
 /**
  * POST /api/auth/login
  * Body: { restaurant_id?, phone, password }
- * Returns: { access_token, refresh_token, user: { id, role, restaurant_id, phone } }
+ * Returns: { access_token, refresh_token, user: { id, name, role, restaurant_id, phone } }
  * Errors: 401 wrong password, 404 user not found, 403 locked out
  */
 async function login(req, res) {
@@ -32,7 +32,7 @@ async function login(req, res) {
   // Let's check staff table; if not found, return 401 (generic, no user enumeration)
 
   const staffResult = await pool.query(
-    "SELECT id, role, restaurant_id, password_hash, pin_hash, phone FROM staff WHERE phone = $1 AND is_active = TRUE",
+    "SELECT id, name, role, restaurant_id, password_hash, pin_hash, phone FROM staff WHERE phone = $1 AND is_active = TRUE",
     [phone]
   );
 
@@ -82,6 +82,26 @@ async function login(req, res) {
 }
 
 /**
+ * GET /api/auth/me
+ * Returns the signed-in user's profile (used by the shared nav to show the real name).
+ * Returns: { user: { id, name, role, restaurant_id, phone } }
+ */
+async function me(req, res) {
+  const result = await pool.query(
+    "SELECT id, name, role, restaurant_id, phone FROM staff WHERE id = $1 AND is_active = TRUE",
+    [req.user.sub]
+  );
+
+  if (result.rows.length === 0) {
+    return res.status(401).json({
+      error: { code: "unauthenticated", message: "user not found" },
+    });
+  }
+
+  res.json({ user: result.rows[0] });
+}
+
+/**
  * POST /api/auth/refresh
  * Body: { refresh_token }
  * Returns: { access_token, refresh_token }
@@ -128,4 +148,5 @@ async function logout(req, res) {
   res.status(204).send();
 }
 
-module.exports = { login, refresh, logout };
+module.exports = {
+  me, login, refresh, logout };

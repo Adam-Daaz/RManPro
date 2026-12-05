@@ -3,6 +3,16 @@
 const form = document.getElementById("loginForm");
 const msg = document.getElementById("msg");
 
+// Where each role lands after a successful login.
+const HOME_BY_ROLE = {
+  admin: "/dashboard.html",
+  manager: "/dashboard.html",
+  cashier: "/pos.html",
+  waiter: "/pos.html",
+  chef: "/kds.html",
+  driver: "/driver.html",
+};
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const formData = new FormData(form);
@@ -19,7 +29,9 @@ form.addEventListener("submit", async (e) => {
     if (res.ok) {
       localStorage.setItem("access_token", data.access_token);
       localStorage.setItem("refresh_token", data.refresh_token);
-      window.location.href = "/pos.html";
+      localStorage.setItem("user", JSON.stringify(data.user || {}));
+      const role = data.user?.role;
+      window.location.href = HOME_BY_ROLE[role] || "/pos.html";
     } else {
       msg.className = "error";
       msg.textContent = data.error?.message || "فشل الدخول";

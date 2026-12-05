@@ -1,7 +1,7 @@
 "use strict";
 
 const express = require("express");
-const { login, refresh, logout } = require("../controllers/auth");
+const { login, refresh, logout, me } = require("../controllers/auth");
 const { validate } = require("../middleware/validate");
 const { authenticateToken } = require("../middleware/auth");
 
@@ -18,6 +18,11 @@ router.post(
     await login(req, res);
   }
 );
+
+// ── GET /api/auth/me ─────────────────────────────────────────────────────────
+router.get("/me", authenticateToken, async (req, res) => {
+  await me(req, res);
+});
 
 // ── POST /api/auth/refresh ───────────────────────────────────────────────────
 router.post("/refresh", async (req, res) => {

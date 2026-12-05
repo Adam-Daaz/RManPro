@@ -35,15 +35,12 @@
 </head>
 <body>
   <div class="max">
-    <div class="navbar">
-      <a href="/">الصفحة الرئيسية</a>
-      <span style="margin-left:auto">مرحباً،admin</span>
-    </div>
+    <div id="appNav"></div>
 
     <div id="posStatus" class="alert" style="display:none;margin-bottom:1rem"></div>
 
     <div class="section">
-      <h3>اختر طاولة</div>
+      <h3>اختر طاولة</h3>
       <div class="table-list" id="tableList">
         <!-- filled by JS -->
       </div>
@@ -82,6 +79,7 @@
       <button class="btn-primary" disabled id="payBtn">إكمال الدفع</button>
     </div>
 
+  <script src="/js/nav.js" defer></script>
   <script src="/js/offline-queue.js" defer></script>
   <script src="/js/pos.js" defer></script>
   </body>
