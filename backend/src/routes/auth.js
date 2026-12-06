@@ -1,7 +1,8 @@
 "use strict";
 
 const express = require("express");
-const { login, refresh, logout } = require("../controllers/auth");
+const rateLimit = require("express-rate-limit");
+const { login, refresh, logout, me } = require("../controllers/auth");
 const { validate } = require("../middleware/validate");
 const { authenticateToken } = require("../middleware/auth");
 
@@ -10,14 +11,35 @@ const loginSchema = require("../schemas/auth-login").loginSchema;
 
 const router = express.Router();
 
+// A second, narrower limiter on top of the global /api limiter. The per-staff
+// lockout in the controller stops guessing one account; this stops spraying
+// many phones from one host.
+// Env override lets the test suite sign in every seeded role; production keeps
+// 30 logins per host per window, and a bad value must not remove the limit.
+const loginLimit = Number(process.env.LOGIN_RATE_LIMIT_MAX);
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number.isFinite(loginLimit) && loginLimit > 0 ? loginLimit : 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: { code: "rate_limited", message: "too many login attempts" } },
+});
+
 // ── POST /api/auth/login ─────────────────────────────────────────────────────
 router.post(
   "/login",
+  loginLimiter,
   validate(loginSchema, "body"),
   async (req, res) => {
     await login(req, res);
   }
 );
+
+// ── GET /api/auth/me ─────────────────────────────────────────────────────────
+router.get("/me", authenticateToken, async (req, res) => {
+  await me(req, res);
+});
 
 // ── POST /api/auth/refresh ───────────────────────────────────────────────────
 router.post("/refresh", async (req, res) => {

@@ -9,14 +9,43 @@ const jwtSecret =
 let wss = null;
 const rooms = new Map(); // room -> Set<WebSocket>
 
+/**
+ * Browsers cannot set headers on a WebSocket handshake, and a token in the
+ * query string lands in proxy logs and browser history. Clients therefore send
+ * the token as a subprotocol (`bearer.<jwt>`); the query parameter is still
+ * accepted for older clients.
+ */
+function readToken(req) {
+  const url = new URL(req.url || "/", "http://localhost");
+  const offered = String(req.headers["sec-websocket-protocol"] || "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const bearer = offered.find((p) => p.startsWith("bearer."));
+  if (bearer) {
+    try {
+      return decodeURIComponent(bearer.slice("bearer.".length));
+    } catch (err) {
+      return bearer.slice("bearer.".length);
+    }
+  }
+  return url.searchParams.get("token");
+}
+
 function attach(server) {
-  wss = new WebSocketServer({ server, path: "/ws" });
+  wss = new WebSocketServer({
+    server,
+    path: "/ws",
+    // Echo the version marker when the browser offers it; the token protocol
+    // itself is not selected, it is only a carrier.
+    handleProtocols: (protocols) => (protocols.has("rman.v1") ? "rman.v1" : false),
+  });
 
   wss.on("connection", (socket, req) => {
-    const url = new URL(req.url || "/", "http://localhost");
     let user;
     try {
-      user = jwt.verify(url.searchParams.get("token"), jwtSecret);
+      user = jwt.verify(readToken(req), jwtSecret);
     } catch (err) {
       socket.close(4401, "unauthorized");
       return;

@@ -37,8 +37,12 @@ async function overview(req, res) {
     );
     const totalOrders = ordersCountResult.rows[0]?.total || 0;
 
+    // Net collected, not gross: approved refunds leave the drawer too.
     const revenueResult = await pool.query(
-      "SELECT COALESCE(SUM(amount), 0) AS revenue FROM payments WHERE restaurant_id = $1",
+      `SELECT
+         (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE restaurant_id = $1)
+         - (SELECT COALESCE(SUM(amount), 0) FROM refunds
+             WHERE restaurant_id = $1 AND status = 'approved') AS revenue`,
       [restaurantId]
     );
     const revenue = Number(revenueResult.rows[0]?.revenue || 0);

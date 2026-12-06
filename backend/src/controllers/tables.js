@@ -40,9 +40,9 @@ async function updateTable(req, res) {
   const result = await pool.query(
     `UPDATE tables
         SET status = $1, updated_at = now()
-      WHERE id = $2
+      WHERE id = $2 AND restaurant_id = $3
       RETURNING id, table_number, capacity, area, status`,
-    [status, id]
+    [status, id, req.restaurant_id]
   );
 
   if (result.rows.length === 0) {

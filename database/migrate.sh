@@ -60,6 +60,7 @@ MIGRATIONS="
 12_printing.sql
 13_inventory_idempotency.sql
 14_modifiers_seed.sql
+15_login_lockout.sql
 "
 
 psql_run() {

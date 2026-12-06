@@ -52,7 +52,7 @@ describe("splits", () => {
     const orderId = orderRes.body.order.id;
     await request(app).post(`/api/orders/${orderId}/splits`).set(auth()).send({ label: "S", type: "amount", amount_or_item_ids: { amounts: [5] } });
 
-    const res = await request(app).get(`/api/orders/${orderId}/splits`);
+    const res = await request(app).get(`/api/orders/${orderId}/splits`).set(auth());
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.splits)).toBe(true);
   });

@@ -9,7 +9,7 @@ const {
   listOrders,
 } = require("../controllers/orders");
 const { validate } = require("../middleware/validate");
-const { authenticateToken } = require("../middleware/auth");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
 // Input schemas (Zod) - will be created per endpoint
 const orderCreateSchema = require("../schemas/order-create").orderCreateSchema;
@@ -18,9 +18,11 @@ const orderStatusSchema = require("../schemas/order-status").orderStatusSchema;
 const router = express.Router();
 
 // ── GET /api/orders ──────────────────────────────────────────────────────────
+// POS + kitchen read the order list; delivery drivers use /api/delivery.
 router.get(
   "/",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
   async (req, res) => {
     await listOrders(req, res);
   }
@@ -30,6 +32,7 @@ router.get(
 router.post(
   "/",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter"),
   validate(orderCreateSchema, "body"),
   async (req, res) => {
     await createOrder(req, res);
@@ -37,9 +40,11 @@ router.post(
 );
 
 // ── PATCH /api/orders/:id/status ─────────────────────────────────────────────
+// POS changes statuses and the kitchen screen (chef) moves tickets along.
 router.patch(
   "/:id/status",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
   validate(orderStatusSchema, "body"),
   async (req, res) => {
     await changeOrderStatus(req, res);
@@ -47,9 +52,11 @@ router.patch(
 );
 
 // ── PATCH /api/orders/:id/pay ────────────────────────────────────────────────
+// Collecting payment stays with cashier/manager, matching the payments routes.
 router.patch(
   "/:id/pay",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await payOrder(req, res);
   }
@@ -59,6 +66,7 @@ router.patch(
 router.get(
   "/:id/status-history",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
   async (req, res) => {
     await getOrderStatusHistory(req, res);
   }

@@ -23,14 +23,20 @@ router.post(
   }
 );
 
-// GET /api/discounts - List discounts with optional filters
-// Auth: optional (public can view active discounts)
-router.get("/discounts", async (req, res) => {
-  await listDiscounts(req, res);
-});
+// GET /api/discounts - List discounts for the signed-in restaurant
+// Auth: required (POS surface); a public menu endpoint, if ever needed,
+// must resolve the restaurant explicitly instead of returning every row.
+router.get(
+  "/discounts",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter"),
+  async (req, res) => {
+    await listDiscounts(req, res);
+  }
+);
 
 // GET /api/discounts/validate - Validate discount code for POS
-// Auth: optional (POS needs to validate codes)
+// Auth: required (POS needs to validate codes)
 router.get("/discounts/validate", authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
   await validateDiscountCode(req, res);
 });

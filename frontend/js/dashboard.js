@@ -431,7 +431,9 @@ function connectWs() {
     return;
   }
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const socket = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`);
+  // The token travels as a subprotocol, not in the URL (URLs end up in logs
+  // and history). JWT characters are valid in a protocol token.
+  const socket = new WebSocket(`${proto}//${location.host}/ws`, ["rman.v1", `bearer.${token}`]);
   socket.onmessage = () => loadDashboard();
   socket.onclose = (e) => {
     if (e.code === 4401) {

@@ -18,10 +18,15 @@ router.post(
 );
 
 // GET /api/orders/:id/splits - List splits for order
-// Auth: optional (POS can read)
-router.get("/:id/splits", async (req, res) => {
-  await listSplits(req, res);
-});
+// Auth: required (POS surface)
+router.get(
+  "/:id/splits",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter"),
+  async (req, res) => {
+    await listSplits(req, res);
+  }
+);
 
 // POST /api/orders/:id/splits/:splitId/pay - Pay a specific split
 // Auth: required (cashier/manager)

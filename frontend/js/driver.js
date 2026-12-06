@@ -140,11 +140,9 @@ document.getElementById("ordersList").addEventListener("click", async (event) =>
 
 document.getElementById("refreshBtn").addEventListener("click", loadOrders);
 
-const user = currentUser();
-if (!user) {
+// Role-based access is enforced once by the page guard in nav.js.
+if (!currentUser()) {
   window.location.href = "/login.html";
-} else if (!["driver", "manager", "admin"].includes(user.role)) {
-  window.location.href = "/pos.html";
 } else {
   loadOrders();
 }
@@ -154,7 +152,9 @@ function connectWs() {
   const token = localStorage.getItem("access_token");
   if (!token) return;
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const socket = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`);
+  // The token travels as a subprotocol, not in the URL (URLs end up in logs
+  // and history). JWT characters are valid in a protocol token.
+  const socket = new WebSocket(`${proto}//${location.host}/ws`, ["rman.v1", `bearer.${token}`]);
   socket.onmessage = () => loadOrders();
   socket.onclose = (e) => {
     if (e.code === 4401) {

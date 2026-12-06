@@ -208,8 +208,8 @@ async function adjustLoyalty(req, res) {
 
     const upd = await client.query(
       `UPDATE customers SET loyalty_points = $1, updated_at = now()
-        WHERE id = $2 RETURNING id, loyalty_points`,
-      [newPoints, id]
+        WHERE id = $2 AND restaurant_id = $3 RETURNING id, loyalty_points`,
+      [newPoints, id, req.restaurant_id]
     );
 
     // record transaction in order? We don't have a loyalty_transactions table; store via notes? Keep minimal.

@@ -8,7 +8,7 @@ const { generateRefreshToken, parseRefreshToken, revokeRefreshToken } = require(
 /**
  * POST /api/auth/login
  * Body: { restaurant_id?, phone, password }
- * Returns: { access_token, refresh_token, user: { id, role, restaurant_id, phone } }
+ * Returns: { access_token, refresh_token, user: { id, name, role, restaurant_id, phone } }
  * Errors: 401 wrong password, 404 user not found, 403 locked out
  */
 async function login(req, res) {
@@ -32,7 +32,7 @@ async function login(req, res) {
   // Let's check staff table; if not found, return 401 (generic, no user enumeration)
 
   const staffResult = await pool.query(
-    "SELECT id, role, restaurant_id, password_hash, pin_hash, phone FROM staff WHERE phone = $1 AND is_active = TRUE",
+    "SELECT id, name, role, restaurant_id, password_hash, pin_hash, phone, failed_login_attempts, locked_until FROM staff WHERE phone = $1 AND is_active = TRUE",
     [phone]
   );
 
@@ -47,6 +47,16 @@ async function login(req, res) {
 
   const user = staffResult.rows[0];
 
+  if (user.locked_until && new Date(user.locked_until) > new Date()) {
+    return res.status(423).json({
+      error: {
+        code: "locked_out",
+        message: "too many failed attempts; try again later",
+        retry_at: user.locked_until,
+      },
+    });
+  }
+
   // admin/manager log in with a password, the rest with a 6-digit PIN.
   // A staff member may have either or both hashes stored.
   let match = false;
@@ -57,6 +67,20 @@ async function login(req, res) {
     }
   }
   if (!match) {
+    const attempts = Number(user.failed_login_attempts || 0) + 1;
+    const shouldLock = attempts >= 5;
+    await pool.query(
+      `UPDATE staff
+          SET failed_login_attempts = $1,
+              locked_until = $2,
+              updated_at = now()
+        WHERE id = $3`,
+      [
+        shouldLock ? 0 : attempts,
+        shouldLock ? new Date(Date.now() + 15 * 60 * 1000) : null,
+        user.id,
+      ]
+    );
     return res.status(401).json({
       error: {
         code: "unauthenticated",
@@ -64,6 +88,14 @@ async function login(req, res) {
       },
     });
   }
+
+  // Successful login clears the lockout window.
+  await pool.query(
+    `UPDATE staff
+        SET last_login_at = now(), failed_login_attempts = 0, locked_until = NULL
+      WHERE id = $1`,
+    [user.id]
+  );
 
   // generate access + refresh tokens (refresh token is persisted in DB)
   const tokens = await generateRefreshToken(user.id, user.restaurant_id);
@@ -74,11 +106,33 @@ async function login(req, res) {
   const safeUser = { ...user };
   delete safeUser.password_hash;
   delete safeUser.pin_hash;
+  delete safeUser.failed_login_attempts;
+  delete safeUser.locked_until;
   res.json({
     access_token: accessToken,
     refresh_token: refreshToken,
     user: safeUser,
   });
+}
+
+/**
+ * GET /api/auth/me
+ * Returns the signed-in user's profile (used by the shared nav to show the real name).
+ * Returns: { user: { id, name, role, restaurant_id, phone } }
+ */
+async function me(req, res) {
+  const result = await pool.query(
+    "SELECT id, name, role, restaurant_id, phone FROM staff WHERE id = $1 AND is_active = TRUE",
+    [req.user.sub]
+  );
+
+  if (result.rows.length === 0) {
+    return res.status(401).json({
+      error: { code: "unauthenticated", message: "user not found" },
+    });
+  }
+
+  res.json({ user: result.rows[0] });
 }
 
 /**
@@ -128,4 +182,5 @@ async function logout(req, res) {
   res.status(204).send();
 }
 
-module.exports = { login, refresh, logout };
+module.exports = {
+  me, login, refresh, logout };

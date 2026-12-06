@@ -46,16 +46,26 @@ router.post(
   }
 );
 
-// GET /api/refunds - List refunds
-// Auth: optional - can be public or gated later
-router.get("/refunds", async (req, res) => {
-  await listRefunds(req, res);
-});
+// GET /api/refunds - List refunds for the signed-in restaurant
+// Auth: required (cashier/manager/admin)
+router.get(
+  "/refunds",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
+  async (req, res) => {
+    await listRefunds(req, res);
+  }
+);
 
 // PATCH /api/refunds/:id/approve - Approve/reject refund
-// Auth: required (manager/admin)
-router.patch("/refunds/:id/approve", authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
-  await approveRefund(req, res);
-});
+// Auth: required (manager/admin) - a cashier must not approve money out.
+router.patch(
+  "/refunds/:id/approve",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  async (req, res) => {
+    await approveRefund(req, res);
+  }
+);
 
 module.exports = router;

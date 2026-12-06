@@ -21,8 +21,8 @@ async function createSplit(req, res) {
     await client.query("BEGIN");
 
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -64,8 +64,8 @@ async function createSplit(req, res) {
       }
 
       const itemsResult = await client.query(
-        `SELECT id, line_total FROM order_items WHERE order_id = $1 AND id = ANY($2::uuid[])`,
-        [orderId, item_ids]
+        `SELECT id, line_total FROM order_items WHERE order_id = $1 AND restaurant_id = $3 AND id = ANY($2::uuid[])`,
+        [orderId, item_ids, req.restaurant_id]
       );
       if (itemsResult.rows.length !== item_ids.length) {
         await client.query("ROLLBACK");
@@ -115,11 +115,19 @@ async function createSplit(req, res) {
 async function listSplits(req, res) {
   const { id: orderId } = req.params;
 
+  const orderResult = await pool.query(
+    "SELECT 1 FROM orders WHERE id = $1 AND restaurant_id = $2",
+    [orderId, req.restaurant_id]
+  );
+  if (orderResult.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+  }
+
   const result = await pool.query(
     `SELECT id, label, amount_due, status, payment_id, paid_at, void_reason, created_at
-       FROM order_splits WHERE order_id = $1
+       FROM order_splits WHERE order_id = $1 AND restaurant_id = $2
       ORDER BY created_at DESC`,
-    [orderId]
+    [orderId, req.restaurant_id]
   );
 
   res.json({ splits: result.rows });
@@ -137,8 +145,8 @@ async function paySplit(req, res) {
     await client.query("BEGIN");
 
     const splitResult = await client.query(
-      "SELECT id, order_id, amount_due, status, payment_id, paid_at FROM order_splits WHERE id = $1",
-      [splitId]
+      "SELECT id, order_id, amount_due, status, payment_id, paid_at FROM order_splits WHERE id = $1 AND order_id = $2 AND restaurant_id = $3",
+      [splitId, orderId, req.restaurant_id]
     );
     if (splitResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -154,8 +162,8 @@ async function paySplit(req, res) {
     }
 
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -176,8 +184,8 @@ async function paySplit(req, res) {
     const payment = paymentResult.rows[0];
 
     await client.query(
-      "UPDATE order_splits SET status = 'paid', payment_id = $1, paid_at = now() WHERE id = $2",
-      [payment.id, splitId]
+      "UPDATE order_splits SET status = 'paid', payment_id = $1, paid_at = now() WHERE id = $2 AND restaurant_id = $3",
+      [payment.id, splitId, req.restaurant_id]
     );
 
     await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
@@ -185,8 +193,8 @@ async function paySplit(req, res) {
     await client.query("COMMIT");
 
     const updatedOrder = await pool.query(
-      "SELECT payment_status, grand_total FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT payment_status, grand_total FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
     );
 
     res.json({
@@ -212,15 +220,15 @@ async function paySplit(req, res) {
  * DELETE /api/orders/:id/splits/:splitId - Cancel a split before payment
  */
 async function cancelSplit(req, res) {
-  const { splitId } = req.params;
+  const { id: orderId, splitId } = req.params;
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
     const splitResult = await client.query(
-      "SELECT id, order_id, amount_due, status, payment_id, paid_at FROM order_splits WHERE id = $1",
-      [splitId]
+      "SELECT id, order_id, amount_due, status, payment_id, paid_at FROM order_splits WHERE id = $1 AND order_id = $2 AND restaurant_id = $3",
+      [splitId, orderId, req.restaurant_id]
     );
     if (splitResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -236,8 +244,8 @@ async function cancelSplit(req, res) {
     }
 
     await client.query(
-      "UPDATE order_splits SET status = 'void', void_reason = 'cancelled by user', updated_at = now() WHERE id = $1",
-      [splitId]
+      "UPDATE order_splits SET status = 'void', void_reason = 'cancelled by user', updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+      [splitId, req.restaurant_id]
     );
 
     await client.query("COMMIT");

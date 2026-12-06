@@ -1,8 +1,11 @@
 "use strict";
 
 const { pool } = require("../db/pool");
+const ws = require("../ws/server");
 
 const VALID_STATUSES = ["out_for_delivery", "delivered", "failed", "cancelled"];
+// Cancelling is a commercial decision, so drivers cannot report it.
+const DRIVER_STATUSES = ["out_for_delivery", "delivered", "failed"];
 
 async function listDeliveryOrders(req, res) {
   const { status, date } = req.query;
@@ -101,6 +104,14 @@ async function assignDriver(req, res) {
     if (result.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "delivery order not found" } });
     }
+    // Dispatch and the driver's phone both listen on the restaurant room, so a
+    // reassignment moves the delivery on both screens at once.
+    ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
+      type: "delivery.updated",
+      action: "assigned",
+      order_id: result.rows[0].id,
+      driver_id: result.rows[0].driver_id,
+    });
     res.json({ order: result.rows[0], message: "driver assigned" });
   } catch (err) {
     res.status(500).json({ error: { code: "internal_error", message: err.message } });
@@ -115,16 +126,42 @@ async function updateDeliveryStatus(req, res) {
       error: { code: "validation_error", message: `status must be one of: ${VALID_STATUSES.join(", ")}` },
     });
   }
+  const isDriver = req.user.role === "driver";
+  if (isDriver && !DRIVER_STATUSES.includes(status)) {
+    return res.status(403).json({
+      error: { code: "forbidden", message: "drivers cannot set this delivery status" },
+    });
+  }
+
+  // Drivers may only move deliveries assigned to them; dispatch roles may move any.
+  const params = [status, id, req.restaurant_id];
+  let driverFilter = "";
+  if (isDriver) {
+    params.push(req.user.sub);
+    driverFilter = " AND driver_id = $4";
+  }
   try {
     const result = await pool.query(
       `UPDATE orders SET status = $1, updated_at = now()
-        WHERE id = $2 AND restaurant_id = $3 AND order_type = 'delivery'
+        WHERE id = $2 AND restaurant_id = $3 AND order_type = 'delivery'${driverFilter}
         RETURNING id, status`,
-      [status, id, req.restaurant_id]
+      params
     );
     if (result.rows.length === 0) {
+      if (isDriver) {
+        return res.status(403).json({
+          error: { code: "forbidden", message: "delivery is not assigned to you" },
+        });
+      }
       return res.status(404).json({ error: { code: "not_found", message: "delivery order not found" } });
     }
+    ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
+      type: "delivery.updated",
+      action: "status",
+      order_id: result.rows[0].id,
+      status: result.rows[0].status,
+      by: req.user.role,
+    });
     res.json({ order: result.rows[0] });
   } catch (err) {
     res.status(500).json({ error: { code: "internal_error", message: err.message } });

@@ -45,15 +45,15 @@ async function createOrder(req, res) {
   let customerRow = null;
   if (customer_id) {
     const cResult = await pool.query(
-      "SELECT id, phone FROM customers WHERE id = $1",
-      [customer_id]
+      "SELECT id, phone FROM customers WHERE id = $1 AND restaurant_id = $2",
+      [customer_id, req.restaurant_id]
     );
     if (cResult.rows.length > 0) customerRow = cResult.rows[0];
   }
   if (!customerRow && customer_phone) {
     const phoneResult = await pool.query(
-      "SELECT id, phone FROM customers WHERE phone = $1",
-      [customer_phone]
+      "SELECT id, phone FROM customers WHERE phone = $1 AND restaurant_id = $2",
+      [customer_phone, req.restaurant_id]
     );
     if (phoneResult.rows.length > 0) customerRow = phoneResult.rows[0];
   }
@@ -79,8 +79,8 @@ async function createOrder(req, res) {
     if (existing.rows.length > 0 && existing.rows[0].resource_id) {
       const ord = await pool.query(
         `SELECT id, status, subtotal, discount_total, tax_amount, grand_total
-           FROM orders WHERE id = $1`,
-        [existing.rows[0].resource_id]
+           FROM orders WHERE id = $1 AND restaurant_id = $2`,
+        [existing.rows[0].resource_id, req.restaurant_id]
       );
       if (ord.rows.length > 0) {
         const o = ord.rows[0];
@@ -104,6 +104,20 @@ async function createOrder(req, res) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    // A table from another restaurant must never be attached to this order.
+    if (table_id) {
+      const tableCheck = await client.query(
+        "SELECT 1 FROM tables WHERE id = $1 AND restaurant_id = $2",
+        [table_id, req.restaurant_id]
+      );
+      if (tableCheck.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: { code: "validation_error", message: "invalid table for this restaurant" },
+        });
+      }
+    }
 
     // create order
     const orderResult = await client.query(
@@ -130,12 +144,26 @@ async function createOrder(req, res) {
     for (const it of items) {
       const { menu_item_id, quantity, unit_price, split_id } = it;
 
+      // A menu item from another restaurant must never leak its name or be sold here.
+      if (menu_item_id) {
+        const menuCheck = await client.query(
+          "SELECT 1 FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+          [menu_item_id, req.restaurant_id]
+        );
+        if (menuCheck.rows.length === 0) {
+          await client.query("ROLLBACK");
+          return res.status(400).json({
+            error: { code: "validation_error", message: "invalid menu item for this restaurant" },
+          });
+        }
+      }
+
       // calculate line_total = quantity * unit_price
       const lineTotal = Number(quantity) * Number(unit_price || 0);
 
       await client.query(
         `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name_snapshot, unit_price, qty, line_total, line_discount, line_tax_rate, line_tax_amount, modifier_delta, split_id)
-         VALUES ($7, $1, $2, COALESCE((SELECT name FROM menu_items WHERE id = $2), 'Item'), $4, $3, $5, 0, 0.15, 0, 0, $6)`,
+         VALUES ($7, $1, $2, COALESCE((SELECT name FROM menu_items WHERE id = $2 AND restaurant_id = $7), 'Item'), $4, $3, $5, 0, 0.15, 0, 0, $6)`,
         [orderId, menu_item_id, quantity, unit_price, lineTotal, split_id || null, req.restaurant_id]
       );
     }
@@ -145,8 +173,8 @@ async function createOrder(req, res) {
 
     // refresh totals for the response
     const totalsResult = await client.query(
-      "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
     );
     const totals = totalsResult.rows[0] || {};
     order.subtotal = totals.subtotal;
@@ -251,8 +279,8 @@ async function changeOrderStatus(req, res) {
 
     // fetch current status for transition check + log
     const beforeResult = await client.query(
-      "SELECT status, restaurant_id FROM orders WHERE id = $1",
-      [id]
+      "SELECT status, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [id, req.restaurant_id]
     );
     if (beforeResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -283,8 +311,8 @@ async function changeOrderStatus(req, res) {
 
     // update order status
     const orderResult = await client.query(
-      "UPDATE orders SET status = $1, updated_at = now() WHERE id = $2 RETURNING *",
-      [status, id]
+      "UPDATE orders SET status = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3 RETURNING *",
+      [status, id, req.restaurant_id]
     );
 
     if (orderResult.rows.length === 0) {
@@ -370,8 +398,8 @@ async function payOrder(req, res) {
 
     // check order status can be paid
     const orderResult = await client.query(
-      "SELECT id, status, grand_total, restaurant_id, payment_status FROM orders WHERE id = $1",
-      [id]
+      "SELECT id, status, grand_total, restaurant_id, payment_status FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [id, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -392,9 +420,8 @@ async function payOrder(req, res) {
       const existing = await client.query(
         `SELECT id, amount, method, status
            FROM payments
-          WHERE idempotency_key = $1
-            AND restaurant_id = (SELECT restaurant_id FROM orders WHERE id = $2)`,
-        [idempotency_key, id]
+          WHERE idempotency_key = $1 AND restaurant_id = $2`,
+        [idempotency_key, req.restaurant_id]
       );
       if (existing.rows.length > 0) {
         await client.query("ROLLBACK");
@@ -424,8 +451,8 @@ async function payOrder(req, res) {
     // recalculate order payment status
     const paymentsResult = await client.query(
       `SELECT COALESCE(SUM(amount), 0) AS total_amount
-         FROM payments WHERE order_id = $1`,
-      [id]
+         FROM payments WHERE order_id = $1 AND restaurant_id = $2`,
+      [id, req.restaurant_id]
     );
     const totalPaid = Number(paymentsResult.rows[0].total_amount || 0);
     const grandTotal = Number(order.grand_total || 0);
@@ -436,8 +463,8 @@ async function payOrder(req, res) {
 
     // update order payment_status
     await client.query(
-      "UPDATE orders SET payment_status = $1, updated_at = now() WHERE id = $2",
-      [newPaymentStatus, id]
+      "UPDATE orders SET payment_status = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+      [newPaymentStatus, id, req.restaurant_id]
     );
 
     await client.query("COMMIT");
@@ -485,11 +512,12 @@ async function getOrderStatusHistory(req, res) {
   const { id } = req.params;
 
   const result = await pool.query(
-    `SELECT id, from_status, to_status, changed_by, created_at
-       FROM order_status_log
-      WHERE order_id = $1
-      ORDER BY created_at DESC`,
-    [id]
+    `SELECT l.id, l.from_status, l.to_status, l.changed_by, l.created_at
+       FROM order_status_log l
+       JOIN orders o ON o.id = l.order_id
+      WHERE l.order_id = $1 AND o.restaurant_id = $2
+      ORDER BY l.created_at DESC`,
+    [id, req.restaurant_id]
   );
 
   res.json({
@@ -525,9 +553,9 @@ async function listOrders(req, res) {
     const itemsResult = await pool.query(
       `SELECT id, order_id, name_snapshot, qty, unit_price, line_total, status
          FROM order_items
-        WHERE order_id = ANY($1::uuid[])
+        WHERE order_id = ANY($1::uuid[]) AND restaurant_id = $2
         ORDER BY created_at`,
-      [ids]
+      [ids, restaurantId]
     );
     const itemsByOrder = new Map();
     for (const it of itemsResult.rows) {

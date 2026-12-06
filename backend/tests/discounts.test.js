@@ -38,7 +38,7 @@ describe("discounts", () => {
   });
 
   it("lists discounts", async () => {
-    const res = await request(app).get("/api/discounts");
+    const res = await request(app).get("/api/discounts").set(auth());
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.discounts)).toBe(true);
   });

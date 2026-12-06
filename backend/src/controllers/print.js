@@ -69,12 +69,9 @@ async function createPrintJob(req, res) {
 async function listPrintJobs(req, res) {
   const { status, type, station, from } = req.query;
   const conditions = [];
-  const params = [];
+  const params = [req.restaurant_id];
 
-  if (req.restaurant_id) {
-    params.push(req.restaurant_id);
-    conditions.push(`restaurant_id = $${params.length}`);
-  }
+  conditions.push(`restaurant_id = $1`);
   if (status) {
     params.push(status);
     conditions.push(`status = $${params.length}`);
@@ -102,12 +99,8 @@ async function listPrintJobs(req, res) {
 
 async function getPrintJob(req, res) {
   const { id } = req.params;
-  const params = [id];
-  let query = `SELECT id, type, station, order_id, status, attempts, last_error, created_at, printed_at, reprint_count, reprint_reason, payload FROM print_jobs WHERE id = $1`;
-  if (req.restaurant_id) {
-    params.push(req.restaurant_id);
-    query += ` AND restaurant_id = $${params.length}`;
-  }
+  const params = [id, req.restaurant_id];
+  const query = `SELECT id, type, station, order_id, status, attempts, last_error, created_at, printed_at, reprint_count, reprint_reason, payload FROM print_jobs WHERE id = $1 AND restaurant_id = $2`;
 
   const result = await pool.query(query, params);
   if (result.rows.length === 0) {
@@ -129,8 +122,8 @@ async function updatePrintJob(req, res) {
     await client.query("BEGIN");
 
     const jobResult = await client.query(
-      "SELECT id, status, attempts, reprint_count FROM print_jobs WHERE id = $1",
-      [id]
+      "SELECT id, status, attempts, reprint_count FROM print_jobs WHERE id = $1 AND restaurant_id = $2",
+      [id, req.restaurant_id]
     );
     if (jobResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -175,8 +168,10 @@ async function updatePrintJob(req, res) {
 
     sets.push("updated_at = now()");
     params.push(id);
+    const idParam = params.length;
+    params.push(req.restaurant_id);
     const result = await client.query(
-      `UPDATE print_jobs SET ${sets.join(", ")} WHERE id = $${params.length} RETURNING id, type, station, order_id, status, attempts, last_error, created_at, printed_at, reprint_count, reprint_reason`,
+      `UPDATE print_jobs SET ${sets.join(", ")} WHERE id = $${idParam} AND restaurant_id = $${params.length} RETURNING id, type, station, order_id, status, attempts, last_error, created_at, printed_at, reprint_count, reprint_reason`,
       params
     );
 
@@ -198,8 +193,8 @@ async function retryPrintJob(req, res) {
     await client.query("BEGIN");
 
     const jobResult = await client.query(
-      "SELECT id, status, attempts FROM print_jobs WHERE id = $1",
-      [id]
+      "SELECT id, status, attempts FROM print_jobs WHERE id = $1 AND restaurant_id = $2",
+      [id, req.restaurant_id]
     );
     if (jobResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -217,8 +212,8 @@ async function retryPrintJob(req, res) {
     }
 
     const result = await client.query(
-      `UPDATE print_jobs SET status = 'queued', last_error = NULL, attempts = attempts + 1, updated_at = now() WHERE id = $1 RETURNING id, status, attempts`,
-      [id]
+      `UPDATE print_jobs SET status = 'queued', last_error = NULL, attempts = attempts + 1, updated_at = now() WHERE id = $1 AND restaurant_id = $2 RETURNING id, status, attempts`,
+      [id, req.restaurant_id]
     );
 
     await client.query("COMMIT");

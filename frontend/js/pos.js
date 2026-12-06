@@ -187,6 +187,21 @@ function resetOrderUI() {
 }
 
 // Pay order
+/** Save one offline checkout. The key makes re-enqueue of the same sale a refresh, not a twin. */
+function queueOfflineCheckout(idempotencyKey, grandTotal) {
+  const result = offlineQueue.enqueueCheckout({
+    clientUuid: idempotencyKey,
+    currentTable,
+    orderItems: orderItems.map((it) => ({ ...it })),
+    grandTotal,
+    idempotencyKey,
+  });
+  if (result && result.ok === false) {
+    showStatus("قائمة الطلبات غير المتصلة ممتلئة — أعد الاتصال وزامن قبل بيع جديد.", "error");
+  }
+  return result;
+}
+
 async function payOrder() {
   if (!currentTable || orderItems.length === 0) {
     showStatus("اختر طاولة وأضف أصنافاً قبل الدفع.");
@@ -201,12 +216,7 @@ async function payOrder() {
   const idempotencyKey = "co-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 
   if (!navigator.onLine) {
-    offlineQueue.enqueueCheckout({
-      currentTable,
-      orderItems: orderItems.map((it) => ({ ...it })),
-      grandTotal,
-      idempotencyKey,
-    });
+    queueOfflineCheckout(idempotencyKey, grandTotal);
     showStatus("أنت غير متصل — تم حفظ الطلب للمزامنة لاحقاً.", "success");
     resetOrderUI();
     await loadTables();
@@ -244,12 +254,7 @@ async function payOrder() {
       return;
     }
   } catch (err) {
-    offlineQueue.enqueueCheckout({
-      currentTable,
-      orderItems: orderItems.map((it) => ({ ...it })),
-      grandTotal,
-      idempotencyKey,
-    });
+    queueOfflineCheckout(idempotencyKey, grandTotal);
     showStatus("فشل الاتصال — تم حفظ الطلب للمزامنة لاحقاً.", "error");
     resetOrderUI();
     await loadTables();
@@ -275,12 +280,7 @@ async function payOrder() {
       return;
     }
   } catch (err) {
-    offlineQueue.enqueueCheckout({
-      currentTable,
-      orderItems: orderItems.map((it) => ({ ...it })),
-      grandTotal,
-      idempotencyKey,
-    });
+    queueOfflineCheckout(idempotencyKey, grandTotal);
     showStatus("فشل الاتصال — تم حفظ الطلب للمزامنة لاحقاً.", "error");
     resetOrderUI();
     await loadTables();
@@ -328,7 +328,11 @@ async function processCheckout(payload) {
       idempotency_key: idempotencyKey,
     }),
   });
-  if (!res.ok) throw new Error("order failed");
+  if (!res.ok) {
+    const err = new Error(`order failed: ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
   const data = await res.json();
   const orderId = data?.order?.id;
   if (!orderId) throw new Error("no order id");
@@ -342,7 +346,11 @@ async function processCheckout(payload) {
       idempotency_key: idempotencyKey + "-pay",
     }),
   });
-  if (!res2.ok) throw new Error("payment failed");
+  if (!res2.ok) {
+    const err = new Error(`payment failed: ${res2.status}`);
+    err.status = res2.status;
+    throw err;
+  }
 
   await fetch(`/api/tables/${tableId}`, {
     method: "PATCH",
@@ -356,3 +364,13 @@ if (navigator.onLine) offlineQueue.sync();
 
 // Init
 loadTables().catch((err) => showStatus(err.message));
+
+// Sales the server rejected during a replay are parked in the queue, not
+// deleted; the cashier has to know before the shift closes.
+const strandedOfflineSales = offlineQueue.getFailed();
+if (strandedOfflineSales.length > 0) {
+  showStatus(
+    `تحذير: ${strandedOfflineSales.length} عملية بيع غير متصلة رُفضت من الخادم ولم تُسجّل — راجعها قبل إغلاق الوردية.`,
+    "error"
+  );
+}

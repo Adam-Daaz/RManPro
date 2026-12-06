@@ -1,0 +1,232 @@
+"use strict";
+
+/*
+ * Shared navigation and page guard for RMan pages.
+ * - Redirects a user who opens a page their role may not use (page guard).
+ *   The role is read from the access token payload, not from localStorage.
+ * - Renders links allowed for the signed-in user's role.
+ * - Shows the user's real name (from /api/auth/me or the login response).
+ * - Handles logout.
+ *
+ * Usage: add `<div id="appNav"></div>` to the page, then include this script
+ * before the page's own script. The guard works even without the #appNav node.
+ */
+(function () {
+  const ROLE_LABELS = {
+    admin: "مدير النظام",
+    manager: "مدير",
+    cashier: "كاشير",
+    waiter: "نادل",
+    chef: "شيف",
+    driver: "سائق",
+  };
+
+  // Single source of truth for role permissions. Order matters: the first
+  // link a role may open is also that role's home page after login.
+  const NAV_LINKS = [
+    { href: "/dashboard.html", label: "لوحة التحكم", roles: ["admin", "manager"] },
+    { href: "/pos.html", label: "نقاط البيع", roles: ["admin", "manager", "cashier", "waiter"] },
+    { href: "/kds.html", label: "المطبخ", roles: ["admin", "manager", "chef"] },
+    { href: "/driver.html", label: "السائق", roles: ["admin", "manager", "driver"] },
+    { href: "/menu-admin.html", label: "إدارة المنيو", roles: ["admin", "manager"] },
+  ];
+
+  function roleHome(role) {
+    const link = NAV_LINKS.find((item) => item.roles.includes(role));
+    return link ? link.href : null;
+  }
+
+  // /dashboard, /dashboard.html and /dashboard/ are the same page
+  // (express.static is configured with extensions: ["html"]).
+  function pageKey(pathname) {
+    const path = pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    return path.length > 1 ? path.replace(/\/+$/, "") : "/";
+  }
+
+  function getToken() {
+    return localStorage.getItem("access_token");
+  }
+
+  // Read { sub, role, exp } from the signed access token. The signature is
+  // verified by the API; here it only keeps the UI guard from trusting a
+  // role that was edited in localStorage.
+  function decodeToken(token) {
+    try {
+      const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+      const payload = JSON.parse(atob(padded));
+      if (!payload.role) return null;
+      if (payload.exp && payload.exp * 1000 <= Date.now()) return null;
+      return payload;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function getStoredUser() {
+    try {
+      return JSON.parse(localStorage.getItem("user") || "null");
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function clearSession() {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
+    localStorage.removeItem("user");
+  }
+
+  function goToLogin() {
+    clearSession();
+    if (!location.pathname.endsWith("/login.html")) {
+      location.href = "/login.html";
+    }
+  }
+
+  /**
+   * Redirect the user to their own page when the current page is not allowed
+   * for their role. Returns true when the page may stay open.
+   */
+  function guardPage(role) {
+    const current = NAV_LINKS.find((link) => pageKey(link.href) === pageKey(location.pathname));
+    if (!current || current.roles.includes(role)) return true;
+
+    const home = roleHome(role);
+    // Only redirect to a different page; otherwise the guard could loop.
+    if (home && pageKey(home) !== pageKey(location.pathname)) {
+      location.replace(home);
+    } else {
+      clearSession();
+      location.replace("/login.html");
+    }
+    return false;
+  }
+
+  async function fetchMe(token) {
+    const res = await fetch("/api/auth/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data.user || !data.user.role) throw new Error("invalid user payload");
+    return data.user;
+  }
+
+  function injectStyles() {
+    if (document.getElementById("rmanNavStyles")) return;
+    const style = document.createElement("style");
+    style.id = "rmanNavStyles";
+    style.textContent = `
+      .rman-nav{background:#111827;color:#fff;padding:.6rem 1rem;border-radius:6px;
+        margin-bottom:1rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;
+        font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;font-size:.9rem}
+      .rman-nav a{color:#fff;text-decoration:none;opacity:.85}
+      .rman-nav a:hover,.rman-nav a.active{opacity:1;text-decoration:underline}
+      .rman-nav .rman-brand{font-weight:700;letter-spacing:.5px}
+      .rman-nav .rman-nav-spacer{flex:1}
+      .rman-nav .rman-user{opacity:.95;display:inline-flex;align-items:center;gap:.35rem}
+      .rman-nav .rman-role{font-size:.7rem;background:#374151;padding:.1rem .45rem;border-radius:4px}
+      .rman-nav .rman-logout{background:#374151;color:#fff;border:none;border-radius:4px;
+        padding:.3rem .7rem;font-family:inherit;font-size:.8rem;cursor:pointer}
+      .rman-nav .rman-logout:hover{background:#4b5563}
+    `;
+    document.head.appendChild(style);
+  }
+
+  async function logout() {
+    const token = getToken();
+    const refreshToken = localStorage.getItem("refresh_token");
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+      });
+    } catch (err) {
+      // Logout is best-effort; always clear the local session.
+    }
+    clearSession();
+    location.href = "/login.html";
+  }
+
+  function render(root, user) {
+    const role = user.role;
+    const home = roleHome(role) || "/login.html";
+    const links = NAV_LINKS.filter((link) => link.roles.includes(role));
+    const currentKey = pageKey(location.pathname);
+
+    root.innerHTML = "";
+    root.className = "rman-nav";
+
+    const brand = document.createElement("a");
+    brand.href = home;
+    brand.className = "rman-brand";
+    brand.textContent = "RMan";
+    root.appendChild(brand);
+
+    links.forEach((link) => {
+      const a = document.createElement("a");
+      a.href = link.href;
+      a.textContent = link.label;
+      if (pageKey(link.href) === currentKey) a.classList.add("active");
+      root.appendChild(a);
+    });
+
+    const spacer = document.createElement("span");
+    spacer.className = "rman-nav-spacer";
+    root.appendChild(spacer);
+
+    const userEl = document.createElement("span");
+    userEl.className = "rman-user";
+    userEl.append(document.createTextNode(`مرحباً، ${user.name || user.phone || "مستخدم"}`));
+    const chip = document.createElement("span");
+    chip.className = "rman-role";
+    chip.textContent = ROLE_LABELS[role] || role;
+    userEl.appendChild(chip);
+    root.appendChild(userEl);
+
+    const logoutBtn = document.createElement("button");
+    logoutBtn.type = "button";
+    logoutBtn.className = "rman-logout";
+    logoutBtn.textContent = "تسجيل الخروج";
+    logoutBtn.addEventListener("click", logout);
+    root.appendChild(logoutBtn);
+  }
+
+  async function init() {
+    const root = document.getElementById("appNav");
+    const token = getToken();
+    const tokenUser = token ? decodeToken(token) : null;
+    if (!tokenUser) {
+      goToLogin();
+      return;
+    }
+
+    // Guard first, synchronously, so a forbidden page never renders.
+    if (!guardPage(tokenUser.role)) return;
+
+    // localStorage only supplies the display name; refresh it when missing or
+    // when it belongs to a different role (stale session).
+    let user = getStoredUser();
+    if (!user || !user.role || user.role !== tokenUser.role) {
+      try {
+        user = await fetchMe(token);
+        localStorage.setItem("user", JSON.stringify(user));
+      } catch (err) {
+        goToLogin();
+        return;
+      }
+    }
+
+    if (root) {
+      injectStyles();
+      render(root, user);
+    }
+  }
+
+  init();
+})();

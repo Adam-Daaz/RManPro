@@ -77,9 +77,13 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 
+// Env override exists so the authorization matrix can hit every route with every
+// role in one run. Garbage in the env must not disable the limiter.
+const apiLimit = Number(process.env.API_RATE_LIMIT_MAX);
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 300,
+  limit: Number.isFinite(apiLimit) && apiLimit > 0 ? apiLimit : 300,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { error: { code: "rate_limited", message: "too many requests" } },

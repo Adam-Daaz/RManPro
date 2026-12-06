@@ -202,6 +202,9 @@ async function deleteSchedule(req, res) {
 async function checkIn(req, res) {
   const { id } = req.params;
   const { schedule_id, notes } = req.body || {};
+  if (!["admin", "manager"].includes(req.user.role) && req.user.sub !== id) {
+    return res.status(403).json({ error: { code: "forbidden", message: "you can only check in yourself" } });
+  }
   try {
     const staffCheck = await pool.query(
       "SELECT id FROM staff WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
@@ -226,6 +229,9 @@ async function checkIn(req, res) {
 
 async function checkOut(req, res) {
   const { id } = req.params;
+  if (!["admin", "manager"].includes(req.user.role) && req.user.sub !== id) {
+    return res.status(403).json({ error: { code: "forbidden", message: "you can only check out yourself" } });
+  }
   try {
     const result = await pool.query(
       `UPDATE attendance SET check_out = now(), updated_at = now()

@@ -30,12 +30,15 @@ async function generateRefreshToken(userId, restaurantId) {
     [userId, restaurantId]
   );
 
-  // look up user role from DB
+  // Look up role from DB; a deactivated staff member must not renew a session.
   const userResult = await pool.query(
-    `SELECT role FROM staff WHERE id = $1`,
+    `SELECT role FROM staff WHERE id = $1 AND is_active = TRUE`,
     [userId]
   );
-  const role = userResult.rows[0]?.role || "staff";
+  if (userResult.rows.length === 0) {
+    throw new Error("account is disabled");
+  }
+  const role = userResult.rows[0].role;
 
   const nowSec = Math.floor(Date.now() / 1000);
   const accessPayload = {

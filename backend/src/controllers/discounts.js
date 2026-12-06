@@ -52,35 +52,22 @@ async function createDiscount(req, res) {
  */
 async function listDiscounts(req, res) {
   const { active, from, to } = req.query;
-  const params = [];
-  let paramCount = 0;
-  let query = `SELECT id, code, name, type, value, scope, applies_to, min_order_total, max_discount, used_count, is_active, created_at FROM discounts`;
-  const conditions = [];
+  const params = [req.restaurant_id];
+  let query = `SELECT id, code, name, type, value, scope, applies_to, min_order_total, max_discount, used_count, is_active, created_at FROM discounts WHERE restaurant_id = $1`;
 
-  if (req.restaurant_id) {
-    paramCount++;
-    conditions.push(`restaurant_id = $${paramCount}`);
-    params.push(req.restaurant_id);
-  }
   if (active !== undefined) {
-    paramCount++;
-    conditions.push(`is_active = $${paramCount}`);
     params.push(active === "true");
+    query += ` AND is_active = $${params.length}`;
   }
   if (from) {
-    paramCount++;
-    conditions.push(`created_at >= to_timestamp($${paramCount})`);
     params.push(from);
+    query += ` AND created_at >= to_timestamp($${params.length})`;
   }
   if (to) {
-    paramCount++;
-    conditions.push(`created_at <= to_timestamp($${paramCount})`);
     params.push(to);
+    query += ` AND created_at <= to_timestamp($${params.length})`;
   }
 
-  if (conditions.length) {
-    query += " WHERE " + conditions.join(" AND ");
-  }
   query += ` ORDER BY created_at DESC`;
 
   const result = await pool.query(query, params);
@@ -101,8 +88,8 @@ async function validateDiscountCode(req, res) {
 
   const result = await pool.query(
     `SELECT id, code, name, type, value, scope, applies_to, min_order_total, max_discount, is_active, starts_at, ends_at, used_count, usage_limit
-       FROM discounts WHERE code = $1 AND is_active = TRUE`,
-    [code]
+       FROM discounts WHERE code = $1 AND restaurant_id = $2 AND is_active = TRUE`,
+    [code, req.restaurant_id]
   );
 
   if (result.rows.length === 0) {
@@ -136,8 +123,8 @@ async function applyDiscount(req, res) {
     await client.query("BEGIN");
 
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -160,21 +147,21 @@ async function applyDiscount(req, res) {
 
     if (discount_id) {
       await client.query(
-        "UPDATE discounts SET used_count = used_count + 1 WHERE id = $1",
-        [discount_id]
+        "UPDATE discounts SET used_count = used_count + 1 WHERE id = $1 AND restaurant_id = $2",
+        [discount_id, req.restaurant_id]
       );
     }
 
     // recompute discount_total
     const discountsResult = await client.query(
-      `SELECT COALESCE(SUM(amount), 0) AS total_discount FROM order_discounts WHERE order_id = $1`,
-      [orderId]
+      `SELECT COALESCE(SUM(amount), 0) AS total_discount FROM order_discounts WHERE order_id = $1 AND restaurant_id = $2`,
+      [orderId, req.restaurant_id]
     );
     const totalDiscount = Number(discountsResult.rows[0].total_discount || 0);
 
     await client.query(
-      "UPDATE orders SET discount_total = $1, updated_at = now() WHERE id = $2",
-      [totalDiscount, orderId]
+      "UPDATE orders SET discount_total = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+      [totalDiscount, orderId, req.restaurant_id]
     );
     await client.query("SELECT recalc_order_total($1)", [orderId]);
     await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
@@ -182,8 +169,8 @@ async function applyDiscount(req, res) {
     await client.query("COMMIT");
 
     const updatedOrder = await pool.query(
-      "SELECT grand_total, payment_status, discount_total FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT grand_total, payment_status, discount_total FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
     );
 
     res.json({
@@ -215,25 +202,28 @@ async function removeDiscount(req, res) {
     await client.query("BEGIN");
 
     const dr = await client.query(
-      "SELECT id, discount_id FROM order_discounts WHERE id = $1 AND order_id = $2",
-      [rowId, orderId]
+      "SELECT id, discount_id FROM order_discounts WHERE id = $1 AND order_id = $2 AND restaurant_id = $3",
+      [rowId, orderId, req.restaurant_id]
     );
     if (dr.rows.length === 0) {
       await client.query("ROLLBACK");
       return res.status(404).json({ error: { code: "not_found", message: "discount not found" } });
     }
 
-    await client.query("DELETE FROM order_discounts WHERE id = $1", [rowId]);
+    await client.query(
+      "DELETE FROM order_discounts WHERE id = $1 AND restaurant_id = $2",
+      [rowId, req.restaurant_id]
+    );
 
     const discountsResult = await client.query(
-      `SELECT COALESCE(SUM(amount), 0) AS total_discount FROM order_discounts WHERE order_id = $1`,
-      [orderId]
+      `SELECT COALESCE(SUM(amount), 0) AS total_discount FROM order_discounts WHERE order_id = $1 AND restaurant_id = $2`,
+      [orderId, req.restaurant_id]
     );
     const totalDiscount = Number(discountsResult.rows[0].total_discount || 0);
 
     await client.query(
-      "UPDATE orders SET discount_total = $1, updated_at = now() WHERE id = $2",
-      [totalDiscount, orderId]
+      "UPDATE orders SET discount_total = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+      [totalDiscount, orderId, req.restaurant_id]
     );
     await client.query("SELECT recalc_order_total($1)", [orderId]);
     await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
@@ -241,8 +231,8 @@ async function removeDiscount(req, res) {
     await client.query("COMMIT");
 
     const updatedOrder = await pool.query(
-      "SELECT grand_total, payment_status FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT grand_total, payment_status FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
     );
 
     res.json({

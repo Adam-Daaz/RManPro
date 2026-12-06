@@ -1,7 +1,7 @@
 "use strict";
 
 const express = require("express");
-const { authenticateToken, optionalAuth } = require("../middleware/auth");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 const {
   createPrintJob,
   listPrintJobs,
@@ -24,21 +24,32 @@ router.post(
 
 // GET /api/print/jobs - List print jobs
 // Auth: optional (kitchen staff needs to read, cashier needs all)
-router.get("/jobs", optionalAuth, async (req, res) => {
-  await listPrintJobs(req, res);
-});
+router.get(
+  "/jobs",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "chef"),
+  async (req, res) => {
+    await listPrintJobs(req, res);
+  }
+);
 
 // GET /api/print/jobs/:id - Get print job by ID
 // Auth: optional
-router.get("/jobs/:id", optionalAuth, async (req, res) => {
-  await getPrintJob(req, res);
-});
+router.get(
+  "/jobs/:id",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "chef"),
+  async (req, res) => {
+    await getPrintJob(req, res);
+  }
+);
 
 // PATCH /api/print/jobs/:id - Update print job status
 // Auth: required (manager)
 router.patch(
   "/jobs/:id",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await updatePrintJob(req, res);
   }
@@ -49,6 +60,7 @@ router.patch(
 router.post(
   "/jobs/:id/retry",
   authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await retryPrintJob(req, res);
   }

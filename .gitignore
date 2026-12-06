@@ -8,3 +8,5 @@ node_modules/
 *.log
 dist/
 out/
+# Print agent output (file transport)
+print-out/

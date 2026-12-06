@@ -20,13 +20,22 @@ async function kpis(req, res) {
   const { period = "today" } = req.query;
   const { from, to } = periodRange(period);
   try {
+    // "revenue" is net cash truth: collected payments minus approved refunds.
+    // "invoiced" is the order total, which may include unpaid orders.
     const revenueResult = await pool.query(
-      `SELECT COALESCE(SUM(grand_total), 0) AS revenue,
-              COUNT(*)::int AS orders_count,
-              COALESCE(AVG(grand_total), 0) AS avg_order
-         FROM orders
-        WHERE restaurant_id = $1 AND status <> 'cancelled'
-          AND created_at::date BETWEEN $2::date AND $3::date`,
+      `SELECT
+         (SELECT COALESCE(SUM(grand_total), 0) FROM orders
+           WHERE restaurant_id = $1 AND status <> 'cancelled'
+             AND created_at::date BETWEEN $2::date AND $3::date) AS invoiced,
+         (SELECT COUNT(*) FROM orders
+           WHERE restaurant_id = $1 AND status <> 'cancelled'
+             AND created_at::date BETWEEN $2::date AND $3::date)::int AS orders_count,
+         (SELECT COALESCE(SUM(amount), 0) FROM payments
+           WHERE restaurant_id = $1
+             AND created_at::date BETWEEN $2::date AND $3::date) AS collected,
+         (SELECT COALESCE(SUM(amount), 0) FROM refunds
+           WHERE restaurant_id = $1 AND status = 'approved'
+             AND created_at::date BETWEEN $2::date AND $3::date) AS refunded`,
       [req.restaurant_id, from, to]
     );
     const newCustomersResult = await pool.query(
@@ -44,14 +53,20 @@ async function kpis(req, res) {
       [req.restaurant_id, from, to]
     );
     const r = revenueResult.rows[0];
+    const invoiced = Number(r.invoiced);
+    const collected = Number(r.collected);
+    const refunded = Number(r.refunded);
     res.json({
       period,
       from,
       to,
       kpis: {
-        revenue: Number(r.revenue),
+        revenue: collected - refunded,
+        invoiced,
+        collected,
+        refunded,
         orders_count: r.orders_count,
-        avg_order: Number(r.avg_order),
+        avg_order: r.orders_count > 0 ? invoiced / r.orders_count : 0,
         new_customers: newCustomersResult.rows[0].c,
         gross_profit: Number(profitResult.rows[0].gross_profit),
       },
@@ -68,13 +83,34 @@ async function sales(req, res) {
   const trunc = group === "month" ? "month" : group === "week" ? "week" : "day";
   try {
     const result = await pool.query(
-      `SELECT date_trunc($4, created_at)::date AS bucket,
-              COUNT(*)::int AS orders_count,
-              COALESCE(SUM(grand_total), 0) AS revenue
-         FROM orders
-        WHERE restaurant_id = $1 AND status <> 'cancelled'
-          AND created_at::date BETWEEN $2::date AND $3::date
-        GROUP BY bucket ORDER BY bucket`,
+      `WITH flows AS (
+         SELECT date_trunc($4, created_at)::date AS bucket,
+                COUNT(*)::int AS orders_count,
+                COALESCE(SUM(grand_total), 0) AS invoiced,
+                0::numeric AS collected,
+                0::numeric AS refunded
+           FROM orders
+          WHERE restaurant_id = $1 AND status <> 'cancelled'
+            AND created_at::date BETWEEN $2::date AND $3::date
+          GROUP BY 1
+         UNION ALL
+         SELECT date_trunc($4, created_at)::date, 0, 0, SUM(amount), 0
+           FROM payments
+          WHERE restaurant_id = $1
+            AND created_at::date BETWEEN $2::date AND $3::date
+          GROUP BY 1
+         UNION ALL
+         SELECT date_trunc($4, created_at)::date, 0, 0, 0, SUM(amount)
+           FROM refunds
+          WHERE restaurant_id = $1 AND status = 'approved'
+            AND created_at::date BETWEEN $2::date AND $3::date
+          GROUP BY 1
+       )
+       SELECT bucket,
+              SUM(orders_count)::int AS orders_count,
+              SUM(invoiced) AS invoiced,
+              SUM(collected) - SUM(refunded) AS revenue
+         FROM flows GROUP BY bucket ORDER BY bucket`,
       [req.restaurant_id, f, t, trunc]
     );
     res.json({ from: f, to: t, group: trunc, series: result.rows });
@@ -107,11 +143,19 @@ async function topItems(req, res) {
 async function paymentBreakdown(req, res) {
   try {
     const result = await pool.query(
-      `SELECT p.method, COUNT(*)::int AS count, COALESCE(SUM(p.amount), 0) AS total
-         FROM payments p
-         JOIN orders o ON o.id = p.order_id
-        WHERE o.restaurant_id = $1
-        GROUP BY p.method ORDER BY total DESC`,
+      `WITH flows AS (
+         SELECT method, amount, 0::numeric AS refunded, 1 AS is_payment
+           FROM payments WHERE restaurant_id = $1
+         UNION ALL
+         SELECT refund_method AS method, 0::numeric, amount, 0
+           FROM refunds WHERE restaurant_id = $1 AND status = 'approved'
+       )
+       SELECT method,
+              SUM(is_payment)::int AS count,
+              SUM(amount) AS gross,
+              SUM(refunded) AS refunded,
+              SUM(amount) - SUM(refunded) AS total
+         FROM flows GROUP BY method ORDER BY total DESC`,
       [req.restaurant_id]
     );
     res.json({ breakdown: result.rows });

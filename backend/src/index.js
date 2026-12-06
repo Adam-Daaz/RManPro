@@ -6,6 +6,13 @@
  */
 const http = require("node:http");
 
+// A known fallback secret in production would let anyone forge an admin token.
+// Fail closed instead of silently signing with the development value.
+if (process.env.NODE_ENV === "production" && !process.env.JWT_SECRET) {
+  console.error("FATAL: JWT_SECRET is required when NODE_ENV=production");
+  process.exit(1);
+}
+
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
 

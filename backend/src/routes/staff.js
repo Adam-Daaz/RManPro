@@ -43,11 +43,12 @@ router.post("/:id/check-out", authenticateToken, async (req, res) => {
   await checkOut(req, res);
 });
 
-router.get("/:id/attendance", authenticateToken, async (req, res) => {
+router.get("/:id/attendance", authenticateToken, mgmt, async (req, res) => {
   await getAttendance(req, res);
 });
 
-router.get("/", authenticateToken, async (req, res) => {
+// Staff rows include monthly_salary, so the list is management-only.
+router.get("/", authenticateToken, mgmt, async (req, res) => {
   await listStaff(req, res);
 });
 

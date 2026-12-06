@@ -15,8 +15,8 @@ async function addPayment(req, res) {
     await client.query("BEGIN");
 
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, shift_id, grand_total, restaurant_id FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT id, status, payment_status, shift_id, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -35,8 +35,8 @@ async function addPayment(req, res) {
     if (existing.rows.length > 0) {
       await client.query("ROLLBACK");
       const updatedOrder = await pool.query(
-        "SELECT payment_status, grand_total FROM orders WHERE id = $1",
-        [orderId]
+        "SELECT payment_status, grand_total FROM orders WHERE id = $1 AND restaurant_id = $2",
+        [orderId, req.restaurant_id]
       );
       return res.status(200).json({
         payment: existing.rows[0],
@@ -143,8 +143,8 @@ async function addPayment(req, res) {
     await client.query("COMMIT");
 
     const updatedOrder = await pool.query(
-      "SELECT payment_status, grand_total FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT payment_status, grand_total FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
     );
 
     res.json({
@@ -171,9 +171,20 @@ async function addPayment(req, res) {
 async function getPayments(req, res) {
   const { id: orderId } = req.params;
 
+  const orderResult = await pool.query(
+    "SELECT 1 FROM orders WHERE id = $1 AND restaurant_id = $2",
+    [orderId, req.restaurant_id]
+  );
+  if (orderResult.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+  }
+
   const result = await pool.query(
-    `SELECT id, amount, method, status, created_at FROM payments WHERE order_id = $1 ORDER BY created_at DESC`,
-    [orderId]
+    `SELECT id, amount, method, status, created_at
+       FROM payments
+      WHERE order_id = $1 AND restaurant_id = $2
+      ORDER BY created_at DESC`,
+    [orderId, req.restaurant_id]
   );
 
   res.json({ payments: result.rows });
@@ -184,15 +195,22 @@ async function getPayments(req, res) {
  */
 async function createRefund(req, res) {
   const { id: orderId } = req.params;
-  const { amount, reason } = req.body;
+  const {
+    amount,
+    reason,
+    refund_method: refundMethod = "original",
+    payment_id: paymentId,
+  } = req.body;
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
+    // FOR UPDATE serialises concurrent refunds on the same order, so the
+    // "amount paid minus refunded" check cannot be raced.
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT id, status, payment_status, grand_total, restaurant_id, shift_id FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      [orderId, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -201,11 +219,96 @@ async function createRefund(req, res) {
 
     const order = orderResult.rows[0];
 
+    const paidResult = await client.query(
+      "SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE order_id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
+    );
+    const refundedResult = await client.query(
+      `SELECT COALESCE(SUM(amount), 0) AS refunded
+         FROM refunds
+        WHERE order_id = $1 AND restaurant_id = $2 AND status <> 'rejected'`,
+      [orderId, req.restaurant_id]
+    );
+    const paid = Number(paidResult.rows[0].paid);
+    const refundable = paid - Number(refundedResult.rows[0].refunded);
+
+    if (paid <= 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        error: { code: "no_payment", message: "order has no captured payment to refund" },
+      });
+    }
+    if (Number(amount) > refundable) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: {
+          code: "validation_error",
+          message: `refund exceeds refundable amount (${refundable.toFixed(2)})`,
+        },
+      });
+    }
+
+    // Per-role ceiling: a cashier may hand back small amounts on the spot, but
+    // anything above REFUND_CASHIER_LIMIT needs a manager to create (and then
+    // a different manager/admin to approve). Managers and admins are uncapped.
+    // A misconfigured limit must fall back to the safe ceiling, never to "no
+    // limit": `Number("abc")` is NaN and would otherwise disable the check.
+    const configuredLimit = Number(process.env.REFUND_CASHIER_LIMIT);
+    const cashierLimit =
+      Number.isFinite(configuredLimit) && configuredLimit >= 0 ? configuredLimit : 200;
+    if (req.user && req.user.role === "cashier" && Number(amount) > cashierLimit) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        error: {
+          code: "refund_above_limit",
+          message: `refund above ${cashierLimit.toFixed(2)} requires a manager`,
+        },
+      });
+    }
+
+    if (paymentId) {
+      const paymentCheck = await client.query(
+        "SELECT 1 FROM payments WHERE id = $1 AND order_id = $2 AND restaurant_id = $3",
+        [paymentId, orderId, req.restaurant_id]
+      );
+      if (paymentCheck.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: { code: "validation_error", message: "payment does not belong to this order" },
+        });
+      }
+    }
+
+    // Cash leaves the drawer that is open now, even when the order came from
+    // an earlier shift; original_shift_id keeps the sale-side reference.
+    // Prefer the requesting user's own open drawer, then any open drawer.
+    let shiftResult = await client.query(
+      "SELECT id FROM shifts WHERE restaurant_id = $1 AND staff_id = $2 AND status = 'open' LIMIT 1",
+      [req.restaurant_id, req.user ? req.user.sub : null]
+    );
+    if (shiftResult.rows.length === 0) {
+      shiftResult = await client.query(
+        "SELECT id FROM shifts WHERE restaurant_id = $1 AND status = 'open' ORDER BY opened_at DESC LIMIT 1",
+        [req.restaurant_id]
+      );
+    }
+    const currentShiftId = shiftResult.rows[0]?.id || null;
+
     const refundResult = await client.query(
-      `INSERT INTO refunds (restaurant_id, order_id, amount, refund_method, reason_code, notes, requested_by, status)
-       VALUES ($1, $2, $3, 'original', 'other', $4, $5, 'pending')
-       RETURNING id, amount, reason_code, notes, status, created_at`,
-      [order.restaurant_id, orderId, amount, reason || null, req.user ? req.user.sub : null]
+      `INSERT INTO refunds (restaurant_id, order_id, amount, refund_method, reason_code, notes, requested_by, status, payment_id, shift_id, original_shift_id)
+       VALUES ($1, $2, $3, $4, 'other', $5, $6, 'pending', $7, $8, $9)
+       RETURNING id, amount, refund_method, reason_code, notes, status, created_at`,
+      [
+        order.restaurant_id,
+        orderId,
+        amount,
+        refundMethod,
+        reason || null,
+        req.user ? req.user.sub : null,
+        paymentId || null,
+        currentShiftId,
+        order.shift_id || null,
+      ]
     );
 
     await client.query("COMMIT");
@@ -232,24 +335,22 @@ async function createRefund(req, res) {
  */
 async function listRefunds(req, res) {
   const { status, from, to } = req.query;
-  const params = [];
-  let paramCount = 0;
-  let query = `SELECT id, order_id, amount, refund_method, reason_code, notes, status, created_at FROM refunds`;
+  const params = [req.restaurant_id];
+  let query = `SELECT id, order_id, amount, refund_method, reason_code, notes, status, created_at
+                 FROM refunds
+                WHERE restaurant_id = $1`;
 
   if (status) {
-    paramCount++;
-    query += ` WHERE status = $${paramCount}`;
     params.push(status);
+    query += ` AND status = $${params.length}`;
   }
   if (from) {
-    paramCount++;
-    query += paramCount > 1 ? ` AND created_at >= to_timestamp($${paramCount})` : ` WHERE created_at >= to_timestamp($${paramCount})`;
     params.push(from);
+    query += ` AND created_at >= to_timestamp($${params.length})`;
   }
   if (to) {
-    paramCount++;
-    query += paramCount > 1 ? ` AND created_at <= to_timestamp($${paramCount})` : ` AND created_at <= to_timestamp($${paramCount})`;
     params.push(to);
+    query += ` AND created_at <= to_timestamp($${params.length})`;
   }
 
   query += ` ORDER BY created_at DESC`;
@@ -270,8 +371,8 @@ async function approveRefund(req, res) {
     await client.query("BEGIN");
 
     const refundResult = await client.query(
-      "SELECT id, order_id, amount, status FROM refunds WHERE id = $1",
-      [refundId]
+      "SELECT id, order_id, amount, status, requested_by FROM refunds WHERE id = $1 AND restaurant_id = $2",
+      [refundId, req.restaurant_id]
     );
     if (refundResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -284,17 +385,30 @@ async function approveRefund(req, res) {
       return res.status(409).json({ error: { code: "conflict", message: "refund already processed" } });
     }
 
+    // Separation of duties: the requester cannot clear their own refund.
+    // An admin keeps a documented override for single-operator deployments.
+    const requesterId = refund.requested_by;
+    if (requesterId && requesterId === req.user.sub && req.user.role !== "admin") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        error: {
+          code: "forbidden",
+          message: "refund must be approved by a different user",
+        },
+      });
+    }
+
     const newStatus = approved ? "approved" : "rejected";
 
     if (approved) {
       await client.query(
-        "UPDATE refunds SET status = $1, approved_by = $2, approved_at = now() WHERE id = $3",
-        [newStatus, req.user ? req.user.sub : null, refundId]
+        "UPDATE refunds SET status = $1, approved_by = $2, approved_at = now() WHERE id = $3 AND restaurant_id = $4",
+        [newStatus, req.user ? req.user.sub : null, refundId, req.restaurant_id]
       );
     } else {
       await client.query(
-        "UPDATE refunds SET status = $1 WHERE id = $2",
-        [newStatus, refundId]
+        "UPDATE refunds SET status = $1 WHERE id = $2 AND restaurant_id = $3",
+        [newStatus, refundId, req.restaurant_id]
       );
     }
 
