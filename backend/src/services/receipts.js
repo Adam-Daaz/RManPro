@@ -1,7 +1,5 @@
 "use strict";
 
-const { pool } = require("../db/pool");
-
 /**
  * E-receipt delivery (item 13). Provider is selected by RECEIPT_PROVIDER:
  *   - "console" (default): log only, no network.
@@ -31,7 +29,6 @@ async function sendReceipt({ invoice, order, restaurantId }) {
   }
 
   // mock/console provider
-  // eslint-disable-next-line no-console
   console.log("e-receipt (mock):", JSON.stringify(payload));
   return { provider: "console", status: "mocked" };
 }

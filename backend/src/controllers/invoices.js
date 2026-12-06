@@ -214,7 +214,6 @@ async function issueInvoice(req, res) {
     // E-receipt delivery is async and must not block issuance.
     setImmediate(() => {
       sendReceipt({ invoice, order, restaurantId }).catch((err) => {
-        // eslint-disable-next-line no-console
         console.error("e-receipt delivery failed:", err.message);
       });
     });
