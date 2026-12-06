@@ -1,0 +1,91 @@
+"use strict";
+
+const request = require("supertest");
+const app = require("../src/app");
+const { pool } = require("../src/db/pool");
+const errorTracker = require("../src/lib/error-tracker");
+
+const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
+let token;
+
+beforeAll(async () => {
+  await pool.query("SELECT 1");
+  const login = await request(app)
+    .post("/api/auth/login")
+    .send({ phone: "0501111111", password: "Admin@1234" });
+  if (login.status !== 200) throw new Error("login failed");
+  token = login.body.access_token;
+  errorTracker.clear();
+});
+
+afterAll(async () => {
+  await pool.end();
+});
+
+const auth = () => ({ Authorization: `Bearer ${token}` });
+
+describe("monitoring overview", () => {
+  it("requires authentication", async () => {
+    const res = await request(app).get("/api/monitoring/overview");
+    expect(res.status).toBe(401);
+  });
+
+  it("returns the aggregated shape", async () => {
+    const res = await request(app).get("/api/monitoring/overview").set(auth());
+    expect(res.status).toBe(200);
+    expect(typeof res.body.needs_attention).toBe("boolean");
+    expect(Array.isArray(res.body.alerts)).toBe(true);
+    expect(res.body.print).toBeDefined();
+    expect(typeof res.body.print.failed).toBe("number");
+    expect(Array.isArray(res.body.shift_variances)).toBe(true);
+    expect(res.body.lockouts).toBeDefined();
+    expect(typeof res.body.lockouts.currently_locked).toBe("number");
+    expect(res.body.errors).toBeDefined();
+  });
+
+  it("flags a failed print job", async () => {
+    await pool.query(
+      `INSERT INTO print_jobs (restaurant_id, type, station, payload, status, attempts, last_error)
+       VALUES ($1, 'receipt', 'cashier', '{}'::jsonb, 'failed', 5, 'printer_not_configured:cashier')`,
+      [RESTAURANT]
+    );
+
+    const res = await request(app).get("/api/monitoring/overview").set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body.print.failed).toBeGreaterThanOrEqual(1);
+    expect(res.body.needs_attention).toBe(true);
+    expect(res.body.alerts.some((a) => a.kind === "print_jobs_failed")).toBe(true);
+  });
+
+  it("lists a closed shift whose difference exceeds tolerance", async () => {
+    const phone = "05" + String(Date.now()).slice(-8);
+    const PIN_HASH = "$2b$10$1MS3Y94NgoD7Lrb6ZpxateAF17WMSG9qAJQhvAK0lWrVyQdPbr7sO";
+    const staff = await pool.query(
+      `INSERT INTO staff (restaurant_id, name, phone, role, pin_hash, monthly_salary, hired_at, is_active)
+       VALUES ($1, 'موظف مراقبة', $2, 'cashier', $3, 3000, now(), TRUE)
+       RETURNING id`,
+      [RESTAURANT, phone, PIN_HASH]
+    );
+    const shift = await pool.query(
+      `INSERT INTO shifts (restaurant_id, staff_id, opened_at, opening_cash, expected_cash, counted_cash, status, closed_at)
+       VALUES ($1, $2, now() - interval '1 hour', 100, 100, 150, 'closed', now())
+       RETURNING id`,
+      [RESTAURANT, staff.rows[0].id]
+    );
+
+    const res = await request(app).get("/api/monitoring/overview").set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body.shift_variances.some((s) => s.shift_id === shift.rows[0].id)).toBe(true);
+
+    await pool.query("DELETE FROM shifts WHERE id = $1", [shift.rows[0].id]);
+    await pool.query("DELETE FROM staff WHERE id = $1", [staff.rows[0].id]);
+  });
+
+  it("tracks a recorded error", async () => {
+    errorTracker.record(new Error("boom"), { method: "GET", originalUrl: "/x" });
+    const res = await request(app).get("/api/monitoring/overview").set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body.errors.total).toBeGreaterThanOrEqual(1);
+    expect(res.body.alerts.some((a) => a.kind === "recent_errors")).toBe(true);
+  });
+});

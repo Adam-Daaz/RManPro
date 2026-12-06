@@ -463,6 +463,12 @@ POST   /printing/agent/claim              ← سحب المهمة التالية
 POST   /printing/agent/jobs/:id/result    ← printed | failed + السبب
 ```
 
+### Monitoring (admin / manager)
+```
+GET /api/monitoring/overview  ← طباعة فاشلة/متوقفة + ورديات بفرق يتجاوز الحد + موجة أقفال دخول + أخطاء حديثة
+GET /api/monitoring/errors    ← آخر 50 خطأ مُتبَّع في الذاكرة
+```
+
 ### Invoices & ZATCA
 ```
 GET  /api/orders/:id/invoice          ← بيانات الفاتورة + رقمها + QR

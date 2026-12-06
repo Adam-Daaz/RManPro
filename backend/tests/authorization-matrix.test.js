@@ -162,6 +162,9 @@ const ROUTES = [
   { method: "get", path: "/api/dashboard/overview", roles: MGMT },
   { method: "get", path: "/api/dashboard/recent-orders", roles: MGMT },
 
+  { method: "get", path: "/api/monitoring/overview", roles: MGMT },
+  { method: "get", path: "/api/monitoring/errors", roles: MGMT },
+
   { method: "get", path: "/api/tables", roles: POS },
   { method: "patch", path: `/api/tables/${MISSING_ID}`, roles: POS, body: { status: "free" } },
 

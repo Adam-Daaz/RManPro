@@ -37,6 +37,11 @@ async function login(req, res) {
   );
 
   if (staffResult.rows.length === 0) {
+    await pool.query(
+      `INSERT INTO login_attempts (restaurant_id, phone, successful)
+       VALUES (NULL, $1, FALSE)`,
+      [phone]
+    ).catch(() => {});
     return res.status(401).json({
       error: {
         code: "unauthenticated",
@@ -81,6 +86,11 @@ async function login(req, res) {
         user.id,
       ]
     );
+    await pool.query(
+      `INSERT INTO login_attempts (restaurant_id, phone, successful)
+       VALUES ($1, $2, FALSE)`,
+      [user.restaurant_id, phone]
+    ).catch(() => {});
     return res.status(401).json({
       error: {
         code: "unauthenticated",
@@ -96,6 +106,11 @@ async function login(req, res) {
       WHERE id = $1`,
     [user.id]
   );
+  await pool.query(
+    `INSERT INTO login_attempts (restaurant_id, phone, successful)
+     VALUES ($1, $2, TRUE)`,
+    [user.restaurant_id, phone]
+  ).catch(() => {});
 
   // generate access + refresh tokens (refresh token is persisted in DB)
   const tokens = await generateRefreshToken(user.id, user.restaurant_id);

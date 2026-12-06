@@ -24,6 +24,7 @@ const dashboardRouter = require("./routes/dashboard");
 const discountsRouter = require("./routes/discounts");
 const inventoryRouter = require("./routes/inventory");
 const menuRouter = require("./routes/menu");
+const monitoringRouter = require("./routes/monitoring");
 const modifiersRouter = require("./routes/modifiers");
 const ordersRouter = require("./routes/orders");
 const paymentsRouter = require("./routes/payments");
@@ -131,6 +132,7 @@ app.use("/api", discountsRouter);
 app.use("/api/inventory", inventoryRouter);
 app.use("/api/menu", menuRouter);
 app.use("/api/menu", modifiersRouter);
+app.use("/api/monitoring", monitoringRouter);
 app.use("/api/orders", ordersRouter);
 app.use("/api", paymentsRouter);
 app.use("/api/orders", splitsRouter);
@@ -161,8 +163,11 @@ app.use((req, res) => {
   res.status(404).type("text/plain").send("Not found");
 });
 
+const errorTracker = require("./lib/error-tracker");
+
 // Express 5 يمرّر أخطاء async هنا تلقائيًا.
 app.use((err, req, res, _next) => {
+  errorTracker.record(err, req);
   req.log.error({ err }, "unhandled request error");
   const status = Number(err.status || err.statusCode) || 500;
   res.status(status).json({
