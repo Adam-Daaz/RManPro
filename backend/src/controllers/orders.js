@@ -543,6 +543,26 @@ async function payOrder(req, res) {
       [newPaymentStatus, id, req.restaurant_id]
     );
 
+    // Loyalty accrual: points for the captured amount.
+    try {
+      const custRes = await client.query(
+        "SELECT customer_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+        [id, req.restaurant_id]
+      );
+      const custId = custRes.rows[0]?.customer_id;
+      if (custId) {
+        await client.query(
+          `UPDATE customers
+              SET loyalty_points = loyalty_points + $1,
+                  total_spent = COALESCE(total_spent,0) + $2
+            WHERE id = $3 AND restaurant_id = $4`,
+          [Math.floor(Number(amount)), Number(amount), custId, req.restaurant_id]
+        );
+      }
+    } catch (e) {
+      // best-effort
+    }
+
     await client.query("COMMIT");
 
     // broadcast status change if needed
