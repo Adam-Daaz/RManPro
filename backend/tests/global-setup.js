@@ -21,6 +21,7 @@ module.exports = async () => {
   ];
   try {
     await pool.query(`TRUNCATE TABLE ${tables.join(", ")} RESTART IDENTITY CASCADE`);
+    await pool.query("UPDATE menu_items SET is_available = TRUE");
   } finally {
     await pool.end();
   }

@@ -119,4 +119,17 @@ describe("invoices", () => {
     expect(second.rows[0].invoice_counter).toBeGreaterThan(first.rows[0].invoice_counter);
     expect(second.rows[0].previous_invoice_hash).toBe(first.rows[0].invoice_hash);
   });
+
+
+  it("delivers an e-receipt asynchronously on issue", async () => {
+    const spy = jest.spyOn(console, "log").mockImplementation(() => {});
+    const id = await createOrder();
+    const res = await request(app).post(`/api/orders/${id}/invoice/issue`).set(auth());
+    expect(res.status).toBe(201);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const logged = spy.mock.calls.some((c) => String(c[0]).includes("e-receipt"));
+    spy.mockRestore();
+    expect(logged).toBe(true);
+  });
+
 });

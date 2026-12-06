@@ -445,6 +445,7 @@ GET /api/reports/payment-breakdown             ← توزيع طرق الدفع 
 GET /api/reports/hourly?date=                   ← توزيع الطلبات على ساعات اليوم
 GET /api/reports/order-types                    ← توزيع dine-in / takeaway / delivery
 GET /api/reports/reconciliation?from=&to=        ← مطابقة: مفوتر vs محصّل vs مسترد + variance
+GET /api/reports/by-branch                    ← تجميع الطلبات/الإيراد حسب الفرع
 ```
 
 **تعريف الإيراد:** `revenue` = المدفوعات المحصّلة ناقص المرتجعات المعتمدة (أساس نقدي)، و`invoiced` = مجموع `grand_total` للطلبات غير الملغاة (قد يشمل غير المدفوع). لا تُجمع القيمتان في رقم واحد.
@@ -479,6 +480,13 @@ GET  /api/invoices/:id/qr             ← QR بصيغة TLV/base64
 GET  /api/invoices?from=&to=&status=  ← سجل الإرسال والحالات
 POST /api/invoices/process-retries     ← معالجة إعادة المحاولات المستحقة (limit?)
 POST /api/orders/:id/credit-note       ← إشعار دائن (credit note) مرتبط بالفاتورة الأصلية
+
+### Branches (admin / manager)
+```
+GET   /api/branches                  ← قائمة فروع المطعم
+POST  /api/branches                  ← إنشاء فرع (admin)
+PATCH /api/branches/:id              ← تحديث فرع
+```
 ```
 
 > الإصدار يحدث آليًا عند `paid`؛ الـ endpoint أعلاه لإعادة المحاولة اليدوية فقط، وهو idempotent بمفتاح ثابت لكل طلب فلا ينشئ فاتورة ثانية.
@@ -1287,7 +1295,7 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 
 ### 16.12 تعدد الفروع والعزل بـ `restaurant_id`
 
-**القرار:** `restaurant_id` هو **الفرع/المنشأة** (tenant). لا جدول `branches` جديد؛ بيانات الفرع (الاسم، الرقم الضريبي، العنوان، إعدادات الضريبة) في `restaurants`.
+**القرار:** `restaurant_id` هو **المنشأة** (tenant). جدول `branches` (migration 22) يمثل فروعًا داخل المنشأة (اسم + حالة) مع `branch_id` على `staff`/`orders`؛ إعدادات الضريبة/العنوان تبقى في `restaurants`.
 
 **القواعد:**
 - كل جدول تشغيلي يحمل `restaurant_id` مباشرة أو يشتقّه عبر FK موثّق.

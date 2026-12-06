@@ -130,6 +130,7 @@ const ROUTES = [
   { method: "get", path: `/api/orders/${MISSING_ID}/status-history`, roles: ["admin", "manager", "cashier", "waiter", "chef"] },
   { method: "get", path: `/api/orders/${MISSING_ID}/invoice`, roles: MONEY },
   { method: "post", path: `/api/orders/${MISSING_ID}/invoice/issue`, roles: MONEY },
+  { method: "post", path: `/api/orders/${MISSING_ID}/credit-note`, roles: MGMT },
 
   { method: "post", path: `/api/orders/${MISSING_ID}/payments`, roles: MONEY },
   { method: "get", path: `/api/orders/${MISSING_ID}/payments`, roles: MONEY },
@@ -153,6 +154,7 @@ const ROUTES = [
   { method: "get", path: "/api/invoices", roles: MONEY },
   { method: "get", path: `/api/invoices/${MISSING_ID}/qr`, roles: MONEY },
   { method: "post", path: `/api/invoices/${MISSING_ID}/retry`, roles: MGMT },
+  { method: "post", path: "/api/invoices/process-retries", roles: MGMT },
   { method: "get", path: "/api/print/jobs", roles: ["admin", "manager", "cashier", "chef"] },
   { method: "get", path: `/api/print/jobs/${MISSING_ID}`, roles: ["admin", "manager", "cashier", "chef"] },
   { method: "patch", path: `/api/print/jobs/${MISSING_ID}`, roles: MONEY },
@@ -173,6 +175,10 @@ const ROUTES = [
   { method: "get", path: "/api/tables", roles: POS },
   { method: "patch", path: `/api/tables/${MISSING_ID}`, roles: POS, body: { status: "free" } },
 
+  { method: "get", path: "/api/branches", roles: MGMT },
+  { method: "post", path: "/api/branches", roles: ["admin"] },
+  { method: "patch", path: `/api/branches/${MISSING_ID}`, roles: MGMT },
+  { method: "get", path: "/api/reports/by-branch", roles: MGMT },
   { method: "get", path: "/api/audit", roles: ["admin", "manager"] },
   // The catalog is menu data: every signed-in role reads it, like /api/menu.
   { method: "get", path: "/api/sync/catalog", roles: ALL_ROLES },
