@@ -67,9 +67,7 @@ function buildInvoiceXml(invoice) {
   doc.ele("cbc:UUID").txt(String(invoice.invoice_uuid || ""));
   doc.ele("cbc:IssueDate").txt(date);
   doc.ele("cbc:IssueTime").txt(time);
-  doc.ele("cbc:InvoiceTypeCode", { name: invoice.invoice_type || "simplified" }).txt(
-    invoice.invoice_type === "standard" ? "388" : "388"
-  );
+  doc.ele("cbc:InvoiceTypeCode", { name: invoice.invoice_type || "simplified" }).txt("388");
   doc.ele("cbc:DocumentCurrencyCode").txt("SAR");
   doc.ele("cbc:TaxCurrencyCode").txt("SAR");
 
@@ -113,18 +111,6 @@ function buildInvoiceXml(invoice) {
   }
 
   return doc.end({ prettyPrint: false });
-}
-
-function signXml(xml, privateKeyPem) {
-  const hash = hashInvoice(xml);
-  if (!privateKeyPem) {
-    return { xml, hash, signature: null };
-  }
-  const signer = crypto.createSign("RSA-SHA256");
-  signer.update(xml);
-  signer.end();
-  const signature = signer.sign(privateKeyPem, "base64");
-  return { xml, hash, signature };
 }
 
 async function submitToZatca({ xml, csid, secret, invoiceType }) {
@@ -212,10 +198,8 @@ function computeBackoff(attempts) {
 module.exports = {
   encodeQrTlv,
   hashInvoice,
-  isLiveConfigured,
   environment,
   buildInvoiceXml,
-  signXml,
   submitToZatca,
   onboardCompliance,
   computeBackoff,
