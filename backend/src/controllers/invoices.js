@@ -236,6 +236,7 @@ async function buildInvoice(order) {
     invoice_uuid: order.invoice_uuid,
     invoice_hash: order.invoice_hash,
     invoice_type: order.invoice_type,
+    document_type: order.document_type || "invoice",
     invoice_counter: order.invoice_counter,
     previous_invoice_hash: order.previous_invoice_hash,
     issued_at: order.issued_at ? new Date(order.issued_at).toISOString() : null,
@@ -526,6 +527,88 @@ async function generateCsrEndpoint(req, res) {
   }
 }
 
+async function createCreditNote(req, res) {
+  const { id } = req.params;
+  const restaurantId = req.restaurant_id;
+
+  const origRes = await pool.query(
+    "SELECT * FROM orders WHERE id = $1 AND restaurant_id = $2",
+    [id, restaurantId]
+  );
+  if (origRes.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+  }
+  const original = origRes.rows[0];
+  if (!original.invoice_number) {
+    return res.status(400).json({ error: { code: "not_issued", message: "original invoice not issued" } });
+  }
+
+  const itemsRes = await pool.query(
+    `SELECT name_snapshot, unit_price, qty, line_discount, line_tax_rate,
+            line_tax_amount, line_total, modifier_delta, split_id, sort_order
+       FROM order_items WHERE order_id = $1 AND restaurant_id = $2`,
+    [id, restaurantId]
+  );
+
+  const client = await pool.connect();
+  let newId;
+  try {
+    await client.query("BEGIN");
+    const ins = await client.query(
+      `INSERT INTO orders
+         (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee,
+          status, payment_status, notes, document_type, credit_note_of, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,'paid','paid',$7,'credit_note',$8,$9)
+       RETURNING id`,
+      [
+        restaurantId,
+        original.table_id,
+        original.customer_id,
+        original.order_type,
+        original.delivery_address,
+        original.delivery_fee,
+        original.notes,
+        id,
+        req.user ? req.user.sub : null,
+      ]
+    );
+    newId = ins.rows[0].id;
+
+    for (const it of itemsRes.rows) {
+      await client.query(
+        `INSERT INTO order_items
+           (restaurant_id, order_id, name_snapshot, unit_price, qty, line_discount,
+            line_tax_rate, line_tax_amount, line_total, modifier_delta, split_id, sort_order)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        [
+          restaurantId,
+          newId,
+          it.name_snapshot,
+          it.unit_price,
+          it.qty,
+          it.line_discount,
+          it.line_tax_rate,
+          it.line_tax_amount,
+          it.line_total,
+          it.modifier_delta,
+          it.split_id,
+          it.sort_order,
+        ]
+      );
+    }
+    await client.query("SELECT recalc_order_total($1)", [newId]);
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    client.release();
+    return res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+  client.release();
+
+  req.params.id = newId;
+  await issueInvoice(req, res);
+}
+
 module.exports = {
   issueInvoice,
   getInvoice,
@@ -536,4 +619,5 @@ module.exports = {
   onboardProductionCsid,
   generateCsrEndpoint,
   processDueSubmissions,
+  createCreditNote,
 };

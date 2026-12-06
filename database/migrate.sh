@@ -66,6 +66,7 @@ MIGRATIONS="
 18_sync.sql
 19_zatca_csid.sql
 20_zatca_production.sql
+21_credit_notes.sql
 "
 
 psql_run() {

@@ -119,7 +119,13 @@ function buildInvoiceXml(invoice) {
   doc.ele("cbc:UUID").txt(String(invoice.invoice_uuid || ""));
   doc.ele("cbc:IssueDate").txt(date);
   doc.ele("cbc:IssueTime").txt(time);
-  doc.ele("cbc:InvoiceTypeCode", { name: invoice.invoice_type || "simplified" }).txt("388");
+  const typeCode =
+    invoice.document_type === "credit_note"
+      ? "381"
+      : invoice.document_type === "debit_note"
+      ? "383"
+      : "388";
+  doc.ele("cbc:InvoiceTypeCode", { name: invoice.invoice_type || "simplified" }).txt(typeCode);
   doc.ele("cbc:DocumentCurrencyCode").txt("SAR");
   doc.ele("cbc:TaxCurrencyCode").txt("SAR");
 

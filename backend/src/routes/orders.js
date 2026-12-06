@@ -8,7 +8,7 @@ const {
   getOrderStatusHistory,
   listOrders,
 } = require("../controllers/orders");
-const { issueInvoice, getInvoice } = require("../controllers/invoices");
+const { issueInvoice, getInvoice, createCreditNote } = require("../controllers/invoices");
 const { validate } = require("../middleware/validate");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
@@ -90,6 +90,15 @@ router.post(
   authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await issueInvoice(req, res);
+  }
+);
+
+router.post(
+  "/:id/credit-note",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  async (req, res) => {
+    await createCreditNote(req, res);
   }
 );
 
