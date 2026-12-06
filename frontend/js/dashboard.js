@@ -193,11 +193,15 @@ function setMetric(id, value) {
 
 async function loadReports() {
   const period = document.getElementById("reportPeriod").value;
+  const branchSelect = document.getElementById("reportBranch");
+  const branchId = branchSelect && branchSelect.value;
+  const withBranch = (url) =>
+    branchId ? `${url}${url.includes("?") ? "&" : "?"}branch_id=${encodeURIComponent(branchId)}` : url;
   const [kpiData, topData, payData, salesData] = await Promise.all([
-    fetchJson(`/api/reports/kpis?period=${period}`),
-    fetchJson("/api/reports/top-items?limit=5"),
-    fetchJson("/api/reports/payment-breakdown"),
-    fetchJson("/api/reports/sales?group=day"),
+    fetchJson(withBranch(`/api/reports/kpis?period=${period}`)),
+    fetchJson(withBranch("/api/reports/top-items?limit=5")),
+    fetchJson(withBranch("/api/reports/payment-breakdown")),
+    fetchJson(withBranch("/api/reports/sales?group=day")),
   ]);
 
   const k = kpiData && kpiData.kpis;
@@ -528,6 +532,21 @@ async function loadBranches() {
   renderBranches();
   const staffBranch = document.getElementById("staffBranch");
   if (staffBranch) staffBranch.innerHTML = branchOptions(staffBranch.value);
+
+  // Report filter: every branch (including inactive, for history) or one.
+  const reportBranch = document.getElementById("reportBranch");
+  if (reportBranch) {
+    const current = reportBranch.value;
+    reportBranch.innerHTML =
+      `<option value="">${escapeHtml(t("all_branches"))}</option>` +
+      branches
+        .map(
+          (branch) =>
+            `<option value="${escapeHtml(branch.id)}">${escapeHtml(branch.name)}</option>`
+        )
+        .join("");
+    reportBranch.value = branches.some((branch) => branch.id === current) ? current : "";
+  }
   if (staffMembers.length > 0) renderStaff();
   loadByBranch();
 }
@@ -558,6 +577,8 @@ function initBranches() {
   const card = document.getElementById("branchesCard");
   if (card) card.style.display = "block";
   loadBranches();
+  const reportBranch = document.getElementById("reportBranch");
+  if (reportBranch) reportBranch.addEventListener("change", loadReports);
 
   const form = document.getElementById("branchForm");
   if (form) {
