@@ -18,6 +18,7 @@ const docsRouter = require("./docs/swagger");
 // Route modules
 const auditRouter = require("./routes/audit");
 const authRouter = require("./routes/auth");
+const branchesRouter = require("./routes/branches");
 const customersRouter = require("./routes/customers");
 const deliveryRouter = require("./routes/delivery");
 const dashboardRouter = require("./routes/dashboard");
@@ -133,6 +134,7 @@ app.use("/api", apiLimiter);
 
 // ── API routes (mounted BEFORE catch-all) ────────────────────────────────────
 app.use("/api/audit", auditRouter);
+app.use("/api/branches", branchesRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/customers", customersRouter);
 app.use("/api/delivery", deliveryRouter);

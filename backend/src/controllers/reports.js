@@ -244,4 +244,23 @@ async function reconciliation(req, res) {
   }
 }
 
-module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation };
+async function byBranch(req, res) {
+  try {
+    const result = await pool.query(
+      `SELECT b.id AS branch_id, b.name AS branch_name,
+              COUNT(o.id)::int AS orders_count,
+              COALESCE(SUM(o.grand_total),0) AS revenue
+         FROM branches b
+         LEFT JOIN orders o ON o.branch_id = b.id AND o.status <> 'cancelled'
+        WHERE b.restaurant_id = $1
+        GROUP BY b.id, b.name
+        ORDER BY b.name`,
+      [req.restaurant_id]
+    );
+    res.json({ branches: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch };
