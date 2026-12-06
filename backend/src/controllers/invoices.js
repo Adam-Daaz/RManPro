@@ -2,6 +2,7 @@
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const { sendReceipt } = require("../services/receipts");
 const {
   encodeQrTlv,
   hashInvoice,
@@ -209,6 +210,14 @@ async function issueInvoice(req, res) {
         );
       }
     }
+
+    // E-receipt delivery is async and must not block issuance.
+    setImmediate(() => {
+      sendReceipt({ invoice, order, restaurantId }).catch((err) => {
+        // eslint-disable-next-line no-console
+        console.error("e-receipt delivery failed:", err.message);
+      });
+    });
 
     res.status(201).json({ invoice });
   } catch (err) {
