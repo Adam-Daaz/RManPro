@@ -7,8 +7,12 @@ const {
   hashInvoice,
   environment: zatcaEnvironment,
   buildInvoiceXml,
+  signXml,
   submitToZatca,
   onboardCompliance,
+  onboardProduction,
+  generateCsr,
+  certificateExpiry,
   computeBackoff,
 } = require("../services/zatca");
 
@@ -48,14 +52,33 @@ async function getStoredCsid(restaurantId, env) {
   return r.rows[0]?.csid || process.env.ZATCA_CSID || null;
 }
 
-async function upsertCsid(restaurantId, env, csid, certificate) {
+async function upsertCsid(restaurantId, env, csid, certificate, opts = {}) {
+  const expiry =
+    opts.expiresAt ||
+    (opts.binarySecurityToken ? certificateExpiry(opts.binarySecurityToken) : null);
   await pool.query(
-    `INSERT INTO zatca_credentials (restaurant_id, environment, csid, certificate_pem, status)
-     VALUES ($1, $2, $3, $4, 'active')
+    `INSERT INTO zatca_credentials
+       (restaurant_id, environment, csid, certificate_pem, status, csid_type, compliance_request_id, expires_at, issuer)
+     VALUES ($1, $2, $3, $4, 'active', $5, $6, $7, $8)
      ON CONFLICT (restaurant_id, environment)
-     DO UPDATE SET csid = EXCLUDED.csid, certificate_pem = EXCLUDED.certificate_pem,
-                   onboarded_at = now(), status = 'active'`,
-    [restaurantId, env, csid, certificate || null]
+     DO UPDATE SET csid = EXCLUDED.csid,
+                   certificate_pem = EXCLUDED.certificate_pem,
+                   status = 'active',
+                   csid_type = EXCLUDED.csid_type,
+                   compliance_request_id = EXCLUDED.compliance_request_id,
+                   expires_at = EXCLUDED.expires_at,
+                   issuer = EXCLUDED.issuer,
+                   onboarded_at = now()`,
+    [
+      restaurantId,
+      env,
+      csid,
+      certificate || null,
+      opts.csidType || "compliance",
+      opts.complianceRequestId || null,
+      expiry,
+      opts.issuer || null,
+    ]
   );
 }
 
@@ -98,6 +121,17 @@ async function issueInvoice(req, res) {
     type = invoiceType(order);
     issuedAt = new Date().toISOString();
 
+    const counterMatch = String(invoiceNumber).match(/(\d+)$/);
+    const invoiceCounter = counterMatch ? Number(counterMatch[1]) : null;
+    const prevHashRes = await client.query(
+      `SELECT invoice_hash FROM orders
+        WHERE restaurant_id = $1 AND invoice_uuid IS NOT NULL
+        ORDER BY issued_at DESC NULLS LAST, id DESC
+        LIMIT 1`,
+      [restaurantId]
+    );
+    const previousInvoiceHash = prevHashRes.rows[0]?.invoice_hash || null;
+
     const sellerName = order.legal_name || order.restaurant_name || "";
     const vatNumber = order.seller_vat || "";
     const total = Number(order.grand_total || 0);
@@ -108,9 +142,10 @@ async function issueInvoice(req, res) {
     await client.query(
       `UPDATE orders
           SET invoice_number = $1, invoice_uuid = $2, invoice_hash = $3,
-              qr_payload = $4, invoice_type = $5, issued_at = $6
+              qr_payload = $4, invoice_type = $5, issued_at = $6,
+              invoice_counter = $9, previous_invoice_hash = $10
         WHERE id = $7 AND restaurant_id = $8`,
-      [invoiceNumber, invoiceUuid, hash, qr, type, issuedAt, id, restaurantId]
+      [invoiceNumber, invoiceUuid, hash, qr, type, issuedAt, id, restaurantId, invoiceCounter, previousInvoiceHash]
     );
 
     order.invoice_number = invoiceNumber;
@@ -119,18 +154,21 @@ async function issueInvoice(req, res) {
     order.qr_payload = qr;
     order.invoice_type = type;
     order.issued_at = issuedAt;
+    order.invoice_counter = invoiceCounter;
+    order.previous_invoice_hash = previousInvoiceHash;
 
     const invoice = await buildInvoice(order);
     const xml = buildInvoiceXml(invoice);
-    signedXmlHash = hashInvoice(xml);
+    const signed = signXml(xml, process.env.ZATCA_PRIVATE_KEY || null);
+    signedXmlHash = signed.hash;
 
     const csid = await getStoredCsid(restaurantId, zatcaEnvironment());
     await client.query(
       `INSERT INTO invoice_submissions
-         (restaurant_id, order_id, invoice_uuid, phase, status, environment, csid, signed_xml_hash)
-       VALUES ($1, $2, $3, 'generation', 'pending', $4, $5, $6)
+         (restaurant_id, order_id, invoice_uuid, phase, status, environment, csid, signed_xml_hash, signature)
+       VALUES ($1, $2, $3, 'generation', 'pending', $4, $5, $6, $7)
        ON CONFLICT (order_id, phase) DO NOTHING`,
-      [restaurantId, id, invoiceUuid, zatcaEnvironment(), csid, signedXmlHash]
+      [restaurantId, id, invoiceUuid, zatcaEnvironment(), csid, signedXmlHash, signed.signature]
     );
 
     await client.query("COMMIT");
@@ -142,7 +180,7 @@ async function issueInvoice(req, res) {
     );
     const submissionId = submission.rows[0]?.id;
     const result = await submitToZatca({
-      xml,
+      xml: signed.xml,
       csid,
       secret: process.env.ZATCA_SECRET,
       invoiceType: type,
@@ -198,6 +236,8 @@ async function buildInvoice(order) {
     invoice_uuid: order.invoice_uuid,
     invoice_hash: order.invoice_hash,
     invoice_type: order.invoice_type,
+    invoice_counter: order.invoice_counter,
+    previous_invoice_hash: order.previous_invoice_hash,
     issued_at: order.issued_at ? new Date(order.issued_at).toISOString() : null,
     qr_payload: order.qr_payload,
     seller: {
@@ -315,10 +355,11 @@ async function retrySubmission(req, res) {
   }
   const invoice = await buildInvoice(order);
   const xml = buildInvoiceXml(invoice);
+  const signed = signXml(xml, process.env.ZATCA_PRIVATE_KEY || null);
   const csid = await getStoredCsid(restaurantId, zatcaEnvironment());
 
   const result = await submitToZatca({
-    xml,
+    xml: signed.xml,
     csid,
     secret: process.env.ZATCA_SECRET,
     invoiceType: order.invoice_type,
@@ -333,12 +374,14 @@ async function retrySubmission(req, res) {
               response_code = $2,
               response_message = $3,
               zatca_uuid = COALESCE($4, zatca_uuid),
+              signed_xml_hash = $7,
+              signature = $8,
               next_retry_at = NULL,
               backoff_seconds = 0,
               updated_at = now()
         WHERE id = $5 AND restaurant_id = $6
         RETURNING id, order_id, invoice_uuid, phase, status, attempts, submitted_at`,
-      [result.status || "accepted", result.code, result.message, result.zatcaUuid, id, restaurantId]
+      [result.status || "accepted", result.code, result.message, result.zatcaUuid, id, restaurantId, signed.hash, signed.signature]
     );
     return res.json({ submission: updated.rows[0] });
   }
@@ -351,12 +394,14 @@ async function retrySubmission(req, res) {
             submitted_at = now(),
             response_code = $1,
             response_message = $2,
+            signed_xml_hash = $6,
+            signature = $7,
             next_retry_at = now() + ($3 || 0) * interval '1 second',
             backoff_seconds = $3,
             updated_at = now()
       WHERE id = $4 AND restaurant_id = $5
       RETURNING id, order_id, invoice_uuid, phase, status, attempts, submitted_at, next_retry_at, backoff_seconds`,
-    [result.code, result.message, backoff, id, restaurantId]
+    [result.code, result.message, backoff, id, restaurantId, signed.hash, signed.signature]
   );
   res.status(502).json({ submission: updated.rows[0], error: { code: result.code, message: result.message } });
 }
@@ -369,7 +414,12 @@ async function onboardCsid(req, res) {
   if (otp && csr) {
     const result = await onboardCompliance({ otp, csr, environment: targetEnv });
     if (result.ok && result.csid) {
-      await upsertCsid(restaurantId, targetEnv, result.csid, result.certificate);
+      await upsertCsid(restaurantId, targetEnv, result.csid, result.certificate, {
+        csidType: "compliance",
+        complianceRequestId: result.requestId,
+        binarySecurityToken: result.csid,
+        issuer: null,
+      });
     }
     return res.status(result.ok ? 200 : 502).json({
       onboarding: result,
@@ -380,11 +430,65 @@ async function onboardCsid(req, res) {
   }
 
   if (csid) {
-    await upsertCsid(restaurantId, targetEnv, csid, certificate);
+    await upsertCsid(restaurantId, targetEnv, csid, certificate, {
+      csidType: "compliance",
+      binarySecurityToken: csid,
+    });
     return res.status(200).json({ message: "CSID metadata stored. Secret must be provided via env/secret store." });
   }
 
   return res.status(400).json({ error: { code: "validation_error", message: "otp+csr or csid is required" } });
+}
+
+async function onboardProductionCsid(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { environment: env, complianceRequestId } = req.body || {};
+  const targetEnv = env || zatcaEnvironment();
+
+  const stored = await pool.query(
+    "SELECT csid FROM zatca_credentials WHERE restaurant_id = $1 AND environment = $2",
+    [restaurantId, targetEnv]
+  );
+  const complianceCsid = stored.rows[0]?.csid || process.env.ZATCA_CSID;
+  if (!complianceCsid) {
+    return res.status(400).json({ error: { code: "validation_error", message: "compliance CSID not found; onboard compliance first" } });
+  }
+
+  const result = await onboardProduction({
+    complianceRequestId: complianceRequestId || req.body?.compliance_request_id,
+    csid: complianceCsid,
+    secret: process.env.ZATCA_SECRET,
+    environment: targetEnv,
+  });
+  if (result.ok && result.csid) {
+    await upsertCsid(restaurantId, targetEnv, result.csid, null, {
+      csidType: "production",
+      complianceRequestId: complianceRequestId || req.body?.compliance_request_id,
+      binarySecurityToken: result.csid,
+    });
+  }
+  return res.status(result.ok ? 200 : 502).json({
+    onboarding: result,
+    note: result.ok
+      ? "Store the returned secret in ZATCA_SECRET (env/secret store). It is not persisted in the database."
+      : "Production onboarding failed",
+  });
+}
+
+async function generateCsrEndpoint(req, res) {
+  const fields = req.body || {};
+  try {
+    const generated = generateCsr(fields);
+    return res.status(200).json({
+      csr: generated.csrPem,
+      csrBase64: generated.csrBase64,
+      privateKey: generated.privateKeyPem,
+      metadata: generated.metadata,
+      warning: "Store the private key securely (secret store). It is returned only once.",
+    });
+  } catch (err) {
+    return res.status(500).json({ error: { code: "csr_generation_failed", message: err.message } });
+  }
 }
 
 module.exports = {
@@ -394,4 +498,6 @@ module.exports = {
   listInvoices,
   retrySubmission,
   onboardCsid,
+  onboardProductionCsid,
+  generateCsrEndpoint,
 };

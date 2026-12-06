@@ -2,7 +2,7 @@
 
 const express = require("express");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
-const { listInvoices, retrySubmission, getQr, onboardCsid } = require("../controllers/invoices");
+const { listInvoices, retrySubmission, getQr, onboardCsid, onboardProductionCsid, generateCsrEndpoint } = require("../controllers/invoices");
 
 const router = express.Router();
 
@@ -39,6 +39,24 @@ router.post(
   authorizeRoles("admin", "manager"),
   async (req, res) => {
     await onboardCsid(req, res);
+  }
+);
+
+router.post(
+  "/zatca/onboard/production",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  async (req, res) => {
+    await onboardProductionCsid(req, res);
+  }
+);
+
+router.post(
+  "/zatca/csr",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  async (req, res) => {
+    await generateCsrEndpoint(req, res);
   }
 );
 

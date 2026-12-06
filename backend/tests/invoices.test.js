@@ -90,4 +90,33 @@ describe("invoices", () => {
     const res = await request(app).get("/api/invoices");
     expect(res.status).toBe(401);
   });
+
+  it("generates a CSR", async () => {
+    const res = await request(app)
+      .post("/api/invoices/zatca/csr")
+      .set(auth())
+      .send({ commonName: "Test Unit" });
+    expect(res.status).toBe(200);
+    expect(res.body.csr).toContain("CERTIFICATE REQUEST");
+    expect(res.body.privateKey).toContain("PRIVATE KEY");
+  });
+
+  it("chains invoice hashes and counters", async () => {
+    const id1 = await createOrder();
+    await request(app).post(`/api/orders/${id1}/invoice/issue`).set(auth());
+    const first = await pool.query(
+      "SELECT invoice_counter, invoice_hash FROM orders WHERE id = $1",
+      [id1]
+    );
+    expect(first.rows[0].invoice_counter).toBeGreaterThan(0);
+
+    const id2 = await createOrder();
+    await request(app).post(`/api/orders/${id2}/invoice/issue`).set(auth());
+    const second = await pool.query(
+      "SELECT invoice_counter, previous_invoice_hash FROM orders WHERE id = $1",
+      [id2]
+    );
+    expect(second.rows[0].invoice_counter).toBeGreaterThan(first.rows[0].invoice_counter);
+    expect(second.rows[0].previous_invoice_hash).toBe(first.rows[0].invoice_hash);
+  });
 });

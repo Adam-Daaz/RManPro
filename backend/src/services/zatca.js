@@ -17,6 +17,58 @@ function isLiveConfigured() {
   );
 }
 
+const forge = require("node-forge");
+
+function generateCsr(fields = {}) {
+  const {
+    commonName = "RMan POS",
+    organizationName = "RMan",
+    organizationUnitName = "IT",
+    organizationIdentifier = process.env.ZATCA_VAT_NUMBER || "300000000000003",
+    serialNumber = process.env.ZATCA_SERIAL_NUMBER || "1-RMan|2-POS|3-001",
+    countryName = "SA",
+    invoiceType = "1100",
+    location = "Riyadh",
+    industry = "Retail",
+  } = fields;
+
+  const keys = forge.pki.rsa.generateKeyPair({ bits: 2048, e: 0x10001 });
+  const csr = forge.pki.createCertificationRequest();
+  csr.publicKey = keys.publicKey;
+  csr.setSubject([
+    { name: "countryName", value: countryName },
+    { name: "organizationName", value: organizationName },
+    { name: "organizationalUnitName", value: organizationUnitName },
+    { name: "commonName", value: commonName },
+    { type: "2.5.4.5", value: serialNumber },
+    { type: "2.5.4.97", value: organizationIdentifier },
+  ]);
+  csr.sign(keys.privateKey, forge.md.sha256.create());
+  const csrPem = forge.pki.certificationRequestToPem(csr);
+  const privateKeyPem = forge.pki.privateKeyToPem(keys.privateKey);
+  return {
+    privateKeyPem,
+    csrPem,
+    csrBase64: Buffer.from(csrPem).toString("base64"),
+    metadata: { commonName, organizationName, organizationUnitName, organizationIdentifier, serialNumber, countryName, invoiceType, location, industry },
+  };
+}
+
+function certificateExpiry(binarySecurityToken) {
+  if (!binarySecurityToken) return null;
+  try {
+    const der = Buffer.from(binarySecurityToken, "base64");
+    const pem = `-----BEGIN CERTIFICATE-----\n${der
+      .toString("base64")
+      .match(/.{1,64}/g)
+      .join("\n")}\n-----END CERTIFICATE-----\n`;
+    const cert = new crypto.X509Certificate(pem);
+    return cert.validTo ? new Date(cert.validTo).toISOString() : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function environment() {
   return process.env.ZATCA_ENVIRONMENT || "sandbox";
 }
@@ -70,6 +122,20 @@ function buildInvoiceXml(invoice) {
   doc.ele("cbc:InvoiceTypeCode", { name: invoice.invoice_type || "simplified" }).txt("388");
   doc.ele("cbc:DocumentCurrencyCode").txt("SAR");
   doc.ele("cbc:TaxCurrencyCode").txt("SAR");
+
+  if (invoice.invoice_counter != null) {
+    const icv = doc.ele("cac:AdditionalDocumentReference");
+    icv.ele("cbc:ID").txt("ICV");
+    icv.ele("cbc:UUID").txt(String(invoice.invoice_counter));
+  }
+  if (invoice.previous_invoice_hash) {
+    const pih = doc.ele("cac:AdditionalDocumentReference");
+    pih.ele("cbc:ID").txt("PIH");
+    const attachment = pih.ele("cac:Attachment");
+    attachment
+      .ele("cbc:EmbeddedDocumentBinaryObject", { mimeCode: "text/plain" })
+      .txt(String(invoice.previous_invoice_hash));
+  }
 
   const supplier = doc.ele("cac:AccountingSupplierParty").ele("cac:Party");
   supplier.ele("cac:PartyName").ele("cbc:Name").txt(String(invoice.seller?.name || ""));
@@ -166,11 +232,16 @@ async function submitToZatca({ xml, csid, secret, invoiceType }) {
 }
 
 async function onboardCompliance({ otp, csr, environment: env }) {
-  const url = `${zatcaBase()}/developer-portal/compliance?OTP=${encodeURIComponent(otp)}`;
+  const url = `${zatcaBase()}/core/compliance`;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "text/plain", Accept: "application/json" },
-    body: csr,
+    headers: {
+      OTP: String(otp || ""),
+      "Accept-Version": "V2",
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ csr }),
   });
   const text = await res.text();
   let parsed = {};
@@ -184,8 +255,40 @@ async function onboardCompliance({ otp, csr, environment: env }) {
     httpStatus: res.status,
     csid: parsed?.binarySecurityToken || parsed?.csid || null,
     secret: parsed?.secret || null,
+    requestId: parsed?.requestID || parsed?.requestId || null,
     certificate: parsed?.certificate || null,
-    message: parsed?.message || text.slice(0, 500),
+    message: parsed?.dispositionMessage || parsed?.message || text.slice(0, 500),
+    environment: env || environment(),
+  };
+}
+
+async function onboardProduction({ complianceRequestId, csid, secret, environment: env }) {
+  const url = `${zatcaBase()}/core/production/csids`;
+  const auth = Buffer.from(`${csid || process.env.ZATCA_CSID}:${secret || process.env.ZATCA_SECRET}`).toString("base64");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Accept-Version": "V2",
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ compliance_request_id: complianceRequestId }),
+  });
+  const text = await res.text();
+  let parsed = {};
+  try {
+    parsed = JSON.parse(text);
+  } catch (_) {
+    parsed = {};
+  }
+  return {
+    ok: res.ok,
+    httpStatus: res.status,
+    csid: parsed?.binarySecurityToken || parsed?.csid || null,
+    secret: parsed?.secret || null,
+    requestId: parsed?.requestID || parsed?.requestId || null,
+    message: parsed?.dispositionMessage || parsed?.message || text.slice(0, 500),
     environment: env || environment(),
   };
 }
@@ -195,12 +298,29 @@ function computeBackoff(attempts) {
   return seconds;
 }
 
+function signXml(xml, privateKeyPem) {
+  const hash = hashInvoice(xml);
+  if (!privateKeyPem) {
+    return { xml, hash, signature: null };
+  }
+  const signer = crypto.createSign("RSA-SHA256");
+  signer.update(xml);
+  signer.end();
+  const signature = signer.sign(privateKeyPem, "base64");
+  return { xml, hash, signature };
+}
+
 module.exports = {
   encodeQrTlv,
   hashInvoice,
+  isLiveConfigured,
   environment,
   buildInvoiceXml,
+  signXml,
   submitToZatca,
   onboardCompliance,
+  onboardProduction,
+  generateCsr,
+  certificateExpiry,
   computeBackoff,
 };

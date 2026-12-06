@@ -22,6 +22,7 @@
     "express-rate-limit": "^8.0.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.0",
+    "node-forge": "^1.4.4",
     "pg": "^8.23.1",
     "pino": "^9.0.0",
     "pino-http": "^9.0.0",

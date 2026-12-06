@@ -53,7 +53,7 @@ RMan/
 | `src/docs/openapi.yaml` | مواصفة كاملة لكل الـ API |
 | `src/docs/swagger.js` | Swagger UI على `/api/docs` |
 
-> **منفّذ (ج12+):** `src/controllers/invoices.js`، `src/services/zatca.js` — إصدار فاتورة (idempotent)، ترقيم بلا فجوات، QR (TLV/base64)، سجل إرسال + إعادة محاولة + backoff، onboarding CSID، XML UBL 2.1، fallback mock.
+> **منفّذ (ج12+ / إنتاج):** `src/controllers/invoices.js`، `src/services/zatca.js` — إصدار فاتورة (idempotent)، ترقيم بلا فجوات، QR (TLV/base64)، سجل إرسال + إعادة محاولة + backoff، onboarding CSID (compliance + production)، توليد CSR (node-forge)، توقيع RSA-SHA256، سلسلة hash (ICV/PIH)، XML UBL 2.1، fallback mock.
 > **غير موجود:** `src/ws/client.js` — كل صفحة تفتح WebSocket مباشرة (مثال: `frontend/js/kds.js`).
 
 ### 2.2 الـ Frontend (7 واجهات)
