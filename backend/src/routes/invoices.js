@@ -2,7 +2,7 @@
 
 const express = require("express");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
-const { listInvoices, retrySubmission, getQr, onboardCsid, onboardProductionCsid, generateCsrEndpoint } = require("../controllers/invoices");
+const { listInvoices, retrySubmission, getQr, onboardCsid, onboardProductionCsid, generateCsrEndpoint, processDueSubmissions } = require("../controllers/invoices");
 
 const router = express.Router();
 
@@ -57,6 +57,16 @@ router.post(
   authorizeRoles("admin", "manager"),
   async (req, res) => {
     await generateCsrEndpoint(req, res);
+  }
+);
+
+router.post(
+  "/process-retries",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  async (req, res) => {
+    const result = await processDueSubmissions(Number(req.body?.limit) || 25);
+    res.json(result);
   }
 );
 

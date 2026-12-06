@@ -35,6 +35,15 @@ server.listen(PORT, HOST, () => {
   checkDatabase()
     .then(({ latencyMs }) => console.log(`database reachable (${latencyMs}ms)`))
     .catch((err) => console.error(`database unreachable at startup: ${err.message}`));
+
+  // Background ZATCA retry worker (item 2). Disable with ZATCA_RETRY_WORKER=false.
+  if (process.env.ZATCA_RETRY_WORKER !== "false") {
+    const { processDueSubmissions } = require("./controllers/invoices");
+    const interval = setInterval(() => {
+      processDueSubmissions().catch((err) => console.error(`zatca retry worker: ${err.message}`));
+    }, Number(process.env.ZATCA_RETRY_INTERVAL_MS) || 60000);
+    interval.unref();
+  }
 });
 
 let shuttingDown = false;

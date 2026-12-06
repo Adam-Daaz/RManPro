@@ -328,30 +328,26 @@ async function listInvoices(req, res) {
   res.json({ invoices: result.rows });
 }
 
-async function retrySubmission(req, res) {
-  const { id } = req.params;
-  const restaurantId = req.restaurant_id;
-
+async function processSubmission(id, restaurantId) {
   const subRes = await pool.query(
     "SELECT id, order_id, attempts, status, next_retry_at, invoice_uuid FROM invoice_submissions WHERE id = $1 AND restaurant_id = $2",
     [id, restaurantId]
   );
   if (subRes.rows.length === 0) {
-    return res.status(404).json({ error: { code: "not_found", message: "submission not found" } });
+    return { notFound: true };
   }
   const sub = subRes.rows[0];
   if (sub.attempts >= 10) {
-    return res.status(400).json({ error: { code: "max_attempts", message: "maximum retry attempts exceeded" } });
+    return { maxAttempts: true, submission: sub };
   }
   if (sub.next_retry_at && new Date(sub.next_retry_at).getTime() > Date.now()) {
     const retryAfter = Math.ceil((new Date(sub.next_retry_at).getTime() - Date.now()) / 1000);
-    return res.status(429).json({ error: { code: "retry_not_due", message: "retry backoff not elapsed" }, retry_after: retryAfter });
+    return { notDue: true, retryAfter, submission: sub };
   }
 
-  // Rebuild invoice XML from the order.
   const order = await fetchOrderWithItems(sub.order_id, restaurantId, pool, { lock: false });
   if (!order || !order.invoice_number) {
-    return res.status(404).json({ error: { code: "not_found", message: "order or invoice not found" } });
+    return { notFound: true };
   }
   const invoice = await buildInvoice(order);
   const xml = buildInvoiceXml(invoice);
@@ -383,7 +379,7 @@ async function retrySubmission(req, res) {
         RETURNING id, order_id, invoice_uuid, phase, status, attempts, submitted_at`,
       [result.status || "accepted", result.code, result.message, result.zatcaUuid, id, restaurantId, signed.hash, signed.signature]
     );
-    return res.json({ submission: updated.rows[0] });
+    return { ok: true, submission: updated.rows[0], result };
   }
 
   const backoff = computeBackoff(sub.attempts + 1);
@@ -403,7 +399,46 @@ async function retrySubmission(req, res) {
       RETURNING id, order_id, invoice_uuid, phase, status, attempts, submitted_at, next_retry_at, backoff_seconds`,
     [result.code, result.message, backoff, id, restaurantId, signed.hash, signed.signature]
   );
-  res.status(502).json({ submission: updated.rows[0], error: { code: result.code, message: result.message } });
+  return { ok: false, submission: updated.rows[0], result };
+}
+
+async function retrySubmission(req, res) {
+  const { id } = req.params;
+  const restaurantId = req.restaurant_id;
+  const outcome = await processSubmission(id, restaurantId);
+  if (outcome.notFound) {
+    return res.status(404).json({ error: { code: "not_found", message: "submission not found" } });
+  }
+  if (outcome.maxAttempts) {
+    return res.status(400).json({ error: { code: "max_attempts", message: "maximum retry attempts exceeded" } });
+  }
+  if (outcome.notDue) {
+    return res.status(429).json({ error: { code: "retry_not_due", message: "retry backoff not elapsed" }, retry_after: outcome.retryAfter });
+  }
+  if (outcome.ok) {
+    return res.json({ submission: outcome.submission });
+  }
+  return res.status(502).json({ submission: outcome.submission, error: { code: outcome.result.code, message: outcome.result.message } });
+}
+
+async function processDueSubmissions(limit = 25) {
+  const due = await pool.query(
+    `SELECT id, restaurant_id FROM invoice_submissions
+      WHERE status = 'rejected' AND attempts < 10
+        AND (next_retry_at IS NULL OR next_retry_at <= now())
+      ORDER BY next_retry_at NULLS FIRST, created_at
+      LIMIT $1`,
+    [limit]
+  );
+  const results = [];
+  for (const row of due.rows) {
+    try {
+      results.push(await processSubmission(row.id, row.restaurant_id));
+    } catch (err) {
+      results.push({ id: row.id, error: err.message });
+    }
+  }
+  return { processed: results.length, results };
 }
 
 async function onboardCsid(req, res) {
@@ -500,4 +535,5 @@ module.exports = {
   onboardCsid,
   onboardProductionCsid,
   generateCsrEndpoint,
+  processDueSubmissions,
 };
