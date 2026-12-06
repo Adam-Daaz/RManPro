@@ -10,7 +10,8 @@ async function fetchOrderWithItems(orderId, restaurantId, db = pool) {
             r.address AS seller_address
        FROM orders o
        JOIN restaurants r ON r.id = o.restaurant_id
-      WHERE o.id = $1 AND o.restaurant_id = $2`,
+      WHERE o.id = $1 AND o.restaurant_id = $2
+      FOR UPDATE`,
     [orderId, restaurantId]
   );
   if (orderRes.rows.length === 0) return null;
