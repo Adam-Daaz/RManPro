@@ -2,7 +2,7 @@
 
 const express = require("express");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
-const { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes } = require("../controllers/reports");
+const { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation } = require("../controllers/reports");
 
 const router = express.Router();
 
@@ -15,5 +15,6 @@ router.get("/top-items", authenticateToken, mgmt, async (req, res) => { await to
 router.get("/payment-breakdown", authenticateToken, mgmt, async (req, res) => { await paymentBreakdown(req, res); });
 router.get("/hourly", authenticateToken, mgmt, async (req, res) => { await hourly(req, res); });
 router.get("/order-types", authenticateToken, mgmt, async (req, res) => { await orderTypes(req, res); });
+router.get("/reconciliation", authenticateToken, mgmt, async (req, res) => { await reconciliation(req, res); });
 
 module.exports = router;

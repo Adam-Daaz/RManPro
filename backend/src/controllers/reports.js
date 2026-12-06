@@ -195,4 +195,53 @@ async function orderTypes(req, res) {
   }
 }
 
-module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes };
+async function reconciliation(req, res) {
+  const { from, to } = req.query;
+  const f = from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const t = to || new Date().toISOString().slice(0, 10);
+  try {
+    const totalsRes = await pool.query(
+      `SELECT
+         (SELECT COALESCE(SUM(grand_total),0) FROM orders
+           WHERE restaurant_id=$1 AND status <> 'cancelled'
+             AND created_at::date BETWEEN $2::date AND $3::date) AS invoiced,
+         (SELECT COALESCE(SUM(amount),0) FROM payments
+           WHERE restaurant_id=$1
+             AND created_at::date BETWEEN $2::date AND $3::date) AS collected,
+         (SELECT COALESCE(SUM(amount),0) FROM refunds
+           WHERE restaurant_id=$1 AND status='approved'
+             AND created_at::date BETWEEN $2::date AND $3::date) AS refunded`,
+      [req.restaurant_id, f, t]
+    );
+    const byMethodRes = await pool.query(
+      `SELECT method, COALESCE(SUM(amount),0) AS collected
+         FROM payments
+        WHERE restaurant_id=$1 AND created_at::date BETWEEN $2::date AND $3::date
+        GROUP BY method ORDER BY method`,
+      [req.restaurant_id, f, t]
+    );
+    const r = totalsRes.rows[0];
+    const invoiced = Number(r.invoiced);
+    const collected = Number(r.collected);
+    const refunded = Number(r.refunded);
+    res.json({
+      from: f,
+      to: t,
+      totals: {
+        invoiced,
+        collected,
+        refunded,
+        net_collected: collected - refunded,
+        variance: collected - refunded - invoiced,
+      },
+      by_method: byMethodRes.rows.map((row) => ({
+        method: row.method,
+        collected: Number(row.collected),
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation };

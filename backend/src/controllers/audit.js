@@ -47,6 +47,28 @@ async function listAudit(req, res) {
   query += ` ORDER BY a.created_at DESC, a.id DESC LIMIT $${params.length}`;
 
   const result = await pool.query(query, params);
+  if (req.query.format === "csv") {
+    const header = ["id", "actor_id", "actor_name", "actor_role", "action", "entity_type", "entity_id", "created_at"];
+    const lines = [header.join(",")];
+    for (const r of result.rows) {
+      lines.push(
+        [
+          r.id,
+          r.actor_id,
+          r.actor_name || "",
+          r.actor_role || "",
+          r.action,
+          r.entity_type,
+          r.entity_id,
+          r.created_at,
+        ]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(",")
+      );
+    }
+    res.type("text/csv").send(lines.join("\n"));
+    return;
+  }
   res.json({ entries: result.rows });
 }
 
