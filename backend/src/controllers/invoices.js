@@ -3,12 +3,11 @@
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 const { encodeQrTlv, hashInvoice } = require("../services/zatca");
-const { computeTax } = require("../services/tax");
 
-async function fetchOrderWithItems(orderId, restaurantId) {
-  const orderRes = await pool.query(
+async function fetchOrderWithItems(orderId, restaurantId, db = pool) {
+  const orderRes = await db.query(
     `SELECT o.*, r.name AS restaurant_name, r.legal_name, r.vat_number AS seller_vat,
-            r.address AS seller_address, r.tax_mode AS rest_tax_mode, r.tax_rate AS rest_tax_rate
+            r.address AS seller_address
        FROM orders o
        JOIN restaurants r ON r.id = o.restaurant_id
       WHERE o.id = $1 AND o.restaurant_id = $2`,
@@ -17,7 +16,7 @@ async function fetchOrderWithItems(orderId, restaurantId) {
   if (orderRes.rows.length === 0) return null;
   const order = orderRes.rows[0];
 
-  const itemsRes = await pool.query(
+  const itemsRes = await db.query(
     `SELECT id, name_snapshot, unit_price, qty, modifier_delta, line_discount,
             line_tax_rate, line_tax_amount, line_total
        FROM order_items
@@ -37,19 +36,21 @@ async function issueInvoice(req, res) {
   const { id } = req.params;
   const restaurantId = req.restaurant_id;
 
-  const order = await fetchOrderWithItems(id, restaurantId);
-  if (!order) {
-    return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
-  }
-
-  // Idempotent: already issued.
-  if (order.invoice_number) {
-    return res.json({ invoice: await buildInvoice(order) });
-  }
-
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    const order = await fetchOrderWithItems(id, restaurantId, client);
+    if (!order) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+    }
+
+    // Idempotent: already issued.
+    if (order.invoice_number) {
+      await client.query("COMMIT");
+      return res.json({ invoice: await buildInvoice(order) });
+    }
 
     const year = new Date().getFullYear();
     const prefix = `${year}-`;
@@ -59,39 +60,24 @@ async function issueInvoice(req, res) {
     );
     const invoiceNumber = numRes.rows[0].num;
     const invoiceUuid = crypto.randomUUID();
-
     const type = invoiceType(order);
     const issuedAt = new Date().toISOString();
 
-    // QR payload (simplified invoice, 5 tags).
     const sellerName = order.legal_name || order.restaurant_name || "";
     const vatNumber = order.seller_vat || "";
     const total = Number(order.grand_total || 0);
     const tax = Number(order.tax_amount || 0);
-    const qr = encodeQrTlv({
-      sellerName,
-      vatNumber,
-      timestamp: issuedAt,
-      total,
-      tax,
-    });
-
-    const canonical = `${invoiceNumber}|${invoiceUuid}|${total}|${tax}|${issuedAt}`;
-    const hash = hashInvoice(canonical);
+    const qr = encodeQrTlv({ sellerName, vatNumber, timestamp: issuedAt, total, tax });
+    const hash = hashInvoice(`${invoiceNumber}|${invoiceUuid}|${total}|${tax}|${issuedAt}`);
 
     await client.query(
       `UPDATE orders
-          SET invoice_number = $1,
-              invoice_uuid = $2,
-              invoice_hash = $3,
-              qr_payload = $4,
-              invoice_type = $5,
-              issued_at = $6
+          SET invoice_number = $1, invoice_uuid = $2, invoice_hash = $3,
+              qr_payload = $4, invoice_type = $5, issued_at = $6
         WHERE id = $7 AND restaurant_id = $8`,
       [invoiceNumber, invoiceUuid, hash, qr, type, issuedAt, id, restaurantId]
     );
 
-    // Submission tracking: generation phase.
     await client.query(
       `INSERT INTO invoice_submissions (restaurant_id, order_id, invoice_uuid, phase, status)
        VALUES ($1, $2, $3, 'generation', 'accepted')
@@ -128,8 +114,6 @@ async function buildInvoice(order) {
     line_tax_amount: Number(it.line_tax_amount),
   }));
 
-  const tax = computeTax(Number(order.subtotal || 0), Number(order.tax_rate || 0), order.tax_mode);
-
   return {
     order_id: order.id,
     invoice_number: order.invoice_number,
@@ -156,7 +140,6 @@ async function buildInvoice(order) {
       service_charge: Number(order.service_charge || 0),
       delivery_fee: Number(order.delivery_fee || 0),
       grand_total: Number(order.grand_total || 0),
-      computed: tax,
     },
     items,
   };
@@ -177,17 +160,15 @@ async function getInvoice(req, res) {
 }
 
 async function getQr(req, res) {
-  // :id may be an order id or a submission id. Try submission first.
   const { id } = req.params;
   const restaurantId = req.restaurant_id;
 
-  // Try as submission id.
   let orderId = id;
   const sub = await pool.query(
     "SELECT order_id FROM invoice_submissions WHERE id = $1 AND restaurant_id = $2",
     [id, restaurantId]
   );
-  if (sub.rows.length > 0) orderId = sub.rows[0].order_id;
+  if (sub.rows.length) orderId = sub.rows[0].order_id;
 
   const order = await fetchOrderWithItems(orderId, restaurantId);
   if (!order || !order.qr_payload) {
@@ -258,8 +239,6 @@ async function retrySubmission(req, res) {
         WHERE id = $1 AND restaurant_id = $2`,
       [id, restaurantId]
     );
-
-    // Also mark the order's submission? already tracked.
 
     await client.query("COMMIT");
     const updated = await pool.query(
