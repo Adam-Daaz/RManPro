@@ -2,7 +2,7 @@
 
 const express = require("express");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
-const { listInvoices, retrySubmission, getQr, onboardCsid, onboardProductionCsid, generateCsrEndpoint, processDueSubmissions } = require("../controllers/invoices");
+const { listInvoices, listReceiptDeliveries, retrySubmission, getQr, onboardCsid, onboardProductionCsid, generateCsrEndpoint, processDueSubmissions } = require("../controllers/invoices");
 
 const router = express.Router();
 
@@ -21,6 +21,15 @@ router.get(
   authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await getQr(req, res);
+  }
+);
+
+router.get(
+  "/:id/deliveries",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
+  async (req, res) => {
+    await listReceiptDeliveries(req, res);
   }
 );
 

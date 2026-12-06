@@ -27,6 +27,20 @@ afterAll(async () => {
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
 
+// Delivery happens after issuance on a setImmediate, so poll for its row.
+async function waitForDelivery(orderId, timeoutMs = 3000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const res = await pool.query(
+      "SELECT * FROM receipt_deliveries WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1",
+      [orderId]
+    );
+    if (res.rows.length > 0) return res.rows[0];
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return null;
+}
+
 async function createOrder() {
   const res = await request(app)
     .post("/api/orders")
@@ -86,6 +100,31 @@ describe("invoices", () => {
     expect(retry.body.submission.attempts).toBeGreaterThanOrEqual(1);
   });
 
+  it("lists delivery attempts for an invoice", async () => {
+    const spy = jest.spyOn(console, "log").mockImplementation(() => {});
+    const id = await createOrder();
+    await request(app).post(`/api/orders/${id}/invoice/issue`).set(auth());
+    const delivery = await waitForDelivery(id);
+    spy.mockRestore();
+    expect(delivery).toBeTruthy();
+
+    const submission = await pool.query(
+      "SELECT id FROM invoice_submissions WHERE order_id = $1 AND phase = 'generation'",
+      [id]
+    );
+    const res = await request(app)
+      .get(`/api/invoices/${submission.rows[0].id}/deliveries`)
+      .set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body.deliveries.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.deliveries[0].order_id).toBe(id);
+
+    const missing = await request(app)
+      .get("/api/invoices/00000000-0000-0000-0000-0000000000ff/deliveries")
+      .set(auth());
+    expect(missing.status).toBe(404);
+  });
+
   it("requires auth", async () => {
     const res = await request(app).get("/api/invoices");
     expect(res.status).toBe(401);
@@ -130,6 +169,14 @@ describe("invoices", () => {
     const logged = spy.mock.calls.some((c) => String(c[0]).includes("e-receipt"));
     spy.mockRestore();
     expect(logged).toBe(true);
+
+    // The console provider still leaves an auditable delivery row.
+    const delivery = await waitForDelivery(id);
+    expect(delivery).toBeTruthy();
+    expect(delivery.provider).toBe("console");
+    expect(delivery.status).toBe("mocked");
+    expect(delivery.invoice_number).toBe(res.body.invoice.invoice_number);
+    expect(delivery.sent_at).toBeNull();
   });
 
   it("uses the webhook provider when configured", async () => {
@@ -149,6 +196,12 @@ describe("invoices", () => {
       const body = JSON.parse(call[1].body);
       expect(body.invoice_number).toBe(res.body.invoice.invoice_number);
       expect(body.order_id).toBe(id);
+
+      const delivery = await waitForDelivery(id);
+      expect(delivery).toBeTruthy();
+      expect(delivery.provider).toBe("webhook");
+      expect(delivery.status).toBe("sent");
+      expect(delivery.sent_at).not.toBeNull();
     } finally {
       fetchSpy.mockRestore();
       if (prevProvider === undefined) delete process.env.RECEIPT_PROVIDER;
@@ -169,8 +222,15 @@ describe("invoices", () => {
       const id = await createOrder();
       const res = await request(app).post(`/api/orders/${id}/invoice/issue`).set(auth());
       expect(res.status).toBe(201);
-      await new Promise((resolve) => setTimeout(resolve, 100));
       expect(fetchSpy).toHaveBeenCalled();
+
+      // Failure is recorded, not swallowed: the manager can see the customer
+      // did not receive a receipt and why.
+      const delivery = await waitForDelivery(id);
+      expect(delivery).toBeTruthy();
+      expect(delivery.provider).toBe("webhook");
+      expect(delivery.status).toBe("failed");
+      expect(delivery.last_error).toContain("boom");
     } finally {
       fetchSpy.mockRestore();
       errSpy.mockRestore();
@@ -195,6 +255,12 @@ describe("invoices", () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
       const logged = logSpy.mock.calls.some((c) => String(c[0]).includes("e-receipt"));
       expect(logged).toBe(true);
+
+      // The fallback is recorded as a console delivery, not as webhook.
+      const delivery = await waitForDelivery(id);
+      expect(delivery).toBeTruthy();
+      expect(delivery.provider).toBe("console");
+      expect(delivery.status).toBe("mocked");
     } finally {
       logSpy.mockRestore();
       warnSpy.mockRestore();

@@ -2,7 +2,7 @@
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
-const { sendReceipt } = require("../services/receipts");
+const { deliverReceipt } = require("../services/receipts");
 const {
   encodeQrTlv,
   hashInvoice,
@@ -211,9 +211,10 @@ async function issueInvoice(req, res) {
       }
     }
 
-    // E-receipt delivery is async and must not block issuance.
+    // E-receipt delivery is async and must not block issuance. The attempt is
+    // recorded in receipt_deliveries by deliverReceipt().
     setImmediate(() => {
-      sendReceipt({ invoice, order, restaurantId }).catch((err) => {
+      deliverReceipt({ invoice, order, restaurantId }).catch((err) => {
         console.error("e-receipt delivery failed:", err.message);
       });
     });
@@ -302,6 +303,26 @@ async function getQr(req, res) {
     return res.status(404).json({ error: { code: "not_found", message: "qr not available" } });
   }
   res.json({ qr: order.qr_payload, invoice_number: order.invoice_number });
+}
+
+async function listReceiptDeliveries(req, res) {
+  const { id } = req.params;
+  const submission = await pool.query(
+    "SELECT order_id FROM invoice_submissions WHERE id = $1 AND restaurant_id = $2",
+    [id, req.restaurant_id]
+  );
+  if (submission.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "invoice not found" } });
+  }
+  const result = await pool.query(
+    `SELECT id, order_id, invoice_number, channel, provider, status, attempts,
+            last_error, sent_at, created_at
+       FROM receipt_deliveries
+      WHERE order_id = $1 AND restaurant_id = $2
+      ORDER BY created_at DESC`,
+    [submission.rows[0].order_id, req.restaurant_id]
+  );
+  res.json({ deliveries: result.rows });
 }
 
 async function listInvoices(req, res) {
@@ -619,6 +640,7 @@ async function createCreditNote(req, res) {
 }
 
 module.exports = {
+  listReceiptDeliveries,
   issueInvoice,
   getInvoice,
   getQr,

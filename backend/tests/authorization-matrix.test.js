@@ -152,6 +152,7 @@ const ROUTES = [
   { method: "post", path: "/api/print/jobs", roles: ALL_ROLES },
   { method: "get", path: "/api/print/health", roles: ["admin", "manager", "cashier", "chef"] },
   { method: "get", path: "/api/invoices", roles: MONEY },
+  { method: "get", path: `/api/invoices/${MISSING_ID}/deliveries`, roles: MONEY },
   { method: "get", path: `/api/invoices/${MISSING_ID}/qr`, roles: MONEY },
   { method: "post", path: `/api/invoices/${MISSING_ID}/retry`, roles: MGMT },
   { method: "post", path: "/api/invoices/process-retries", roles: MGMT },

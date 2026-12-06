@@ -12,14 +12,22 @@
  *   - If "webhook" is selected without a URL, fall back to the console
  *     provider instead of silently doing nothing.
  */
+const { pool } = require("../db/pool");
+
 const WEBHOOK_TIMEOUT_MS = Number(process.env.RECEIPT_TIMEOUT_MS) || 5000;
 
-async function sendReceipt({ invoice, order, restaurantId }) {
+// Which provider a delivery will actually use, after the missing-URL fallback.
+function resolveProvider() {
   const requested = (process.env.RECEIPT_PROVIDER || "console").toLowerCase();
   const provider =
     requested === "webhook" && process.env.RECEIPT_WEBHOOK_URL
       ? "webhook"
       : "console";
+  return { requested, provider };
+}
+
+async function sendReceipt({ invoice, order, restaurantId }) {
+  const { requested, provider } = resolveProvider();
 
   if (requested === "webhook" && !process.env.RECEIPT_WEBHOOK_URL) {
     console.warn("receipt provider 'webhook' selected but RECEIPT_WEBHOOK_URL is missing; falling back to console");
@@ -57,4 +65,62 @@ async function sendReceipt({ invoice, order, restaurantId }) {
   return { provider: "console", status: "mocked" };
 }
 
-module.exports = { sendReceipt, WEBHOOK_TIMEOUT_MS };
+/**
+ * Deliver one e-receipt and write the attempt to receipt_deliveries.
+ * Never lets a delivery or logging failure escape: the caller issues the
+ * invoice regardless. Returns the provider result, or rethrows the delivery
+ * error after the failure row is stored so the caller can log it.
+ */
+async function deliverReceipt({ invoice, order, restaurantId }) {
+  const orderId = order.id;
+  const invoiceNumber = invoice.invoice_number || null;
+  let result;
+  try {
+    result = await sendReceipt({ invoice, order, restaurantId });
+  } catch (err) {
+    const { provider } = resolveProvider();
+    await recordReceiptDelivery({
+      restaurantId,
+      orderId,
+      invoiceNumber,
+      provider,
+      status: "failed",
+      lastError: err.message,
+    });
+    throw err;
+  }
+
+  await recordReceiptDelivery({
+    restaurantId,
+    orderId,
+    invoiceNumber,
+    provider: result.provider,
+    status: result.status === "sent" ? "sent" : "mocked",
+  });
+  return result;
+}
+
+async function recordReceiptDelivery({ restaurantId, orderId, invoiceNumber, provider, status, lastError }) {
+  try {
+    await pool.query(
+      `INSERT INTO receipt_deliveries
+         (restaurant_id, order_id, invoice_number, provider, status, last_error, sent_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        restaurantId,
+        orderId,
+        invoiceNumber,
+        provider,
+        status,
+        lastError ? String(lastError).slice(0, 500) : null,
+        status === "sent" ? new Date() : null,
+      ]
+    );
+  } catch (err) {
+    // The receipt may already have reached the customer; a logging failure
+    // must not turn into an issuance failure.
+    console.error("could not record receipt delivery:", err.message);
+  }
+}
+
+module.exports = { sendReceipt, deliverReceipt, resolveProvider, WEBHOOK_TIMEOUT_MS };

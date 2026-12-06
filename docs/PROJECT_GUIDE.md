@@ -478,6 +478,7 @@ POST /api/orders/:id/invoice/issue    ← إصدار (idempotent — مفتاح 
 POST /api/invoices/:id/retry          ← إعادة إرسال لهيئة الزكاة
 GET  /api/invoices/:id/qr             ← QR بصيغة TLV/base64
 GET  /api/invoices?from=&to=&status=  ← سجل الإرسال والحالات
+GET  /api/invoices/:id/deliveries      ← سجل محاولات تسليم الإيصال الإلكتروني
 POST /api/invoices/process-retries     ← معالجة إعادة المحاولات المستحقة (limit?)
 POST /api/orders/:id/credit-note       ← إشعار دائن (credit note) مرتبط بالفاتورة الأصلية
 
@@ -490,6 +491,8 @@ PATCH /api/branches/:id              ← تحديث فرع
 ```
 
 > الإصدار يحدث آليًا عند `paid`؛ الـ endpoint أعلاه لإعادة المحاولة اليدوية فقط، وهو idempotent بمفتاح ثابت لكل طلب فلا ينشئ فاتورة ثانية.
+
+**الإيصال الإلكتروني:** التسليم غير متزامن ولا يمنع الإصدار. المزوّد يُختار بـ`RECEIPT_PROVIDER` (`console` افتراضيًا أو `webhook` مع `RECEIPT_WEBHOOK_URL`، ومهلة `RECEIPT_TIMEOUT_MS`). كل محاولة تُسجَّل في جدول `receipt_deliveries` (migration 23) بحالة `sent`/`mocked`/`failed` مع `last_error`، ونقص رابط الـwebhook يرجع تلقائيًا إلى `console` ويُسجَّل كذلك.
 
 ### Offline Sync
 ```
@@ -644,6 +647,7 @@ Coolify يشغّل `coolify-proxy` (Traefik) ويتولى الدومين وشه�
 - تُضبط في Coolify UI (Environment Variables) للتطبيق، لا في أي ملف داخل المستودع.
 - `DATABASE_URL` يؤخذ من مورد PostgreSQL: **Internal URL** على الشبكة الداخلية لـ Coolify (لا اسم مضيف عام ولا SSL خارجي).
 - المتغيرات المطلوبة: `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `RESTAURANT_ID`, `NODE_ENV=production`, `TZ=Asia/Riyadh`, `PORT=3000`.
+- الإيصال الإلكتروني (اختياري): `RECEIPT_PROVIDER=console|webhook`, `RECEIPT_WEBHOOK_URL`, `RECEIPT_TIMEOUT_MS` (افتراضي 5000).
 - متغيرات اختيارية: `REFUND_CASHIER_LIMIT` (سقف مرتجع الكاشير، افتراضي 200)، `DISCOUNT_CASHIER_LIMIT` (سقف خصم الكاشير، افتراضي 100)، `CASH_PAYOUT_CASHIER_LIMIT` (سقف المصروف من الدرج للكاشير، افتراضي 200)، `API_RATE_LIMIT_MAX` (افتراضي 300/15د)، `LOGIN_RATE_LIMIT_MAX` (افتراضي 30/15د). لا تُغيّرها في الإنتاج بلا سبب.
 - `POSTGRES_PASSWORD` يعيش داخل مورد PostgreSQL نفسه ولا يُمرَّر للتطبيق منفصلًا.
 - `deployment/.env.example` يطابق هذه السبعة بالاسم فقط (بلا أسرار)، ويُستخدم محليًا وفي الطريقة A.
