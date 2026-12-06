@@ -2,7 +2,16 @@
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
-const { encodeQrTlv, hashInvoice } = require("../services/zatca");
+const {
+  encodeQrTlv,
+  hashInvoice,
+  environment: zatcaEnvironment,
+  buildInvoiceXml,
+  signXml,
+  submitToZatca,
+  onboardCompliance,
+  computeBackoff,
+} = require("../services/zatca");
 
 async function fetchOrderWithItems(orderId, restaurantId, db = pool) {
   const orderRes = await db.query(
@@ -38,10 +47,18 @@ async function issueInvoice(req, res) {
   const restaurantId = req.restaurant_id;
 
   const client = await pool.connect();
+  let order;
+  let invoiceNumber;
+  let invoiceUuid;
+  let type;
+  let issuedAt;
+  let hash;
+  let qr;
+  let signedXmlHash;
   try {
     await client.query("BEGIN");
 
-    const order = await fetchOrderWithItems(id, restaurantId, client);
+    order = await fetchOrderWithItems(id, restaurantId, client);
     if (!order) {
       await client.query("ROLLBACK");
       return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
@@ -59,17 +76,17 @@ async function issueInvoice(req, res) {
       "SELECT allocate_invoice_number($1, $2, $3) AS num",
       [restaurantId, year, prefix]
     );
-    const invoiceNumber = numRes.rows[0].num;
-    const invoiceUuid = crypto.randomUUID();
-    const type = invoiceType(order);
-    const issuedAt = new Date().toISOString();
+    invoiceNumber = numRes.rows[0].num;
+    invoiceUuid = crypto.randomUUID();
+    type = invoiceType(order);
+    issuedAt = new Date().toISOString();
 
     const sellerName = order.legal_name || order.restaurant_name || "";
     const vatNumber = order.seller_vat || "";
     const total = Number(order.grand_total || 0);
     const tax = Number(order.tax_amount || 0);
-    const qr = encodeQrTlv({ sellerName, vatNumber, timestamp: issuedAt, total, tax });
-    const hash = hashInvoice(`${invoiceNumber}|${invoiceUuid}|${total}|${tax}|${issuedAt}`);
+    qr = encodeQrTlv({ sellerName, vatNumber, timestamp: issuedAt, total, tax });
+    hash = hashInvoice(`${invoiceNumber}|${invoiceUuid}|${total}|${tax}|${issuedAt}`);
 
     await client.query(
       `UPDATE orders
@@ -79,15 +96,6 @@ async function issueInvoice(req, res) {
       [invoiceNumber, invoiceUuid, hash, qr, type, issuedAt, id, restaurantId]
     );
 
-    await client.query(
-      `INSERT INTO invoice_submissions (restaurant_id, order_id, invoice_uuid, phase, status)
-       VALUES ($1, $2, $3, 'generation', 'accepted')
-       ON CONFLICT (order_id, phase) DO NOTHING`,
-      [restaurantId, id, invoiceUuid]
-    );
-
-    await client.query("COMMIT");
-
     order.invoice_number = invoiceNumber;
     order.invoice_uuid = invoiceUuid;
     order.invoice_hash = hash;
@@ -95,7 +103,59 @@ async function issueInvoice(req, res) {
     order.invoice_type = type;
     order.issued_at = issuedAt;
 
-    res.status(201).json({ invoice: await buildInvoice(order) });
+    const invoice = await buildInvoice(order);
+    const xml = buildInvoiceXml(invoice);
+    const signed = signXml(xml, process.env.ZATCA_PRIVATE_KEY || null);
+    signedXmlHash = signed.hash;
+
+    await client.query(
+      `INSERT INTO invoice_submissions
+         (restaurant_id, order_id, invoice_uuid, phase, status, environment, csid, signed_xml_hash)
+       VALUES ($1, $2, $3, 'generation', 'pending', $4, $5, $6)
+       ON CONFLICT (order_id, phase) DO NOTHING`,
+      [restaurantId, id, invoiceUuid, zatcaEnvironment(), process.env.ZATCA_CSID || null, signedXmlHash]
+    );
+
+    await client.query("COMMIT");
+
+    // Submit outside transaction (mock fallback when not configured).
+    const submission = await pool.query(
+      "SELECT id FROM invoice_submissions WHERE order_id = $1 AND phase = 'generation'",
+      [id]
+    );
+    const submissionId = submission.rows[0]?.id;
+    const result = await submitToZatca({
+      xml: signed.xml,
+      csid: process.env.ZATCA_CSID,
+      secret: process.env.ZATCA_SECRET,
+      invoiceType: type,
+    });
+
+    if (submissionId) {
+      if (result.ok) {
+        await pool.query(
+          `UPDATE invoice_submissions
+              SET status = $1, attempts = attempts + 1, submitted_at = now(),
+                  response_code = $2, response_message = $3, zatca_uuid = $4,
+                  next_retry_at = NULL, backoff_seconds = 0, updated_at = now()
+            WHERE id = $5`,
+          [result.status || "accepted", result.code, result.message, result.zatcaUuid, submissionId]
+        );
+      } else {
+        const backoff = computeBackoff(1);
+        await pool.query(
+          `UPDATE invoice_submissions
+              SET status = 'rejected', attempts = attempts + 1, submitted_at = now(),
+                  response_code = $1, response_message = $2,
+                  next_retry_at = now() + ($3 || 0) * interval '1 second',
+                  backoff_seconds = $3, updated_at = now()
+            WHERE id = $4`,
+          [result.code, result.message, backoff, submissionId]
+        );
+      }
+    }
+
+    res.status(201).json({ invoice });
   } catch (err) {
     await client.query("ROLLBACK");
     res.status(500).json({ error: { code: "internal_error", message: err.message } });
@@ -121,7 +181,7 @@ async function buildInvoice(order) {
     invoice_uuid: order.invoice_uuid,
     invoice_hash: order.invoice_hash,
     invoice_type: order.invoice_type,
-    issued_at: order.issued_at,
+    issued_at: order.issued_at ? new Date(order.issued_at).toISOString() : null,
     qr_payload: order.qr_payload,
     seller: {
       name: order.legal_name || order.restaurant_name,
@@ -213,46 +273,111 @@ async function retrySubmission(req, res) {
   const { id } = req.params;
   const restaurantId = req.restaurant_id;
 
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const subRes = await client.query(
-      "SELECT id, order_id, attempts, status FROM invoice_submissions WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
-      [id, restaurantId]
-    );
-    if (subRes.rows.length === 0) {
-      await client.query("ROLLBACK");
-      return res.status(404).json({ error: { code: "not_found", message: "submission not found" } });
-    }
-    const sub = subRes.rows[0];
-    if (sub.attempts >= 10) {
-      await client.query("ROLLBACK");
-      return res.status(400).json({ error: { code: "max_attempts", message: "maximum retry attempts exceeded" } });
-    }
+  const subRes = await pool.query(
+    "SELECT id, order_id, attempts, status, next_retry_at, invoice_uuid FROM invoice_submissions WHERE id = $1 AND restaurant_id = $2",
+    [id, restaurantId]
+  );
+  if (subRes.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "submission not found" } });
+  }
+  const sub = subRes.rows[0];
+  if (sub.attempts >= 10) {
+    return res.status(400).json({ error: { code: "max_attempts", message: "maximum retry attempts exceeded" } });
+  }
+  if (sub.next_retry_at && new Date(sub.next_retry_at).getTime() > Date.now()) {
+    const retryAfter = Math.ceil((new Date(sub.next_retry_at).getTime() - Date.now()) / 1000);
+    return res.status(429).json({ error: { code: "retry_not_due", message: "retry backoff not elapsed" }, retry_after: retryAfter });
+  }
 
-    await client.query(
+  // Rebuild invoice XML from the order.
+  const order = await fetchOrderWithItems(sub.order_id, restaurantId);
+  if (!order || !order.invoice_number) {
+    return res.status(404).json({ error: { code: "not_found", message: "order or invoice not found" } });
+  }
+  const invoice = await buildInvoice(order);
+  const xml = buildInvoiceXml(invoice);
+  const signed = signXml(xml, process.env.ZATCA_PRIVATE_KEY || null);
+
+  const result = await submitToZatca({
+    xml: signed.xml,
+    csid: process.env.ZATCA_CSID,
+    secret: process.env.ZATCA_SECRET,
+    invoiceType: order.invoice_type,
+  });
+
+  if (result.ok) {
+    const updated = await pool.query(
       `UPDATE invoice_submissions
           SET attempts = attempts + 1,
-              status = 'accepted',
+              status = $1,
               submitted_at = now(),
-              last_error = NULL,
+              response_code = $2,
+              response_message = $3,
+              zatca_uuid = COALESCE($4, zatca_uuid),
+              next_retry_at = NULL,
+              backoff_seconds = 0,
               updated_at = now()
-        WHERE id = $1 AND restaurant_id = $2`,
-      [id, restaurantId]
+        WHERE id = $5 AND restaurant_id = $6
+        RETURNING id, order_id, invoice_uuid, phase, status, attempts, submitted_at`,
+      [result.status || "accepted", result.code, result.message, result.zatcaUuid, id, restaurantId]
     );
-
-    await client.query("COMMIT");
-    const updated = await pool.query(
-      "SELECT id, order_id, invoice_uuid, phase, status, attempts, submitted_at FROM invoice_submissions WHERE id = $1",
-      [id]
-    );
-    res.json({ submission: updated.rows[0] });
-  } catch (err) {
-    await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
-  } finally {
-    client.release();
+    return res.json({ submission: updated.rows[0] });
   }
+
+  const backoff = computeBackoff(sub.attempts + 1);
+  const updated = await pool.query(
+    `UPDATE invoice_submissions
+        SET attempts = attempts + 1,
+            status = 'rejected',
+            submitted_at = now(),
+            response_code = $1,
+            response_message = $2,
+            next_retry_at = now() + ($3 || 0) * interval '1 second',
+            backoff_seconds = $3,
+            updated_at = now()
+      WHERE id = $4 AND restaurant_id = $5
+      RETURNING id, order_id, invoice_uuid, phase, status, attempts, submitted_at, next_retry_at, backoff_seconds`,
+    [result.code, result.message, backoff, id, restaurantId]
+  );
+  res.status(502).json({ submission: updated.rows[0], error: { code: result.code, message: result.message } });
+}
+
+async function onboardCsid(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { environment: env, otp, csr, csid, certificate } = req.body || {};
+  const targetEnv = env || zatcaEnvironment();
+
+  if (otp && csr) {
+    const result = await onboardCompliance({ otp, csr, environment: targetEnv });
+    if (result.ok && result.csid) {
+      await pool.query(
+        `INSERT INTO zatca_credentials (restaurant_id, environment, csid, certificate_pem, status)
+         VALUES ($1, $2, $3, $4, 'active')
+         ON CONFLICT (restaurant_id, environment)
+         DO UPDATE SET csid = EXCLUDED.csid, certificate_pem = EXCLUDED.certificate_pem, onboarded_at = now(), status = 'active'`,
+        [restaurantId, targetEnv, result.csid, result.certificate || null]
+      );
+    }
+    return res.status(result.ok ? 200 : 502).json({
+      onboarding: result,
+      note: result.ok
+        ? "Store the returned secret in ZATCA_SECRET (env/secret store). It is not persisted in the database."
+        : "Onboarding failed",
+    });
+  }
+
+  if (csid) {
+    await pool.query(
+      `INSERT INTO zatca_credentials (restaurant_id, environment, csid, certificate_pem, status)
+       VALUES ($1, $2, $3, $4, 'active')
+       ON CONFLICT (restaurant_id, environment)
+       DO UPDATE SET csid = EXCLUDED.csid, certificate_pem = EXCLUDED.certificate_pem, onboarded_at = now(), status = 'active'`,
+      [restaurantId, targetEnv, csid, certificate || null]
+    );
+    return res.status(200).json({ message: "CSID metadata stored. Secret must be provided via env/secret store." });
+  }
+
+  return res.status(400).json({ error: { code: "validation_error", message: "otp+csr or csid is required" } });
 }
 
 module.exports = {
@@ -261,4 +386,5 @@ module.exports = {
   getQr,
   listInvoices,
   retrySubmission,
+  onboardCsid,
 };

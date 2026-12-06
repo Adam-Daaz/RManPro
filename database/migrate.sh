@@ -64,6 +64,7 @@ MIGRATIONS="
 16_cash_movements.sql
 17_audit_log.sql
 18_sync.sql
+19_zatca_csid.sql
 "
 
 psql_run() {
