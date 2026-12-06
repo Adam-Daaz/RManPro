@@ -2,6 +2,10 @@
 
 let currentTable = null;
 let orderItems = [];
+// The menu currently on screen, whether it came from the sync cache or from
+// /api/menu. Kept so a live availability push can update it without clearing
+// the till when the cache is empty.
+let displayedMenuCategories = null;
 
 const offlineQueue = new OfflineQueue();
 
@@ -123,6 +127,7 @@ async function loadMenu() {
     categories = Array.isArray(data) ? data : (data?.categories || []);
   }
 
+  displayedMenuCategories = categories;
   renderMenu(categories);
   document.getElementById("menuSection").style.display = "block";
 }
@@ -407,7 +412,7 @@ async function processBatch(entries) {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
-      batch_id: crypto.randomUUID(),
+      batch_id: offlineQueue.newClientUuid(),
       orders: entries.map((entry) => toSyncOrder(entry.payload)),
     }),
   });
@@ -467,7 +472,24 @@ function connectWs() {
 
     if (window.RManSync) {
       window.RManSync.setAvailability(message.item_id, message.is_available);
-      renderMenu(window.RManSync.toCategories(window.RManSync.loadCache()));
+      // Prefer the cached catalog when it has data; otherwise update the menu
+      // that is actually on screen (it may have come from /api/menu) instead
+      // of replacing it with an empty list.
+      const cached = window.RManSync.toCategories(window.RManSync.loadCache());
+      let categories = null;
+      if (Array.isArray(cached) && cached.length > 0) {
+        categories = cached;
+      } else if (displayedMenuCategories) {
+        categories = window.RManSync.setAvailabilityInCategories(
+          displayedMenuCategories,
+          message.item_id,
+          message.is_available
+        );
+      }
+      if (categories) {
+        displayedMenuCategories = categories;
+        renderMenu(categories);
+      }
     }
     const inOrder = orderItems.find((it) => it.id === message.item_id);
     if (inOrder && message.is_available === false) {

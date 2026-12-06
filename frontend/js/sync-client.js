@@ -117,13 +117,32 @@ function setAvailability(itemId, isAvailable) {
   return cache;
 }
 
+/**
+ * Apply a live availability push to a menu already on screen.
+ *
+ * The POS may have loaded its menu from /api/menu rather than from this cache,
+ * in which case the item is not in the cache and `setAvailability` updates
+ * nothing. This helper still flips the item in that displayed list so the
+ * broadcast updates the screen instead of wiping it.
+ */
+function setAvailabilityInCategories(categories, itemId, isAvailable) {
+  if (!Array.isArray(categories)) return categories;
+  for (const category of categories) {
+    if (!category || !Array.isArray(category.items)) continue;
+    for (const item of category.items) {
+      if (item && item.id === itemId) item.is_available = Boolean(isAvailable);
+    }
+  }
+  return categories;
+}
+
 /** Forget the cursor so the next call fetches the whole catalog again. */
 function resetSync() {
   localStorage.removeItem(CURSOR_KEY);
   localStorage.removeItem(CACHE_KEY);
 }
 
-const RManSync = { fetchCatalog, resetSync, loadCache, toCategories, setAvailability };
+const RManSync = { fetchCatalog, resetSync, loadCache, toCategories, setAvailability, setAvailabilityInCategories };
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = RManSync;
