@@ -1,6 +1,7 @@
 "use strict";
 
 let currentTable = null;
+let currentBranch = null;
 let orderItems = [];
 // The menu currently on screen, whether it came from the sync cache or from
 // /api/menu. Kept so a live availability push can update it without clearing
@@ -72,6 +73,55 @@ async function loadTables() {
     btn.textContent = `طاولة ${t.table_number} ${t.capacity} مقاعد`;
     btn.addEventListener("click", () => selectTable(t, btn));
     container.appendChild(btn);
+  });
+}
+
+// Load branches for the signed-in user's restaurant (managers only; cashiers get 403 and we hide the selector).
+async function loadBranches() {
+  const select = document.getElementById("branchSelect");
+  const section = document.getElementById("branchSection");
+  if (!select) return;
+  let res;
+  try {
+    res = await fetch("/api/branches", { headers: authHeaders() });
+  } catch (err) {
+    if (section) section.style.display = "none";
+    return;
+  }
+  if (handleUnauthorized(res)) return;
+  if (!res.ok) {
+    if (section) section.style.display = "none";
+    return;
+  }
+  const data = await res.json();
+  const branches = Array.isArray(data.branches) ? data.branches : [];
+  select.innerHTML = "";
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = (window.RManI18n && window.RManI18n.t) ? window.RManI18n.t("branch_select") : "اختر فرعاً";
+  select.appendChild(placeholder);
+  branches.filter((b) => b.is_active !== false).forEach((b) => {
+    const opt = document.createElement("option");
+    opt.value = b.id;
+    opt.textContent = b.name;
+    select.appendChild(opt);
+  });
+  try {
+    const stored = localStorage.getItem("rman-branch");
+    if (stored && branches.some((b) => b.id === stored)) {
+      select.value = stored;
+      currentBranch = stored;
+    }
+  } catch (e) {
+    /* ignore */
+  }
+  if (section) section.style.display = "block";
+}
+
+if (document.getElementById("branchSelect")) {
+  document.getElementById("branchSelect").addEventListener("change", (e) => {
+    currentBranch = e.target.value || null;
+    try { localStorage.setItem("rman-branch", currentBranch || ""); } catch (err) { /* ignore */ }
   });
 }
 
@@ -235,6 +285,7 @@ function queueOfflineCheckout(idempotencyKey, grandTotal) {
   const result = offlineQueue.enqueueCheckout({
     clientUuid: idempotencyKey,
     currentTable,
+    branch_id: currentBranch,
     orderItems: orderItems.map((it) => ({ ...it })),
     grandTotal,
     idempotencyKey,
@@ -275,6 +326,7 @@ async function payOrder() {
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
         table_id: currentTable,
+        branch_id: currentBranch,
         items: orderItems.map((it) => ({
           menu_item_id: it.id,
           quantity: it.quantity,
@@ -363,6 +415,7 @@ function toSyncOrder(payload) {
   return {
     client_uuid: payload.clientUuid,
     table_id: tableId,
+    branch_id: payload.branch_id || null,
     order_type: tableId ? "dine_in" : "takeaway",
     items: (payload.orderItems || []).map((it) => ({
       menu_item_id: it.id,
@@ -509,6 +562,7 @@ connectWs();
 
 // Init
 loadTables().catch((err) => showStatus(err.message));
+loadBranches().catch((err) => showStatus(err.message));
 
 // Sales the server rejected during a replay are parked in the queue, not
 // deleted; the cashier has to know before the shift closes.

@@ -24,11 +24,11 @@
   // Single source of truth for role permissions. Order matters: the first
   // link a role may open is also that role's home page after login.
   const NAV_LINKS = [
-    { href: "/dashboard.html", label: "لوحة التحكم", roles: ["admin", "manager"] },
-    { href: "/pos.html", label: "نقاط البيع", roles: ["admin", "manager", "cashier", "waiter"] },
-    { href: "/kds.html", label: "المطبخ", roles: ["admin", "manager", "chef"] },
-    { href: "/driver.html", label: "السائق", roles: ["admin", "manager", "driver"] },
-    { href: "/menu-admin.html", label: "إدارة المنيو", roles: ["admin", "manager"] },
+    { href: "/dashboard.html", label: "لوحة التحكم", i18nKey: "nav_dashboard", roles: ["admin", "manager"] },
+    { href: "/pos.html", label: "نقاط البيع", i18nKey: "nav_pos", roles: ["admin", "manager", "cashier", "waiter"] },
+    { href: "/kds.html", label: "المطبخ", i18nKey: "nav_kds", roles: ["admin", "manager", "chef"] },
+    { href: "/driver.html", label: "السائق", i18nKey: "nav_driver", roles: ["admin", "manager", "driver"] },
+    { href: "/menu-admin.html", label: "إدارة المنيو", i18nKey: "nav_menu", roles: ["admin", "manager"] },
   ];
 
   function roleHome(role) {
@@ -165,7 +165,7 @@
       const skip = document.createElement("a");
       skip.id = "rmanSkipLink";
       skip.href = "#main-content";
-      skip.textContent = "تخطي إلى المحتوى";
+      skip.textContent = (window.RManI18n && window.RManI18n.t) ? window.RManI18n.t("skip") : "تخطي إلى المحتوى";
       skip.style.cssText = "position:absolute;left:-9999px;top:0;padding:8px;background:#111;color:#fff;z-index:10000";
       skip.addEventListener("focus", () => { skip.style.left = "0"; });
       skip.addEventListener("blur", () => { skip.style.left = "-9999px"; });
@@ -180,13 +180,14 @@
     const brand = document.createElement("a");
     brand.href = home;
     brand.className = "rman-brand";
-    brand.textContent = "RMan";
+    brand.textContent = (window.RManI18n && window.RManI18n.t) ? window.RManI18n.t("brand") : "RMan";
+    brand.setAttribute("data-i18n", "brand");
     root.appendChild(brand);
 
     links.forEach((link) => {
       const a = document.createElement("a");
       a.href = link.href;
-      a.textContent = link.label;
+      a.textContent = (window.RManI18n && window.RManI18n.t) ? (window.RManI18n.t(link.i18nKey || link.label) || link.label) : link.label;
       if (pageKey(link.href) === currentKey) a.classList.add("active");
       root.appendChild(a);
     });
@@ -204,10 +205,21 @@
     userEl.appendChild(chip);
     root.appendChild(userEl);
 
+    const langBtn = document.createElement("button");
+    langBtn.type = "button";
+    langBtn.className = "rman-logout";
+    langBtn.textContent = (window.RManI18n && window.RManI18n.t) ? window.RManI18n.t("lang_toggle") : "English";
+    langBtn.addEventListener("click", () => {
+      if (window.RManI18n && window.RManI18n.toggleLanguage) window.RManI18n.toggleLanguage();
+      // Re-render nav labels by re-running init labels.
+      render(root, user);
+    });
+    root.appendChild(langBtn);
+
     const logoutBtn = document.createElement("button");
     logoutBtn.type = "button";
     logoutBtn.className = "rman-logout";
-    logoutBtn.textContent = "تسجيل الخروج";
+    logoutBtn.textContent = (window.RManI18n && window.RManI18n.t) ? window.RManI18n.t("nav_logout") : "تسجيل الخروج";
     logoutBtn.addEventListener("click", logout);
     root.appendChild(logoutBtn);
   }
@@ -240,6 +252,9 @@
     if (root) {
       injectStyles();
       render(root, user);
+    }
+    if (window.RManI18n && window.RManI18n.applyLanguage) {
+      window.RManI18n.applyLanguage();
     }
   }
 

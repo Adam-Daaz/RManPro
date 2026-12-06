@@ -413,6 +413,107 @@ function initStaff() {
   });
 }
 
+// ---- branches ----
+let branches = [];
+
+function renderBranches() {
+  const container = document.getElementById("branchList");
+  if (!container) return;
+  if (branches.length === 0) {
+    container.innerHTML = '<div class="muted" style="font-size:0.85rem">لا توجد فروع</div>';
+    return;
+  }
+  container.innerHTML = branches
+    .map(
+      (b) => `<div class="staff-row">
+        <span class="grow">${escapeHtml(b.name)}</span>
+        <span class="role-chip">${b.is_active ? "نشط" : "معطّل"}</span>
+        <button class="btn btn-sm" data-action="toggle-branch" data-branch-id="${escapeHtml(b.id)}" data-active="${b.is_active}">${b.is_active ? "تعطيل" : "تفعيل"}</button>
+      </div>`
+    )
+    .join("");
+}
+
+async function loadBranches() {
+  const data = await fetchJson("/api/branches");
+  branches = (data && data.branches) || [];
+  renderBranches();
+  loadByBranch();
+}
+
+async function loadByBranch() {
+  const container = document.getElementById("byBranchList");
+  if (!container) return;
+  const data = await fetchJson("/api/reports/by-branch");
+  const rows = (data && data.branches) || [];
+  container.innerHTML = rows.length
+    ? rows
+        .map(
+          (r) => `<div class="list-row">
+            <span>${escapeHtml(r.branch_name || r.name || r.branch_id || "")}</span>
+            <span class="muted">${r.orders_count || 0} طلب — ${Number(r.revenue || 0).toFixed(2)}</span>
+          </div>`
+        )
+        .join("")
+    : '<div class="muted" style="font-size:0.85rem">لا توجد بيانات</div>';
+}
+
+function initBranches() {
+  const card = document.getElementById("branchesCard");
+  if (card) card.style.display = "block";
+  loadBranches();
+
+  const form = document.getElementById("branchForm");
+  if (form) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const raw = Object.fromEntries(new FormData(form).entries());
+      try {
+        const res = await fetch("/api/branches", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ name: raw.name }),
+        });
+        if (handleUnauthorized(res)) return;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showStaffMsg(data.error?.message || "فشل إضافة الفرع", true);
+          return;
+        }
+        form.reset();
+        loadBranches();
+      } catch (err) {
+        showStaffMsg("تعذر الاتصال بالخادم", true);
+      }
+    });
+  }
+
+  const list = document.getElementById("branchList");
+  if (list) {
+    list.addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-action='toggle-branch']");
+      if (!button) return;
+      const id = button.dataset.branchId;
+      const active = button.dataset.active === "true";
+      try {
+        const res = await fetch(`/api/branches/${id}`, {
+          method: "PATCH",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ is_active: !active }),
+        });
+        if (handleUnauthorized(res)) return;
+        if (!res.ok) {
+          showStaffMsg("فشل تحديث الفرع", true);
+          return;
+        }
+        loadBranches();
+      } catch (err) {
+        showStaffMsg("تعذر الاتصال بالخادم", true);
+      }
+    });
+  }
+}
+
 // Initial load
 loadDashboard();
 loadReports();
@@ -421,6 +522,7 @@ document.getElementById("reportPeriod").addEventListener("change", loadReports);
 const user = currentUser();
 if (user && (user.role === "manager" || user.role === "admin")) {
   initStaff();
+  initBranches();
 }
 
 // Live updates over WebSocket (server pushes on order changes).

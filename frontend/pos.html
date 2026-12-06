@@ -40,6 +40,13 @@
 
     <div id="posStatus" class="alert" style="display:none;margin-bottom:1rem"></div>
 
+    <div class="section" id="branchSection">
+      <h3 data-i18n="branches">الفروع</h3>
+      <select id="branchSelect" style="padding:0.5rem;border:1px solid #d1d5db;border-radius:4;font-size:1rem">
+        <option value="" data-i18n="branch_select">اختر فرعاً</option>
+      </select>
+    </div>
+
     <div class="section">
       <h3>اختر طاولة</h3>
       <div class="table-list" id="tableList">
@@ -80,6 +87,7 @@
       <button class="btn-primary" disabled id="payBtn">إكمال الدفع</button>
     </div>
 
+  <script src="/js/i18n.js" defer></script>
   <script src="/js/nav.js" defer></script>
   <script src="/js/offline-queue.js" defer></script>
   <script src="/js/sync-client.js" defer></script>

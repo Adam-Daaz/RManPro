@@ -186,6 +186,22 @@
       <div id="payrollList"></div>
     </div>
 
+    <!-- branches -->
+    <div class="card" id="branchesCard" style="display:none">
+      <h2 data-i18n="branches">الفروع</h2>
+      <form id="branchForm" class="form-row">
+        <label class="field">اسم الفرع
+          <input name="name" required maxlength="100">
+        </label>
+        <button class="btn" type="submit" data-i18n="branch_create">فرع جديد</button>
+      </form>
+      <div id="branchMsg" class="alert" style="display:none"></div>
+      <div id="branchList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+
+      <h3 style="font-size:0.95rem;margin:1.2rem 0 0.5rem" data-i18n="by_branch_report">تقرير حسب الفرع</h3>
+      <div id="byBranchList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+    </div>
+
     <!-- low stock alerts -->
     <div class="card">
       <h2>تنبيهات نقص المخزون</h2>
@@ -213,6 +229,7 @@
     </div>
   </div>
 
+  <script src="/js/i18n.js" defer></script>
   <script src="/js/nav.js" defer></script>
   <script src="/js/dashboard.js" defer></script>
 </body>
