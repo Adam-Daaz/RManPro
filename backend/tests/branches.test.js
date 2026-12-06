@@ -47,4 +47,45 @@ describe("branches", () => {
     const noAuth = await request(app).get("/api/branches");
     expect(noAuth.status).toBe(401);
   });
+
+  it("rejects a branch from another restaurant on order creation", async () => {
+    // Create a branch as admin (restaurant A).
+    const created = await request(app)
+      .post("/api/branches")
+      .set(auth())
+      .send({ name: "Scoped Branch" });
+    expect(created.status).toBe(201);
+    const branchId = created.body.branch.id;
+
+    // Login as the other restaurant's admin and try to use restaurant A's branch.
+    const otherLogin = await request(app)
+      .post("/api/auth/login")
+      .send({ phone: "0509999999", password: "Admin@1234" });
+    // Other restaurant may not be seeded in this DB; skip gracefully if login fails.
+    if (otherLogin.status !== 200) return;
+    const otherToken = otherLogin.body.access_token;
+    const otherAuth = { Authorization: `Bearer ${otherToken}` };
+
+    const t = await pool.query("SELECT id FROM tables WHERE restaurant_id = (SELECT restaurant_id FROM staff WHERE phone='0509999999') ORDER BY id LIMIT 1");
+    const m = await pool.query("SELECT id FROM menu_items WHERE restaurant_id = (SELECT restaurant_id FROM staff WHERE phone='0509999999') ORDER BY id LIMIT 1");
+    if (t.rows.length === 0 || m.rows.length === 0) return;
+
+    const res = await request(app)
+      .post("/api/orders")
+      .set(otherAuth)
+      .send({ table_id: t.rows[0].id, branch_id: branchId, items: [{ menu_item_id: m.rows[0].id, quantity: 1, unit_price: 10 }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+  });
+
+  it("rejects an unknown branch_id on order creation", async () => {
+    const t = await pool.query("SELECT id FROM tables ORDER BY id LIMIT 1");
+    const m = await pool.query("SELECT id FROM menu_items ORDER BY id LIMIT 1");
+    const res = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({ table_id: t.rows[0].id, branch_id: "00000000-0000-0000-0000-0000000000ff", items: [{ menu_item_id: m.rows[0].id, quantity: 1, unit_price: 10 }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+  });
 });

@@ -25,6 +25,7 @@ const catalogItemSchema = z.object({
 const catalogOrderSchema = z.object({
   client_uuid: z.string().uuid(),
   table_id: z.string().uuid().optional().nullable(),
+  branch_id: z.string().uuid().optional().nullable(),
   order_type: z.enum(["dine_in", "takeaway", "delivery"]).optional(),
   delivery_address: z.string().trim().optional().nullable(),
   delivery_fee: z.number().nonnegative().optional(),
@@ -194,6 +195,7 @@ async function applyQueuedOrder(entry, restaurantId, userId) {
       restaurantId,
       userId,
       table_id: entry.table_id,
+      branch_id: entry.branch_id || null,
       orderType,
       customer_id: entry.customer_id,
       customerRow,

@@ -132,4 +132,77 @@ describe("invoices", () => {
     expect(logged).toBe(true);
   });
 
+  it("uses the webhook provider when configured", async () => {
+    const prevProvider = process.env.RECEIPT_PROVIDER;
+    const prevUrl = process.env.RECEIPT_WEBHOOK_URL;
+    process.env.RECEIPT_PROVIDER = "webhook";
+    process.env.RECEIPT_WEBHOOK_URL = "http://127.0.0.1:9999/receipt";
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue({ ok: true, status: 200 });
+    try {
+      const id = await createOrder();
+      const res = await request(app).post(`/api/orders/${id}/invoice/issue`).set(auth());
+      expect(res.status).toBe(201);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(fetchSpy).toHaveBeenCalled();
+      const call = fetchSpy.mock.calls[0];
+      expect(call[0]).toBe("http://127.0.0.1:9999/receipt");
+      const body = JSON.parse(call[1].body);
+      expect(body.invoice_number).toBe(res.body.invoice.invoice_number);
+      expect(body.order_id).toBe(id);
+    } finally {
+      fetchSpy.mockRestore();
+      if (prevProvider === undefined) delete process.env.RECEIPT_PROVIDER;
+      else process.env.RECEIPT_PROVIDER = prevProvider;
+      if (prevUrl === undefined) delete process.env.RECEIPT_WEBHOOK_URL;
+      else process.env.RECEIPT_WEBHOOK_URL = prevUrl;
+    }
+  });
+
+  it("does not block issuance when the webhook fails", async () => {
+    const prevProvider = process.env.RECEIPT_PROVIDER;
+    const prevUrl = process.env.RECEIPT_WEBHOOK_URL;
+    process.env.RECEIPT_PROVIDER = "webhook";
+    process.env.RECEIPT_WEBHOOK_URL = "http://127.0.0.1:9999/receipt";
+    const fetchSpy = jest.spyOn(global, "fetch").mockRejectedValue(new Error("boom"));
+    const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const id = await createOrder();
+      const res = await request(app).post(`/api/orders/${id}/invoice/issue`).set(auth());
+      expect(res.status).toBe(201);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(fetchSpy).toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+      errSpy.mockRestore();
+      if (prevProvider === undefined) delete process.env.RECEIPT_PROVIDER;
+      else process.env.RECEIPT_PROVIDER = prevProvider;
+      if (prevUrl === undefined) delete process.env.RECEIPT_WEBHOOK_URL;
+      else process.env.RECEIPT_WEBHOOK_URL = prevUrl;
+    }
+  });
+
+  it("falls back to console when webhook provider has no URL", async () => {
+    const prevProvider = process.env.RECEIPT_PROVIDER;
+    const prevUrl = process.env.RECEIPT_WEBHOOK_URL;
+    process.env.RECEIPT_PROVIDER = "webhook";
+    delete process.env.RECEIPT_WEBHOOK_URL;
+    const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const id = await createOrder();
+      const res = await request(app).post(`/api/orders/${id}/invoice/issue`).set(auth());
+      expect(res.status).toBe(201);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const logged = logSpy.mock.calls.some((c) => String(c[0]).includes("e-receipt"));
+      expect(logged).toBe(true);
+    } finally {
+      logSpy.mockRestore();
+      warnSpy.mockRestore();
+      if (prevProvider === undefined) delete process.env.RECEIPT_PROVIDER;
+      else process.env.RECEIPT_PROVIDER = prevProvider;
+      if (prevUrl === undefined) delete process.env.RECEIPT_WEBHOOK_URL;
+      else process.env.RECEIPT_WEBHOOK_URL = prevUrl;
+    }
+  });
+
 });

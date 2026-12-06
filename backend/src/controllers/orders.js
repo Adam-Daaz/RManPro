@@ -88,6 +88,17 @@ async function insertOrderWithItems(
     }
   }
 
+  // Branch must belong to this restaurant, even on the offline replay path.
+  if (branch_id) {
+    const branchCheck = await client.query(
+      "SELECT 1 FROM branches WHERE id = $1 AND restaurant_id = $2",
+      [branch_id, restaurantId]
+    );
+    if (branchCheck.rows.length === 0) {
+      throw orderError(400, "validation_error", "invalid branch for this restaurant");
+    }
+  }
+
   const orderResult = await client.query(
     `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by, client_uuid, branch_id)
      VALUES ($4, $1, $2, $6, $7, $8, 'pending', $3,

@@ -16,6 +16,7 @@ const orderCreateSchema = z
   .object({
     order_type: z.enum(["dine_in", "takeaway", "delivery"]).optional(),
     table_id: uuid.optional(),
+    branch_id: uuid.optional(),
     delivery_address: z.string().trim().min(1).optional(),
     delivery_fee: z.number().nonnegative().optional(),
     customer_phone: z.string().trim().optional(),

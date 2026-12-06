@@ -565,8 +565,8 @@ async function createCreditNote(req, res) {
     const ins = await client.query(
       `INSERT INTO orders
          (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee,
-          status, payment_status, notes, document_type, credit_note_of, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,'paid','paid',$7,'credit_note',$8,$9)
+          status, payment_status, notes, document_type, credit_note_of, created_by, branch_id)
+       VALUES ($1,$2,$3,$4,$5,$6,'paid','paid',$7,'credit_note',$8,$9,$10)
        RETURNING id`,
       [
         restaurantId,
@@ -578,6 +578,7 @@ async function createCreditNote(req, res) {
         original.notes,
         id,
         req.user ? req.user.sub : null,
+        original.branch_id || null,
       ]
     );
     newId = ins.rows[0].id;
