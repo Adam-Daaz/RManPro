@@ -105,6 +105,21 @@ function renderText(job) {
 
   lines.push(line());
 
+  if (job.type === "shift_report") {
+    if (payload.staff_name) lines.push(`staff: ${payload.staff_name}`);
+    if (payload.opened_at) lines.push(`opened: ${payload.opened_at}`);
+    if (payload.closed_at) lines.push(`closed: ${payload.closed_at}`);
+    lines.push(line());
+    lines.push(padRow("opening", money(payload.opening_cash)));
+    if (payload.cash_sales !== undefined) lines.push(padRow("cash sales", money(payload.cash_sales)));
+    if (Number(payload.cash_refunds || 0) !== 0) lines.push(padRow("cash refunds", money(payload.cash_refunds)));
+    if (Number(payload.paid_out || 0) !== 0) lines.push(padRow("paid out", money(payload.paid_out)));
+    if (Number(payload.cash_drops || 0) !== 0) lines.push(padRow("cash drop", money(payload.cash_drops)));
+    lines.push(padRow("expected", money(payload.expected_cash)));
+    lines.push(padRow("counted", money(payload.counted_cash)));
+    lines.push(padRow("difference", money(payload.difference)));
+  }
+
   if (job.type !== "kitchen_ticket") {
     if (payload.subtotal !== undefined) lines.push(padRow("subtotal", money(payload.subtotal)));
     if (payload.discount_total !== undefined) lines.push(padRow("discount", money(payload.discount_total)));

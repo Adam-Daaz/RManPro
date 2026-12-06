@@ -19,6 +19,7 @@
 | `order_discounts` | `amount` |
 | `discounts` | `used_count` (عدّاد استخدام، ليس مبلغًا) |
 | `shifts` | `counted_cash` |
+| `cash_movements` | `amount` |
 | `invoice_submissions` | العدد فقط |
 | `print_jobs` | العدد فقط |
 | `schema_migrations` | العدد فقط (هل الهجرات كلها موجودة؟) |

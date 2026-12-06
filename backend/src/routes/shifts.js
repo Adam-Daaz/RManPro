@@ -2,7 +2,18 @@
 
 const express = require("express");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
-const { currentShift, openShift, closeShift, listShifts, shiftOrders, differenceReport } = require("../controllers/shifts");
+const {
+  currentShift,
+  openShift,
+  closeShift,
+  listShifts,
+  shiftOrders,
+  differenceReport,
+  createCashMovement,
+  listCashMovements,
+} = require("../controllers/shifts");
+const { cashMovementCreateSchema } = require("../schemas");
+const { validate } = require("../middleware/validate");
 
 const router = express.Router();
 
@@ -19,6 +30,22 @@ router.post("/open", authenticateToken, authorizeRoles("admin", "manager", "cash
 // POST /api/shifts/:id/close - close shift
 router.post("/:id/close", authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
   await closeShift(req, res);
+});
+
+// POST /api/shifts/:id/cash-movements - cash paid out of the drawer or dropped to the safe
+router.post(
+  "/:id/cash-movements",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
+  validate(cashMovementCreateSchema, "body"),
+  async (req, res) => {
+    await createCashMovement(req, res);
+  }
+);
+
+// GET /api/shifts/:id/cash-movements - movements and the drawer they explain
+router.get("/:id/cash-movements", authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
+  await listCashMovements(req, res);
 });
 
 // GET /api/shifts - list shifts

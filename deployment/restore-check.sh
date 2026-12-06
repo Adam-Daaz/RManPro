@@ -56,6 +56,7 @@ refunds:amount
 order_discounts:amount
 discounts:used_count
 shifts:counted_cash
+cash_movements:amount
 invoice_submissions:-
 print_jobs:-
 schema_migrations:-"

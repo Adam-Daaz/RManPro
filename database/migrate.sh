@@ -61,6 +61,7 @@ MIGRATIONS="
 13_inventory_idempotency.sql
 14_modifiers_seed.sql
 15_login_lockout.sql
+16_cash_movements.sql
 "
 
 psql_run() {

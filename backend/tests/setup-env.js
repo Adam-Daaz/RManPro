@@ -16,4 +16,5 @@ process.env.LOGIN_RATE_LIMIT_MAX = process.env.LOGIN_RATE_LIMIT_MAX || "10000";
 // Fixed ceilings so the refund/discount cap assertions do not move with
 // product defaults.
 process.env.REFUND_CASHIER_LIMIT = process.env.REFUND_CASHIER_LIMIT || "200";
+process.env.CASH_PAYOUT_CASHIER_LIMIT = process.env.CASH_PAYOUT_CASHIER_LIMIT || "200";
 process.env.DISCOUNT_CASHIER_LIMIT = process.env.DISCOUNT_CASHIER_LIMIT || "100";

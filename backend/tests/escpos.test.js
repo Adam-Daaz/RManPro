@@ -71,6 +71,32 @@ describe("escpos rendering", () => {
     expect(buildEscPos(receiptJob).toString("utf8")).not.toContain(CMD.beep);
   });
 
+  it("prints the Z report with the drawer figures that explain the difference", () => {
+    const text = renderText({
+      type: "shift_report",
+      payload: {
+        staff_name: "سارة",
+        opening_cash: 500,
+        cash_sales: 320.5,
+        cash_refunds: 40,
+        paid_out: 65,
+        cash_drops: 200,
+        expected_cash: 515.5,
+        counted_cash: 510,
+        difference: -5.5,
+      },
+    });
+    expect(text).toContain("SHIFT REPORT");
+    expect(text).toContain(padRow("opening", "500.00"));
+    expect(text).toContain(padRow("cash sales", "320.50"));
+    expect(text).toContain(padRow("cash refunds", "40.00"));
+    expect(text).toContain(padRow("paid out", "65.00"));
+    expect(text).toContain(padRow("cash drop", "200.00"));
+    expect(text).toContain(padRow("expected", "515.50"));
+    expect(text).toContain(padRow("counted", "510.00"));
+    expect(text).toContain(padRow("difference", "-5.50"));
+  });
+
   it("keeps rows within the paper width", () => {
     expect(padRow("subtotal", "12.00")).toHaveLength(42);
     expect(padRow("x".repeat(50), "1.00").length).toBeGreaterThan(42);

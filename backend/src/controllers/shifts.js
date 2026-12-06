@@ -2,6 +2,49 @@
 
 const { pool } = require("../db/pool");
 
+// A cashier may hand out this much from the drawer before a manager signs it off.
+// Anything unreadable falls back instead of silently disabling the cap.
+const DEFAULT_PAYOUT_LIMIT = 200;
+function payoutLimit() {
+  const n = Number(process.env.CASH_PAYOUT_CASHIER_LIMIT);
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_PAYOUT_LIMIT;
+}
+
+/**
+ * What should be in the drawer right now?
+ * opening + cash sales - cash refunds - paid outs - cash drops.
+ * This is the same formula the close and the Z report use, in one place.
+ */
+async function drawerState(shiftId, db = pool) {
+  const result = await db.query(
+    `SELECT s.id, s.opening_cash,
+       COALESCE((SELECT SUM(p.amount) FROM payments p
+                  WHERE p.shift_id = s.id AND p.method = 'cash'), 0) AS cash_sales,
+       COALESCE((SELECT SUM(r.amount) FROM refunds r
+                  WHERE r.shift_id = s.id AND r.refund_method = 'cash'
+                    AND r.status = 'approved'), 0) AS cash_refunds,
+       COALESCE((SELECT SUM(m.amount) FROM cash_movements m
+                  WHERE m.shift_id = s.id AND m.kind = 'paid_out'), 0) AS paid_out,
+       COALESCE((SELECT SUM(m.amount) FROM cash_movements m
+                  WHERE m.shift_id = s.id AND m.kind = 'cash_drop'), 0) AS cash_drops
+     FROM shifts s WHERE s.id = $1`,
+    [shiftId]
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+
+  const drawer = {
+    opening_cash: Number(row.opening_cash),
+    cash_sales: Number(row.cash_sales),
+    cash_refunds: Number(row.cash_refunds),
+    paid_out: Number(row.paid_out),
+    cash_drops: Number(row.cash_drops),
+  };
+  drawer.expected_cash =
+    drawer.opening_cash + drawer.cash_sales - drawer.cash_refunds - drawer.paid_out - drawer.cash_drops;
+  return drawer;
+}
+
 /**
  * GET /api/shifts/current - Get current open shift for restaurant
  */
@@ -19,7 +62,12 @@ async function currentShift(req, res) {
       LIMIT 1`,
     [restaurantId]
   );
-  res.json({ shift: result.rows[0] || null });
+  const shift = result.rows[0] || null;
+  res.json({
+    shift,
+    drawer: shift ? await drawerState(shift.id) : null,
+    cash_movements: shift ? await listMovementsFor(shift.id, restaurantId) : [],
+  });
 }
 
 /**
@@ -128,6 +176,8 @@ async function closeShift(req, res) {
                            WHERE shift_id = shifts.id
                              AND refund_method = 'cash'
                              AND status = 'approved'), 0)
+              - COALESCE((SELECT SUM(amount) FROM cash_movements
+                           WHERE shift_id = shifts.id), 0)
       WHERE id = $2 AND restaurant_id = $3 AND status = 'open'
       RETURNING id, staff_id, opened_at, closed_at, opening_cash, expected_cash, counted_cash, difference, status`,
     [Number(counted_cash), id, req.restaurant_id]
@@ -142,6 +192,8 @@ async function closeShift(req, res) {
   // leave a drawer open in the books.
   const closed = result.rows[0];
   try {
+    const drawer = await drawerState(closed.id);
+    const staff = await pool.query("SELECT name FROM staff WHERE id = $1", [closed.staff_id]);
     await pool.query(
       `INSERT INTO print_jobs (restaurant_id, type, station, payload, status)
        VALUES ($1, 'shift_report', 'cashier', $2::jsonb, 'queued')`,
@@ -150,9 +202,14 @@ async function closeShift(req, res) {
         JSON.stringify({
           shift_id: closed.id,
           staff_id: closed.staff_id,
+          staff_name: staff.rows[0] ? staff.rows[0].name : null,
           opened_at: closed.opened_at,
           closed_at: closed.closed_at,
           opening_cash: closed.opening_cash,
+          cash_sales: drawer ? drawer.cash_sales : 0,
+          cash_refunds: drawer ? drawer.cash_refunds : 0,
+          paid_out: drawer ? drawer.paid_out : 0,
+          cash_drops: drawer ? drawer.cash_drops : 0,
           expected_cash: closed.expected_cash,
           counted_cash: closed.counted_cash,
           difference: closed.difference,
@@ -256,4 +313,139 @@ async function differenceReport(req, res) {
   res.json({ report: result.rows });
 }
 
-module.exports = { currentShift, openShift, closeShift, listShifts, shiftOrders, differenceReport };
+async function listMovementsFor(shiftId, restaurantId, db = pool) {
+  const result = await db.query(
+    `SELECT m.id, m.shift_id, m.kind, m.amount, m.reason_code, m.notes,
+            m.created_by, creator.name AS created_by_name,
+            m.approved_by, approver.name AS approved_by_name, m.created_at
+       FROM cash_movements m
+       LEFT JOIN staff creator ON creator.id = m.created_by
+       LEFT JOIN staff approver ON approver.id = m.approved_by
+      WHERE m.shift_id = $1 AND m.restaurant_id = $2
+      ORDER BY m.created_at ASC`,
+    [shiftId, restaurantId]
+  );
+  return result.rows;
+}
+
+/**
+ * POST /api/shifts/:id/cash-movements
+ * Money leaves the drawer outside sales: an expense paid from the till, or a
+ * drop to the safe. Until this existed, expected_cash could never match the
+ * counted cash and every such shift looked like theft or a mistake.
+ */
+async function createCashMovement(req, res) {
+  const { id } = req.params;
+  const { kind, amount, reason_code, notes } = req.body;
+  const value = Number(amount);
+  const isManager = ["admin", "manager"].includes(req.user.role);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const shiftResult = await client.query(
+      `SELECT id, staff_id, status
+         FROM shifts
+        WHERE id = $1 AND restaurant_id = $2
+        FOR UPDATE`,
+      [id, req.restaurant_id]
+    );
+    if (shiftResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "shift not found" } });
+    }
+
+    const shift = shiftResult.rows[0];
+    if (shift.status !== "open") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: { code: "conflict", message: "shift is already closed" } });
+    }
+    if (!isManager && shift.staff_id !== req.user.sub) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        error: { code: "forbidden", message: "you can only move cash on your own shift" },
+      });
+    }
+
+    const drawer = await drawerState(id, client);
+    const limit = payoutLimit();
+    let approvedBy = null;
+
+    if (kind === "paid_out" && !isManager && value > limit) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        error: {
+          code: "payout_requires_approval",
+          message: `paid outs above ${limit} need a manager`,
+        },
+      });
+    }
+    if (kind === "paid_out" && isManager && value > limit) {
+      approvedBy = req.user.sub;
+    }
+
+    // You cannot take more out than is physically there, whatever the receipt says.
+    if (value > drawer.expected_cash) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: {
+          code: "insufficient_drawer",
+          message: `the drawer holds ${drawer.expected_cash.toFixed(2)}`,
+          available_drawer: drawer.expected_cash,
+        },
+      });
+    }
+
+    const inserted = await client.query(
+      `INSERT INTO cash_movements
+         (restaurant_id, shift_id, kind, amount, reason_code, notes, created_by, approved_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, shift_id, kind, amount, reason_code, notes,
+                 created_by, approved_by, created_at`,
+      [req.restaurant_id, id, kind, value, reason_code, notes || null, req.user.sub, approvedBy]
+    );
+
+    await client.query("COMMIT");
+    res.status(201).json({ movement: inserted.rows[0], drawer: await drawerState(id) });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    if (err.code === "23514") {
+      return res.status(400).json({
+        error: { code: "validation_error", message: "reason_code is not valid for this movement" },
+      });
+    }
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * GET /api/shifts/:id/cash-movements
+ */
+async function listCashMovements(req, res) {
+  const { id } = req.params;
+  const shift = await pool.query(
+    "SELECT id FROM shifts WHERE id = $1 AND restaurant_id = $2",
+    [id, req.restaurant_id]
+  );
+  if (shift.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "shift not found" } });
+  }
+  res.json({
+    movements: await listMovementsFor(id, req.restaurant_id),
+    drawer: await drawerState(id),
+  });
+}
+
+module.exports = {
+  currentShift,
+  openShift,
+  closeShift,
+  listShifts,
+  shiftOrders,
+  differenceReport,
+  createCashMovement,
+  listCashMovements,
+};

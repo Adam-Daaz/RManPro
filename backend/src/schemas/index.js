@@ -7,6 +7,7 @@ module.exports = {
   ...require("./modifier-option-create"),
   ...require("./order-create"),
   ...require("./order-status"),
+  ...require("./cash-movement-create"),
   ...require("./payment-create"),
   ...require("./refund-create"),
 };

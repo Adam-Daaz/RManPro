@@ -170,6 +170,8 @@ const ROUTES = [
   { method: "post", path: "/api/shifts/open", roles: MONEY },
   { method: "post", path: `/api/shifts/${MISSING_ID}/close`, roles: MONEY },
   { method: "get", path: `/api/shifts/${MISSING_ID}/orders`, roles: MONEY },
+  { method: "get", path: `/api/shifts/${MISSING_ID}/cash-movements`, roles: MONEY },
+  { method: "post", path: `/api/shifts/${MISSING_ID}/cash-movements`, roles: MONEY },
   { method: "get", path: "/api/shifts/report/differences", roles: MONEY },
 
   { method: "get", path: "/api/staff", roles: MGMT },
