@@ -136,10 +136,18 @@ function renderMenu(categories) {
     catDiv.innerHTML = `<div><strong>${cat.name}</strong></div>`;
     container.appendChild(catDiv);
     (cat.items || []).forEach((mi) => {
-      if (mi.is_available === false) return;
+      const soldOut = mi.is_available === false;
       const el = document.createElement("div");
-      el.className = "menu-item";
-      el.textContent = `${mi.name} — ${Number(mi.price).toFixed(2)} ريال`;
+      el.className = soldOut ? "menu-item sold-out" : "menu-item";
+      el.textContent = soldOut
+        ? `${mi.name} — نفدت`
+        : `${mi.name} — ${Number(mi.price).toFixed(2)} ريال`;
+      if (soldOut) {
+        // Shown, not hidden: the cashier must be able to tell a customer it is
+        // finished rather than say the item does not exist.
+        el.setAttribute("aria-disabled", "true");
+        return container.appendChild(el);
+      }
       el.addEventListener("click", () => addItemToOrder(mi));
       container.appendChild(el);
     });
@@ -148,6 +156,10 @@ function renderMenu(categories) {
 
 // Add item to order
 function addItemToOrder(item) {
+  if (item.is_available === false) {
+    showStatus(`${item.name} نفد — لا يمكن إضافته.`);
+    return;
+  }
   const exists = orderItems.find((i) => i.id === item.id);
   if (exists) {
     exists.quantity += 1;
@@ -338,55 +350,140 @@ async function payOrder() {
 
 document.getElementById("payBtn").addEventListener("click", payOrder);
 
-// Replay a queued checkout against the server (idempotent).
-async function processCheckout(payload) {
-  const { currentTable: tableId, orderItems: items, grandTotal, idempotencyKey } = payload;
-  const res = await fetch("/api/orders", {
+// A queued sale in the shape the batch endpoint expects. `expected_unit_price`
+// is what the cashier saw, so a reprice during the outage comes back as a
+// warning instead of a silently different total.
+function toSyncOrder(payload) {
+  const tableId = payload.currentTable || null;
+  return {
+    client_uuid: payload.clientUuid,
+    table_id: tableId,
+    order_type: tableId ? "dine_in" : "takeaway",
+    items: (payload.orderItems || []).map((it) => ({
+      menu_item_id: it.id,
+      quantity: it.quantity,
+      unit_price: Number(it.price || 0),
+      expected_unit_price: Number(it.price || 0),
+    })),
+  };
+}
+
+/** Record the cash payment for a stored order and free its table. */
+async function settleSyncedOrder(entry, result) {
+  const amount = Number(result.grand_total ?? entry.payload.grandTotal);
+  const res = await fetch(`/api/orders/${result.order_id}/payments`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
-      table_id: tableId,
-      items: items.map((it) => ({
-        menu_item_id: it.id,
-        quantity: it.quantity,
-        unit_price: Number(it.price || 0),
-      })),
-      idempotency_key: idempotencyKey,
+      amount,
+      payment_method: "cash",
+      // The sale's own key, so a second attempt after a timeout does not take
+      // the money twice.
+      idempotency_key: entry.client_uuid + "-pay",
     }),
   });
   if (!res.ok) {
-    const err = new Error(`order failed: ${res.status}`);
+    const err = new Error(`payment failed: ${res.status}`);
     err.status = res.status;
     throw err;
   }
-  const data = await res.json();
-  const orderId = data?.order?.id;
-  if (!orderId) throw new Error("no order id");
 
-  const res2 = await fetch(`/api/orders/${orderId}/payments`, {
+  if (entry.payload.currentTable) {
+    await fetch(`/api/tables/${entry.payload.currentTable}`, {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ status: "free" }),
+    }).catch(() => {});
+  }
+}
+
+/**
+ * Replay the due queue in one request instead of one request per sale.
+ * Returns one outcome per entry; the queue parks a rejected sale and keeps the
+ * rest of the batch moving.
+ */
+async function processBatch(entries) {
+  const res = await fetch("/api/sync/orders", {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
-      amount: grandTotal,
-      payment_method: "cash",
-      idempotency_key: idempotencyKey + "-pay",
+      batch_id: crypto.randomUUID(),
+      orders: entries.map((entry) => toSyncOrder(entry.payload)),
     }),
   });
-  if (!res2.ok) {
-    const err = new Error(`payment failed: ${res2.status}`);
-    err.status = res2.status;
+  if (!res.ok) {
+    const err = new Error(`batch failed: ${res.status}`);
+    err.status = res.status;
     throw err;
   }
 
-  await fetch(`/api/tables/${tableId}`, {
-    method: "PATCH",
-    headers: authHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ status: "free" }),
-  }).catch(() => {});
+  const data = await res.json();
+  const results = new Map((data.results || []).map((r) => [r.client_uuid, r]));
+  const outcomes = [];
+
+  for (const entry of entries) {
+    const result = results.get(entry.client_uuid);
+    if (!result) {
+      outcomes.push({ client_uuid: entry.client_uuid, ok: false, error: "no result from server" });
+      continue;
+    }
+    if (result.status === "conflict") {
+      outcomes.push({
+        client_uuid: entry.client_uuid,
+        ok: false,
+        permanent: true,
+        error: result.message || "rejected by server",
+      });
+      continue;
+    }
+    try {
+      await settleSyncedOrder(entry, result);
+      outcomes.push({ client_uuid: entry.client_uuid, ok: true });
+    } catch (err) {
+      outcomes.push({ client_uuid: entry.client_uuid, ok: false, status: err.status, error: err.message });
+    }
+  }
+
+  return outcomes;
 }
 
-offlineQueue.setCheckoutProcessor(processCheckout);
+offlineQueue.setBatchProcessor(processBatch);
 if (navigator.onLine) offlineQueue.sync();
+
+// Live availability: the kitchen flags an item once and every till drops it.
+function connectWs() {
+  const token = localStorage.getItem("access_token");
+  if (!token) return;
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(`${proto}//${location.host}/ws`, ["rman.v1", `bearer.${token}`]);
+  socket.onmessage = (event) => {
+    let message;
+    try {
+      message = JSON.parse(event.data);
+    } catch (err) {
+      return;
+    }
+    if (message.type !== "menu.item.availability") return;
+
+    if (window.RManSync) {
+      window.RManSync.setAvailability(message.item_id, message.is_available);
+      renderMenu(window.RManSync.toCategories(window.RManSync.loadCache()));
+    }
+    const inOrder = orderItems.find((it) => it.id === message.item_id);
+    if (inOrder && message.is_available === false) {
+      showStatus(`${inOrder.name} نفد الآن — أزله من الطلب قبل الدفع.`);
+    }
+  };
+  socket.onclose = (e) => {
+    if (e.code === 4401) {
+      localStorage.removeItem("access_token");
+      window.location.href = "/login.html";
+      return;
+    }
+    setTimeout(connectWs, 3000);
+  };
+}
+connectWs();
 
 // Init
 loadTables().catch((err) => showStatus(err.message));

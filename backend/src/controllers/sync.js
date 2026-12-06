@@ -202,6 +202,9 @@ async function applyQueuedOrder(entry, restaurantId, userId) {
       notes: entry.notes,
       items: entry.items,
       client_uuid: entry.client_uuid,
+      // The guest already paid at the till; a sold-out flag set since is a
+      // warning for the kitchen, not a reason to drop the sale.
+      allowUnavailable: true,
     });
 
     await client.query("COMMIT");

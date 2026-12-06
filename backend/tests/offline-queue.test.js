@@ -140,6 +140,65 @@ describe("OfflineQueue sync", () => {
     expect(q.getPending()).toHaveLength(0);
   });
 
+  it("replays the whole due queue in one batch request", async () => {
+    const q = new OfflineQueue();
+    const batches = [];
+    q.setBatchProcessor(async (entries) => {
+      batches.push(entries.map((e) => e.client_uuid));
+      return entries.map((e) => ({ client_uuid: e.client_uuid, ok: true }));
+    });
+    q.enqueueCheckout({ clientUuid: "b-1" });
+    q.enqueueCheckout({ clientUuid: "b-2" });
+    q.enqueueCheckout({ clientUuid: "b-3" });
+
+    const result = await q.sync();
+    expect(batches).toHaveLength(1);
+    expect(batches[0].sort()).toEqual(["b-1", "b-2", "b-3"]);
+    expect(result.synced).toBe(3);
+    expect(q.getPending()).toHaveLength(0);
+  });
+
+  it("parks only the sale the batch rejected", async () => {
+    const q = new OfflineQueue();
+    q.setBatchProcessor(async (entries) =>
+      entries.map((e) =>
+        e.client_uuid === "bad"
+          ? { client_uuid: e.client_uuid, ok: false, permanent: true, error: "no such item" }
+          : { client_uuid: e.client_uuid, ok: true }
+      )
+    );
+    q.enqueueCheckout({ clientUuid: "good" });
+    q.enqueueCheckout({ clientUuid: "bad" });
+
+    const result = await q.sync();
+    expect(result.synced).toBe(1);
+    expect(result.failed).toBe(1);
+    // The accepted sale is gone, the rejected one is kept with its reason.
+    expect(q.getPending()).toHaveLength(0);
+    expect(q.getFailed()).toHaveLength(1);
+    expect(q.getFailed()[0].client_uuid).toBe("bad");
+    expect(q.getFailed()[0].last_error).toMatch(/no such item/);
+  });
+
+  it("backs the whole batch off when the request itself fails", async () => {
+    const q = new OfflineQueue();
+    let calls = 0;
+    q.setBatchProcessor(async () => {
+      calls++;
+      throw new Error("network down");
+    });
+    q.enqueueCheckout({ clientUuid: "c-1" });
+    q.enqueueCheckout({ clientUuid: "c-2" });
+
+    const result = await q.sync();
+    expect(calls).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(q.getPending()).toHaveLength(2);
+    for (const entry of q.getPending()) {
+      expect(entry.next_attempt_at).toBeGreaterThan(Date.now());
+    }
+  });
+
   it("reports a full queue instead of dropping a sale silently", () => {
     const q = new OfflineQueue({ maxEntries: 2 });
     expect(q.enqueueCheckout({ clientUuid: "a" }).ok).toBe(true);

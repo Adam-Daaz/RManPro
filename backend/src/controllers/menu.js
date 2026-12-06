@@ -6,7 +6,9 @@ const z = require("zod");
 
 const STATIONS = ["kitchen", "bar", "cashier"];
 
-const AUDITED_ITEM_FIELDS = [
+// Editable columns and their audit diff come from one list: a field added here
+// is both writable and recorded, and the two can no longer drift apart.
+const ITEM_FIELDS = [
   "category_id",
   "name",
   "name_en",
@@ -15,7 +17,7 @@ const AUDITED_ITEM_FIELDS = [
   "is_available",
   "sort_order",
 ];
-const AUDITED_CATEGORY_FIELDS = ["name", "name_en", "station", "sort_order"];
+const CATEGORY_FIELDS = ["name", "name_en", "station", "sort_order"];
 
 /**
  * What actually moved, not what the client sent.
@@ -68,6 +70,8 @@ const itemUpdateSchema = z.object({
   is_available: z.boolean().optional(),
   sort_order: z.number().int().optional(),
 });
+
+const availabilitySchema = z.object({ is_available: z.boolean() });
 
 /**
  * GET /api/menu - List categories and items (read-only for POS/kitchen)
@@ -149,7 +153,7 @@ async function updateCategory(req, res) {
   const fields = [];
   const values = [];
   let idx = 1;
-  for (const key of ["name", "name_en", "station", "sort_order"]) {
+  for (const key of CATEGORY_FIELDS) {
     if (data[key] !== undefined) {
       fields.push(`${key} = $${idx}`);
       values.push(data[key] === "" ? null : data[key]);
@@ -166,7 +170,7 @@ async function updateCategory(req, res) {
   try {
     await client.query("BEGIN");
     const before = await client.query(
-      `SELECT id, name, name_en, station, sort_order, is_active
+      `SELECT ${CATEGORY_FIELDS.join(", ")}, id, is_active
          FROM categories WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
       [id, req.restaurant_id]
     );
@@ -182,7 +186,7 @@ async function updateCategory(req, res) {
       values
     );
     const after = update.rows[0];
-    const changes = changedFields(before.rows[0], after, AUDITED_CATEGORY_FIELDS);
+    const changes = changedFields(before.rows[0], after, CATEGORY_FIELDS);
     if (Object.keys(changes).length > 0) {
       await recordAudit(client, {
         restaurant_id: req.restaurant_id,
@@ -219,8 +223,8 @@ async function deleteCategory(req, res) {
       await client.query("ROLLBACK");
       return res.status(404).json({ error: { code: "not_found", message: "category not found" } });
     }
-    await client.query(
-      "UPDATE categories SET is_active = FALSE, updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+    const update = await client.query(
+      "UPDATE categories SET is_active = FALSE, updated_at = now() WHERE id = $1 AND restaurant_id = $2 RETURNING is_active",
       [id, req.restaurant_id]
     );
     await client.query(
@@ -230,14 +234,15 @@ async function deleteCategory(req, res) {
 
     // A category taken off the menu takes its items with it: one entry that says
     // so is what explains a list of items disappearing from the till.
-    if (before.rows[0].is_active) {
+    const changes = changedFields(before.rows[0], update.rows[0], ["is_active"]);
+    if (Object.keys(changes).length > 0) {
       await recordAudit(client, {
         restaurant_id: req.restaurant_id,
         user: req.user,
         action: "category.deactivated",
         entity_type: "category",
         entity_id: id,
-        details: { name: before.rows[0].name, changes: { is_active: { before: true, after: false } } },
+        details: { name: before.rows[0].name, changes },
       });
     }
 
@@ -296,7 +301,7 @@ async function updateMenuItem(req, res) {
   const fields = [];
   const values = [];
   let idx = 1;
-  for (const key of ["category_id", "name", "name_en", "description", "price", "is_available", "sort_order"]) {
+  for (const key of ITEM_FIELDS) {
     if (data[key] !== undefined) {
       fields.push(`${key} = $${idx}`);
       values.push(data[key] === "" ? null : data[key]);
@@ -316,7 +321,7 @@ async function updateMenuItem(req, res) {
     // Locked, so the "before" the audit records is the row this update replaced
     // even when two managers repricing at once.
     const before = await client.query(
-      `SELECT id, category_id, name, name_en, description, price, is_available, sort_order, is_active
+      `SELECT ${ITEM_FIELDS.join(", ")}, id, is_active
          FROM menu_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
       [id, req.restaurant_id]
     );
@@ -346,7 +351,7 @@ async function updateMenuItem(req, res) {
 
     // A price is the number the whole shift is paid against: the old and the new
     // one go in the log, in the same transaction as the change itself.
-    const changes = changedFields(before.rows[0], after, AUDITED_ITEM_FIELDS);
+    const changes = changedFields(before.rows[0], after, ITEM_FIELDS);
     if (Object.keys(changes).length > 0) {
       await recordAudit(client, {
         restaurant_id: req.restaurant_id,
@@ -381,29 +386,100 @@ async function deleteMenuItem(req, res) {
       await client.query("ROLLBACK");
       return res.status(404).json({ error: { code: "not_found", message: "menu item not found" } });
     }
-    await client.query(
+    const update = await client.query(
       `UPDATE menu_items SET is_active = FALSE, is_available = FALSE, updated_at = now()
-        WHERE id = $1 AND restaurant_id = $2`,
+        WHERE id = $1 AND restaurant_id = $2 RETURNING is_active, is_available`,
       [id, req.restaurant_id]
     );
-    if (before.rows[0].is_active) {
+    const changes = changedFields(before.rows[0], update.rows[0], ["is_active", "is_available"]);
+    if (Object.keys(changes).length > 0) {
       await recordAudit(client, {
         restaurant_id: req.restaurant_id,
         user: req.user,
         action: "menu_item.deactivated",
         entity_type: "menu_item",
         entity_id: id,
-        details: {
-          name: before.rows[0].name,
-          changes: {
-            is_active: { before: true, after: false },
-            is_available: { before: before.rows[0].is_available, after: false },
-          },
-        },
+        details: { name: before.rows[0].name, changes },
       });
     }
     await client.query("COMMIT");
     res.json({ message: "menu item deactivated" });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * PATCH /api/menu/items/:id/availability - the sold-out switch.
+ *
+ * Line staff (kitchen included) may use it without touching prices, and the
+ * new state is pushed to every till in the restaurant after the commit.
+ */
+async function setItemAvailability(req, res) {
+  const { id } = req.params;
+  const parsed = availabilitySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "is_available must be a boolean" },
+    });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const before = await client.query(
+      "SELECT id, name, is_available, is_active FROM menu_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      [id, req.restaurant_id]
+    );
+    if (before.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "menu item not found" } });
+    }
+    if (!before.rows[0].is_active) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: { code: "conflict", message: "menu item is not active" } });
+    }
+
+    const update = await client.query(
+      `UPDATE menu_items SET is_available = $1, updated_at = now()
+        WHERE id = $2 AND restaurant_id = $3
+        RETURNING id, name, price, is_available, is_active, updated_at`,
+      [parsed.data.is_available, id, req.restaurant_id]
+    );
+    const after = update.rows[0];
+
+    const changes = changedFields(before.rows[0], after, ["is_available"]);
+    if (Object.keys(changes).length > 0) {
+      await recordAudit(client, {
+        restaurant_id: req.restaurant_id,
+        user: req.user,
+        action: "menu_item.availability",
+        entity_type: "menu_item",
+        entity_id: id,
+        details: { name: after.name, changes },
+      });
+    }
+
+    await client.query("COMMIT");
+
+    try {
+      const ws = require("../ws/server");
+      ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
+        type: "menu.item.availability",
+        item_id: after.id,
+        name: after.name,
+        is_available: after.is_available,
+        updated_at: after.updated_at,
+        restaurant_id: req.restaurant_id,
+      });
+    } catch (e) {
+      // WebSocket broadcast is optional (not available in tests); ignore.
+    }
+
+    res.json({ item: after });
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
     res.status(500).json({ error: { code: "internal_error", message: err.message } });
@@ -420,4 +496,5 @@ module.exports = {
   createMenuItem,
   updateMenuItem,
   deleteMenuItem,
+  setItemAvailability,
 };

@@ -175,7 +175,9 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
 
   if (action === "toggle-item") {
     const next = available !== "true";
-    if (await api("PATCH", `/api/menu/items/${itemId}`, { is_available: next })) {
+    // The dedicated switch, not a general item edit: it is the one the kitchen
+    // is allowed to use, and it pushes the change to every till.
+    if (await api("PATCH", `/api/menu/items/${itemId}/availability`, { is_available: next })) {
       showMsg(next ? "تم تفعيل الصنف" : "تم إيقاف الصنف");
       loadMenu();
     }

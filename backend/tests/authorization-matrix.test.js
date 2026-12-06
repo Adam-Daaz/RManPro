@@ -219,6 +219,12 @@ const ROUTES = [
   { method: "post", path: "/api/menu/items", roles: MGMT },
   { method: "patch", path: `/api/menu/items/${MISSING_ID}`, roles: MGMT },
   { method: "delete", path: `/api/menu/items/${MISSING_ID}`, roles: MGMT },
+  {
+    method: "patch",
+    path: `/api/menu/items/${MISSING_ID}/availability`,
+    roles: ["admin", "manager", "cashier", "waiter", "chef"],
+    body: { is_available: false },
+  },
   { method: "post", path: "/api/menu/modifier-groups", roles: MGMT },
   { method: "patch", path: `/api/menu/modifier-groups/${MISSING_ID}`, roles: MGMT },
   { method: "delete", path: `/api/menu/modifier-groups/${MISSING_ID}`, roles: MGMT },

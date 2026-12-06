@@ -263,7 +263,7 @@ GET    /api/orders/:id/status-history    ← سجل تغيّر الحالة ال
 
 **سقف الاسترداد حسب الدور:** الكاشير ينشئ مرتجعًا حتى `REFUND_CASHIER_LIMIT` (افتراضيًّا 200.00)، وفوقه يُرفض بـ`403 refund_above_limit` ويُطلب مدير. المدير والـadmin بلا سقف، لكن الاعتماد يبقى لفصل المهام: من أنشأ المرتجع لا يعتمده إلا `admin`.
 
-**سجل التدقيق:** `audit_log` يُكتب داخل نفس معاملة الفعل (وإن لم تُكتب لا يُعتمد الفعل)، والفاعل دائمًا من التوكن لا من جسم الطلب. الأفعال المسجّلة: `shift.opened`, `shift.closed`, `discount.applied`, `discount.removed`, `refund.created`, `refund.approved`, `refund.rejected`, `cash_movement.created`, `menu_item.updated`, `menu_item.deactivated`, `category.updated`, `category.deactivated`. تغيير السعر يسجّل `details.changes.price = { before, after }`، ورقم الفئة/الاسم كذلك — الحقول التي تغيّرت فقط، فإعادة إرسال نفس السعر لا تُنتج سطرًا جديدًا. التفاصيل لقطة وقت الفعل: مثلاً إغلاق الوردية يسجّل الافتتاحي والمبيعات النقدية والمرتجعات والمصاريف والسحب والمتوقع والمعدود والفرق، فيمكن شرح أي عجز بعد أشهر بلا الاعتماد على أرقام تغيّرت. القراءة لـ`admin` / `manager` فقط ومحصورة بمطعم التوكن، والجدول لا يُعدَّل ولا يُحذف من التطبيق.
+**سجل التدقيق:** `audit_log` يُكتب داخل نفس معاملة الفعل (وإن لم تُكتب لا يُعتمد الفعل)، والفاعل دائمًا من التوكن لا من جسم الطلب. الأفعال المسجّلة: `shift.opened`, `shift.closed`, `discount.applied`, `discount.removed`, `refund.created`, `refund.approved`, `refund.rejected`, `cash_movement.created`, `menu_item.updated`, `menu_item.deactivated`, `menu_item.availability`, `category.updated`, `category.deactivated`. تغيير السعر يسجّل `details.changes.price = { before, after }`، ورقم الفئة/الاسم كذلك — الحقول التي تغيّرت فقط، فإعادة إرسال نفس السعر لا تُنتج سطرًا جديدًا. التفاصيل لقطة وقت الفعل: مثلاً إغلاق الوردية يسجّل الافتتاحي والمبيعات النقدية والمرتجعات والمصاريف والسحب والمتوقع والمعدود والفرق، فيمكن شرح أي عجز بعد أشهر بلا الاعتماد على أرقام تغيّرت. القراءة لـ`admin` / `manager` فقط ومحصورة بمطعم التوكن، والجدول لا يُعدَّل ولا يُحذف من التطبيق.
 
 **العزل بين المطاعم:** كل جلب بمعرّف (طلب، استرداد، تقسيم، خصم، طاولة، مهمة طباعة) مقيّد بـ`restaurant_id` المأخوذ من التوكن، وليس بالمعرّف وحده. قراءة الاستردادات والخصومات وقائمة مهام الطباعة تتطلب مصادقة. هذا يمنع توكن مطعم من قراءة أو تعديل بيانات مطعم آخر.
 
@@ -389,7 +389,8 @@ POST   /api/menu/categories          ← فئة جديدة
 PATCH  /api/menu/categories/reorder  ← إعادة ترتيب
 GET    /api/menu/items               ← أصناف مع فلاتر + صفحات
 POST   /api/menu/items               ← صنف جديد مع ربط المخزون
-PATCH  /api/menu/items/:id           ← تعديل
+PATCH  /api/menu/items/:id           ← تعديل (manager / admin)
+PATCH  /api/menu/items/:id/availability ← مفتاح «نفدت» (كل أدوار الخط: admin / manager / cashier / waiter / chef)
 PATCH  /api/menu/items/:id/toggle    ← تفعيل/إيقاف سريع
 DELETE /api/menu/items/:id           ← حذف (أو تعطيل لو ليه تاريخ)
 ```
@@ -487,6 +488,10 @@ GET  /api/sync/catalog?since=  ← الكتالوج كاملًا، أو ما ت�
 **السعر القديم لا يرفض البيع:** إن أرسل الجهاز `expected_unit_price` مخالفًا لسعر المنيو الحالي، يُحسب البند بالسعر الحالي ويأتي تنبيه `price_mismatch` مع `client_price` و`server_price`، فيعرف الكاشير أن الشاشة كانت قديمة بدل أن يخسر الطلب بعد تقديمه. إيصال الدفعة يُخزَّن في `sync_batches`، فإعادة نفس `batch_id` ترجع نفس النتائج بلا كتابة.
 
 **الكتالوج (`GET /api/sync/catalog`):** بلا `since` يعيد الكتالوج كاملًا (`full: true`)؛ ومعه يعيد فقط الصفوف التي `updated_at >= since` في: `categories`، `items`، `modifier_groups`، `modifiers`، `item_modifier_groups`. الحد شامل (`>=`) قصدًا: صف على الحد بالضبط يُرسل مرتين بدل أن يُفقد، والعميل يحدّث بالسعر بالمُعرّف. المحذوف يصل بـ`is_active: false` فيعرف الجهاز أنه يجب إسقاطه. الرد يحمل `server_time` و`next_since` (يُخزَّن في `localStorage` بمفتاح `rman-catalog-since`)، و`truncated` إن بلغ الجدول سقف 5000 صف. `frontend/js/sync-client.js` يحتفظ بالكتالوج في `rman-catalog-cache` ويطلب الفرق فقط، و`pos.js` يرجع إلى `GET /api/menu` لو فشلت المزامنة.
+
+**طابور الجهاز:** `frontend/js/offline-queue.js` يرسل الدفعة كلها بطلب واحد إلى `POST /api/sync/orders` (حتى 20 عنصرًا) بدل طلب لكل بيع، ويستقبل نتيجة لكل عنصر: المنجز يخرج من الطابور، والمرفوض (`conflict`) يُوقف بـ`failed` مع سببه، وفشل الطلب ككل يُرجع الكل بتأخير متزايد. بعد إنشاء الطلب يدفع كل بيع بمفتاح `client_uuid + '-pay'` (idempotent) ويحرر طاولته.
+
+**«نفدت» لحظيًا (ج10):** `PATCH /api/menu/items/:id/availability` بجسم `{ is_available }` يعمل داخل معاملة مع `FOR UPDATE`، يكتب `menu_item.availability` في سجل التدقيق بالقيمة قبل وبعد، ثم يبث `menu.item.availability` إلى غرفة المطعم في WebSocket. الـ POS يستقبل البث فيحدّث الكاش ويعرض الصنف مشطوبًا مع كلمة «نفدت» بدل إخفائه، ويمنع إضافته. الطلب المباشر لصنف نافد يُرفض `409 item_unavailable`، أما دفعة الـ offline فتُقبل لأن الزبون دفع فعلاً قبل انقطاع الشبكة.
 
 ---
 

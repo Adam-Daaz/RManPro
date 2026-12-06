@@ -14,6 +14,8 @@
 
 const STORAGE_KEY = "rman-offline-queue";
 const MAX_ENTRIES = 200;
+// What one replay request may carry: the server's own batch cap.
+const MAX_BATCH = 20;
 const BASE_BACKOFF_MS = 5000;
 const MAX_BACKOFF_MS = 5 * 60 * 1000;
 
@@ -28,6 +30,7 @@ class OfflineQueue {
   constructor(options = {}) {
     this.queue = [];
     this.checkoutProcessor = null;
+    this.batchProcessor = null;
     this.syncing = false;
     this.maxEntries = Number(options.maxEntries) > 0 ? Number(options.maxEntries) : MAX_ENTRIES;
     this.init();
@@ -69,6 +72,11 @@ class OfflineQueue {
 
   setCheckoutProcessor(fn) {
     this.checkoutProcessor = fn;
+  }
+
+  /** Replay the whole due queue in one request (the server answers per entry). */
+  setBatchProcessor(fn) {
+    this.batchProcessor = fn;
   }
 
   /**
@@ -124,6 +132,7 @@ class OfflineQueue {
 
   /** Replay every pending entry that is due (once; concurrent calls are ignored). */
   async sync() {
+    if (typeof this.batchProcessor === "function") return this.syncBatch();
     if (typeof this.checkoutProcessor !== "function") {
       return { attempted: 0, synced: 0, failed: 0 };
     }
@@ -151,6 +160,72 @@ class OfflineQueue {
       }
 
       return { attempted: due.length, synced, failed, remaining: this.getPending().length };
+    } finally {
+      this.syncing = false;
+      this.save();
+    }
+  }
+
+  /**
+   * One request for every due entry.
+   *
+   * The server replies per sale, so a single rejected one is parked without
+   * holding back the rest of the queue; only a failed request as a whole backs
+   * the whole chunk off.
+   */
+  async syncBatch() {
+    if (this.syncing) return { skipped: true };
+
+    this.syncing = true;
+    let synced = 0;
+    let failed = 0;
+
+    try {
+      const now = Date.now();
+      const due = this.getPending()
+        .filter((q) => Number(q.next_attempt_at || 0) <= now)
+        .slice(0, MAX_BATCH);
+
+      if (due.length === 0) {
+        return { attempted: 0, synced: 0, failed: 0, remaining: this.getPending().length };
+      }
+
+      let outcomes;
+      try {
+        outcomes = await this.batchProcessor(due);
+      } catch (err) {
+        for (const entry of due) {
+          const stored = this.queue.find((q) => q.id === entry.id);
+          if (!stored) continue;
+          this.recordFailure(stored, err);
+          if (stored.status === "failed") failed++;
+        }
+        this.save();
+        return { attempted: due.length, synced: 0, failed, remaining: this.getPending().length };
+      }
+
+      for (const outcome of outcomes || []) {
+        const stored = this.queue.find((q) => q.id === outcome.client_uuid);
+        if (!stored) continue;
+        if (outcome.ok) {
+          this.queue = this.queue.filter((q) => q.id !== stored.id);
+          synced++;
+          continue;
+        }
+        const err = new Error(outcome.error || "sync failed");
+        // A permanent rejection is the server refusing the sale itself; anything
+        // else (payment fetch failed, network blip) is worth another attempt.
+        err.status = Number(outcome.status) || (outcome.permanent ? 400 : 0);
+        this.recordFailure(stored, err);
+        if (stored.status === "failed") failed++;
+      }
+
+      return {
+        attempted: due.length,
+        synced,
+        failed,
+        remaining: this.getPending().length,
+      };
     } finally {
       this.syncing = false;
       this.save();

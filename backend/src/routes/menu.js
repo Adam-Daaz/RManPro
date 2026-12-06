@@ -10,6 +10,7 @@ const {
   createMenuItem,
   updateMenuItem,
   deleteMenuItem,
+  setItemAvailability,
 } = require("../controllers/menu");
 
 const router = express.Router();
@@ -43,5 +44,15 @@ router.patch("/items/:id", authenticateToken, mgmt, async (req, res) => {
 router.delete("/items/:id", authenticateToken, mgmt, async (req, res) => {
   await deleteMenuItem(req, res);
 });
+
+// The sold-out switch: any line role, kitchen included, but not the whole menu.
+router.patch(
+  "/items/:id/availability",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
+  async (req, res) => {
+    await setItemAvailability(req, res);
+  }
+);
 
 module.exports = router;

@@ -98,13 +98,32 @@ async function fetchCatalog(headers, options = {}) {
   return toCategories(cache);
 }
 
+/**
+ * Apply a live availability push to the cached row.
+ *
+ * The item stays in the cache: a sold-out item is shown struck out, not
+ * removed, and the next delta carries the same `is_available` value anyway.
+ */
+function setAvailability(itemId, isAvailable) {
+  const cache = loadCache();
+  const item = cache.items.find((i) => i.id === itemId);
+  if (!item) return cache;
+  item.is_available = Boolean(isAvailable);
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+  } catch (e) {
+    // The in-memory cache still updates the current screen.
+  }
+  return cache;
+}
+
 /** Forget the cursor so the next call fetches the whole catalog again. */
 function resetSync() {
   localStorage.removeItem(CURSOR_KEY);
   localStorage.removeItem(CACHE_KEY);
 }
 
-const RManSync = { fetchCatalog, resetSync, loadCache, toCategories };
+const RManSync = { fetchCatalog, resetSync, loadCache, toCategories, setAvailability };
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = RManSync;

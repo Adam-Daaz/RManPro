@@ -38,6 +38,7 @@ const AUDIT_ACTIONS = [
   "cash_movement.created",
   "menu_item.updated",
   "menu_item.deactivated",
+  "menu_item.availability",
   "category.updated",
   "category.deactivated",
 ];

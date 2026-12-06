@@ -60,7 +60,22 @@ async function resolveCustomer(restaurantId, { customer_id, customer_phone }) {
  */
 async function insertOrderWithItems(
   client,
-  { restaurantId, userId, table_id, orderType, customer_id, customerRow, delivery_address, delivery_fee, notes, items, client_uuid }
+  {
+    restaurantId,
+    userId,
+    table_id,
+    orderType,
+    customer_id,
+    customerRow,
+    delivery_address,
+    delivery_fee,
+    notes,
+    items,
+    client_uuid,
+    // A queued offline sale has already been paid for: refusing it because the
+    // kitchen flagged the item meanwhile would lose money the guest handed over.
+    allowUnavailable = false,
+  }
 ) {
   if (table_id) {
     const tableCheck = await client.query(
@@ -101,11 +116,14 @@ async function insertOrderWithItems(
     // A menu item from another restaurant must never leak its name or be sold here.
     if (menu_item_id) {
       const menuCheck = await client.query(
-        "SELECT name, price FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+        "SELECT name, price, is_available FROM menu_items WHERE id = $1 AND restaurant_id = $2",
         [menu_item_id, restaurantId]
       );
       if (menuCheck.rows.length === 0) {
         throw orderError(400, "validation_error", "invalid menu item for this restaurant");
+      }
+      if (menuCheck.rows[0].is_available === false && !allowUnavailable) {
+        throw orderError(409, "item_unavailable", `${menuCheck.rows[0].name} is out of stock`);
       }
       if (it.expected_unit_price !== undefined && it.expected_unit_price !== null) {
         const livePrice = Number(menuCheck.rows[0].price);
