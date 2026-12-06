@@ -130,6 +130,7 @@
       .rman-nav .rman-logout{background:#374151;color:#fff;border:none;border-radius:4px;
         padding:.3rem .7rem;font-family:inherit;font-size:.8rem;cursor:pointer}
       .rman-nav .rman-logout:hover{background:#4b5563}
+      a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
     `;
     document.head.appendChild(style);
   }
@@ -158,6 +159,20 @@
     const home = roleHome(role) || "/login.html";
     const links = NAV_LINKS.filter((link) => link.roles.includes(role));
     const currentKey = pageKey(location.pathname);
+
+    // Accessibility: skip link + landmark role.
+    if (!document.getElementById("rmanSkipLink")) {
+      const skip = document.createElement("a");
+      skip.id = "rmanSkipLink";
+      skip.href = "#main-content";
+      skip.textContent = "تخطي إلى المحتوى";
+      skip.style.cssText = "position:absolute;left:-9999px;top:0;padding:8px;background:#111;color:#fff;z-index:10000";
+      skip.addEventListener("focus", () => { skip.style.left = "0"; });
+      skip.addEventListener("blur", () => { skip.style.left = "-9999px"; });
+      document.body.insertBefore(skip, document.body.firstChild);
+    }
+    root.setAttribute("role", "navigation");
+    root.setAttribute("aria-label", "التنقل الرئيسي");
 
     root.innerHTML = "";
     root.className = "rman-nav";
