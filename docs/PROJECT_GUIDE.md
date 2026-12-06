@@ -421,9 +421,9 @@ GET  /api/inventory/:id/transactions ← سجل الحركات
 
 ### Staff
 ```
-GET    /api/staff                     ← قائمة الموظفين (manager | admin — تتضمن الراتب)
-POST   /api/staff                     ← موظف جديد
-PATCH  /api/staff/:id                 ← تعديل
+GET    /api/staff                     ← قائمة الموظفين (manager | admin — تتضمن الراتب و`branch_id`/`branch_name`)
+POST   /api/staff                     ← موظف جديد (`branch_id` اختياري، يُتحقق أنه فرع نفس المطعم)
+PATCH  /api/staff/:id                 ← تعديل (بما فيه `branch_id: null` لإلغاء الإسناد)
 DELETE /api/staff/:id                 ← تعطيل (ليس حذف)
 GET    /api/staff/schedules?week=...  ← جدول الأسبوع
 POST   /api/staff/schedules           ← وردية جديدة
@@ -1305,6 +1305,7 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 - موظف فرع لا يسجّل دخول على فرع آخر، ولا يرى بياناته حتى في البحث.
 - قائمة الفروع للقراءة متاحة لكل موظف مسجّل (يحتاجها منتقي الفرع في POS)؛ غير الإدارة يرى الفروع النشطة فقط، والإنشاء/التعديل يبقيان لـ `admin`/`manager`.
 - منتقي الفرع في POS يبدأ من `staff.branch_id` (يُعاد من `/api/auth/me` و`/api/auth/login`)، ثم آخر اختيار محفوظ على الجهاز (`localStorage: rman-branch`)، ويُختار الفرع تلقائيًا إذا كان هناك فرع نشط واحد؛ تغيير الفرع أثناء طلب مفتوح يطلب تأكيدًا لأن الطلب سيُلغى.
+- إسناد الموظف لفرع يتم من نموذج الموظفين في لوحة التحكم: اختيار عند الإنشاء، وقائمة لكل موظف لتغيير الفرع أو إلغاء الإسناد؛ الخادم يرفض `branch_id` لا يتبع نفس `restaurant_id`.
 - الترحيل: (1) إضافة القيد والفحص، (2) الفهارس، (3) اختبار عزل آلي قبل أي واجهة فروع.
 
 **واجهة المستخدم:** كل صفحات الواجهة (`login`, `pos`, `dashboard`, `kds`, `driver`, `menu-admin`) تستخدم `frontend/js/i18n.js` مع قاموس `ar/en` وسمات `data-i18n` / `data-i18n-attr`، والتبديل من زر في شريط التنقل (وفي صفحة الدخول) ويُحفظ في `localStorage: rman-lang` مع ضبط `dir` تلقائيًا. القوائم الديناميكية تعيد رسم نفسها عبر حدث `rman:langchange`.

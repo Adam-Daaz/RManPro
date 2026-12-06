@@ -14,6 +14,7 @@ const createSchema = z.object({
   pin: z.string().regex(/^\d{6}$/).optional(),
   monthly_salary: z.number().nonnegative().optional(),
   hired_at: z.string().trim().optional(),
+  branch_id: z.string().uuid().nullable().optional(),
 });
 
 const updateSchema = z.object({
@@ -25,13 +26,28 @@ const updateSchema = z.object({
   monthly_salary: z.number().nonnegative().optional(),
   hired_at: z.string().trim().optional(),
   is_active: z.boolean().optional(),
+  branch_id: z.string().uuid().nullable().optional(),
 });
+
+// A staff member may only be assigned to a branch of their own restaurant.
+// Returns false only when an actual branch id is supplied and unknown.
+async function branchBelongsToRestaurant(restaurantId, branchId) {
+  if (!branchId) return true;
+  const result = await pool.query(
+    "SELECT 1 FROM branches WHERE id = $1 AND restaurant_id = $2",
+    [branchId, restaurantId]
+  );
+  return result.rows.length > 0;
+}
 
 async function listStaff(req, res) {
   try {
     const result = await pool.query(
-      `SELECT id, name, phone, role, monthly_salary, hired_at, last_login_at, is_active, created_at
-         FROM staff WHERE restaurant_id = $1 ORDER BY name`,
+      `SELECT s.id, s.name, s.phone, s.role, s.monthly_salary, s.hired_at, s.branch_id,
+              b.name AS branch_name, s.last_login_at, s.is_active, s.created_at
+         FROM staff s
+         LEFT JOIN branches b ON b.id = s.branch_id
+        WHERE s.restaurant_id = $1 ORDER BY s.name`,
       [req.restaurant_id]
     );
     res.json({ staff: result.rows });
@@ -49,14 +65,17 @@ async function createStaff(req, res) {
   if (!data.password && !data.pin) {
     return res.status(400).json({ error: { code: "validation_error", message: "password or pin is required" } });
   }
+  if (!(await branchBelongsToRestaurant(req.restaurant_id, data.branch_id))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+  }
   try {
     const password_hash = data.password ? await bcrypt.hash(data.password, 10) : null;
     const pin_hash = data.pin ? await bcrypt.hash(data.pin, 10) : null;
     const insert = await pool.query(
-      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, pin_hash, monthly_salary, hired_at, is_active)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE)
-       RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, created_at`,
-      [req.restaurant_id, data.name, data.phone, data.role, password_hash, pin_hash, data.monthly_salary || null, data.hired_at || null]
+      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, pin_hash, monthly_salary, hired_at, is_active, branch_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9)
+       RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, branch_id, created_at`,
+      [req.restaurant_id, data.name, data.phone, data.role, password_hash, pin_hash, data.monthly_salary || null, data.hired_at || null, data.branch_id || null]
     );
     res.status(201).json({ staff: insert.rows[0] });
   } catch (err) {
@@ -74,6 +93,9 @@ async function updateStaff(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: result.error.format() } });
   }
   const data = result.data;
+  if (!(await branchBelongsToRestaurant(req.restaurant_id, data.branch_id))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+  }
   const fields = [];
   const values = [];
   let idx = 1;
@@ -88,6 +110,7 @@ async function updateStaff(req, res) {
   if (data.monthly_salary !== undefined) setField("monthly_salary", data.monthly_salary);
   if (data.hired_at !== undefined) setField("hired_at", data.hired_at || null);
   if (data.is_active !== undefined) setField("is_active", data.is_active);
+  if (data.branch_id !== undefined) setField("branch_id", data.branch_id || null);
   if (data.password) setField("password_hash", await bcrypt.hash(data.password, 10));
   if (data.pin) setField("pin_hash", await bcrypt.hash(data.pin, 10));
 
@@ -101,7 +124,7 @@ async function updateStaff(req, res) {
     const update = await pool.query(
       `UPDATE staff SET ${fields.join(", ")}
         WHERE id = $${idx} AND restaurant_id = $${idx + 1}
-        RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, created_at, updated_at`,
+        RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, branch_id, created_at, updated_at`,
       values
     );
     if (update.rows.length === 0) {

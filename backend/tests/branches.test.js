@@ -92,6 +92,77 @@ describe("branches", () => {
     expect(cashierMe.body.user).toHaveProperty("branch_id");
   });
 
+  it("assigns a staff member to a branch and rejects a foreign branch", async () => {
+    const branch = await request(app)
+      .post("/api/branches")
+      .set(auth())
+      .send({ name: "Staff Branch" });
+    expect(branch.status).toBe(201);
+    const branchId = branch.body.branch.id;
+
+    const phone = `0559${Date.now().toString().slice(-6)}`;
+    const created = await request(app)
+      .post("/api/staff")
+      .set(auth())
+      .send({ name: "Assigned Cashier", phone, role: "cashier", pin: "123456", branch_id: branchId });
+    expect(created.status).toBe(201);
+    expect(created.body.staff.branch_id).toBe(branchId);
+    const staffId = created.body.staff.id;
+
+    const list = await request(app).get("/api/staff").set(auth());
+    expect(list.status).toBe(200);
+    const row = list.body.staff.find((s) => s.id === staffId);
+    expect(row.branch_id).toBe(branchId);
+    expect(row.branch_name).toBe("Staff Branch");
+
+    // The staff member's login carries the assigned branch for the POS default.
+    const cashierLogin = await request(app)
+      .post("/api/auth/login")
+      .send({ phone, password: "123456" });
+    expect(cashierLogin.status).toBe(200);
+    expect(cashierLogin.body.user.branch_id).toBe(branchId);
+
+    // Moving and clearing the assignment.
+    const other = await request(app)
+      .post("/api/branches")
+      .set(auth())
+      .send({ name: "Staff Branch 2" });
+    const moved = await request(app)
+      .patch(`/api/staff/${staffId}`)
+      .set(auth())
+      .send({ branch_id: other.body.branch.id });
+    expect(moved.status).toBe(200);
+    expect(moved.body.staff.branch_id).toBe(other.body.branch.id);
+
+    const cleared = await request(app)
+      .patch(`/api/staff/${staffId}`)
+      .set(auth())
+      .send({ branch_id: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.staff.branch_id).toBeNull();
+
+    // A branch of another restaurant must be refused.
+    const otherRestaurantBranch = await pool.query(
+      "SELECT id FROM branches WHERE restaurant_id <> (SELECT restaurant_id FROM staff WHERE id = $1) LIMIT 1",
+      [staffId]
+    );
+    if (otherRestaurantBranch.rows.length > 0) {
+      const invalid = await request(app)
+        .patch(`/api/staff/${staffId}`)
+        .set(auth())
+        .send({ branch_id: otherRestaurantBranch.rows[0].id });
+      expect(invalid.status).toBe(400);
+      expect(invalid.body.error.code).toBe("validation_error");
+    }
+
+    // Remove the rows this test created: DELETE /api/staff only deactivates,
+    // and repeated test runs must not accumulate fake staff and branches.
+    await pool.query("DELETE FROM staff WHERE id = $1", [staffId]);
+    await pool.query("DELETE FROM branches WHERE id = ANY($1::uuid[])", [
+      [branchId, other.body.branch.id],
+    ]);
+  });
+
   it("rejects a branch from another restaurant on order creation", async () => {
     // Create a branch as admin (restaurant A).
     const created = await request(app)

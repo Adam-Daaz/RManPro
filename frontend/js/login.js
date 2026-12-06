@@ -7,12 +7,6 @@ function t(key, params) {
   return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
 }
 
-const langToggle = document.getElementById("langToggle");
-if (langToggle) {
-  langToggle.addEventListener("click", () => {
-    if (window.RManI18n && window.RManI18n.toggleLanguage) window.RManI18n.toggleLanguage();
-  });
-}
 
 // Where each role lands after a successful login.
 const HOME_BY_ROLE = {

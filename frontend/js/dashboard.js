@@ -282,6 +282,7 @@ function renderStaff() {
           <span class="role-chip">${escapeHtml(roleLabel(member.role))}</span>
           <span class="muted">${escapeHtml(member.phone)}</span>
           <span class="muted">${member.monthly_salary ? Number(member.monthly_salary).toFixed(2) : "—"}</span>
+          <select class="branch-pick" data-action="assign-branch" data-staff-id="${escapeHtml(member.id)}" aria-label="${escapeHtml(t("staff_branch"))}">${branchOptions(member.branch_id)}</select>
           ${member.is_active ? `<button class="btn btn-sm btn-danger" data-action="deactivate" data-staff-id="${escapeHtml(member.id)}">${escapeHtml(t("deactivate"))}</button>` : `<span class="muted">${escapeHtml(t("inactive"))}</span>`}
         </div>`
       )
@@ -360,6 +361,7 @@ function initStaff() {
     if (raw.password) body.password = raw.password;
     if (raw.pin) body.pin = raw.pin;
     if (raw.monthly_salary) body.monthly_salary = Number(raw.monthly_salary);
+    if (raw.branch_id) body.branch_id = raw.branch_id;
     if (!body.password && !body.pin) {
       showStaffMsg(t("enter_password_or_pin"), true);
       return;
@@ -410,6 +412,34 @@ function initStaff() {
 
   document.getElementById("payrollBtn").addEventListener("click", loadPayroll);
 
+  // Branch assignment for an existing staff member.
+  document.getElementById("staffList").addEventListener("change", async (event) => {
+    const select = event.target.closest("select[data-action='assign-branch']");
+    if (!select) return;
+    select.disabled = true;
+    try {
+      const res = await fetch(`/api/staff/${select.dataset.staffId}`, {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ branch_id: select.value || null }),
+      });
+      if (handleUnauthorized(res)) return;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showStaffMsg(data.error?.message || t("staff_branch_fail"), true);
+        loadStaff();
+        return;
+      }
+      showStaffMsg(t("staff_branch_updated"));
+      loadStaff();
+    } catch (err) {
+      showStaffMsg(t("conn_error"), true);
+      loadStaff();
+    } finally {
+      select.disabled = false;
+    }
+  });
+
   document.getElementById("staffList").addEventListener("click", async (event) => {
     const button = event.target.closest("button[data-action='deactivate']");
     if (!button) return;
@@ -456,6 +486,24 @@ function initStaff() {
 // ---- branches ----
 let branches = [];
 
+// Options for the staff form and each staff row. An empty value means the
+// staff member is not tied to a branch (the POS then asks them to pick one).
+function branchOptions(selected) {
+  const options = [`<option value="">${escapeHtml(t("branch_unassigned"))}</option>`];
+  // Only active branches can be sold from, but keep the current assignment
+  // visible even if that branch was deactivated later.
+  branches
+    .filter((branch) => branch.is_active !== false || branch.id === selected)
+    .forEach((branch) => {
+      options.push(
+        `<option value="${escapeHtml(branch.id)}"${branch.id === selected ? " selected" : ""}>${escapeHtml(
+          branch.name
+        )}</option>`
+      );
+    });
+  return options.join("");
+}
+
 function renderBranches() {
   const container = document.getElementById("branchList");
   if (!container) return;
@@ -478,6 +526,9 @@ async function loadBranches() {
   const data = await fetchJson("/api/branches");
   branches = (data && data.branches) || [];
   renderBranches();
+  const staffBranch = document.getElementById("staffBranch");
+  if (staffBranch) staffBranch.innerHTML = branchOptions(staffBranch.value);
+  if (staffMembers.length > 0) renderStaff();
   loadByBranch();
 }
 

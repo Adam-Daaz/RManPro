@@ -153,6 +153,10 @@ const DICT = {
     staff_password: "كلمة المرور",
     staff_pin: "رمز PIN (6 أرقام)",
     staff_salary: "الراتب الشهري",
+    staff_branch: "الفرع",
+    branch_unassigned: "بدون فرع",
+    staff_branch_updated: "تم تحديث فرع الموظف",
+    staff_branch_fail: "فشل تحديث فرع الموظف",
     staff_add: "إضافة موظف",
     staff_empty: "لا يوجد موظفون",
     schedule_heading: "جدول الورديات",
@@ -397,6 +401,10 @@ const DICT = {
     staff_password: "Password",
     staff_pin: "PIN code (6 digits)",
     staff_salary: "Monthly salary",
+    staff_branch: "Branch",
+    branch_unassigned: "No branch",
+    staff_branch_updated: "Staff branch updated",
+    staff_branch_fail: "Could not update the staff branch",
     staff_add: "Add staff",
     staff_empty: "No staff",
     schedule_heading: "Shift schedule",
@@ -614,6 +622,19 @@ function onChange(handler) {
   const listener = (event) => handler(event.detail ? event.detail.lang : getLang());
   document.addEventListener("rman:langchange", listener);
   return () => document.removeEventListener("rman:langchange", listener);
+}
+
+// Any element with data-lang-toggle switches the language. Pages with the
+// shared nav get the button there; standalone pages (login, API docs) put
+// their own button in the markup.
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+  document.addEventListener("click", (event) => {
+    const trigger =
+      event.target && typeof event.target.closest === "function"
+        ? event.target.closest("[data-lang-toggle]")
+        : null;
+    if (trigger) toggleLanguage();
+  });
 }
 
 const RManI18n = {
