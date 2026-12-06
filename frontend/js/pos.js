@@ -86,22 +86,49 @@ function selectTable(table, btn) {
   loadMenu();
 }
 
-// Load menu items
+// Load menu items.
+// The sync client keeps the catalog on the device and asks the server only for
+// what changed since the last sync; the plain endpoint stays as a fallback so a
+// failed sync can never leave the till with no menu at all.
 async function loadMenu() {
-  let res;
-  try {
-    res = await fetch("/api/menu", { headers: authHeaders() });
-  } catch (err) {
-    showStatus(`فشل تحميل القائمة: ${err.message}`);
-    return;
+  let categories = null;
+
+  if (window.RManSync) {
+    try {
+      categories = await window.RManSync.fetchCatalog(authHeaders());
+      // An empty device cache means the previous cursor bought nothing back:
+      // start over once rather than showing an empty menu.
+      if (categories && categories.length === 0) {
+        categories = await window.RManSync.fetchCatalog(authHeaders(), { force: true });
+      }
+    } catch (err) {
+      categories = null;
+    }
   }
-  if (handleUnauthorized(res)) return;
-  if (!res.ok) {
-    showStatus(`فشل تحميل القائمة: ${await parseError(res)}`);
-    return;
+
+  if (!categories) {
+    let res;
+    try {
+      res = await fetch("/api/menu", { headers: authHeaders() });
+    } catch (err) {
+      showStatus(`فشل تحميل القائمة: ${err.message}`);
+      return;
+    }
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) {
+      showStatus(`فشل تحميل القائمة: ${await parseError(res)}`);
+      return;
+    }
+    const data = await res.json();
+    categories = Array.isArray(data) ? data : (data?.categories || []);
   }
-  const data = await res.json();
-  const categories = Array.isArray(data) ? data : (data?.categories || []);
+
+  renderMenu(categories);
+  document.getElementById("menuSection").style.display = "block";
+}
+
+// Render the category/item buttons for a loaded catalog.
+function renderMenu(categories) {
   const container = document.getElementById("menuList");
   container.innerHTML = "";
   categories.forEach((cat) => {
@@ -117,7 +144,6 @@ async function loadMenu() {
       container.appendChild(el);
     });
   });
-  document.getElementById("menuSection").style.display = "block";
 }
 
 // Add item to order

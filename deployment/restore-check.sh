@@ -60,6 +60,7 @@ cash_movements:amount
 invoice_submissions:-
 print_jobs:-
 audit_log:-
+sync_batches:-
 schema_migrations:-"
 
 snapshot_sql() {

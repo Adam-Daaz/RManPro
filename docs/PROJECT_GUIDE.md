@@ -107,6 +107,7 @@ RMan/
 | `discounts` | تعريفات العروض والأكواد والحدود |
 | `order_discounts` | الخصومات المطبقة ومن وافق عليها |
 | `print_jobs` | طابور الطباعة (تذكرة/فاتورة/إشعار) وحالته |
+| `sync_batches` | إيصال كل دفعة مزامنة ونتيجتها، فلا تُطبَّق دفعة مرتين |
 
 **Triggers تلقائية:**
 - خصم المخزون فور تأكيد الطلب
@@ -474,10 +475,18 @@ GET  /api/invoices?from=&to=&status=  ← سجل الإرسال والحالات
 
 ### Offline Sync
 ```
-POST /api/sync/orders        ← دفعة عمليات offline بالترتيب (idempotent + client_uuid)
-GET  /api/sync/catalog?since= ← تغييرات المنيو والأسعار والإضافات والطاولات
-GET  /api/sync/state          ← وقت السيرفر + آخر seq لكل جهاز
+POST /api/sync/orders          ← دفعة عمليات offline (batch_id + client_uuid، نتيجة لكل عنصر)
+GET  /api/sync/catalog?since=  ← الكتالوج كاملًا، أو ما تغيّر منذ `since` فقط
 ```
+
+**الدفعة (`POST /api/sync/orders`):** الجسم `{ batch_id, orders: [{ client_uuid, table_id?, order_type?, items: [{ menu_item_id, quantity, unit_price, expected_unit_price? }] }] }`، بحد أقصى 20 طلبًا في الدفعة. كل طلب يُطبَّق في معاملة مستقلة، والرد `results` فيه حالة كل عنصر:
+- `created` — كُتب الطلب، ومعه `warnings` إن وُجدت.
+- `duplicate` — نفس `client_uuid` موجود من قبل (أو نفس `batch_id` أُعيد إرساله) فلا يُنشأ طلب ثانٍ؛ يُعاد `order_id` الأصلي. هذا ما يجعل إعادة إرسال الطابور بعد انقطاع آمنة.
+- `conflict` — الطلب نفسه مرفوض (صنف من مطعم آخر، `dine_in` بلا طاولة، `delivery` بلا عنوان) وبقية الدفعة تكمل.
+
+**السعر القديم لا يرفض البيع:** إن أرسل الجهاز `expected_unit_price` مخالفًا لسعر المنيو الحالي، يُحسب البند بالسعر الحالي ويأتي تنبيه `price_mismatch` مع `client_price` و`server_price`، فيعرف الكاشير أن الشاشة كانت قديمة بدل أن يخسر الطلب بعد تقديمه. إيصال الدفعة يُخزَّن في `sync_batches`، فإعادة نفس `batch_id` ترجع نفس النتائج بلا كتابة.
+
+**الكتالوج (`GET /api/sync/catalog`):** بلا `since` يعيد الكتالوج كاملًا (`full: true`)؛ ومعه يعيد فقط الصفوف التي `updated_at >= since` في: `categories`، `items`، `modifier_groups`، `modifiers`، `item_modifier_groups`. الحد شامل (`>=`) قصدًا: صف على الحد بالضبط يُرسل مرتين بدل أن يُفقد، والعميل يحدّث بالسعر بالمُعرّف. المحذوف يصل بـ`is_active: false` فيعرف الجهاز أنه يجب إسقاطه. الرد يحمل `server_time` و`next_since` (يُخزَّن في `localStorage` بمفتاح `rman-catalog-since`)، و`truncated` إن بلغ الجدول سقف 5000 صف. `frontend/js/sync-client.js` يحتفظ بالكتالوج في `rman-catalog-cache` ويطلب الفرق فقط، و`pos.js` يرجع إلى `GET /api/menu` لو فشلت المزامنة.
 
 ---
 

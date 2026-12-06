@@ -166,6 +166,14 @@ const ROUTES = [
   { method: "patch", path: `/api/tables/${MISSING_ID}`, roles: POS, body: { status: "free" } },
 
   { method: "get", path: "/api/audit", roles: ["admin", "manager"] },
+  // The catalog is menu data: every signed-in role reads it, like /api/menu.
+  { method: "get", path: "/api/sync/catalog", roles: ALL_ROLES },
+  {
+    method: "post",
+    path: "/api/sync/orders",
+    roles: MONEY,
+    body: { batch_id: MISSING_ID, orders: [] },
+  },
   { method: "get", path: "/api/shifts/current", roles: MONEY },
   { method: "get", path: "/api/shifts", roles: MONEY },
   { method: "post", path: "/api/shifts/open", roles: MONEY },

@@ -30,6 +30,7 @@ const paymentsRouter = require("./routes/payments");
 const printRouter = require("./routes/print");
 const reportsRouter = require("./routes/reports");
 const shiftsRouter = require("./routes/shifts");
+const syncRouter = require("./routes/sync");
 const staffRouter = require("./routes/staff");
 const splitsRouter = require("./routes/splits");
 const tablesRouter = require("./routes/tables");
@@ -136,6 +137,7 @@ app.use("/api/orders", splitsRouter);
 app.use("/api/print", printRouter);
 app.use("/api/reports", reportsRouter);
 app.use("/api/shifts", shiftsRouter);
+app.use("/api/sync", syncRouter);
 app.use("/api/staff", staffRouter);
 app.use("/api/tables", tablesRouter);
 

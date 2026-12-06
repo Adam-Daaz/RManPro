@@ -9,6 +9,150 @@ async function recalculateOrderTotals(orderId, client = pool) {
   await client.query("SELECT recalc_order_total($1)", [orderId]);
 }
 
+// A typed failure the caller can turn into its own response: the HTTP route
+// answers 400, the sync route reports it as a per-order conflict.
+function orderError(status, code, message) {
+  const err = new Error(message);
+  err.status = status;
+  err.code = code;
+  return err;
+}
+
+/**
+ * Find or create the customer for an order. Kept outside the transaction: a
+ * customer that ends up unused is harmless, a rolled-back order is not.
+ */
+async function resolveCustomer(restaurantId, { customer_id, customer_phone }) {
+  if (customer_id) {
+    const c = await pool.query(
+      "SELECT id, phone FROM customers WHERE id = $1 AND restaurant_id = $2",
+      [customer_id, restaurantId]
+    );
+    if (c.rows.length > 0) return c.rows[0];
+  }
+  if (customer_phone) {
+    const c = await pool.query(
+      "SELECT id, phone FROM customers WHERE phone = $1 AND restaurant_id = $2",
+      [customer_phone, restaurantId]
+    );
+    if (c.rows.length > 0) return c.rows[0];
+    const created = await pool.query(
+      `INSERT INTO customers (restaurant_id, phone, loyalty_points)
+       VALUES ($2, $1, 0)
+       RETURNING id, phone`,
+      [customer_phone, restaurantId]
+    );
+    return created.rows[0];
+  }
+  return null;
+}
+
+/**
+ * Insert one order and its lines inside an open transaction.
+ *
+ * Shared by the single-order route and the offline batch, so a replayed queue
+ * writes the same rows, totals and table state as a live till.
+ *
+ * When a line carries `expected_unit_price` (the price the till showed), it is
+ * compared with the live menu price: the line is billed at the live price and
+ * the difference comes back as a `price_mismatch` warning instead of failing
+ * the sale after the food has been served.
+ */
+async function insertOrderWithItems(
+  client,
+  { restaurantId, userId, table_id, orderType, customer_id, customerRow, delivery_address, delivery_fee, notes, items, client_uuid }
+) {
+  if (table_id) {
+    const tableCheck = await client.query(
+      "SELECT 1 FROM tables WHERE id = $1 AND restaurant_id = $2",
+      [table_id, restaurantId]
+    );
+    if (tableCheck.rows.length === 0) {
+      throw orderError(400, "validation_error", "invalid table for this restaurant");
+    }
+  }
+
+  const orderResult = await client.query(
+    `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by, client_uuid)
+     VALUES ($4, $1, $2, $6, $7, $8, 'pending', $3,
+             (SELECT id FROM shifts WHERE status = 'open' AND restaurant_id = $4 LIMIT 1),
+             $5, $9)
+     RETURNING id, status, subtotal, discount_total, tax_amount, grand_total, restaurant_id`,
+    [
+      table_id || null,
+      customerRow ? customerRow.id : (customer_id || null),
+      notes || null,
+      restaurantId,
+      userId,
+      orderType,
+      delivery_address || null,
+      delivery_fee || 0,
+      client_uuid || null,
+    ]
+  );
+  const order = orderResult.rows[0];
+  const orderId = order.id;
+  const warnings = [];
+
+  for (const it of items) {
+    const { menu_item_id, quantity, unit_price, split_id } = it;
+    let chargedPrice = Number(unit_price || 0);
+
+    // A menu item from another restaurant must never leak its name or be sold here.
+    if (menu_item_id) {
+      const menuCheck = await client.query(
+        "SELECT name, price FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+        [menu_item_id, restaurantId]
+      );
+      if (menuCheck.rows.length === 0) {
+        throw orderError(400, "validation_error", "invalid menu item for this restaurant");
+      }
+      if (it.expected_unit_price !== undefined && it.expected_unit_price !== null) {
+        const livePrice = Number(menuCheck.rows[0].price);
+        if (Number(it.expected_unit_price) !== livePrice) {
+          warnings.push({
+            code: "price_mismatch",
+            menu_item_id,
+            client_price: Number(it.expected_unit_price),
+            server_price: livePrice,
+          });
+        }
+        chargedPrice = livePrice;
+      }
+    }
+
+    const lineTotal = Number(quantity) * chargedPrice;
+
+    await client.query(
+      `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name_snapshot, unit_price, qty, line_total, line_discount, line_tax_rate, line_tax_amount, modifier_delta, split_id)
+       VALUES ($7, $1, $2, COALESCE((SELECT name FROM menu_items WHERE id = $2 AND restaurant_id = $7), 'Item'), $4, $3, $5, 0, 0.15, 0, 0, $6)`,
+      [orderId, menu_item_id, quantity, chargedPrice, lineTotal, split_id || null, restaurantId]
+    );
+  }
+
+  await recalculateOrderTotals(orderId, client);
+
+  const totalsResult = await client.query(
+    "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1 AND restaurant_id = $2",
+    [orderId, restaurantId]
+  );
+  const totals = totalsResult.rows[0] || {};
+  order.subtotal = totals.subtotal;
+  order.discount_total = totals.discount_total;
+  order.tax_amount = totals.tax_amount;
+  order.grand_total = totals.grand_total;
+
+  // mark table as occupied (first order on this table)
+  if (table_id) {
+    await client.query(
+      `UPDATE tables SET status = 'occupied' WHERE id = $1 AND status = 'free' AND restaurant_id = $2`,
+      [table_id, restaurantId]
+    );
+  }
+
+  return { order, orderId, warnings };
+}
+
 // POST /api/orders - Create new order
 async function createOrder(req, res) {
   const {
@@ -41,32 +185,7 @@ async function createOrder(req, res) {
     });
   }
 
-  // optionally look up or create customer
-  let customerRow = null;
-  if (customer_id) {
-    const cResult = await pool.query(
-      "SELECT id, phone FROM customers WHERE id = $1 AND restaurant_id = $2",
-      [customer_id, req.restaurant_id]
-    );
-    if (cResult.rows.length > 0) customerRow = cResult.rows[0];
-  }
-  if (!customerRow && customer_phone) {
-    const phoneResult = await pool.query(
-      "SELECT id, phone FROM customers WHERE phone = $1 AND restaurant_id = $2",
-      [customer_phone, req.restaurant_id]
-    );
-    if (phoneResult.rows.length > 0) customerRow = phoneResult.rows[0];
-  }
-  if (!customerRow && customer_phone) {
-    // create new customer
-    const newCust = await pool.query(
-      `INSERT INTO customers (restaurant_id, phone, loyalty_points)
-       VALUES ($2, $1, 0)
-       RETURNING id, phone`,
-      [customer_phone, req.restaurant_id]
-    );
-    customerRow = newCust.rows[0];
-  }
+  const customerRow = await resolveCustomer(req.restaurant_id, { customer_id, customer_phone });
 
   // Idempotency: if a key is supplied and already recorded, return the existing order.
   if (idempotency_key) {
@@ -105,90 +224,29 @@ async function createOrder(req, res) {
   try {
     await client.query("BEGIN");
 
-    // A table from another restaurant must never be attached to this order.
-    if (table_id) {
-      const tableCheck = await client.query(
-        "SELECT 1 FROM tables WHERE id = $1 AND restaurant_id = $2",
-        [table_id, req.restaurant_id]
-      );
-      if (tableCheck.rows.length === 0) {
-        await client.query("ROLLBACK");
-        return res.status(400).json({
-          error: { code: "validation_error", message: "invalid table for this restaurant" },
-        });
-      }
-    }
-
-    // create order
-    const orderResult = await client.query(
-      `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by)
-       VALUES ($4, $1, $2, $6, $7, $8, 'pending', $3,
-               (SELECT id FROM shifts WHERE status = 'open' AND restaurant_id = $4 LIMIT 1),
-               $5)
-       RETURNING id, status, subtotal, discount_total, tax_amount, grand_total, restaurant_id`,
-      [
-        table_id || null,
-        customerRow ? customerRow.id : (customer_id || null),
-        notes || null,
-        req.restaurant_id,
-        req.user.sub,
+    let created;
+    try {
+      created = await insertOrderWithItems(client, {
+        restaurantId: req.restaurant_id,
+        userId: req.user.sub,
+        table_id,
         orderType,
-        delivery_address || null,
-        delivery_fee || 0,
-      ]
-    );
-    const order = orderResult.rows[0];
-    const orderId = order.id;
-
-    // insert order items and deduct inventory
-    for (const it of items) {
-      const { menu_item_id, quantity, unit_price, split_id } = it;
-
-      // A menu item from another restaurant must never leak its name or be sold here.
-      if (menu_item_id) {
-        const menuCheck = await client.query(
-          "SELECT 1 FROM menu_items WHERE id = $1 AND restaurant_id = $2",
-          [menu_item_id, req.restaurant_id]
-        );
-        if (menuCheck.rows.length === 0) {
-          await client.query("ROLLBACK");
-          return res.status(400).json({
-            error: { code: "validation_error", message: "invalid menu item for this restaurant" },
-          });
-        }
+        customer_id,
+        customerRow,
+        delivery_address,
+        delivery_fee,
+        notes,
+        items,
+      });
+    } catch (err) {
+      await client.query("ROLLBACK");
+      if (err.status) {
+        return res.status(err.status).json({ error: { code: err.code, message: err.message } });
       }
-
-      // calculate line_total = quantity * unit_price
-      const lineTotal = Number(quantity) * Number(unit_price || 0);
-
-      await client.query(
-        `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name_snapshot, unit_price, qty, line_total, line_discount, line_tax_rate, line_tax_amount, modifier_delta, split_id)
-         VALUES ($7, $1, $2, COALESCE((SELECT name FROM menu_items WHERE id = $2 AND restaurant_id = $7), 'Item'), $4, $3, $5, 0, 0.15, 0, 0, $6)`,
-        [orderId, menu_item_id, quantity, unit_price, lineTotal, split_id || null, req.restaurant_id]
-      );
+      throw err;
     }
 
-    // recalculate totals (within the same transaction)
-    await recalculateOrderTotals(orderId, client);
-
-    // refresh totals for the response
-    const totalsResult = await client.query(
-      "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1 AND restaurant_id = $2",
-      [orderId, req.restaurant_id]
-    );
-    const totals = totalsResult.rows[0] || {};
-    order.subtotal = totals.subtotal;
-    order.discount_total = totals.discount_total;
-    order.tax_amount = totals.tax_amount;
-    order.grand_total = totals.grand_total;
-
-    // mark table as occupied (first order on this table)
-    if (table_id) {
-      await client.query(
-        `UPDATE tables SET status = 'occupied' WHERE id = $1 AND status = 'free' AND restaurant_id = $2`,
-        [table_id, req.restaurant_id]
-      );
-    }
+    const { order, orderId } = created;
 
     // broadcast to kitchen WebSocket room
     try {
@@ -586,4 +644,14 @@ async function listOrders(req, res) {
   }
 }
 
-module.exports = { createOrder, changeOrderStatus, payOrder, getOrderStatusHistory, listOrders };
+module.exports = {
+  createOrder,
+  changeOrderStatus,
+  payOrder,
+  getOrderStatusHistory,
+  listOrders,
+  // Shared with the offline batch so a replayed queue writes the same rows.
+  insertOrderWithItems,
+  resolveCustomer,
+  orderError,
+};
