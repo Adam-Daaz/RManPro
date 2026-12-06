@@ -276,7 +276,7 @@ pending → confirmed → preparing → ready → out_for_delivery → delivered
 أي حالة → failed → cancelled
 ```
 
-**الصلاحيات:** السائق يرى طلباته المعيّنة فقط عبر `/api/delivery/my-orders` ويحدّث حالة التوصيل؛ التعيين للسائق والدفع من صلاحيات `cashier` / `manager` / `admin`. أي تغيير في حالة التوصيل يُبثّ عبر WebSocket لكي تتحدّث شاشة الكاشير فورًا.
+**الصلاحيات:** السائق يرى طلباته المعيّنة فقط عبر `/api/delivery/my-orders` (مقيّدة بـ`req.user.sub`، ولوحة التحكم/المدير يحصلون على قائمة فارغة)، ويحدّث حالة التوصيل لطلباته المعيّنة فقط وبالحالات `out_for_delivery | delivered | failed` (أي طلب غير مسنَد إليه أو محاولة إلغاء تُرفَض بـ403)؛ قائمة `/api/delivery/orders` وتفاصيلها للـ`cashier` / `manager` / `admin` فقط، وهم من يعيّن السائق ويحدّث حالة أي توصيل. الدفع من صلاحيات `cashier` / `manager` / `admin`. أي تغيير في حالة التوصيل يُبثّ عبر WebSocket لكي تتحدّث شاشة الكاشير فورًا.
 
 ### Shifts & Cash Drawer (`pos.html` — وردية الكاشير ودرج النقد)
 ```
