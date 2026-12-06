@@ -72,6 +72,7 @@ async function insertOrderWithItems(
     notes,
     items,
     client_uuid,
+    branch_id,
     // A queued offline sale has already been paid for: refusing it because the
     // kitchen flagged the item meanwhile would lose money the guest handed over.
     allowUnavailable = false,
@@ -88,10 +89,10 @@ async function insertOrderWithItems(
   }
 
   const orderResult = await client.query(
-    `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by, client_uuid)
+    `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by, client_uuid, branch_id)
      VALUES ($4, $1, $2, $6, $7, $8, 'pending', $3,
              (SELECT id FROM shifts WHERE status = 'open' AND restaurant_id = $4 LIMIT 1),
-             $5, $9)
+             $5, $9, $10)
      RETURNING id, status, subtotal, discount_total, tax_amount, grand_total, restaurant_id`,
     [
       table_id || null,
@@ -103,6 +104,7 @@ async function insertOrderWithItems(
       delivery_address || null,
       delivery_fee || 0,
       client_uuid || null,
+      branch_id || null,
     ]
   );
   const order = orderResult.rows[0];
@@ -183,6 +185,7 @@ async function createOrder(req, res) {
     items,
     notes,
     idempotency_key,
+    branch_id,
   } = req.body;
 
   const orderType = order_type || (table_id ? "dine_in" : "takeaway");
@@ -204,6 +207,16 @@ async function createOrder(req, res) {
   }
 
   const customerRow = await resolveCustomer(req.restaurant_id, { customer_id, customer_phone });
+
+  if (branch_id) {
+    const branchCheck = await pool.query(
+      "SELECT 1 FROM branches WHERE id = $1 AND restaurant_id = $2",
+      [branch_id, req.restaurant_id]
+    );
+    if (branchCheck.rows.length === 0) {
+      return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+    }
+  }
 
   // Idempotency: if a key is supplied and already recorded, return the existing order.
   if (idempotency_key) {
@@ -255,6 +268,7 @@ async function createOrder(req, res) {
         delivery_fee,
         notes,
         items,
+        branch_id,
       });
     } catch (err) {
       await client.query("ROLLBACK");
