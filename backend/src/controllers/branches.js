@@ -3,8 +3,14 @@
 const { pool } = require("../db/pool");
 
 async function listBranches(req, res) {
+  // Managers need the inactive branches too (to re-enable them); the till and
+  // other staff pages only see branches they can actually sell from.
+  const isManagement = req.user && (req.user.role === "admin" || req.user.role === "manager");
   const result = await pool.query(
-    "SELECT id, name, is_active, created_at FROM branches WHERE restaurant_id = $1 ORDER BY created_at",
+    `SELECT id, name, is_active, created_at
+       FROM branches
+      WHERE restaurant_id = $1${isManagement ? "" : " AND is_active = TRUE"}
+      ORDER BY created_at`,
     [req.restaurant_id]
   );
   res.json({ branches: result.rows });

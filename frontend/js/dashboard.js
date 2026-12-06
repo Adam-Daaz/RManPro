@@ -27,6 +27,28 @@ function currentUser() {
   }
 }
 
+function t(key, params) {
+  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
+}
+
+function roleLabel(role) {
+  return window.RManI18n && window.RManI18n.roleLabel ? window.RManI18n.roleLabel(role) : role;
+}
+
+function statusLabel(status) {
+  if (!status) return "";
+  return window.RManI18n && window.RManI18n.statusLabel
+    ? window.RManI18n.statusLabel(status)
+    : String(status);
+}
+
+function paymentLabel(method) {
+  if (!method) return "";
+  return window.RManI18n && window.RManI18n.paymentLabel
+    ? window.RManI18n.paymentLabel(method)
+    : String(method);
+}
+
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => {
     const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -90,13 +112,20 @@ async function loadDashboard() {
   const alertsContainer = document.getElementById("lowStockList");
   if (alerts.length === 0) {
     alertsContainer.innerHTML =
-      '<div class="alert alert-error" style="padding:1rem;font-size:0.9rem;">لا توجد تنبيهات</div>';
+      `<div class="alert alert-error" style="padding:1rem;font-size:0.9rem;">${escapeHtml(t("no_alerts"))}</div>`;
   } else {
     alertsContainer.innerHTML = alerts
       .map(
         (a) =>
           `<div style="padding:0.5rem;margin:0.2rem 0;border-radius:4;background:#fee2e2;border:1px solid #fecaca">
-            <strong>${a.name}</strong>: ${a.current_stock} ${a.unit} (الحد الأدنى: ${a.minimum_stock})
+            ${escapeHtml(
+              t("low_stock_line", {
+                name: a.name,
+                stock: a.current_stock,
+                unit: a.unit,
+                min: a.minimum_stock,
+              })
+            )}
           </div>`
       )
       .join("");
@@ -106,15 +135,23 @@ async function loadDashboard() {
   const shifts = data.shifts || [];
   const shiftsContainer = document.getElementById("shiftsList");
   if (shifts.length === 0) {
-    shiftsContainer.innerHTML = '<div style="padding:1rem;color:#6b7280">لا توجد وردات</div>';
+    shiftsContainer.innerHTML = `<div style="padding:1rem;color:#6b7280">${escapeHtml(t("no_shifts"))}</div>`;
   } else {
     shiftsContainer.innerHTML = shifts
       .map(
         (s) =>
           `<div style="padding:0.5rem;border-bottom:1px solid #e5e7eb;margin:0.2rem 0">
-            <strong>وردية ${s.id}</strong> - ${s.staff_name} ${s.staff_role || ""}
+            <strong>${escapeHtml(
+              t("shift_line", { id: s.id, name: s.staff_name, role: roleLabel(s.staff_role) || "" })
+            )}</strong>
             <div style="font-size:0.8rem;margin-top:0.2rem">
-              الافتتاحية: ${s.opening_cash} | المحصلة: ${s.counted_cash || 0} | الفرق: ${s.difference || 0}
+              ${escapeHtml(
+                t("shift_cash_line", {
+                  opening: s.opening_cash,
+                  counted: s.counted_cash || 0,
+                  difference: s.difference || 0,
+                })
+              )}
             </div>
           </div>`
       )
@@ -125,14 +162,23 @@ async function loadDashboard() {
   const orders = recentData.recent_orders || [];
   const ordersContainer = document.getElementById("recentOrdersList");
   if (orders.length === 0) {
-    ordersContainer.innerHTML = '<div style="padding:1rem;color:#6b7280">لا توجد طلبات</div>';
+    ordersContainer.innerHTML = `<div style="padding:1rem;color:#6b7280">${escapeHtml(t("no_orders"))}</div>`;
   } else {
     ordersContainer.innerHTML = orders
       .map(
         (o) =>
           `<div style="padding:0.5rem;border-bottom:1px solid #e5e7eb;margin:0.2rem 0">
-            طلب #${o.id} - طاولة ${o.table_id} - الحالة: ${o.status} - الدفع: ${o.payment_status || "non"}
-            <div style="font-size:0.8rem;margin-top:0.2rem">الإجمالي: ${o.grand_total || 0}</div>
+            ${escapeHtml(
+              t("order_line", {
+                id: o.id,
+                table: o.table_id || t("table_none"),
+                status: statusLabel(o.status),
+                payment: paymentLabel(o.payment_status) || o.payment_status || "",
+              })
+            )}
+            <div style="font-size:0.8rem;margin-top:0.2rem">${escapeHtml(
+              t("order_total", { total: o.grand_total || 0 })
+            )}</div>
           </div>`
       )
       .join("");
@@ -140,14 +186,6 @@ async function loadDashboard() {
 }
 
 // ---- reports ----
-const paymentLabels = {
-  cash: "نقد",
-  card: "شبكة",
-  credit_card: "بطاقة",
-  transfer: "تحويل",
-  mada: "مدى",
-  wallet: "محفظة",
-};
 
 function setMetric(id, value) {
   document.getElementById(id).querySelector(".metric-value").textContent = value;
@@ -169,7 +207,10 @@ async function loadReports() {
     setMetric("reportAvg", Number(k.avg_order).toFixed(2));
     setMetric("reportNewCustomers", k.new_customers);
     setMetric("reportProfit", Number(k.gross_profit).toFixed(2));
-    document.getElementById("reportRange").textContent = `من ${kpiData.from} إلى ${kpiData.to}`;
+    document.getElementById("reportRange").textContent = t("report_range", {
+      from: kpiData.from,
+      to: kpiData.to,
+    });
   }
 
   const topContainer = document.getElementById("topItemsList");
@@ -183,7 +224,7 @@ async function loadReports() {
           </div>`
         )
         .join("")
-    : '<div class="muted" style="font-size:0.85rem">لا توجد مبيعات</div>';
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
 
   const payContainer = document.getElementById("paymentBreakdownList");
   const breakdown = (payData && payData.breakdown) || [];
@@ -191,12 +232,12 @@ async function loadReports() {
     ? breakdown
         .map(
           (row) => `<div class="list-row">
-            <span>${escapeHtml(paymentLabels[row.method] || row.method)}</span>
-            <span class="muted">${row.count} دفعة — ${Number(row.total).toFixed(2)}</span>
+            <span>${escapeHtml(paymentLabel(row.method))}</span>
+            <span class="muted">${row.count} — ${Number(row.total).toFixed(2)}</span>
           </div>`
         )
         .join("")
-    : '<div class="muted" style="font-size:0.85rem">لا توجد مدفوعات</div>';
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_payments"))}</div>`;
 
   const salesContainer = document.getElementById("salesList");
   const series = ((salesData && salesData.series) || []).slice(-10).reverse();
@@ -205,22 +246,16 @@ async function loadReports() {
         .map(
           (row) => `<div class="list-row">
             <span>${escapeHtml(String(row.bucket).slice(0, 10))}</span>
-            <span class="muted">${row.orders_count} طلب — ${Number(row.revenue).toFixed(2)}</span>
+            <span class="muted">${escapeHtml(
+              t("by_branch_line", { orders: row.orders_count, revenue: Number(row.revenue).toFixed(2) })
+            )}</span>
           </div>`
         )
         .join("")
-    : '<div class="muted" style="font-size:0.85rem">لا توجد مبيعات</div>';
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
 }
 
 // ---- staff ----
-const roleLabels = {
-  admin: "مدير عام",
-  manager: "مدير",
-  cashier: "كاشير",
-  waiter: "نادل",
-  chef: "شيف",
-  driver: "سائق",
-};
 
 let staffMembers = [];
 
@@ -238,16 +273,16 @@ function showStaffMsg(text, isError) {
 function renderStaff() {
   const container = document.getElementById("staffList");
   if (staffMembers.length === 0) {
-    container.innerHTML = '<div class="muted" style="font-size:0.85rem">لا يوجد موظفون</div>';
+    container.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("staff_empty"))}</div>`;
   } else {
     container.innerHTML = staffMembers
       .map(
         (member) => `<div class="staff-row">
           <span class="grow ${member.is_active ? "" : "inactive"}">${escapeHtml(member.name)}</span>
-          <span class="role-chip">${escapeHtml(roleLabels[member.role] || member.role)}</span>
+          <span class="role-chip">${escapeHtml(roleLabel(member.role))}</span>
           <span class="muted">${escapeHtml(member.phone)}</span>
           <span class="muted">${member.monthly_salary ? Number(member.monthly_salary).toFixed(2) : "—"}</span>
-          ${member.is_active ? `<button class="btn btn-sm btn-danger" data-action="deactivate" data-staff-id="${escapeHtml(member.id)}">تعطيل</button>` : '<span class="muted">معطّل</span>'}
+          ${member.is_active ? `<button class="btn btn-sm btn-danger" data-action="deactivate" data-staff-id="${escapeHtml(member.id)}">${escapeHtml(t("deactivate"))}</button>` : `<span class="muted">${escapeHtml(t("inactive"))}</span>`}
         </div>`
       )
       .join("");
@@ -277,11 +312,11 @@ async function loadSchedules() {
             <span class="grow">${escapeHtml(schedule.staff_name)}</span>
             <span>${escapeHtml(String(schedule.work_date).slice(0, 10))}</span>
             <span class="muted">${escapeHtml(String(schedule.start_time).slice(0, 5))} - ${escapeHtml(String(schedule.end_time).slice(0, 5))}</span>
-            <button class="btn btn-sm btn-danger" data-action="delete-schedule" data-schedule-id="${escapeHtml(schedule.id)}">حذف</button>
+            <button class="btn btn-sm btn-danger" data-action="delete-schedule" data-schedule-id="${escapeHtml(schedule.id)}">${escapeHtml(t("delete"))}</button>
           </div>`
         )
         .join("")
-    : '<div class="muted" style="font-size:0.85rem">لا توجد ورديات مجدولة</div>';
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("schedule_empty"))}</div>`;
 }
 
 async function loadPayroll() {
@@ -297,13 +332,18 @@ async function loadPayroll() {
         .map(
           (row) => `<div class="staff-row">
             <span class="grow">${escapeHtml(row.name)}</span>
-            <span class="role-chip">${escapeHtml(roleLabels[row.role] || row.role)}</span>
-            <span class="muted">${row.days_present} يوم — ${Number(row.hours_worked).toFixed(1)} ساعة</span>
+            <span class="role-chip">${escapeHtml(roleLabel(row.role))}</span>
+            <span class="muted">${escapeHtml(
+              t("payroll_line", {
+                days: row.days_present,
+                hours: Number(row.hours_worked).toFixed(1),
+              })
+            )}</span>
             <span>${row.monthly_salary ? Number(row.monthly_salary).toFixed(2) : "—"}</span>
           </div>`
         )
         .join("")
-    : '<div class="muted" style="font-size:0.85rem">لا توجد بيانات رواتب</div>';
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("payroll_empty"))}</div>`;
 }
 
 function initStaff() {
@@ -321,7 +361,7 @@ function initStaff() {
     if (raw.pin) body.pin = raw.pin;
     if (raw.monthly_salary) body.monthly_salary = Number(raw.monthly_salary);
     if (!body.password && !body.pin) {
-      showStaffMsg("أدخل كلمة مرور أو رمز PIN", true);
+      showStaffMsg(t("enter_password_or_pin"), true);
       return;
     }
     try {
@@ -333,14 +373,14 @@ function initStaff() {
       if (handleUnauthorized(res)) return;
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showStaffMsg(data.error?.message || "فشل إضافة الموظف", true);
+        showStaffMsg(data.error?.message || t("add_staff_fail"), true);
         return;
       }
-      showStaffMsg("تمت إضافة الموظف");
+      showStaffMsg(t("staff_added"));
       form.reset();
       loadStaff();
     } catch (err) {
-      showStaffMsg("تعذر الاتصال بالخادم", true);
+      showStaffMsg(t("conn_error"), true);
     }
   });
 
@@ -357,14 +397,14 @@ function initStaff() {
       if (handleUnauthorized(res)) return;
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showStaffMsg(data.error?.message || "فشل إضافة الوردية", true);
+        showStaffMsg(data.error?.message || t("add_schedule_fail"), true);
         return;
       }
-      showStaffMsg("تمت إضافة الوردية");
+      showStaffMsg(t("schedule_added"));
       form.reset();
       loadSchedules();
     } catch (err) {
-      showStaffMsg("تعذر الاتصال بالخادم", true);
+      showStaffMsg(t("conn_error"), true);
     }
   });
 
@@ -373,7 +413,7 @@ function initStaff() {
   document.getElementById("staffList").addEventListener("click", async (event) => {
     const button = event.target.closest("button[data-action='deactivate']");
     if (!button) return;
-    if (!confirm("تعطيل هذا الموظف؟")) return;
+    if (!confirm(t("confirm_deactivate"))) return;
     try {
       const res = await fetch(`/api/staff/${button.dataset.staffId}`, {
         method: "DELETE",
@@ -381,20 +421,20 @@ function initStaff() {
       });
       if (handleUnauthorized(res)) return;
       if (!res.ok) {
-        showStaffMsg("فشل تعطيل الموظف", true);
+        showStaffMsg(t("deactivate_fail"), true);
         return;
       }
-      showStaffMsg("تم تعطيل الموظف");
+      showStaffMsg(t("staff_deactivated"));
       loadStaff();
     } catch (err) {
-      showStaffMsg("تعذر الاتصال بالخادم", true);
+      showStaffMsg(t("conn_error"), true);
     }
   });
 
   document.getElementById("scheduleList").addEventListener("click", async (event) => {
     const button = event.target.closest("button[data-action='delete-schedule']");
     if (!button) return;
-    if (!confirm("حذف هذه الوردية؟")) return;
+    if (!confirm(t("confirm_delete_schedule"))) return;
     try {
       const res = await fetch(`/api/staff/schedules/${button.dataset.scheduleId}`, {
         method: "DELETE",
@@ -402,13 +442,13 @@ function initStaff() {
       });
       if (handleUnauthorized(res)) return;
       if (!res.ok) {
-        showStaffMsg("فشل حذف الوردية", true);
+        showStaffMsg(t("delete_schedule_fail"), true);
         return;
       }
-      showStaffMsg("تم حذف الوردية");
+      showStaffMsg(t("schedule_deleted"));
       loadSchedules();
     } catch (err) {
-      showStaffMsg("تعذر الاتصال بالخادم", true);
+      showStaffMsg(t("conn_error"), true);
     }
   });
 }
@@ -420,15 +460,15 @@ function renderBranches() {
   const container = document.getElementById("branchList");
   if (!container) return;
   if (branches.length === 0) {
-    container.innerHTML = '<div class="muted" style="font-size:0.85rem">لا توجد فروع</div>';
+    container.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("branch_empty"))}</div>`;
     return;
   }
   container.innerHTML = branches
     .map(
       (b) => `<div class="staff-row">
         <span class="grow">${escapeHtml(b.name)}</span>
-        <span class="role-chip">${b.is_active ? "نشط" : "معطّل"}</span>
-        <button class="btn btn-sm" data-action="toggle-branch" data-branch-id="${escapeHtml(b.id)}" data-active="${b.is_active}">${b.is_active ? "تعطيل" : "تفعيل"}</button>
+        <span class="role-chip">${escapeHtml(t(b.is_active ? "active" : "inactive"))}</span>
+        <button class="btn btn-sm" data-action="toggle-branch" data-branch-id="${escapeHtml(b.id)}" data-active="${b.is_active}">${escapeHtml(t(b.is_active ? "deactivate" : "activate"))}</button>
       </div>`
     )
     .join("");
@@ -451,11 +491,16 @@ async function loadByBranch() {
         .map(
           (r) => `<div class="list-row">
             <span>${escapeHtml(r.branch_name || r.name || r.branch_id || "")}</span>
-            <span class="muted">${r.orders_count || 0} طلب — ${Number(r.revenue || 0).toFixed(2)}</span>
+            <span class="muted">${escapeHtml(
+              t("by_branch_line", {
+                orders: r.orders_count || 0,
+                revenue: Number(r.revenue || 0).toFixed(2),
+              })
+            )}</span>
           </div>`
         )
         .join("")
-    : '<div class="muted" style="font-size:0.85rem">لا توجد بيانات</div>';
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_data"))}</div>`;
 }
 
 function initBranches() {
@@ -477,13 +522,13 @@ function initBranches() {
         if (handleUnauthorized(res)) return;
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          showStaffMsg(data.error?.message || "فشل إضافة الفرع", true);
+          showStaffMsg(data.error?.message || t("branch_add_fail"), true);
           return;
         }
         form.reset();
         loadBranches();
       } catch (err) {
-        showStaffMsg("تعذر الاتصال بالخادم", true);
+        showStaffMsg(t("conn_error"), true);
       }
     });
   }
@@ -503,12 +548,12 @@ function initBranches() {
         });
         if (handleUnauthorized(res)) return;
         if (!res.ok) {
-          showStaffMsg("فشل تحديث الفرع", true);
+          showStaffMsg(t("branch_update_fail"), true);
           return;
         }
         loadBranches();
       } catch (err) {
-        showStaffMsg("تعذر الاتصال بالخادم", true);
+        showStaffMsg(t("conn_error"), true);
       }
     });
   }
@@ -566,7 +611,7 @@ async function refreshPrintHealth() {
         "position:fixed;left:0;right:0;top:0;z-index:9999;background:#b91c1c;color:#fff;padding:8px 12px;font:600 14px system-ui,sans-serif;text-align:center";
       document.body.prepend(banner);
     }
-    banner.textContent = `تنبيه طباعة: ${health.failed} مهمة فاشلة و${health.queued} في الانتظار`;
+    banner.textContent = t("print_alert", { failed: health.failed, queued: health.queued });
   } catch (err) {
     /* offline */
   }
@@ -576,3 +621,20 @@ refreshPrintHealth();
 
 // Slow fallback poll in case the socket drops.
 setInterval(loadDashboard, 60000);
+
+// Re-render every dynamic block when the language is switched.
+if (window.RManI18n && window.RManI18n.onChange) {
+  window.RManI18n.onChange(() => {
+    loadDashboard();
+    loadReports();
+    if (document.getElementById("staffCard").style.display !== "none") {
+      renderStaff();
+      loadSchedules();
+      loadPayroll();
+    }
+    if (document.getElementById("branchesCard").style.display !== "none") {
+      loadBranches();
+    }
+    refreshPrintHealth();
+  });
+}

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <title>إدارة المنيو — RMan</title>
+  <title data-i18n="menu_admin_title">إدارة المنيو — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
@@ -47,45 +47,46 @@
     <div id="msg" class="alert"></div>
 
     <div class="section">
-      <h2>إضافة فئة</h2>
+      <h2 data-i18n="add_category">إضافة فئة</h2>
       <form id="categoryForm" class="form-row">
-        <label class="field">الاسم
+        <label class="field"><span data-i18n="name">الاسم</span>
           <input name="name" required maxlength="100">
         </label>
-        <label class="field">الاسم بالإنجليزية
+        <label class="field"><span data-i18n="name_en">الاسم بالإنجليزية</span>
           <input name="name_en" maxlength="100">
         </label>
-        <label class="field">القسم
+        <label class="field"><span data-i18n="station">القسم</span>
           <select name="station" id="stationSelect"></select>
         </label>
-        <button class="btn" type="submit">إضافة فئة</button>
+        <button class="btn" type="submit" data-i18n="add_category">إضافة فئة</button>
       </form>
     </div>
 
     <div class="section">
-      <h2>إضافة صنف</h2>
+      <h2 data-i18n="add_item">إضافة صنف</h2>
       <form id="itemForm" class="form-row">
-        <label class="field">الفئة
+        <label class="field"><span data-i18n="category">الفئة</span>
           <select name="category_id" id="itemCategory" required></select>
         </label>
-        <label class="field">الاسم
+        <label class="field"><span data-i18n="name">الاسم</span>
           <input name="name" required maxlength="100">
         </label>
-        <label class="field">السعر
+        <label class="field"><span data-i18n="price">السعر</span>
           <input name="price" type="number" min="0" step="0.01" required style="width:100px">
         </label>
-        <button class="btn" type="submit">إضافة صنف</button>
+        <button class="btn" type="submit" data-i18n="add_item">إضافة صنف</button>
       </form>
     </div>
 
     <div class="section">
-      <h2>الفئات والأصناف</h2>
+      <h2 data-i18n="categories_items">الفئات والأصناف</h2>
       <div id="menuList">
-        <div class="empty">جارٍ التحميل...</div>
+        <div class="empty" data-i18n="loading">جارٍ التحميل...</div>
       </div>
     </div>
   </div>
 
+  <script src="/js/i18n.js" defer></script>
   <script src="/js/nav.js" defer></script>
   <script src="/js/menu-admin.js" defer></script>
 </body>

@@ -21,6 +21,16 @@
     driver: "سائق",
   };
 
+  function t(key, params) {
+    return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
+  }
+
+  function roleLabel(role) {
+    return window.RManI18n && window.RManI18n.roleLabel
+      ? window.RManI18n.roleLabel(role)
+      : ROLE_LABELS[role] || role;
+  }
+
   // Single source of truth for role permissions. Order matters: the first
   // link a role may open is also that role's home page after login.
   const NAV_LINKS = [
@@ -165,14 +175,16 @@
       const skip = document.createElement("a");
       skip.id = "rmanSkipLink";
       skip.href = "#main-content";
-      skip.textContent = (window.RManI18n && window.RManI18n.t) ? window.RManI18n.t("skip") : "تخطي إلى المحتوى";
+      skip.textContent = t("skip");
+      skip.setAttribute("data-i18n", "skip");
       skip.style.cssText = "position:absolute;left:-9999px;top:0;padding:8px;background:#111;color:#fff;z-index:10000";
       skip.addEventListener("focus", () => { skip.style.left = "0"; });
       skip.addEventListener("blur", () => { skip.style.left = "-9999px"; });
       document.body.insertBefore(skip, document.body.firstChild);
     }
     root.setAttribute("role", "navigation");
-    root.setAttribute("aria-label", "التنقل الرئيسي");
+    root.setAttribute("aria-label", t("main_nav_aria"));
+    root.setAttribute("data-i18n-attr", "aria-label:main_nav_aria");
 
     root.innerHTML = "";
     root.className = "rman-nav";
@@ -180,14 +192,15 @@
     const brand = document.createElement("a");
     brand.href = home;
     brand.className = "rman-brand";
-    brand.textContent = (window.RManI18n && window.RManI18n.t) ? window.RManI18n.t("brand") : "RMan";
+    brand.textContent = t("brand");
     brand.setAttribute("data-i18n", "brand");
     root.appendChild(brand);
 
     links.forEach((link) => {
       const a = document.createElement("a");
       a.href = link.href;
-      a.textContent = (window.RManI18n && window.RManI18n.t) ? (window.RManI18n.t(link.i18nKey || link.label) || link.label) : link.label;
+      a.textContent = t(link.i18nKey || link.label);
+      if (link.i18nKey) a.setAttribute("data-i18n", link.i18nKey);
       if (pageKey(link.href) === currentKey) a.classList.add("active");
       root.appendChild(a);
     });
@@ -198,17 +211,21 @@
 
     const userEl = document.createElement("span");
     userEl.className = "rman-user";
-    userEl.append(document.createTextNode(`مرحباً، ${user.name || user.phone || "مستخدم"}`));
+    userEl.append(
+      document.createTextNode(t("greeting", { name: user.name || user.phone || "" }))
+    );
     const chip = document.createElement("span");
     chip.className = "rman-role";
-    chip.textContent = ROLE_LABELS[role] || role;
+    chip.textContent = roleLabel(role);
     userEl.appendChild(chip);
     root.appendChild(userEl);
 
     const langBtn = document.createElement("button");
     langBtn.type = "button";
     langBtn.className = "rman-logout";
-    langBtn.textContent = (window.RManI18n && window.RManI18n.t) ? window.RManI18n.t("lang_toggle") : "English";
+    langBtn.textContent = t("lang_toggle");
+    langBtn.setAttribute("data-i18n", "lang_toggle");
+    langBtn.setAttribute("aria-label", t("lang_toggle"));
     langBtn.addEventListener("click", () => {
       if (window.RManI18n && window.RManI18n.toggleLanguage) window.RManI18n.toggleLanguage();
       // Re-render nav labels by re-running init labels.
@@ -219,7 +236,8 @@
     const logoutBtn = document.createElement("button");
     logoutBtn.type = "button";
     logoutBtn.className = "rman-logout";
-    logoutBtn.textContent = (window.RManI18n && window.RManI18n.t) ? window.RManI18n.t("nav_logout") : "تسجيل الخروج";
+    logoutBtn.textContent = t("nav_logout");
+    logoutBtn.setAttribute("data-i18n", "nav_logout");
     logoutBtn.addEventListener("click", logout);
     root.appendChild(logoutBtn);
   }

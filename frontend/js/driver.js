@@ -33,25 +33,21 @@ function escapeHtml(value) {
   });
 }
 
-const statusLabels = {
-  pending: "في انتظار التأكيد",
-  confirmed: "مؤكد",
-  preparing: "قيد التحضير",
-  ready: "جاهز للتوصيل",
-  out_for_delivery: "في الطريق",
-  delivered: "تم التسليم",
-  failed: "فشل التوصيل",
-  cancelled: "ملغي",
-  paid: "مدفوع",
-};
+function t(key, params) {
+  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
+}
 
-const paymentLabels = {
-  unpaid: "غير مدفوع",
-  partial: "مدفوع جزئياً",
-  paid: "مدفوع",
-  partially_refunded: "مرتجع جزئياً",
-  refunded: "مرتجع",
-};
+function statusLabel(status) {
+  return window.RManI18n && window.RManI18n.statusLabel
+    ? window.RManI18n.statusLabel(status)
+    : status;
+}
+
+function paymentLabel(status) {
+  return window.RManI18n && window.RManI18n.paymentLabel
+    ? window.RManI18n.paymentLabel(status)
+    : status;
+}
 
 function showMsg(text, isError) {
   const el = document.getElementById("msg");
@@ -81,7 +77,7 @@ async function loadOrders() {
   const container = document.getElementById("ordersList");
 
   if (orders.length === 0) {
-    container.innerHTML = '<div class="empty">لا توجد طلبات توصيل معيّنة لك حالياً</div>';
+    container.innerHTML = `<div class="empty">${t("no_deliveries")}</div>`;
     return;
   }
 
@@ -90,22 +86,22 @@ async function loadOrders() {
       const canStart = ["pending", "confirmed", "preparing", "ready"].includes(order.status);
       let actions = "";
       if (canStart) {
-        actions = `<button class="btn" data-action="status" data-order-id="${escapeHtml(order.id)}" data-status="out_for_delivery">بدء التوصيل</button>`;
+        actions = `<button class="btn" data-action="status" data-order-id="${escapeHtml(order.id)}" data-status="out_for_delivery">${escapeHtml(t("start_delivery"))}</button>`;
       } else if (order.status === "out_for_delivery") {
         actions = `
-          <button class="btn btn-success" data-action="status" data-order-id="${escapeHtml(order.id)}" data-status="delivered">تم التسليم</button>
-          <button class="btn btn-danger" data-action="status" data-order-id="${escapeHtml(order.id)}" data-status="failed">فشل التوصيل</button>`;
+          <button class="btn btn-success" data-action="status" data-order-id="${escapeHtml(order.id)}" data-status="delivered">${escapeHtml(t("mark_delivered"))}</button>
+          <button class="btn btn-danger" data-action="status" data-order-id="${escapeHtml(order.id)}" data-status="failed">${escapeHtml(t("fail_delivery"))}</button>`;
       }
 
       return `<div class="order-card ${escapeHtml(order.status)}">
         <div class="order-head">
-          <span class="order-title">طلب ${escapeHtml(order.order_number || order.id)}</span>
-          <span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabels[order.status] || order.status)}</span>
+          <span class="order-title">${escapeHtml(t("order_no", { id: order.order_number || order.id }))}</span>
+          <span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span>
         </div>
-        <div class="line">${escapeHtml(order.customer_name || "عميل")} <span class="muted">${escapeHtml(paymentLabels[order.payment_status] || order.payment_status || "")}</span></div>
-        <div class="line">${escapeHtml(order.delivery_address || "لا يوجد عنوان")}</div>
+        <div class="line">${escapeHtml(order.customer_name || t("customer_fallback"))} <span class="muted">${escapeHtml(paymentLabel(order.payment_status) || "")}</span></div>
+        <div class="line">${escapeHtml(order.delivery_address || t("no_address"))}</div>
         ${order.customer_phone ? `<div class="line"><a href="tel:${escapeHtml(order.customer_phone)}">${escapeHtml(order.customer_phone)}</a></div>` : ""}
-        <div class="line"><span class="muted">الإجمالي:</span> ${Number(order.grand_total || 0).toFixed(2)} <span class="muted">| رسوم التوصيل:</span> ${Number(order.delivery_fee || 0).toFixed(2)}</div>
+        <div class="line"><span class="muted">${escapeHtml(t("total_label"))}</span> ${Number(order.grand_total || 0).toFixed(2)} <span class="muted">| ${escapeHtml(t("delivery_fee_label"))}</span> ${Number(order.delivery_fee || 0).toFixed(2)}</div>
         ${actions ? `<div class="actions">${actions}</div>` : ""}
       </div>`;
     })
@@ -126,13 +122,13 @@ document.getElementById("ordersList").addEventListener("click", async (event) =>
     if (handleUnauthorized(res)) return;
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      showMsg(data.error?.message || "فشل تحديث حالة التوصيل", true);
+      showMsg(data.error?.message || t("status_update_fail"), true);
     } else {
-      showMsg("تم تحديث حالة التوصيل");
+      showMsg(t("status_updated"));
       loadOrders();
     }
   } catch (err) {
-    showMsg("تعذر الاتصال بالخادم", true);
+    showMsg(t("conn_error"), true);
   } finally {
     button.disabled = false;
   }
@@ -169,3 +165,7 @@ connectWs();
 
 // Slow fallback poll in case the socket drops.
 setInterval(loadOrders, 60000);
+
+if (window.RManI18n && window.RManI18n.onChange) {
+  window.RManI18n.onChange(() => loadOrders());
+}

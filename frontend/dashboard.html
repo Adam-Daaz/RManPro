@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <title>لوحة التحكم — RMan</title>
+  <title data-i18n="dash_title">لوحة التحكم — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
@@ -51,38 +51,38 @@
   <div class="max">
     <div id="appNav"></div>
     <div class="refresh" style="font-size:0.8rem;margin-bottom:1rem">
-      آخر تحديث: <span id="lastUpdate">جارٍ التحميل...</span>
+      <span data-i18n="last_update">آخر تحديث:</span> <span id="lastUpdate">جارٍ التحميل...</span>
     </div>
     
     <!-- overview metrics -->
     <div class="grid">
       <div class="metric" id="metricTotalOrders">
         <div class="metric-value">0</div>
-        <div class="metric-label">إجمالي الطلبات</div>
+        <div class="metric-label" data-i18n="metric_total_orders">إجمالي الطلبات</div>
       </div>
       <div class="metric" id="metricRevenue">
         <div class="metric-value">0</div>
-        <div class="metric-label">الإيرادات الإجمالية</div>
+        <div class="metric-label" data-i18n="metric_revenue">الإيرادات الإجمالية</div>
       </div>
       <div class="metric" id="metricOpenShifts">
         <div class="metric-value">0</div>
-        <div class="metric-label">الوردات المفتوحة</div>
+        <div class="metric-label" data-i18n="metric_open_shifts">الوردات المفتوحة</div>
       </div>
       <div class="metric" id="metricLowStock">
         <div class="metric-value">0</div>
-        <div class="metric-label">تنبيهات نقص المخزون</div>
+        <div class="metric-label" data-i18n="metric_low_stock">تنبيهات نقص المخزون</div>
       </div>
     </div>
 
     <!-- reports -->
     <div class="card">
-      <h2>التقارير</h2>
+      <h2 data-i18n="reports_heading">التقارير</h2>
       <div class="toolbar">
-        <label>الفترة
+        <label><span data-i18n="period_label">الفترة</span>
           <select id="reportPeriod">
-            <option value="today">اليوم</option>
-            <option value="week">آخر 7 أيام</option>
-            <option value="month">هذا الشهر</option>
+            <option value="today" data-i18n="period_today">اليوم</option>
+            <option value="week" data-i18n="period_week">آخر 7 أيام</option>
+            <option value="month" data-i18n="period_month">هذا الشهر</option>
           </select>
         </label>
         <span id="reportRange"></span>
@@ -90,123 +90,123 @@
       <div class="grid" style="margin-bottom:1rem">
         <div class="metric" id="reportRevenue">
           <div class="metric-value">0</div>
-          <div class="metric-label">إيراد الفترة</div>
+          <div class="metric-label" data-i18n="report_revenue">إيراد الفترة</div>
         </div>
         <div class="metric" id="reportOrders">
           <div class="metric-value">0</div>
-          <div class="metric-label">عدد الطلبات</div>
+          <div class="metric-label" data-i18n="report_orders">عدد الطلبات</div>
         </div>
         <div class="metric" id="reportAvg">
           <div class="metric-value">0</div>
-          <div class="metric-label">متوسط الطلب</div>
+          <div class="metric-label" data-i18n="report_avg">متوسط الطلب</div>
         </div>
         <div class="metric" id="reportNewCustomers">
           <div class="metric-value">0</div>
-          <div class="metric-label">عملاء جدد</div>
+          <div class="metric-label" data-i18n="report_new_customers">عملاء جدد</div>
         </div>
         <div class="metric" id="reportProfit">
           <div class="metric-value">0</div>
-          <div class="metric-label">هامش الربح الإجمالي</div>
+          <div class="metric-label" data-i18n="report_profit">هامش الربح الإجمالي</div>
         </div>
       </div>
 
       <div class="report-cols">
         <div>
-          <h3>أفضل الأصناف مبيعاً</h3>
-          <div id="topItemsList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+          <h3 data-i18n="top_items">أفضل الأصناف مبيعاً</h3>
+          <div id="topItemsList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
         </div>
         <div>
-          <h3>توزيع طرق الدفع</h3>
-          <div id="paymentBreakdownList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+          <h3 data-i18n="payment_breakdown">توزيع طرق الدفع</h3>
+          <div id="paymentBreakdownList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
         </div>
       </div>
 
-      <h3 style="font-size:0.95rem;margin:0 0 0.5rem">المبيعات اليومية</h3>
-      <div id="salesList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+      <h3 style="font-size:0.95rem;margin:0 0 0.5rem" data-i18n="daily_sales">المبيعات اليومية</h3>
+      <div id="salesList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
     </div>
 
     <!-- staff -->
     <div class="card" id="staffCard" style="display:none">
-      <h2>الموظفون</h2>
+      <h2 data-i18n="staff_heading">الموظفون</h2>
       <form id="staffForm" class="form-row">
-        <label class="field">الاسم
+        <label class="field"><span data-i18n="staff_name">الاسم</span>
           <input name="name" required maxlength="100">
         </label>
-        <label class="field">الجوال
+        <label class="field"><span data-i18n="staff_phone">الجوال</span>
           <input name="phone" required maxlength="20">
         </label>
-        <label class="field">الدور
+        <label class="field"><span data-i18n="staff_role">الدور</span>
           <select name="role">
-            <option value="cashier">كاشير</option>
-            <option value="waiter">نادل</option>
-            <option value="chef">شيف</option>
-            <option value="driver">سائق</option>
-            <option value="manager">مدير</option>
+            <option value="cashier" data-i18n="role_cashier">كاشير</option>
+            <option value="waiter" data-i18n="role_waiter">نادل</option>
+            <option value="chef" data-i18n="role_chef">شيف</option>
+            <option value="driver" data-i18n="role_driver">سائق</option>
+            <option value="manager" data-i18n="role_manager">مدير</option>
           </select>
         </label>
-        <label class="field">كلمة المرور
+        <label class="field"><span data-i18n="staff_password">كلمة المرور</span>
           <input name="password" type="password" minlength="6" autocomplete="new-password">
         </label>
-        <label class="field">رمز PIN (6 أرقام)
+        <label class="field"><span data-i18n="staff_pin">رمز PIN (6 أرقام)</span>
           <input name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6">
         </label>
-        <label class="field">الراتب الشهري
+        <label class="field"><span data-i18n="staff_salary">الراتب الشهري</span>
           <input name="monthly_salary" type="number" min="0" step="0.01" style="width:110px">
         </label>
-        <button class="btn" type="submit">إضافة موظف</button>
+        <button class="btn" type="submit" data-i18n="staff_add">إضافة موظف</button>
       </form>
       <div id="staffMsg" class="alert" style="display:none"></div>
-      <div id="staffList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+      <div id="staffList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
 
-      <h3 style="font-size:0.95rem;margin:1.2rem 0 0.5rem">جدول الورديات</h3>
+      <h3 style="font-size:0.95rem;margin:1.2rem 0 0.5rem" data-i18n="schedule_heading">جدول الورديات</h3>
       <form id="scheduleForm" class="form-row">
-        <label class="field">الموظف
+        <label class="field"><span data-i18n="schedule_staff">الموظف</span>
           <select name="staff_id" id="scheduleStaff" required></select>
         </label>
-        <label class="field">التاريخ
+        <label class="field"><span data-i18n="schedule_date">التاريخ</span>
           <input name="work_date" type="date" required>
         </label>
-        <label class="field">من
+        <label class="field"><span data-i18n="schedule_from">من</span>
           <input name="start_time" type="time" required>
         </label>
-        <label class="field">إلى
+        <label class="field"><span data-i18n="schedule_to">إلى</span>
           <input name="end_time" type="time" required>
         </label>
-        <button class="btn" type="submit">إضافة وردية</button>
+        <button class="btn" type="submit" data-i18n="schedule_add">إضافة وردية</button>
       </form>
-      <div id="scheduleList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+      <div id="scheduleList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
 
-      <h3 style="font-size:0.95rem;margin:1.2rem 0 0.5rem">الرواتب</h3>
+      <h3 style="font-size:0.95rem;margin:1.2rem 0 0.5rem" data-i18n="payroll_heading">الرواتب</h3>
       <div class="form-row">
-        <label class="field">الشهر
+        <label class="field"><span data-i18n="payroll_month">الشهر</span>
           <input id="payrollMonth" type="month">
         </label>
-        <button class="btn" id="payrollBtn" type="button">عرض الرواتب</button>
+        <button class="btn" id="payrollBtn" type="button" data-i18n="payroll_show">عرض الرواتب</button>
       </div>
       <div id="payrollList"></div>
     </div>
 
     <!-- branches -->
     <div class="card" id="branchesCard" style="display:none">
-      <h2 data-i18n="branches">الفروع</h2>
+      <h2 data-i18n="branches_heading">الفروع</h2>
       <form id="branchForm" class="form-row">
-        <label class="field">اسم الفرع
+        <label class="field"><span data-i18n="branch_name">اسم الفرع</span>
           <input name="name" required maxlength="100">
         </label>
         <button class="btn" type="submit" data-i18n="branch_create">فرع جديد</button>
       </form>
       <div id="branchMsg" class="alert" style="display:none"></div>
-      <div id="branchList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+      <div id="branchList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
 
       <h3 style="font-size:0.95rem;margin:1.2rem 0 0.5rem" data-i18n="by_branch_report">تقرير حسب الفرع</h3>
-      <div id="byBranchList"><div class="muted" style="font-size:0.85rem">جارٍ التحميل...</div></div>
+      <div id="byBranchList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
     </div>
 
     <!-- low stock alerts -->
     <div class="card">
-      <h2>تنبيهات نقص المخزون</h2>
+      <h2 data-i18n="low_stock_heading">تنبيهات نقص المخزون</h2>
       <div id="lowStockList" style="max-height:300px;overflow-y:auto;">
-        <div class="alert alert-error" style="padding:1rem;font-size:0.9rem;">
+        <div class="alert alert-error" style="padding:1rem;font-size:0.9rem;" data-i18n="no_alerts">
           لا توجد تنبيهات
         </div>
       </div>
@@ -214,17 +214,17 @@
 
     <!-- shifts overview -->
     <div class="card">
-      <h2>الوردات النشطة</h2>
+      <h2 data-i18n="active_shifts_heading">الوردات النشطة</h2>
       <div id="shiftsList" style="max-height:400px;overflow-y:auto;">
-        <div style="padding:1rem;color:#6b7280">لا توجد وردات</div>
+        <div style="padding:1rem;color:#6b7280" data-i18n="no_shifts">لا توجد وردات</div>
       </div>
     </div>
 
     <!-- orders table -->
     <div class="card">
-      <h2>أخر الطلبات</h2>
+      <h2 data-i18n="recent_orders_heading">أخر الطلبات</h2>
       <div id="recentOrdersList" style="max-height:400px;overflow-y:auto;">
-        <div style="padding:1rem;color:#6b7280">لا توجد طلبات</div>
+        <div style="padding:1rem;color:#6b7280" data-i18n="no_orders">لا توجد طلبات</div>
       </div>
     </div>
   </div>

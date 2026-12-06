@@ -47,14 +47,21 @@ const endpoints = {
 };
 
 const container = document.getElementById("endpointList");
-let html = "";
 
-Object.keys(endpoints).forEach((group) => {
-  html += `<div class="group"><h3>${group}</h3>`;
-  endpoints[group].forEach((endpoint) => {
-    html += `<div class="endpoint"><span class="method">/${endpoint.split("/")[1]}</span><span class="path">${endpoint}</span><span class="desc">— ${endpoint.split("/").pop()} endpoint</span></div>`;
+function renderEndpoints() {
+  let html = "";
+  Object.keys(endpoints).forEach((group) => {
+    html += `<div class="group"><h3>${group}</h3>`;
+    endpoints[group].forEach((endpoint) => {
+      html += `<div class="endpoint"><span class="method">/${endpoint.split("/")[1]}</span><span class="path">${endpoint}</span></div>`;
+    });
+    html += `</div>`;
   });
-  html += `</div>`;
-});
+  container.innerHTML = html;
+}
 
-container.innerHTML = html;
+renderEndpoints();
+
+if (window.RManI18n && window.RManI18n.onChange) {
+  window.RManI18n.onChange(renderEndpoints);
+}

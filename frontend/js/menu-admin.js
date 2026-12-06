@@ -36,6 +36,10 @@ function escapeHtml(value) {
 
 let menu = [];
 
+function t(key, params) {
+  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
+}
+
 function showMsg(text, isError) {
   const el = document.getElementById("msg");
   el.textContent = text;
@@ -55,17 +59,24 @@ async function api(method, path, body) {
   if (handleUnauthorized(res)) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    showMsg(data.error?.message || "فشل تنفيذ العملية", true);
+    showMsg(data.error?.message || t("operation_failed"), true);
     return null;
   }
   return data;
 }
 
 const STATIONS = [
-  { value: "kitchen", label: "المطبخ" },
-  { value: "bar", label: "البار" },
-  { value: "cashier", label: "الكاشير" },
+  { value: "kitchen", key: "station_kitchen" },
+  { value: "bar", key: "station_bar" },
+  { value: "cashier", key: "station_cashier" },
 ];
+
+function stationChoices(selected) {
+  return options(
+    STATIONS.map((station) => ({ value: station.value, label: t(station.key) })),
+    selected
+  );
+}
 
 function options(choices, selected) {
   return choices
@@ -86,7 +97,7 @@ function categoryChoices(selected) {
 function renderMenu() {
   const container = document.getElementById("menuList");
   if (menu.length === 0) {
-    container.innerHTML = '<div class="empty">لا توجد فئات بعد — أضف فئة أولاً</div>';
+    container.innerHTML = `<div class="empty">${escapeHtml(t("no_categories"))}</div>`;
     return;
   }
   container.innerHTML = menu
@@ -96,27 +107,27 @@ function renderMenu() {
         ? items
             .map(
               (item) => `<div class="item-row">
-                <input class="name-input" type="text" maxlength="100" value="${escapeHtml(item.name)}" aria-label="اسم الصنف">
-                ${item.is_available ? "" : '<span class="unavailable">(غير متاح)</span>'}
-                <select class="category-input" aria-label="الفئة">${categoryChoices(category.id)}</select>
-                <input class="price-input" type="number" min="0" step="0.01" value="${Number(item.price).toFixed(2)}" aria-label="السعر">
-                <button class="btn btn-sm" data-action="save-item" data-item-id="${escapeHtml(item.id)}">حفظ</button>
+                <input class="name-input" type="text" maxlength="100" value="${escapeHtml(item.name)}" aria-label="${escapeHtml(t("aria_item_name"))}">
+                ${item.is_available ? "" : `<span class="unavailable">${escapeHtml(t("not_available"))}</span>`}
+                <select class="category-input" aria-label="${escapeHtml(t("aria_item_category"))}">${categoryChoices(category.id)}</select>
+                <input class="price-input" type="number" min="0" step="0.01" value="${Number(item.price).toFixed(2)}" aria-label="${escapeHtml(t("aria_item_price"))}">
+                <button class="btn btn-sm" data-action="save-item" data-item-id="${escapeHtml(item.id)}">${escapeHtml(t("save"))}</button>
                 <button class="btn btn-sm btn-secondary" data-action="toggle-item" data-item-id="${escapeHtml(item.id)}" data-available="${item.is_available}">
-                  ${item.is_available ? "إيقاف" : "تفعيل"}
+                  ${escapeHtml(t(item.is_available ? "stop" : "activate"))}
                 </button>
-                <button class="btn btn-sm btn-danger" data-action="delete-item" data-item-id="${escapeHtml(item.id)}">حذف</button>
+                <button class="btn btn-sm btn-danger" data-action="delete-item" data-item-id="${escapeHtml(item.id)}">${escapeHtml(t("delete"))}</button>
               </div>`
             )
             .join("")
-        : '<div class="empty" style="border-top:1px solid #f3f4f6">لا توجد أصناف في هذه الفئة</div>';
+        : `<div class="empty" style="border-top:1px solid #f3f4f6">${escapeHtml(t("no_items_in_category"))}</div>`;
 
       return `<div class="category">
         <div class="category-header">
-          <input class="cat-name" type="text" maxlength="100" value="${escapeHtml(category.name)}" aria-label="اسم الفئة">
-          <input class="cat-name-en" type="text" maxlength="100" value="${escapeHtml(category.name_en || "")}" placeholder="الاسم بالإنجليزية" aria-label="الاسم بالإنجليزية">
-          <select class="cat-station" aria-label="القسم">${options(STATIONS, category.station)}</select>
-          <button class="btn btn-sm" data-action="save-category" data-category-id="${escapeHtml(category.id)}">حفظ</button>
-          <button class="btn btn-sm btn-danger" data-action="delete-category" data-category-id="${escapeHtml(category.id)}">حذف الفئة</button>
+          <input class="cat-name" type="text" maxlength="100" value="${escapeHtml(category.name)}" aria-label="${escapeHtml(t("aria_category_name"))}">
+          <input class="cat-name-en" type="text" maxlength="100" value="${escapeHtml(category.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("aria_name_en"))}">
+          <select class="cat-station" aria-label="${escapeHtml(t("aria_station"))}">${stationChoices(category.station)}</select>
+          <button class="btn btn-sm" data-action="save-category" data-category-id="${escapeHtml(category.id)}">${escapeHtml(t("save"))}</button>
+          <button class="btn btn-sm btn-danger" data-action="delete-category" data-category-id="${escapeHtml(category.id)}">${escapeHtml(t("delete_category_btn"))}</button>
         </div>
         ${rows}
       </div>`;
@@ -145,29 +156,29 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
     const nameEn = header.querySelector(".cat-name-en").value.trim();
     const station = header.querySelector(".cat-station").value;
     if (!name) {
-      showMsg("أدخل اسم الفئة", true);
+      showMsg(t("enter_category_name"), true);
       return;
     }
     if (await api("PATCH", `/api/menu/categories/${categoryId}`, { name, name_en: nameEn, station })) {
-      showMsg("تم تحديث الفئة");
+      showMsg(t("category_updated"));
       loadMenu();
     }
     return;
   }
 
   if (action === "delete-category") {
-    if (!confirm("حذف الفئة سيوقف كل أصنافها. متابعة؟")) return;
+    if (!confirm(t("delete_category_confirm"))) return;
     if (await api("DELETE", `/api/menu/categories/${categoryId}`)) {
-      showMsg("تم حذف الفئة");
+      showMsg(t("category_deleted"));
       loadMenu();
     }
     return;
   }
 
   if (action === "delete-item") {
-    if (!confirm("حذف هذا الصنف؟")) return;
+    if (!confirm(t("delete_item_confirm"))) return;
     if (await api("DELETE", `/api/menu/items/${itemId}`)) {
-      showMsg("تم حذف الصنف");
+      showMsg(t("item_deleted"));
       loadMenu();
     }
     return;
@@ -178,7 +189,7 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
     // The dedicated switch, not a general item edit: it is the one the kitchen
     // is allowed to use, and it pushes the change to every till.
     if (await api("PATCH", `/api/menu/items/${itemId}/availability`, { is_available: next })) {
-      showMsg(next ? "تم تفعيل الصنف" : "تم إيقاف الصنف");
+      showMsg(t(next ? "item_activated" : "item_deactivated"));
       loadMenu();
     }
     return;
@@ -190,15 +201,15 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
     const categoryId = row.querySelector(".category-input").value;
     const price = Number(row.querySelector(".price-input").value);
     if (!name) {
-      showMsg("أدخل اسم الصنف", true);
+      showMsg(t("enter_item_name"), true);
       return;
     }
     if (Number.isNaN(price) || price < 0) {
-      showMsg("أدخل سعراً صحيحاً", true);
+      showMsg(t("enter_valid_price"), true);
       return;
     }
     if (await api("PATCH", `/api/menu/items/${itemId}`, { name, category_id: categoryId, price })) {
-      showMsg("تم تحديث الصنف");
+      showMsg(t("item_updated"));
       loadMenu();
     }
   }
@@ -209,7 +220,7 @@ document.getElementById("categoryForm").addEventListener("submit", async (event)
   const form = event.target;
   const data = Object.fromEntries(new FormData(form).entries());
   if (await api("POST", "/api/menu/categories", data)) {
-    showMsg("تمت إضافة الفئة");
+    showMsg(t("category_added"));
     form.reset();
     loadMenu();
   }
@@ -221,15 +232,15 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
   const data = Object.fromEntries(new FormData(form).entries());
   const price = Number(data.price);
   if (!data.category_id) {
-    showMsg("أضف فئة أولاً", true);
+    showMsg(t("add_category_first"), true);
     return;
   }
   if (Number.isNaN(price) || price < 0) {
-    showMsg("أدخل سعراً صحيحاً", true);
+    showMsg(t("enter_valid_price"), true);
     return;
   }
   if (await api("POST", "/api/menu/items", { ...data, price })) {
-    showMsg("تمت إضافة الصنف");
+    showMsg(t("item_added"));
     form.reset();
     loadMenu();
   }
@@ -239,6 +250,14 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
 if (!currentUser()) {
   window.location.href = "/login.html";
 } else {
-  document.getElementById("stationSelect").innerHTML = options(STATIONS);
+  document.getElementById("stationSelect").innerHTML = stationChoices();
   loadMenu();
+}
+
+if (window.RManI18n && window.RManI18n.onChange) {
+  window.RManI18n.onChange(() => {
+    renderMenu();
+    const stationSelect = document.getElementById("stationSelect");
+    if (stationSelect) stationSelect.innerHTML = stationChoices(stationSelect.value);
+  });
 }

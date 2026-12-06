@@ -9,6 +9,21 @@ let orderItems = [];
 let displayedMenuCategories = null;
 
 const offlineQueue = new OfflineQueue();
+// Number of active branches loaded for this restaurant; used to decide whether
+// the cashier must pick one before taking payment.
+let branchCount = 0;
+
+function t(key, params) {
+  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
+}
+
+function storedUser() {
+  try {
+    return JSON.parse(localStorage.getItem("user") || "null");
+  } catch (err) {
+    return null;
+  }
+}
 
 // Every /api call needs the bearer token stored by login.js.
 function authHeaders(extra = {}) {
@@ -55,12 +70,12 @@ async function loadTables() {
   try {
     res = await fetch("/api/tables", { headers: authHeaders() });
   } catch (err) {
-    showStatus(`فشل تحميل الطاولات: ${err.message}`);
+    showStatus(t("pos_load_tables_fail", { error: err.message }));
     return;
   }
   if (handleUnauthorized(res)) return;
   if (!res.ok) {
-    showStatus(`فشل تحميل الطاولات: ${await parseError(res)}`);
+    showStatus(t("pos_load_tables_fail", { error: await parseError(res) }));
     return;
   }
   const data = await res.json();
@@ -70,13 +85,21 @@ async function loadTables() {
   tables.forEach((t) => {
     const btn = document.createElement("button");
     btn.className = `table-btn ${t.status}`;
-    btn.textContent = `طاولة ${t.table_number} ${t.capacity} مقاعد`;
+    btn.textContent = t("table_option", { number: t.table_number, capacity: t.capacity });
     btn.addEventListener("click", () => selectTable(t, btn));
     container.appendChild(btn);
   });
+  if (tables.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "muted";
+    empty.style.fontSize = "0.85rem";
+    empty.textContent = t("tables_empty");
+    container.appendChild(empty);
+  }
 }
 
-// Load branches for the signed-in user's restaurant (managers only; cashiers get 403 and we hide the selector).
+// Load the active branches of the signed-in user's restaurant. Every staff
+// role may read this list; the manager-only actions stay in the dashboard.
 async function loadBranches() {
   const select = document.getElementById("branchSelect");
   const section = document.getElementById("branchSection");
@@ -95,32 +118,75 @@ async function loadBranches() {
   }
   const data = await res.json();
   const branches = Array.isArray(data.branches) ? data.branches : [];
+  const active = branches.filter((b) => b.is_active !== false);
+  branchCount = active.length;
   select.innerHTML = "";
   const placeholder = document.createElement("option");
   placeholder.value = "";
-  placeholder.textContent = (window.RManI18n && window.RManI18n.t) ? window.RManI18n.t("branch_select") : "اختر فرعاً";
+  placeholder.textContent = t("branch_select");
   select.appendChild(placeholder);
-  branches.filter((b) => b.is_active !== false).forEach((b) => {
+  active.forEach((b) => {
     const opt = document.createElement("option");
     opt.value = b.id;
     opt.textContent = b.name;
     select.appendChild(opt);
   });
+
+  // Prefer the branch the cashier picked on this device, then the branch the
+  // staff record is assigned to, and finally the only branch when there is
+  // exactly one — a cashier should not have to guess.
+  let preferred = null;
   try {
-    const stored = localStorage.getItem("rman-branch");
-    if (stored && branches.some((b) => b.id === stored)) {
-      select.value = stored;
-      currentBranch = stored;
-    }
+    preferred = localStorage.getItem("rman-branch") || null;
   } catch (e) {
-    /* ignore */
+    preferred = null;
+  }
+  if (!preferred) {
+    let user = storedUser();
+    if (!user || user.branch_id === undefined) {
+      try {
+        const meRes = await fetch("/api/auth/me", { headers: authHeaders() });
+        if (meRes.ok) {
+          const me = await meRes.json();
+          if (me && me.user) {
+            user = me.user;
+            localStorage.setItem("user", JSON.stringify(user));
+          }
+        }
+      } catch (e) {
+        /* the selector still works without an assigned branch */
+      }
+    }
+    if (user && user.branch_id) preferred = user.branch_id;
+  }
+  if (preferred && active.some((b) => b.id === preferred)) {
+    select.value = preferred;
+  } else if (active.length === 1) {
+    select.value = active[0].id;
+  }
+  currentBranch = select.value || null;
+
+  const hint = document.getElementById("branchHint");
+  if (hint) {
+    hint.textContent = t("branch_none");
+    hint.style.display = active.length === 0 ? "block" : "none";
   }
   if (section) section.style.display = "block";
 }
 
 if (document.getElementById("branchSelect")) {
   document.getElementById("branchSelect").addEventListener("change", (e) => {
-    currentBranch = e.target.value || null;
+    const next = e.target.value || null;
+    if (orderItems.length > 0 && next !== currentBranch) {
+      if (!confirm(t("branch_switch_warn"))) {
+        e.target.value = currentBranch || "";
+        return;
+      }
+      // The items on screen belong to the old branch; start the sale over.
+      resetOrderUI();
+      loadMenu().catch(() => {});
+    }
+    currentBranch = next;
     try { localStorage.setItem("rman-branch", currentBranch || ""); } catch (err) { /* ignore */ }
   });
 }
@@ -165,12 +231,12 @@ async function loadMenu() {
     try {
       res = await fetch("/api/menu", { headers: authHeaders() });
     } catch (err) {
-      showStatus(`فشل تحميل القائمة: ${err.message}`);
+      showStatus(t("pos_load_menu_fail", { error: err.message }));
       return;
     }
     if (handleUnauthorized(res)) return;
     if (!res.ok) {
-      showStatus(`فشل تحميل القائمة: ${await parseError(res)}`);
+      showStatus(t("pos_load_menu_fail", { error: await parseError(res) }));
       return;
     }
     const data = await res.json();
@@ -195,8 +261,8 @@ function renderMenu(categories) {
       const el = document.createElement("div");
       el.className = soldOut ? "menu-item sold-out" : "menu-item";
       el.textContent = soldOut
-        ? `${mi.name} — نفدت`
-        : `${mi.name} — ${Number(mi.price).toFixed(2)} ريال`;
+        ? t("sold_out_line", { name: mi.name })
+        : t("price_line", { name: mi.name, price: Number(mi.price).toFixed(2) });
       if (soldOut) {
         // Shown, not hidden: the cashier must be able to tell a customer it is
         // finished rather than say the item does not exist.
@@ -212,7 +278,7 @@ function renderMenu(categories) {
 // Add item to order
 function addItemToOrder(item) {
   if (item.is_available === false) {
-    showStatus(`${item.name} نفد — لا يمكن إضافته.`);
+    showStatus(t("pos_sold_out_add", { name: item.name }));
     return;
   }
   const exists = orderItems.find((i) => i.id === item.id);
@@ -248,10 +314,19 @@ function renderOrder() {
 
     const div = document.createElement("div");
     div.className = "menu-item";
-    div.innerHTML = `
-      ${it.name} × ${it.quantity} = ${lineTotal.toFixed(2)} ريال
-      <button class="btn-small" data-remove="${it.id}">حذف</button>
-    `;
+    const line = document.createElement("div");
+    line.textContent = t("line_total", {
+      name: it.name,
+      qty: it.quantity,
+      total: lineTotal.toFixed(2),
+    });
+    const removeBtn = document.createElement("button");
+    removeBtn.className = "btn-small";
+    removeBtn.setAttribute("data-remove", it.id);
+    removeBtn.textContent = t("remove");
+    line.appendChild(removeBtn);
+    div.innerHTML = "";
+    div.appendChild(line);
     container.appendChild(div);
   });
 
@@ -274,6 +349,11 @@ function renderOrder() {
 function resetOrderUI() {
   orderItems = [];
   currentTable = null;
+  // The table buttons keep their "selected" class across a menu reload, so
+  // clear it here or the next sale looks like it is still on that table.
+  document.querySelectorAll(".table-btn.selected").forEach((btn) => {
+    btn.classList.remove("selected");
+  });
   document.getElementById("menuSection").style.display = "none";
   document.getElementById("orderSection").style.display = "none";
   renderOrder();
@@ -291,14 +371,19 @@ function queueOfflineCheckout(idempotencyKey, grandTotal) {
     idempotencyKey,
   });
   if (result && result.ok === false) {
-    showStatus("قائمة الطلبات غير المتصلة ممتلئة — أعد الاتصال وزامن قبل بيع جديد.", "error");
+    showStatus(t("queue_full"), "error");
   }
   return result;
 }
 
 async function payOrder() {
   if (!currentTable || orderItems.length === 0) {
-    showStatus("اختر طاولة وأضف أصنافاً قبل الدفع.");
+    showStatus(t("pos_select_first"));
+    return;
+  }
+  if (branchCount > 0 && !currentBranch) {
+    showStatus(t("branch_required"));
+    document.getElementById("branchSelect").focus();
     return;
   }
 
@@ -311,7 +396,7 @@ async function payOrder() {
 
   if (!navigator.onLine) {
     queueOfflineCheckout(idempotencyKey, grandTotal);
-    showStatus("أنت غير متصل — تم حفظ الطلب للمزامنة لاحقاً.", "success");
+    showStatus(t("offline_saved"), "success");
     resetOrderUI();
     await loadTables();
     payBtn.disabled = true;
@@ -337,20 +422,20 @@ async function payOrder() {
     });
     if (handleUnauthorized(res)) return;
     if (!res.ok) {
-      showStatus(`فشل إنشاء الطلب: ${await parseError(res)}`);
+      showStatus(t("create_order_fail", { error: await parseError(res) }));
       payBtn.disabled = false;
       return;
     }
     const data = await res.json();
     orderId = data?.order?.id;
     if (!orderId) {
-      showStatus("استجابة غير متوقعة من الخادم (لا يوجد معرّف طلب).");
+      showStatus(t("unexpected_response"));
       payBtn.disabled = false;
       return;
     }
   } catch (err) {
     queueOfflineCheckout(idempotencyKey, grandTotal);
-    showStatus("فشل الاتصال — تم حفظ الطلب للمزامنة لاحقاً.", "error");
+    showStatus(t("conn_saved"), "error");
     resetOrderUI();
     await loadTables();
     payBtn.disabled = true;
@@ -370,13 +455,13 @@ async function payOrder() {
     });
     if (handleUnauthorized(res)) return;
     if (!res.ok) {
-      showStatus(`فشل تسجيل الدفع: ${await parseError(res)}`);
+      showStatus(t("pay_fail", { error: await parseError(res) }));
       payBtn.disabled = false;
       return;
     }
   } catch (err) {
     queueOfflineCheckout(idempotencyKey, grandTotal);
-    showStatus("فشل الاتصال — تم حفظ الطلب للمزامنة لاحقاً.", "error");
+    showStatus(t("conn_saved"), "error");
     resetOrderUI();
     await loadTables();
     payBtn.disabled = true;
@@ -393,13 +478,13 @@ async function payOrder() {
     if (handleUnauthorized(res)) return;
     if (!res.ok) {
       // Payment succeeded; table status is secondary but surface the issue.
-      showStatus(`تم الدفع، لكن فشل تحديث حالة الطاولة: ${await parseError(res)}`, "error");
+      showStatus(t("table_update_fail", { error: await parseError(res) }), "error");
     }
   } catch (err) {
-    showStatus(`تم الدفع، لكن فشل تحديث حالة الطاولة: ${err.message}`, "error");
+    showStatus(t("table_update_fail", { error: err.message }), "error");
   }
 
-  showStatus("تم الدفع بنجاح.", "success");
+  showStatus(t("paid_ok"), "success");
   resetOrderUI();
   await loadTables();
   payBtn.disabled = true;
@@ -546,7 +631,7 @@ function connectWs() {
     }
     const inOrder = orderItems.find((it) => it.id === message.item_id);
     if (inOrder && message.is_available === false) {
-      showStatus(`${inOrder.name} نفد الآن — أزله من الطلب قبل الدفع.`);
+      showStatus(t("sold_out_now", { name: inOrder.name }));
     }
   };
   socket.onclose = (e) => {
@@ -568,8 +653,16 @@ loadBranches().catch((err) => showStatus(err.message));
 // deleted; the cashier has to know before the shift closes.
 const strandedOfflineSales = offlineQueue.getFailed();
 if (strandedOfflineSales.length > 0) {
-  showStatus(
-    `تحذير: ${strandedOfflineSales.length} عملية بيع غير متصلة رُفضت من الخادم ولم تُسجّل — راجعها قبل إغلاق الوردية.`,
-    "error"
-  );
+  showStatus(t("stranded_sales", { count: strandedOfflineSales.length }), "error");
+}
+
+// Re-render the dynamic parts of the till when the language is switched.
+if (window.RManI18n && window.RManI18n.onChange) {
+  window.RManI18n.onChange(() => {
+    if (displayedMenuCategories) renderMenu(displayedMenuCategories);
+    renderOrder();
+    loadTables().catch(() => {});
+    const hint = document.getElementById("branchHint");
+    if (hint) hint.textContent = t("branch_none");
+  });
 }

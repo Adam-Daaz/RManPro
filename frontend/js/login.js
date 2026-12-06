@@ -3,6 +3,17 @@
 const form = document.getElementById("loginForm");
 const msg = document.getElementById("msg");
 
+function t(key, params) {
+  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
+}
+
+const langToggle = document.getElementById("langToggle");
+if (langToggle) {
+  langToggle.addEventListener("click", () => {
+    if (window.RManI18n && window.RManI18n.toggleLanguage) window.RManI18n.toggleLanguage();
+  });
+}
+
 // Where each role lands after a successful login.
 const HOME_BY_ROLE = {
   admin: "/dashboard.html",
@@ -34,11 +45,11 @@ form.addEventListener("submit", async (e) => {
       window.location.href = HOME_BY_ROLE[role] || "/pos.html";
     } else {
       msg.className = "error";
-      msg.textContent = data.error?.message || "فشل الدخول";
+      msg.textContent = data.error?.message || t("login_failed");
     }
   } catch (err) {
     msg.className = "error";
-    msg.textContent = "حدث خطأ في الاتصال";
+    msg.textContent = t("conn_error");
     console.error(err);
   }
 });

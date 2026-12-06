@@ -14,14 +14,15 @@ function handleUnauthorized(res) {
   return false;
 }
 
-const statusLabels = {
-  pending: "في انتظار التأكيد",
-  confirmed: "مؤكد",
-  preparing: "ينتهي التحضير",
-  ready: "جاهز",
-  served: "تم التقديم",
-  paid: "مدفوع",
-};
+function t(key, params) {
+  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
+}
+
+function statusLabel(status) {
+  return window.RManI18n && window.RManI18n.statusLabel
+    ? window.RManI18n.statusLabel(status)
+    : status;
+}
 const statusColors = {
   pending: "#6b7280",
   confirmed: "#9ca3af",
@@ -49,7 +50,7 @@ async function loadOrders() {
   const container = document.getElementById("ordersList");
 
   if (orders.length === 0) {
-    container.innerHTML = '<div class="no-orders">لا توجد طلبات حالياً</div>';
+    container.innerHTML = `<div class="no-orders" data-i18n="no_orders_now">${t("no_orders_now")}</div>`;
     return;
   }
 
@@ -66,20 +67,20 @@ async function loadOrders() {
     const group = groups[status];
     if (!group || group.length === 0) return;
     html += `<div class="status-group" style="margin-bottom:1rem">
-      <h3 style="color:${statusColors[status] || "#111"};margin:0.5rem 0">${statusLabels[status] || status}</h3>`;
+      <h3 style="color:${statusColors[status] || "#111"};margin:0.5rem 0">${statusLabel(status)}</h3>`;
     group.forEach((order) => {
       const itemsHtml = (order.items || [])
         .map(
           (it) =>
-            `<div class="order-item"><span>${it.name || "صنف"}</span><span class="order-item-qty">${it.quantity || 1} وحدة</span></div>`
+            `<div class="order-item"><span>${it.name || t("item_fallback")}</span><span class="order-item-qty">${t("item_unit", { qty: it.quantity || 1 })}</span></div>`
         )
         .join("");
       html += `<div class="order-card ${status}" style="border-color: ${statusColors[status] || "#e5e7eb"}">
         <div class="order-header">
-          <span class="order-id">طلب #${order.id}</span>
-          <span class="order-status">${statusLabels[status] || status}</span>
+          <span class="order-id">${t("order_no", { id: order.id })}</span>
+          <span class="order-status">${statusLabel(status)}</span>
         </div>
-        <div class="order-items">${itemsHtml || '<div class="order-item"><span>لا توجد أصناف</span></div>'}</div>
+        <div class="order-items">${itemsHtml || `<div class="order-item"><span>${t("items_none")}</span></div>`}</div>
       </div>`;
     });
     html += `</div>`;
@@ -133,7 +134,7 @@ async function refreshPrintHealth() {
         "position:fixed;left:0;right:0;top:0;z-index:9999;background:#b91c1c;color:#fff;padding:8px 12px;font:600 14px system-ui,sans-serif;text-align:center";
       document.body.prepend(banner);
     }
-    banner.textContent = `تعذر طباعة ${health.failed} مهمة — راجع الطابعة قبل أن تفوتك تذكرة`;
+    banner.textContent = t("print_alert_kds", { failed: health.failed });
   } catch (err) {
     /* offline: the order list already shows its own state */
   }
@@ -143,3 +144,10 @@ refreshPrintHealth();
 
 // Slow fallback poll in case the socket drops.
 setInterval(loadOrders, 60000);
+
+if (window.RManI18n && window.RManI18n.onChange) {
+  window.RManI18n.onChange(() => {
+    loadOrders();
+    refreshPrintHealth();
+  });
+}

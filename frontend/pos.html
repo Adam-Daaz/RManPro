@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <title>نظام نقاط البيع — RMan</title>
+  <title data-i18n="pos_title">نظام نقاط البيع — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
@@ -38,53 +38,54 @@
   <div class="max">
     <div id="appNav"></div>
 
-    <div id="posStatus" class="alert" style="display:none;margin-bottom:1rem"></div>
+    <div id="posStatus" class="alert" role="status" aria-live="polite" style="display:none;margin-bottom:1rem"></div>
 
     <div class="section" id="branchSection">
-      <h3 data-i18n="branches">الفروع</h3>
-      <select id="branchSelect" style="padding:0.5rem;border:1px solid #d1d5db;border-radius:4;font-size:1rem">
+      <h3 data-i18n="branches_heading">الفروع</h3>
+      <select id="branchSelect" aria-label="الفرع" data-i18n-attr="aria-label:branches_heading" style="padding:0.5rem;border:1px solid #d1d5db;border-radius:4;font-size:1rem">
         <option value="" data-i18n="branch_select">اختر فرعاً</option>
       </select>
+      <p id="branchHint" role="status" aria-live="polite" style="display:none;margin:0.5rem 0 0;font-size:0.8rem;color:#b45309"></p>
     </div>
 
     <div class="section">
-      <h3>اختر طاولة</h3>
+      <h3 data-i18n="tables_heading">اختر طاولة</h3>
       <div class="table-list" id="tableList">
         <!-- filled by JS -->
       </div>
     </div>
 
     <div class="section" id="menuSection" style="display:none">
-      <h3>القائمة</h3>
+      <h3 data-i18n="menu_heading">القائمة</h3>
       <div id="menuList">
         <!-- filled by JS -->
       </div>
     </div>
 
     <div class="section" id="orderSection" style="display:none">
-      <h3>الطلب الحالي</h3>
+      <h3 data-i18n="current_order">الطلب الحالي</h3>
       <div id="orderList">
         <!-- filled by JS -->
       </div>
       <div class="order-summary" id="orderSummary">
         <div class="summary-row">
-          <span>المجموع الفرعي</span>
+          <span data-i18n="subtotal">المجموع الفرعي</span>
           <span id="subtotal">0</span>
         </div>
         <div class="summary-row">
-          <span>الخصم</span>
+          <span data-i18n="discount">الخصم</span>
           <span id="discount">0</span>
         </div>
         <div class="summary-row">
-          <span>الضريبة</span>
+          <span data-i18n="tax">الضريبة</span>
           <span id="tax">0</span>
         </div>
         <div class="summary-row">
-          <span>الإجمالي</span>
+          <span data-i18n="grand_total">الإجمالي</span>
           <span id="grandTotal">0</span>
         </div>
       </div>
-      <button class="btn-primary" disabled id="payBtn">إكمال الدفع</button>
+      <button class="btn-primary" disabled id="payBtn" data-i18n="pay_btn">إكمال الدفع</button>
     </div>
 
   <script src="/js/i18n.js" defer></script>

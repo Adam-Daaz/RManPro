@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <title>تسجيل الدخول — RMan</title>
+  <title data-i18n="login_title">تسجيل الدخول — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:2rem;background:#f5f7f9;color:#111}
@@ -24,24 +24,27 @@
 <body>
   <div class="max">
     <div class="card">
-      <h2>تسجيل الدخول</h2>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:0.5rem">
+        <button type="button" id="langToggle" style="background:none;border:1px solid #d1d5db;border-radius:4px;padding:0.25rem 0.6rem;cursor:pointer;font-family:inherit;font-size:0.8rem" data-i18n="lang_toggle">English</button>
+      </div>
+      <h2 data-i18n="login_heading">تسجيل الدخول</h2>
       <form id="loginForm">
         <div class="form-group">
-          <label for="phone">رقم الجوال</label>
-          <input type="tel" id="phone" name="phone" placeholder="050... Required" required>
+          <label for="phone" data-i18n="phone_label">رقم الجوال</label>
+          <input type="tel" id="phone" name="phone" data-i18n-attr="placeholder:phone_placeholder" placeholder="050... Required" required>
         </div>
         <div class="form-group">
-          <label for="password">كلمة المرور</label>
-          <input type="password" id="password" name="password" placeholder="Admin@1234 Required" required>
+          <label for="password" data-i18n="password_label">كلمة المرور</label>
+          <input type="password" id="password" name="password" data-i18n-attr="placeholder:password_placeholder" placeholder="Admin@1234 Required" required>
         </div>
-        <button type="submit" class="btn">دخول</button>
+        <button type="submit" class="btn" data-i18n="login_btn">دخول</button>
       </form>
       <div id="msg" aria-live="polite"></div>
       <p class="mt-small" style="font-size:0.8rem;margin-top:1rem;text-align:center">
-        بيانات تجريبية (تطوير محلي فقط — عندما RUN_SEED=true):<br>
-        الجوال: 0501111111 / 0502222222<br>
-        كلمة المرور: Admin@1234<br>
-        في الإنتاج استخدم الحساب المُنشأ عبر scripts/create-admin.js
+        <span data-i18n="demo_heading">بيانات تجريبية (تطوير محلي فقط — عندما RUN_SEED=true):</span><br>
+        <span data-i18n="demo_phone">الجوال: 0501111111 / 0502222222</span><br>
+        <span data-i18n="demo_password">كلمة المرور: Admin@1234</span><br>
+        <span data-i18n="demo_note">في الإنتاج استخدم الحساب المُنشأ عبر scripts/create-admin.js</span>
       </p>
     </div>
   </div>

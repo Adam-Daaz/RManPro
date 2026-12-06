@@ -32,7 +32,7 @@ async function login(req, res) {
   // Let's check staff table; if not found, return 401 (generic, no user enumeration)
 
   const staffResult = await pool.query(
-    "SELECT id, name, role, restaurant_id, password_hash, pin_hash, phone, failed_login_attempts, locked_until FROM staff WHERE phone = $1 AND is_active = TRUE",
+    "SELECT id, name, role, restaurant_id, branch_id, password_hash, pin_hash, phone, failed_login_attempts, locked_until FROM staff WHERE phone = $1 AND is_active = TRUE",
     [phone]
   );
 
@@ -133,11 +133,11 @@ async function login(req, res) {
 /**
  * GET /api/auth/me
  * Returns the signed-in user's profile (used by the shared nav to show the real name).
- * Returns: { user: { id, name, role, restaurant_id, phone } }
+ * Returns: { user: { id, name, role, restaurant_id, branch_id, phone } }
  */
 async function me(req, res) {
   const result = await pool.query(
-    "SELECT id, name, role, restaurant_id, phone FROM staff WHERE id = $1 AND is_active = TRUE",
+    "SELECT id, name, role, restaurant_id, branch_id, phone FROM staff WHERE id = $1 AND is_active = TRUE",
     [req.user.sub]
   );
 

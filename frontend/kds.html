@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <title>شاشة المطبخ — RMan</title>
+  <title data-i18n="kds_title">شاشة المطبخ — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
@@ -33,13 +33,14 @@
   <div class="max">
     <div id="appNav"></div>
     <div class="header">
-      <h1>شاشة المطبخ</h1>
-      <button class="refresh-btn" id="refreshBtn">تحديث</button>
+      <h1 data-i18n="kds_heading">شاشة المطبخ</h1>
+      <button class="refresh-btn" id="refreshBtn" data-i18n="refresh">تحديث</button>
     </div>
     <div id="ordersList" class="order-list">
-      <div class="no-orders">لا توجد طلبات حالياً</div>
+      <div class="no-orders" data-i18n="no_orders_now">لا توجد طلبات حالياً</div>
     </div>
 
+    <script src="/js/i18n.js" defer></script>
     <script src="/js/nav.js" defer></script>
     <script src="/js/kds.js" defer></script>
   </body>

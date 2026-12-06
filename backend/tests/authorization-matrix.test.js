@@ -175,7 +175,9 @@ const ROUTES = [
   { method: "get", path: "/api/tables", roles: POS },
   { method: "patch", path: `/api/tables/${MISSING_ID}`, roles: POS, body: { status: "free" } },
 
-  { method: "get", path: "/api/branches", roles: MGMT },
+  // Every signed-in role may read the branch list (the POS selector needs it);
+  // non-management roles only receive active branches.
+  { method: "get", path: "/api/branches", roles: ALL_ROLES },
   { method: "post", path: "/api/branches", roles: ["admin"] },
   { method: "patch", path: `/api/branches/${MISSING_ID}`, roles: MGMT },
   { method: "get", path: "/api/reports/by-branch", roles: MGMT },

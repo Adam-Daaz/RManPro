@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <title>واجهة السائق — RMan</title>
+  <title data-i18n="driver_title">واجهة السائق — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
@@ -44,16 +44,17 @@
     <div id="appNav"></div>
 
     <div class="header">
-      <h1>طلبات التوصيل المعيّنة لي</h1>
-      <button class="refresh-btn" id="refreshBtn">تحديث</button>
+      <h1 data-i18n="driver_heading">طلبات التوصيل المعيّنة لي</h1>
+      <button class="refresh-btn" id="refreshBtn" data-i18n="refresh">تحديث</button>
     </div>
 
     <div id="msg" class="alert"></div>
     <div id="ordersList">
-      <div class="empty">جارٍ التحميل...</div>
+      <div class="empty" data-i18n="loading">جارٍ التحميل...</div>
     </div>
   </div>
 
+  <script src="/js/i18n.js" defer></script>
   <script src="/js/nav.js" defer></script>
   <script src="/js/driver.js" defer></script>
 </body>

@@ -84,6 +84,9 @@ describe("POS live availability on an /api/menu menu", () => {
 
     const ctx = vm.createContext(context);
 
+    // The page loads i18n first; POS strings now come from that dictionary.
+    vm.runInContext(fs.readFileSync(path.join(ROOT, "frontend/js/i18n.js"), "utf8"), ctx);
+    ctx.window.RManI18n = ctx.RManI18n;
     vm.runInContext(fs.readFileSync(path.join(ROOT, "frontend/js/sync-client.js"), "utf8"), ctx);
     vm.runInContext(fs.readFileSync(path.join(ROOT, "frontend/js/offline-queue.js"), "utf8"), ctx);
     ctx.window.RManSync = ctx.RManSync;

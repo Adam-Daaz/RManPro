@@ -43,9 +43,53 @@ describe("branches", () => {
     expect(Array.isArray(report.body.branches)).toBe(true);
   });
 
-  it("requires admin to create and auth to list", async () => {
+  it("requires auth to list and admin to create", async () => {
     const noAuth = await request(app).get("/api/branches");
     expect(noAuth.status).toBe(401);
+
+    // The POS branch selector is used by cashiers and waiters, so the list is
+    // readable by every signed-in staff role; creation stays admin-only.
+    const cashierLogin = await request(app)
+      .post("/api/auth/login")
+      .send({ phone: "0503333333", password: "123456" });
+    expect(cashierLogin.status).toBe(200);
+    expect(cashierLogin.body.user).toHaveProperty("branch_id");
+    const cashierToken = cashierLogin.body.access_token;
+    const cashierAuth = { Authorization: `Bearer ${cashierToken}` };
+
+    // An active branch the cashier must be able to see (and an inactive one
+    // they must not) on the same restaurant.
+    const visible = await request(app)
+      .post("/api/branches")
+      .set(auth())
+      .send({ name: "Cashier Visible Branch" });
+    expect(visible.status).toBe(201);
+    const hidden = await request(app)
+      .post("/api/branches")
+      .set(auth())
+      .send({ name: "Cashier Hidden Branch" });
+    expect(hidden.status).toBe(201);
+    await request(app)
+      .patch(`/api/branches/${hidden.body.branch.id}`)
+      .set(auth())
+      .send({ is_active: false });
+
+    const cashierList = await request(app).get("/api/branches").set(cashierAuth);
+    expect(cashierList.status).toBe(200);
+    expect(Array.isArray(cashierList.body.branches)).toBe(true);
+    expect(cashierList.body.branches.some((b) => b.id === visible.body.branch.id)).toBe(true);
+    expect(cashierList.body.branches.some((b) => b.id === hidden.body.branch.id)).toBe(false);
+    expect(cashierList.body.branches.every((b) => b.is_active)).toBe(true);
+
+    const cashierCreate = await request(app)
+      .post("/api/branches")
+      .set(cashierAuth)
+      .send({ name: "Cashier Branch" });
+    expect(cashierCreate.status).toBe(403);
+
+    const cashierMe = await request(app).get("/api/auth/me").set(cashierAuth);
+    expect(cashierMe.status).toBe(200);
+    expect(cashierMe.body.user).toHaveProperty("branch_id");
   });
 
   it("rejects a branch from another restaurant on order creation", async () => {

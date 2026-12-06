@@ -7,7 +7,10 @@ const { listBranches, createBranch, updateBranch } = require("../controllers/bra
 const router = express.Router();
 const mgmt = authorizeRoles("admin", "manager");
 
-router.get("/", authenticateToken, mgmt, async (req, res) => { await listBranches(req, res); });
+// Reading the branch list is open to every signed-in staff role: the POS
+// branch selector needs it for cashiers and waiters. The controller returns
+// only active branches to non-management roles.
+router.get("/", authenticateToken, async (req, res) => { await listBranches(req, res); });
 router.post("/", authenticateToken, authorizeRoles("admin"), async (req, res) => { await createBranch(req, res); });
 router.patch("/:id", authenticateToken, mgmt, async (req, res) => { await updateBranch(req, res); });
 
