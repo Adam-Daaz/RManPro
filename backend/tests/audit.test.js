@@ -162,6 +162,89 @@ describe("audit log", () => {
     expect(capped.body.entries).toHaveLength(1);
   });
 
+  it("records a menu item price change with the old and the new value", async () => {
+    const suffix = String(Date.now()).slice(-6);
+    const category = await request(app)
+      .post("/api/menu/categories")
+      .set(auth(managerToken))
+      .send({ name: `تدقيق أسعار ${suffix}`, station: "kitchen" });
+    expect(category.status).toBe(201);
+
+    const created = await request(app)
+      .post("/api/menu/items")
+      .set(auth(managerToken))
+      .send({ category_id: category.body.category.id, name: `صنف تدقيق ${suffix}`, price: 12.5 });
+    expect(created.status).toBe(201);
+    const itemId = created.body.item.id;
+
+    const repriced = await request(app)
+      .patch(`/api/menu/items/${itemId}`)
+      .set(auth(managerToken))
+      .send({ price: 18 });
+    expect(repriced.status).toBe(200);
+
+    const res = await auditEntries(adminToken, `?action=menu_item.updated&entity_id=${itemId}`);
+    expect(res.status).toBe(200);
+    expect(res.body.entries).toHaveLength(1);
+
+    const entry = res.body.entries[0];
+    expect(entry.entity_type).toBe("menu_item");
+    expect(entry.actor_role).toBe("manager");
+    expect(entry.details.name).toBe(`صنف تدقيق ${suffix}`);
+    expect(Number(entry.details.changes.price.before)).toBe(12.5);
+    expect(Number(entry.details.changes.price.after)).toBe(18);
+    // Only what moved: the name was not touched, so it is not in the diff.
+    expect(entry.details.changes.name).toBeUndefined();
+
+    // Saving the same price again is not a change, and must not bury the real one.
+    const same = await request(app)
+      .patch(`/api/menu/items/${itemId}`)
+      .set(auth(managerToken))
+      .send({ price: 18 });
+    expect(same.status).toBe(200);
+    const again = await auditEntries(adminToken, `?action=menu_item.updated&entity_id=${itemId}`);
+    expect(again.body.entries).toHaveLength(1);
+  });
+
+  it("records a category rename and its deactivation", async () => {
+    const suffix = String(Date.now()).slice(-6);
+    const created = await request(app)
+      .post("/api/menu/categories")
+      .set(auth(managerToken))
+      .send({ name: `فئة تدقيق ${suffix}` });
+    expect(created.status).toBe(201);
+    const categoryId = created.body.category.id;
+
+    const renamed = await request(app)
+      .patch(`/api/menu/categories/${categoryId}`)
+      .set(auth(managerToken))
+      .send({ name: `فئة معاد تسميتها ${suffix}` });
+    expect(renamed.status).toBe(200);
+
+    const update = await auditEntries(
+      adminToken,
+      `?action=category.updated&entity_id=${categoryId}`
+    );
+    expect(update.body.entries).toHaveLength(1);
+    expect(update.body.entries[0].details.changes.name.before).toBe(`فئة تدقيق ${suffix}`);
+    expect(update.body.entries[0].details.changes.name.after).toBe(`فئة معاد تسميتها ${suffix}`);
+
+    const removed = await request(app)
+      .delete(`/api/menu/categories/${categoryId}`)
+      .set(auth(managerToken));
+    expect(removed.status).toBe(200);
+
+    const deactivated = await auditEntries(
+      adminToken,
+      `?action=category.deactivated&entity_id=${categoryId}`
+    );
+    expect(deactivated.body.entries).toHaveLength(1);
+    expect(deactivated.body.entries[0].details.changes.is_active).toEqual({
+      before: true,
+      after: false,
+    });
+  });
+
   it("keeps the log away from cashiers", async () => {
     const res = await auditEntries(cashierToken);
     expect(res.status).toBe(403);

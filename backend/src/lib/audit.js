@@ -36,6 +36,10 @@ const AUDIT_ACTIONS = [
   "refund.approved",
   "refund.rejected",
   "cash_movement.created",
+  "menu_item.updated",
+  "menu_item.deactivated",
+  "category.updated",
+  "category.deactivated",
 ];
 
 module.exports = { recordAudit, AUDIT_ACTIONS };
