@@ -444,6 +444,7 @@ GET /api/reports/top-items?limit=10            ← الأصناف الأكثر �
 GET /api/reports/payment-breakdown             ← توزيع طرق الدفع (نقد/شبكة/تحويل)
 GET /api/reports/hourly?date=                   ← توزيع الطلبات على ساعات اليوم
 GET /api/reports/order-types                    ← توزيع dine-in / takeaway / delivery
+GET /api/reports/reconciliation?from=&to=        ← مطابقة: مفوتر vs محصّل vs مسترد + variance
 ```
 
 **تعريف الإيراد:** `revenue` = المدفوعات المحصّلة ناقص المرتجعات المعتمدة (أساس نقدي)، و`invoiced` = مجموع `grand_total` للطلبات غير الملغاة (قد يشمل غير المدفوع). لا تُجمع القيمتان في رقم واحد.
@@ -476,6 +477,8 @@ POST /api/orders/:id/invoice/issue    ← إصدار (idempotent — مفتاح 
 POST /api/invoices/:id/retry          ← إعادة إرسال لهيئة الزكاة
 GET  /api/invoices/:id/qr             ← QR بصيغة TLV/base64
 GET  /api/invoices?from=&to=&status=  ← سجل الإرسال والحالات
+POST /api/invoices/process-retries     ← معالجة إعادة المحاولات المستحقة (limit?)
+POST /api/orders/:id/credit-note       ← إشعار دائن (credit note) مرتبط بالفاتورة الأصلية
 ```
 
 > الإصدار يحدث آليًا عند `paid`؛ الـ endpoint أعلاه لإعادة المحاولة اليدوية فقط، وهو idempotent بمفتاح ثابت لكل طلب فلا ينشئ فاتورة ثانية.
