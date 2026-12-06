@@ -59,6 +59,7 @@ shifts:counted_cash
 cash_movements:amount
 invoice_submissions:-
 print_jobs:-
+audit_log:-
 schema_migrations:-"
 
 snapshot_sql() {

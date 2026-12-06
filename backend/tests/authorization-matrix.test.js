@@ -165,6 +165,7 @@ const ROUTES = [
   { method: "get", path: "/api/tables", roles: POS },
   { method: "patch", path: `/api/tables/${MISSING_ID}`, roles: POS, body: { status: "free" } },
 
+  { method: "get", path: "/api/audit", roles: ["admin", "manager"] },
   { method: "get", path: "/api/shifts/current", roles: MONEY },
   { method: "get", path: "/api/shifts", roles: MONEY },
   { method: "post", path: "/api/shifts/open", roles: MONEY },

@@ -1,6 +1,7 @@
 "use strict";
 
 const { pool } = require("../db/pool");
+const { recordAudit } = require("../lib/audit");
 
 // A cashier may hand out this much from the drawer before a manager signs it off.
 // Anything unreadable falls back instead of silently disabling the cap.
@@ -115,12 +116,31 @@ async function openShift(req, res) {
       });
     }
 
-    const result = await pool.query(
-      `INSERT INTO shifts (restaurant_id, staff_id, opened_at, opening_cash, status)
-       VALUES ($3, $1, now(), $2, 'open')
-       RETURNING id, staff_id, opened_at, opening_cash, status`,
-      [staffId, Number(opening_cash), req.restaurant_id]
-    );
+    const client = await pool.connect();
+    let result;
+    try {
+      await client.query("BEGIN");
+      result = await client.query(
+        `INSERT INTO shifts (restaurant_id, staff_id, opened_at, opening_cash, status)
+         VALUES ($3, $1, now(), $2, 'open')
+         RETURNING id, staff_id, opened_at, opening_cash, status`,
+        [staffId, Number(opening_cash), req.restaurant_id]
+      );
+      await recordAudit(client, {
+        restaurant_id: req.restaurant_id,
+        user: req.user,
+        action: "shift.opened",
+        entity_type: "shift",
+        entity_id: result.rows[0].id,
+        details: { staff_id: staffId, opening_cash: Number(opening_cash) },
+      });
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
 
     res.status(201).json({ shift: result.rows[0] });
   } catch (err) {
@@ -164,24 +184,56 @@ async function closeShift(req, res) {
     });
   }
 
-  const result = await pool.query(
-    `UPDATE shifts
-        SET counted_cash = $1,
-            closed_at = now(),
-            status = 'closed',
-            expected_cash = opening_cash
-              + COALESCE((SELECT SUM(amount) FROM payments
-                           WHERE shift_id = shifts.id AND method = 'cash'), 0)
-              - COALESCE((SELECT SUM(amount) FROM refunds
-                           WHERE shift_id = shifts.id
-                             AND refund_method = 'cash'
-                             AND status = 'approved'), 0)
-              - COALESCE((SELECT SUM(amount) FROM cash_movements
-                           WHERE shift_id = shifts.id), 0)
-      WHERE id = $2 AND restaurant_id = $3 AND status = 'open'
-      RETURNING id, staff_id, opened_at, closed_at, opening_cash, expected_cash, counted_cash, difference, status`,
-    [Number(counted_cash), id, req.restaurant_id]
-  );
+  const client = await pool.connect();
+  let result;
+  try {
+    await client.query("BEGIN");
+    result = await client.query(
+      `UPDATE shifts
+          SET counted_cash = $1,
+              closed_at = now(),
+              status = 'closed',
+              expected_cash = opening_cash
+                + COALESCE((SELECT SUM(amount) FROM payments
+                             WHERE shift_id = shifts.id AND method = 'cash'), 0)
+                - COALESCE((SELECT SUM(amount) FROM refunds
+                             WHERE shift_id = shifts.id
+                               AND refund_method = 'cash'
+                               AND status = 'approved'), 0)
+                - COALESCE((SELECT SUM(amount) FROM cash_movements
+                             WHERE shift_id = shifts.id), 0)
+        WHERE id = $2 AND restaurant_id = $3 AND status = 'open'
+        RETURNING id, staff_id, opened_at, closed_at, opening_cash, expected_cash, counted_cash, difference, status`,
+      [Number(counted_cash), id, req.restaurant_id]
+    );
+    if (result.rows.length > 0) {
+      const drawer = await drawerState(result.rows[0].id, client);
+      await recordAudit(client, {
+        restaurant_id: req.restaurant_id,
+        user: req.user,
+        action: "shift.closed",
+        entity_type: "shift",
+        entity_id: result.rows[0].id,
+        details: {
+          opening_cash: Number(result.rows[0].opening_cash),
+          cash_sales: drawer ? drawer.cash_sales : 0,
+          cash_refunds: drawer ? drawer.cash_refunds : 0,
+          paid_out: drawer ? drawer.paid_out : 0,
+          cash_drops: drawer ? drawer.cash_drops : 0,
+          expected_cash: Number(result.rows[0].expected_cash),
+          counted_cash: Number(result.rows[0].counted_cash),
+          difference: Number(result.rows[0].difference),
+        },
+      });
+    }
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    return;
+  } finally {
+    client.release();
+  }
 
   if (result.rows.length === 0) {
     return res.status(409).json({ error: { code: "conflict", message: "shift is already closed" } });
@@ -405,6 +457,23 @@ async function createCashMovement(req, res) {
                  created_by, approved_by, created_at`,
       [req.restaurant_id, id, kind, value, reason_code, notes || null, req.user.sub, approvedBy]
     );
+
+    await recordAudit(client, {
+      restaurant_id: req.restaurant_id,
+      user: req.user,
+      action: "cash_movement.created",
+      entity_type: "cash_movement",
+      entity_id: inserted.rows[0].id,
+      details: {
+        shift_id: id,
+        kind,
+        amount: value,
+        reason_code,
+        notes: notes || null,
+        approved_by: approvedBy,
+        drawer_expected_after: Number(drawer.expected_cash) - value,
+      },
+    });
 
     await client.query("COMMIT");
     res.status(201).json({ movement: inserted.rows[0], drawer: await drawerState(id) });

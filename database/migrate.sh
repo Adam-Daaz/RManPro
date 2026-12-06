@@ -62,6 +62,7 @@ MIGRATIONS="
 14_modifiers_seed.sql
 15_login_lockout.sql
 16_cash_movements.sql
+17_audit_log.sql
 "
 
 psql_run() {

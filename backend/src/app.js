@@ -16,6 +16,7 @@ const { checkDatabase } = require("./db/pool");
 const docsRouter = require("./docs/swagger");
 
 // Route modules
+const auditRouter = require("./routes/audit");
 const authRouter = require("./routes/auth");
 const customersRouter = require("./routes/customers");
 const deliveryRouter = require("./routes/delivery");
@@ -120,6 +121,7 @@ app.use("/api/docs", docsRouter);
 app.use("/api", apiLimiter);
 
 // ── API routes (mounted BEFORE catch-all) ────────────────────────────────────
+app.use("/api/audit", auditRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/customers", customersRouter);
 app.use("/api/delivery", deliveryRouter);

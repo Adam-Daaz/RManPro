@@ -1,6 +1,7 @@
 "use strict";
 
 const { pool } = require("../db/pool");
+const { recordAudit } = require("../lib/audit");
 const z = require("zod");
 
 /**
@@ -283,6 +284,27 @@ async function applyDiscount(req, res) {
     await client.query("SELECT recalc_order_total($1)", [orderId]);
     await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
 
+    // The write-off itself is the auditable event: who, how much, under which
+    // code, with which reason, and whether a manager had to clear it.
+    await recordAudit(client, {
+      restaurant_id: req.restaurant_id,
+      user: req.user,
+      action: "discount.applied",
+      entity_type: "order_discount",
+      entity_id: dr.rows[0].id,
+      details: {
+        order_id: orderId,
+        discount_id: discount_id || null,
+        code: definition ? definition.name : null,
+        type: appliedType,
+        value: appliedValue,
+        amount: appliedAmount,
+        reason: reason || (definition ? definition.name : null),
+        approved_by: approvedBy,
+        order_total_before: Number(order.discount_total || 0),
+      },
+    });
+
     await client.query("COMMIT");
 
     const updatedOrder = await pool.query(
@@ -344,6 +366,16 @@ async function removeDiscount(req, res) {
     );
     await client.query("SELECT recalc_order_total($1)", [orderId]);
     await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
+
+    // Removing a write-off is as sensitive as applying one.
+    await recordAudit(client, {
+      restaurant_id: req.restaurant_id,
+      user: req.user,
+      action: "discount.removed",
+      entity_type: "order_discount",
+      entity_id: rowId,
+      details: { order_id: orderId, discount_id: dr.rows[0].discount_id, discount_total_after: totalDiscount },
+    });
 
     await client.query("COMMIT");
 

@@ -2,6 +2,7 @@
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const { recordAudit } = require("../lib/audit");
 
 /**
  * POST /api/orders/:id/payments - Add a payment to an order
@@ -313,6 +314,23 @@ async function createRefund(req, res) {
       ]
     );
 
+    await recordAudit(client, {
+      restaurant_id: req.restaurant_id,
+      user: req.user,
+      action: "refund.created",
+      entity_type: "refund",
+      entity_id: refundResult.rows[0].id,
+      details: {
+        order_id: orderId,
+        amount: Number(amount),
+        reason_code: reasonCode,
+        reason: reason || null,
+        refund_method: refundMethod,
+        shift_id: currentShiftId,
+        status: "pending",
+      },
+    });
+
     await client.query("COMMIT");
 
     res.status(201).json({
@@ -413,6 +431,20 @@ async function approveRefund(req, res) {
         [newStatus, refundId, req.restaurant_id]
       );
     }
+
+    await recordAudit(client, {
+      restaurant_id: req.restaurant_id,
+      user: req.user,
+      action: approved ? "refund.approved" : "refund.rejected",
+      entity_type: "refund",
+      entity_id: refundId,
+      details: {
+        order_id: refund.order_id,
+        amount: Number(refund.amount),
+        requested_by: refund.requested_by,
+        status: newStatus,
+      },
+    });
 
     await client.query("COMMIT");
 
