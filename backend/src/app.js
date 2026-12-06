@@ -42,7 +42,14 @@ const frontendDir = path.join(__dirname, "..", "..", "frontend");
 
 const logger = pino({
   level: process.env.LOG_LEVEL || (isProduction ? "info" : "debug"),
-  redact: ["req.headers.authorization", "req.headers.cookie"],
+  redact: [
+    "req.headers.authorization",
+    "req.headers.cookie",
+    "req.body.password",
+    "req.body.phone",
+    "req.body.customer_phone",
+    "req.body.email",
+  ],
 });
 
 const app = express();
