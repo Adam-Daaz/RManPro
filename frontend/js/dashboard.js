@@ -446,5 +446,31 @@ function connectWs() {
 }
 connectWs();
 
+// Printer health: failed or stuck jobs must reach the manager's screen.
+async function refreshPrintHealth() {
+  try {
+    const res = await fetch("/api/print/health", { headers: authHeaders() });
+    if (!res.ok) return;
+    const health = await res.json();
+    let banner = document.getElementById("printWarning");
+    if (!health.needs_attention) {
+      if (banner) banner.remove();
+      return;
+    }
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "printWarning";
+      banner.style.cssText =
+        "position:fixed;left:0;right:0;top:0;z-index:9999;background:#b91c1c;color:#fff;padding:8px 12px;font:600 14px system-ui,sans-serif;text-align:center";
+      document.body.prepend(banner);
+    }
+    banner.textContent = `تنبيه طباعة: ${health.failed} مهمة فاشلة و${health.queued} في الانتظار`;
+  } catch (err) {
+    /* offline */
+  }
+}
+setInterval(refreshPrintHealth, 30000);
+refreshPrintHealth();
+
 // Slow fallback poll in case the socket drops.
 setInterval(loadDashboard, 60000);

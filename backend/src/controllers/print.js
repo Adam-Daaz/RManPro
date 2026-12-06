@@ -97,6 +97,37 @@ async function listPrintJobs(req, res) {
   res.json({ print_jobs: result.rows });
 }
 
+/**
+ * GET /api/print/health — is the printer actually keeping up?
+ * A job that failed for good, or a queue nobody is draining, must be visible
+ * on the screens instead of dying in the database.
+ */
+async function printHealth(req, res) {
+  const result = await pool.query(
+    `SELECT
+       COUNT(*) FILTER (WHERE status = 'failed')::int AS failed,
+       COUNT(*) FILTER (WHERE status = 'queued')::int AS queued,
+       COUNT(*) FILTER (WHERE status = 'printing')::int AS printing,
+       COALESCE(
+         EXTRACT(EPOCH FROM (now() - MIN(created_at)
+           FILTER (WHERE status = 'queued' AND created_at > now() - interval '24 hours'))),
+         0
+       )::int AS oldest_queued_age_s
+     FROM print_jobs
+     WHERE restaurant_id = $1`,
+    [req.restaurant_id]
+  );
+
+  const row = result.rows[0];
+  const staleQueue = row.oldest_queued_age_s > 120;
+  res.json({
+    ...row,
+    // Two minutes is longer than any transport timeout plus one poll cycle.
+    needs_attention: row.failed > 0 || staleQueue,
+    checked_at: new Date().toISOString(),
+  });
+}
+
 async function getPrintJob(req, res) {
   const { id } = req.params;
   const params = [id, req.restaurant_id];
@@ -226,4 +257,6 @@ async function retryPrintJob(req, res) {
   }
 }
 
-module.exports = { createPrintJob, listPrintJobs, getPrintJob, updatePrintJob, retryPrintJob };
+module.exports = {
+  printHealth,
+  createPrintJob, listPrintJobs, getPrintJob, updatePrintJob, retryPrintJob };

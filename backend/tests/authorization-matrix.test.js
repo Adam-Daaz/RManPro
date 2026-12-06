@@ -147,6 +147,7 @@ const ROUTES = [
   { method: "delete", path: `/api/orders/${MISSING_ID}/discounts/${MISSING_ID}`, roles: MONEY },
 
   { method: "post", path: "/api/print/jobs", roles: ALL_ROLES },
+  { method: "get", path: "/api/print/health", roles: ["admin", "manager", "cashier", "chef"] },
   { method: "get", path: "/api/print/jobs", roles: ["admin", "manager", "cashier", "chef"] },
   { method: "get", path: `/api/print/jobs/${MISSING_ID}`, roles: ["admin", "manager", "cashier", "chef"] },
   { method: "patch", path: `/api/print/jobs/${MISSING_ID}`, roles: MONEY },
@@ -438,6 +439,25 @@ describe("refund ceilings", () => {
     } finally {
       process.env.REFUND_CASHIER_LIMIT = previous;
     }
+  });
+
+  it("records the reason code the caller reported", async () => {
+    const orderId = await paidOrder(20);
+    const res = await request(app)
+      .post(`/api/orders/${orderId}/refund`)
+      .set(auth(tokens.cashier))
+      .send({ amount: 5, reason: "طبق بارد", reason_code: "quality", refund_method: "cash" });
+    expect(res.status).toBe(201);
+    expect(res.body.refund.reason_code).toBe("quality");
+  });
+
+  it("rejects a reason code outside the taxonomy", async () => {
+    const orderId = await paidOrder(20);
+    const res = await request(app)
+      .post(`/api/orders/${orderId}/refund`)
+      .set(auth(tokens.cashier))
+      .send({ amount: 5, reason: "سبب غير معروف", reason_code: "because", refund_method: "cash" });
+    expect(res.status).toBe(400);
   });
 
   it("still refuses more than was actually paid, whatever the role", async () => {

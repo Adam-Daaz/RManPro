@@ -13,5 +13,7 @@ process.env.LOG_LEVEL = process.env.LOG_LEVEL || "silent";
 process.env.API_RATE_LIMIT_MAX = process.env.API_RATE_LIMIT_MAX || "100000";
 process.env.LOGIN_RATE_LIMIT_MAX = process.env.LOGIN_RATE_LIMIT_MAX || "10000";
 
-// Fixed ceiling so the refund-cap assertions do not move with product defaults.
+// Fixed ceilings so the refund/discount cap assertions do not move with
+// product defaults.
 process.env.REFUND_CASHIER_LIMIT = process.env.REFUND_CASHIER_LIMIT || "200";
+process.env.DISCOUNT_CASHIER_LIMIT = process.env.DISCOUNT_CASHIER_LIMIT || "100";

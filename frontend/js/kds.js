@@ -114,5 +114,32 @@ function connectWs() {
 }
 connectWs();
 
+// Printer health: a ticket that never left the queue must be visible on the
+// line, not only in the database.
+async function refreshPrintHealth() {
+  try {
+    const res = await fetch("/api/print/health", { headers: authHeaders() });
+    if (!res.ok) return;
+    const health = await res.json();
+    let banner = document.getElementById("printWarning");
+    if (!health.needs_attention) {
+      if (banner) banner.remove();
+      return;
+    }
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "printWarning";
+      banner.style.cssText =
+        "position:fixed;left:0;right:0;top:0;z-index:9999;background:#b91c1c;color:#fff;padding:8px 12px;font:600 14px system-ui,sans-serif;text-align:center";
+      document.body.prepend(banner);
+    }
+    banner.textContent = `تعذر طباعة ${health.failed} مهمة — راجع الطابعة قبل أن تفوتك تذكرة`;
+  } catch (err) {
+    /* offline: the order list already shows its own state */
+  }
+}
+setInterval(refreshPrintHealth, 30000);
+refreshPrintHealth();
+
 // Slow fallback poll in case the socket drops.
 setInterval(loadOrders, 60000);

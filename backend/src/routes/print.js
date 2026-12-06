@@ -3,6 +3,7 @@
 const express = require("express");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 const {
+  printHealth,
   createPrintJob,
   listPrintJobs,
   getPrintJob,
@@ -19,6 +20,16 @@ router.post(
   authenticateToken,
   async (req, res) => {
     await createPrintJob(req, res);
+  }
+);
+
+// GET /api/print/health - failed/stuck counts for the screens' banner
+router.get(
+  "/health",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "chef"),
+  async (req, res) => {
+    await printHealth(req, res);
   }
 );
 

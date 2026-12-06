@@ -137,7 +137,35 @@ async function closeShift(req, res) {
     return res.status(409).json({ error: { code: "conflict", message: "shift is already closed" } });
   }
 
-  res.json({ shift: result.rows[0] });
+  // Z report: the ESC/POS renderer already understands `shift_report`, it just
+  // had no producer. Printing is secondary — a printer problem must never
+  // leave a drawer open in the books.
+  const closed = result.rows[0];
+  try {
+    await pool.query(
+      `INSERT INTO print_jobs (restaurant_id, type, station, payload, status)
+       VALUES ($1, 'shift_report', 'cashier', $2::jsonb, 'queued')`,
+      [
+        req.restaurant_id,
+        JSON.stringify({
+          shift_id: closed.id,
+          staff_id: closed.staff_id,
+          opened_at: closed.opened_at,
+          closed_at: closed.closed_at,
+          opening_cash: closed.opening_cash,
+          expected_cash: closed.expected_cash,
+          counted_cash: closed.counted_cash,
+          difference: closed.difference,
+        }),
+      ]
+    );
+  } catch (err) {
+    if (req.log && typeof req.log.warn === "function") {
+      req.log.warn({ err: err.message }, "could not enqueue shift report");
+    }
+  }
+
+  res.json({ shift: closed });
 }
 
 /**

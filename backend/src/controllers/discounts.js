@@ -116,14 +116,16 @@ async function validateDiscountCode(req, res) {
  */
 async function applyDiscount(req, res) {
   const { id: orderId } = req.params;
-  const { discount_id, type, amount, reason, applied_by } = req.body;
+  const { discount_id, type, amount, reason } = req.body;
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
+    // FOR UPDATE serialises two cashiers discounting the same bill at once.
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      `SELECT id, status, payment_status, grand_total, subtotal, discount_total, restaurant_id
+         FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
       [orderId, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
@@ -132,17 +134,132 @@ async function applyDiscount(req, res) {
     }
 
     const order = orderResult.rows[0];
-    const appliedBy = applied_by || (req.user ? req.user.sub : null);
-    if (!appliedBy) {
+    // The actor always comes from the token: a client-supplied applied_by would
+    // let a cashier write the write-off under somebody else's name.
+    const actorId = req.user ? req.user.sub : null;
+    const role = req.user ? req.user.role : null;
+    if (!actorId) {
       await client.query("ROLLBACK");
-      return res.status(400).json({ error: { code: "validation_error", message: "applied_by is required" } });
+      return res.status(401).json({ error: { code: "unauthenticated", message: "signed-in user required" } });
     }
 
+    // Resolve a coded discount on the server: trusting the client's `amount`
+    // for a 10% code would let the till invent any number.
+    let definition = null;
+    let appliedType = type || "fixed";
+    let appliedValue = Number(amount || 0);
+    let appliedAmount = Number(amount || 0);
+
+    if (discount_id) {
+      const found = await client.query(
+        `SELECT id, name, type, value, min_order_total, max_discount, is_active,
+                starts_at, ends_at, usage_limit, used_count, requires_approval_over
+           FROM discounts
+          WHERE id = $1 AND restaurant_id = $2`,
+        [discount_id, req.restaurant_id]
+      );
+      if (found.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: { code: "validation_error", message: "invalid discount for this restaurant" },
+        });
+      }
+      definition = found.rows[0];
+      const now = new Date();
+      const notLive =
+        !definition.is_active ||
+        (definition.starts_at && new Date(definition.starts_at) > now) ||
+        (definition.ends_at && new Date(definition.ends_at) < now) ||
+        (definition.usage_limit !== null && definition.used_count >= definition.usage_limit);
+      if (notLive) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ error: { code: "discount_not_active", message: "discount is not active now" } });
+      }
+      if (Number(order.subtotal) < Number(definition.min_order_total || 0)) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: {
+            code: "discount_min_order",
+            message: `order total is below the discount minimum (${Number(definition.min_order_total).toFixed(2)})`,
+          },
+        });
+      }
+
+      appliedType = definition.type;
+      appliedValue = Number(definition.value);
+      if (appliedType === "percent") {
+        appliedAmount = Math.round(Number(order.subtotal) * appliedValue) / 100;
+        if (definition.max_discount !== null) {
+          appliedAmount = Math.min(appliedAmount, Number(definition.max_discount));
+        }
+      } else if (appliedType === "fixed") {
+        appliedAmount = appliedValue;
+      }
+      // free_item keeps the amount the caller sends; it is capped below.
+    } else {
+      // An unexplained manual write-off is the exact abuse the audit trail is
+      // for, so the DB constraint becomes an API rule with a clear code.
+      if (!reason || !String(reason).trim()) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ error: { code: "reason_required", message: "a manual discount needs a reason" } });
+      }
+    }
+
+    if (!Number.isFinite(appliedAmount) || appliedAmount <= 0) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: { code: "validation_error", message: "discount amount must be a positive number" },
+      });
+    }
+
+    const remaining = Number(order.subtotal || 0) - Number(order.discount_total || 0);
+    if (appliedAmount > remaining) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: {
+          code: "discount_exceeds_order",
+          message: `discount exceeds the remaining order total (${remaining.toFixed(2)})`,
+        },
+      });
+    }
+
+    // Role ceiling: the cashier limit, tightened by the code's own threshold.
+    const configured = Number(process.env.DISCOUNT_CASHIER_LIMIT);
+    const cashierLimit = Number.isFinite(configured) && configured >= 0 ? configured : 100;
+    const definitionThreshold =
+      definition && definition.requires_approval_over !== null
+        ? Number(definition.requires_approval_over)
+        : cashierLimit;
+    const approvalThreshold = Math.min(cashierLimit, definitionThreshold);
+    const isCashier = role === "cashier";
+
+    if (isCashier && appliedAmount > approvalThreshold) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        error: {
+          code: "discount_requires_approval",
+          message: `discount above ${approvalThreshold.toFixed(2)} requires a manager`,
+        },
+      });
+    }
+    // A manager clearing their own over-threshold discount is the approver.
+    const approvedBy = !isCashier && appliedAmount > approvalThreshold ? actorId : null;
+
     const dr = await client.query(
-      `INSERT INTO order_discounts (restaurant_id, order_id, discount_id, type, value, amount, reason, applied_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING id, type, value, amount, reason, applied_by, created_at`,
-      [order.restaurant_id, orderId, discount_id || null, type || "fixed", amount || 0, amount || 0, reason || "promo code", appliedBy]
+      `INSERT INTO order_discounts (restaurant_id, order_id, discount_id, type, value, amount, reason, applied_by, approved_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, type, value, amount, reason, applied_by, approved_by, created_at`,
+      [
+        order.restaurant_id,
+        orderId,
+        discount_id || null,
+        appliedType,
+        appliedValue,
+        appliedAmount,
+        reason || (definition ? definition.name : null),
+        actorId,
+        approvedBy,
+      ]
     );
 
     if (discount_id) {

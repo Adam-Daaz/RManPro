@@ -198,6 +198,7 @@ async function createRefund(req, res) {
   const {
     amount,
     reason,
+    reason_code: reasonCode = "other",
     refund_method: refundMethod = "original",
     payment_id: paymentId,
   } = req.body;
@@ -296,13 +297,14 @@ async function createRefund(req, res) {
 
     const refundResult = await client.query(
       `INSERT INTO refunds (restaurant_id, order_id, amount, refund_method, reason_code, notes, requested_by, status, payment_id, shift_id, original_shift_id)
-       VALUES ($1, $2, $3, $4, 'other', $5, $6, 'pending', $7, $8, $9)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10)
        RETURNING id, amount, refund_method, reason_code, notes, status, created_at`,
       [
         order.restaurant_id,
         orderId,
         amount,
         refundMethod,
+        reasonCode,
         reason || null,
         req.user ? req.user.sub : null,
         paymentId || null,
