@@ -8,6 +8,7 @@ const {
   getOrderStatusHistory,
   listOrders,
 } = require("../controllers/orders");
+const { issueInvoice, getInvoice } = require("../controllers/invoices");
 const { validate } = require("../middleware/validate");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
@@ -69,6 +70,26 @@ router.get(
   authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
   async (req, res) => {
     await getOrderStatusHistory(req, res);
+  }
+);
+
+// ── GET /api/orders/:id/invoice ─────────────────────────────────────────────
+router.get(
+  "/:id/invoice",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
+  async (req, res) => {
+    await getInvoice(req, res);
+  }
+);
+
+// ── POST /api/orders/:id/invoice/issue ──────────────────────────────────────
+router.post(
+  "/:id/invoice/issue",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
+  async (req, res) => {
+    await issueInvoice(req, res);
   }
 );
 

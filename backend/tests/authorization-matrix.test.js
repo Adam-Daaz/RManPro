@@ -128,6 +128,8 @@ const ROUTES = [
   { method: "patch", path: `/api/orders/${MISSING_ID}/status`, roles: ["admin", "manager", "cashier", "waiter", "chef"], body: { status: "confirmed" } },
   { method: "patch", path: `/api/orders/${MISSING_ID}/pay`, roles: MONEY },
   { method: "get", path: `/api/orders/${MISSING_ID}/status-history`, roles: ["admin", "manager", "cashier", "waiter", "chef"] },
+  { method: "get", path: `/api/orders/${MISSING_ID}/invoice`, roles: MONEY },
+  { method: "post", path: `/api/orders/${MISSING_ID}/invoice/issue`, roles: MONEY },
 
   { method: "post", path: `/api/orders/${MISSING_ID}/payments`, roles: MONEY },
   { method: "get", path: `/api/orders/${MISSING_ID}/payments`, roles: MONEY },
@@ -148,6 +150,9 @@ const ROUTES = [
 
   { method: "post", path: "/api/print/jobs", roles: ALL_ROLES },
   { method: "get", path: "/api/print/health", roles: ["admin", "manager", "cashier", "chef"] },
+  { method: "get", path: "/api/invoices", roles: MONEY },
+  { method: "get", path: `/api/invoices/${MISSING_ID}/qr`, roles: MONEY },
+  { method: "post", path: `/api/invoices/${MISSING_ID}/retry`, roles: MGMT },
   { method: "get", path: "/api/print/jobs", roles: ["admin", "manager", "cashier", "chef"] },
   { method: "get", path: `/api/print/jobs/${MISSING_ID}`, roles: ["admin", "manager", "cashier", "chef"] },
   { method: "patch", path: `/api/print/jobs/${MISSING_ID}`, roles: MONEY },
