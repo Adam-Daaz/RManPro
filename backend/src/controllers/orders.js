@@ -471,24 +471,9 @@ async function changeOrderStatus(req, res) {
       );
     }
 
-    // if status -> confirmed, recalc totals and broadcast
+    // if status -> confirmed, recalc totals (broadcast happens after commit)
     if (status === "confirmed") {
       await recalculateOrderTotals(id, client);
-
-      // broadcast to kitchen
-      try {
-        const ws = require("../ws/server");
-        const room = `restaurant:${order.restaurant_id}`;
-        const payload = {
-          type: "order:confirmed",
-          orderId: id,
-          status,
-          restaurant_id: order.restaurant_id,
-        };
-        ws.broadcastToRoom(room, payload);
-      } catch (e) {
-        // WebSocket broadcast is optional; ignore.
-      }
     }
 
     // if status -> paid, mark table as free
@@ -499,9 +484,18 @@ async function changeOrderStatus(req, res) {
     await client.query("COMMIT");
 
     // Broadcast status changes (including KDS recall) so kitchen screens refresh.
+    // All broadcasts happen AFTER commit so clients never see a phantom order.
     try {
       const ws = require("../ws/server");
       const room = `restaurant:${order.restaurant_id}`;
+      if (status === "confirmed") {
+        ws.broadcastToRoom(room, {
+          type: "order:confirmed",
+          orderId: id,
+          status,
+          restaurant_id: order.restaurant_id,
+        });
+      }
       ws.broadcastToRoom(room, {
         type: "order:status",
         orderId: id,

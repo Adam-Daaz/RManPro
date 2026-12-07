@@ -180,6 +180,14 @@
       skip.style.cssText = "position:absolute;left:-9999px;top:0;padding:8px;background:#111;color:#fff;z-index:10000";
       skip.addEventListener("focus", () => { skip.style.left = "0"; });
       skip.addEventListener("blur", () => { skip.style.left = "-9999px"; });
+      skip.addEventListener("click", (e) => {
+        const target = document.getElementById("main-content");
+        if (target) {
+          e.preventDefault();
+          target.setAttribute("tabindex", "-1");
+          target.focus();
+        }
+      });
       document.body.insertBefore(skip, document.body.firstChild);
     }
     root.setAttribute("role", "navigation");

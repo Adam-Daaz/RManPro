@@ -308,9 +308,20 @@ function renderMenu(categories) {
         // Shown, not hidden: the cashier must be able to tell a customer it is
         // finished rather than say the item does not exist.
         el.setAttribute("aria-disabled", "true");
+        el.setAttribute("role", "button");
+        el.setAttribute("tabindex", "-1");
         return container.appendChild(el);
       }
+      el.setAttribute("role", "button");
+      el.setAttribute("tabindex", "0");
+      el.setAttribute("aria-label", t("price_line", { name: mi.name, price: Number(mi.price).toFixed(2) }));
       el.addEventListener("click", () => addItemToOrder(mi));
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          addItemToOrder(mi);
+        }
+      });
       container.appendChild(el);
     });
   });

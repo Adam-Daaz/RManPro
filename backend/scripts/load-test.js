@@ -11,6 +11,40 @@ function authHeaders(extra = {}) {
   return AUTH_TOKEN ? { ...extra, Authorization: `Bearer ${AUTH_TOKEN}` } : extra;
 }
 
+/* ---------- HTTP helpers (used by WS mode to set up a trigger) ---------- */
+function httpRequest(method, path, body) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(path, BASE);
+    const req = http.request(
+      {
+        hostname: url.hostname,
+        port: url.port,
+        path: url.pathname + url.search,
+        method,
+        headers: authHeaders(
+          body ? { "Content-Type": "application/json" } : {}
+        ),
+      },
+      (res) => {
+        let data = "";
+        res.on("data", (c) => (data += c));
+        res.on("end", () => {
+          let parsed = data;
+          try {
+            parsed = data ? JSON.parse(data) : null;
+          } catch (e) {
+            /* keep raw */
+          }
+          resolve({ status: res.statusCode, body: parsed });
+        });
+      }
+    );
+    req.on("error", reject);
+    if (body) req.write(JSON.stringify(body));
+    req.end();
+  });
+}
+
 /* ---------- HTTP mode ---------- */
 async function runHttp() {
   const PATH = process.env.PATH_TO_TEST || "/health";
@@ -84,31 +118,126 @@ async function runHttp() {
   }, null, 2));
 }
 
-/* ---------- WebSocket fan-out mode ---------- */
+/* ---------- WebSocket fan-out + message delivery mode ---------- */
 async function runWs() {
   const WS_PATH = process.env.WS_PATH || "/ws";
-  const CONNECTIONS = Number(process.env.CONNECTIONS || 100);
-  const DURATION_MS = Number(process.env.DURATION_MS || 5000);
+  const CONNECTIONS = Number(process.env.CONNECTIONS || 50);
+  const DELIVERY_WINDOW_MS = Number(process.env.DELIVERY_WINDOW_MS || process.env.DURATION_MS || 2000);
+  const TRIGGER_STATUS = process.env.TRIGGER_STATUS || "confirmed";
   const wsUrl = BASE.replace(/^http/, "ws") + WS_PATH;
   const protocols = AUTH_TOKEN ? ["rman.v1", `bearer.${AUTH_TOKEN}`] : ["rman.v1"];
 
-  const opened = [];
-  let messages = 0;
+  // 1. Discover (or accept via env) a table + menu item so we can create an
+  //    order whose status change will be broadcast to every connected socket.
+  let tableId = process.env.TABLE_ID || null;
+  let menuItemId = process.env.MENU_ITEM_ID || null;
+  if (!tableId) {
+    try {
+      const t = await httpRequest("GET", "/api/tables");
+      const tables = Array.isArray(t.body) ? t.body : (t.body && t.body.tables) || [];
+      tableId = tables.length ? tables[0].id : null;
+    } catch (e) {
+      console.error("tables fetch failed", e.message);
+    }
+  }
+  if (!menuItemId) {
+    try {
+      const m = await httpRequest("GET", "/api/menu");
+      const cats = Array.isArray(m.body) ? m.body : (m.body && m.body.categories) || [];
+      for (const c of cats) {
+        if (c.items && c.items.length) { menuItemId = c.items[0].id; break; }
+      }
+    } catch (e) {
+      console.error("menu fetch failed", e.message);
+    }
+  }
+
+  // 2. Create the order BEFORE opening sockets, so the order:new broadcast
+  //    (which fires on creation) is not counted as part of this measurement.
+  let orderId = process.env.ORDER_ID || null;
+  let createdOrder = false;
+  if (!orderId && tableId && menuItemId) {
+    try {
+      const create = await httpRequest("POST", "/api/orders", {
+        table_id: tableId,
+        items: [{ menu_item_id: menuItemId, quantity: 1, unit_price: 0 }],
+      });
+      if (create.status >= 200 && create.status < 300 && create.body && create.body.order) {
+        orderId = create.body.order.id;
+        createdOrder = true;
+      } else {
+        console.error("order create failed", create.status, create.body);
+      }
+    } catch (e) {
+      console.error("order create error", e.message);
+    }
+  }
+
+  // 3. Open all connections and wait for them to be ready.
+  const sockets = [];
+  const openTimes = [];
+  let triggerTime = null;
+  const receivedLatencies = [];
+  let receivedCount = 0;
+  let receivedAfterTrigger = 0;
+
   await Promise.all(Array.from({ length: CONNECTIONS }, () => new Promise((resolve) => {
     const t0 = Date.now();
     const socket = new WebSocket(wsUrl, protocols);
+    sockets.push(socket);
     socket.on("open", () => {
-      opened.push(Date.now() - t0);
+      openTimes.push(Date.now() - t0);
       resolve();
     });
-    socket.on("message", () => { messages++; });
-    socket.on("error", (err) => { console.error("ws error", err.message); resolve(); });
+    socket.on("message", () => {
+      receivedCount++;
+      if (triggerTime !== null) {
+        receivedAfterTrigger++;
+        receivedLatencies.push(Date.now() - triggerTime);
+      }
+    });
+    socket.on("error", (err) => {
+      console.error("ws error", err.message);
+      resolve();
+    });
     socket.on("close", () => resolve());
-    setTimeout(() => { try { socket.close(); } catch (e) { /* ignore */ } resolve(); }, DURATION_MS);
+    // Safety net so a hung socket cannot stall the run forever.
+    setTimeout(() => { try { socket.close(); } catch (e) { /* ignore */ } resolve(); }, DELIVERY_WINDOW_MS + 5000);
   })));
 
-  const connected = opened.length;
-  const avgConnect = connected ? (opened.reduce((a, b) => a + b, 0) / connected).toFixed(1) : "n/a";
+  const connected = openTimes.length;
+  const avgConnect = connected ? (openTimes.reduce((a, b) => a + b, 0) / connected).toFixed(1) : "n/a";
+
+  // 4. Trigger the broadcast by moving the order to TRIGGER_STATUS.
+  let triggerOk = false;
+  let triggerStatus = null;
+  if (orderId) {
+    triggerTime = Date.now();
+    try {
+      const res = await httpRequest("PATCH", `/api/orders/${orderId}/status`, { status: TRIGGER_STATUS });
+      triggerOk = res.status >= 200 && res.status < 300;
+      triggerStatus = res.status;
+      if (!triggerOk) console.error("status trigger failed", res.status, res.body);
+    } catch (e) {
+      console.error("status trigger error", e.message);
+      triggerTime = null;
+    }
+  } else {
+    console.error("no order id available; skipping trigger");
+  }
+
+  // 5. Wait for the delivery window so late messages can arrive.
+  await new Promise((resolve) => setTimeout(resolve, DELIVERY_WINDOW_MS));
+
+  // 6. Close sockets.
+  for (const s of sockets) {
+    try { s.close(); } catch (e) { /* ignore */ }
+  }
+
+  const latencies = receivedLatencies.slice().sort((a, b) => a - b);
+  const p = (q) => (latencies.length ? latencies[Math.floor((latencies.length - 1) * q)] : 0);
+  const deliveryRate = connected > 0 ? (receivedAfterTrigger / connected).toFixed(3) : "n/a";
+
   console.log(JSON.stringify({
     mode: "ws",
     base: BASE,
@@ -116,8 +245,19 @@ async function runWs() {
     connections_requested: CONNECTIONS,
     connections_opened: connected,
     avg_connect_ms: avgConnect,
-    messages_received: messages,
-    duration_ms: DURATION_MS,
+    order_id: orderId,
+    created_order: createdOrder,
+    trigger_status: TRIGGER_STATUS,
+    trigger_http_status: triggerStatus,
+    trigger_ok: triggerOk,
+    delivery_window_ms: DELIVERY_WINDOW_MS,
+    messages_received_total: receivedCount,
+    messages_received_after_trigger: receivedAfterTrigger,
+    delivery_rate: deliveryRate,
+    delivery_p50_ms: latencies.length ? Number(p(0.5)).toFixed(1) : "n/a",
+    delivery_p95_ms: latencies.length ? Number(p(0.95)).toFixed(1) : "n/a",
+    delivery_p99_ms: latencies.length ? Number(p(0.99)).toFixed(1) : "n/a",
+    delivery_max_ms: latencies.length ? Number(Math.max(...latencies)).toFixed(1) : "n/a",
   }, null, 2));
 }
 
