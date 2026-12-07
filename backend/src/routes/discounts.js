@@ -8,6 +8,9 @@ const {
   validateDiscountCode,
   applyDiscount,
   removeDiscount,
+  updateDiscount,
+  deleteDiscount,
+  autoApplyPromotions,
 } = require("../controllers/discounts");
 
 const router = express.Router();
@@ -62,5 +65,32 @@ router.delete(
     await removeDiscount(req, res);
   }
 );
+
+// PATCH /api/discounts/:id - Update promotion
+router.patch(
+  "/discounts/:id",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  async (req, res) => {
+    await updateDiscount(req, res);
+  }
+);
+
+// DELETE /api/discounts/:id - Disable/remove promotion
+router.delete(
+  "/discounts/:id",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  async (req, res) => {
+    await deleteDiscount(req, res);
+  }
+);
+
+// POST /api/orders/:id/promotions/auto-apply (and aliases)
+for (const path of ["/orders/:id/promotions/auto-apply", "/orders/:id/promotions/apply", "/orders/:id/auto-discounts", "/orders/:id/apply-promotions"]) {
+  router.post(path, authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
+    await autoApplyPromotions(req, res);
+  });
+}
 
 module.exports = router;

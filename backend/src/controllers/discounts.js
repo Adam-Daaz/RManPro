@@ -23,6 +23,13 @@ async function createDiscount(req, res) {
     usage_limit: z.number().int().positive().optional(),
     per_customer_limit: z.number().int().positive().optional(),
     requires_approval_over: z.number().nonnegative().optional(),
+    auto_apply: z.boolean().optional(),
+    days_of_week: z.array(z.number().int().min(0).max(6)).optional(),
+    start_time: z.string().trim().optional(),
+    end_time: z.string().trim().optional(),
+    buy_qty: z.number().int().positive().optional(),
+    get_qty: z.number().int().positive().optional(),
+    promotion_kind: z.enum(["manual", "happy_hour", "bogo", "combo", "auto"]).optional(),
   });
 
   try {
@@ -37,10 +44,10 @@ async function createDiscount(req, res) {
     const restaurantId = req.restaurant_id;
 
     const insertResult = await pool.query(
-      `INSERT INTO discounts (restaurant_id, code, name, type, value, scope, applies_to, min_order_total, max_discount, starts_at, ends_at, usage_limit, per_customer_limit, requires_approval_over, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE)
-       RETURNING id, code, name, type, value, scope, applies_to, min_order_total, max_discount, starts_at, ends_at, usage_limit, per_customer_limit, requires_approval_over, is_active, created_at`,
-      [restaurantId, data.code || null, data.name, data.type, data.value, data.scope, data.applies_to || null, data.min_order_total, data.max_discount || null, data.starts_at || null, data.ends_at || null, data.usage_limit || null, data.per_customer_limit || null, data.requires_approval_over || null]
+      `INSERT INTO discounts (restaurant_id, code, name, type, value, scope, applies_to, min_order_total, max_discount, starts_at, ends_at, usage_limit, per_customer_limit, requires_approval_over, is_active, auto_apply, days_of_week, start_time, end_time, buy_qty, get_qty, promotion_kind)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE, $15, $16, $17, $18, $19, $20, $21)
+       RETURNING id, code, name, type, value, scope, applies_to, min_order_total, max_discount, starts_at, ends_at, usage_limit, per_customer_limit, requires_approval_over, is_active, auto_apply, days_of_week, start_time, end_time, buy_qty, get_qty, promotion_kind, created_at`,
+      [restaurantId, data.code || null, data.name, data.type, data.value, data.scope, data.applies_to || null, data.min_order_total, data.max_discount || null, data.starts_at || null, data.ends_at || null, data.usage_limit || null, data.per_customer_limit || null, data.requires_approval_over || null, data.auto_apply || false, data.days_of_week || null, data.start_time || null, data.end_time || null, data.buy_qty || null, data.get_qty || null, data.promotion_kind || "manual"]
     );
 
     res.status(201).json({ discount: insertResult.rows[0] });
@@ -439,4 +446,181 @@ async function removeDiscount(req, res) {
   }
 }
 
-module.exports = { createDiscount, listDiscounts, validateDiscountCode, applyDiscount, removeDiscount };
+const UUID_RE_D = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
+
+/**
+ * PATCH /api/discounts/:id - Update a promotion definition
+ */
+async function updateDiscount(req, res) {
+  const { id } = req.params;
+  if (!UUID_RE_D.test(id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  }
+  const allowed = ["name", "type", "value", "scope", "applies_to", "min_order_total", "max_discount", "starts_at", "ends_at", "usage_limit", "per_customer_limit", "requires_approval_over", "is_active", "auto_apply", "days_of_week", "start_time", "end_time", "buy_qty", "get_qty", "promotion_kind", "code"];
+  const updates = [];
+  const params = [req.restaurant_id, id.trim()];
+  let idx = 3;
+  for (const k of allowed) {
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, k)) {
+      updates.push(`${k} = $${idx}`);
+      params.push(req.body[k]);
+      idx += 1;
+    }
+  }
+  if (updates.length === 0) {
+    return res.status(400).json({ error: { code: "validation_error", message: "no fields to update" } });
+  }
+  updates.push("updated_at = now()");
+  try {
+    const result = await pool.query(
+      `UPDATE discounts SET ${updates.join(", ")} WHERE restaurant_id = $1 AND id = $2 RETURNING *`,
+      params
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "discount not found" } });
+    }
+    res.json({ discount: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+/**
+ * DELETE /api/discounts/:id - Disable (soft delete) a promotion
+ */
+async function deleteDiscount(req, res) {
+  const { id } = req.params;
+  if (!UUID_RE_D.test(id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  }
+  const used = await pool.query("SELECT used_count FROM discounts WHERE id = $1 AND restaurant_id = $2", [id.trim(), req.restaurant_id]);
+  if (used.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "discount not found" } });
+  }
+  if (Number(used.rows[0].used_count) > 0) {
+    await pool.query("UPDATE discounts SET is_active = FALSE, updated_at = now() WHERE id = $1 AND restaurant_id = $2", [id.trim(), req.restaurant_id]);
+    return res.json({ message: "discount disabled (used previously)" });
+  }
+  await pool.query("DELETE FROM discounts WHERE id = $1 AND restaurant_id = $2", [id.trim(), req.restaurant_id]);
+  res.json({ message: "discount deleted" });
+}
+
+/**
+ * POST /api/orders/:id/promotions/auto-apply - Apply eligible auto promotions
+ */
+async function autoApplyPromotions(req, res) {
+  const orderId = req.params.id;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const orderResult = await client.query(
+      `SELECT id, status, payment_status, grand_total, subtotal, tax_amount, discount_total, restaurant_id
+         FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+      [orderId, req.restaurant_id]
+    );
+    if (orderResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+    }
+    const order = orderResult.rows[0];
+
+    const baseResult = await client.query(
+      `SELECT COUNT(*)::int AS lines,
+              COALESCE(SUM(ROUND(unit_price * qty + COALESCE(modifier_delta, 0) - COALESCE(line_discount, 0), 2)), 0) AS gross
+         FROM order_items WHERE order_id = $1 AND restaurant_id = $2`,
+      [orderId, req.restaurant_id]
+    );
+    const base = baseResult.rows[0];
+    const grossTotal =
+      base.lines > 0
+        ? Number(base.gross)
+        : Number(order.subtotal || 0) + Number(order.tax_amount || 0) + Number(order.discount_total || 0);
+
+    const candResult = await client.query(
+      `SELECT id, name, type, value, scope, min_order_total, max_discount, promotion_kind,
+              auto_apply, starts_at, ends_at, usage_limit, used_count,
+              days_of_week, start_time, end_time, buy_qty, get_qty
+         FROM discounts
+        WHERE restaurant_id = $1 AND is_active = TRUE AND auto_apply = TRUE`,
+      [req.restaurant_id]
+    );
+
+    const itemsResult = await client.query(
+      `SELECT menu_item_id, qty, unit_price FROM order_items WHERE order_id = $1 AND restaurant_id = $2`,
+      [orderId, req.restaurant_id]
+    );
+    const orderItems = itemsResult.rows;
+
+    const now = new Date();
+    const applied = [];
+    let currentDiscountTotal = Number(order.discount_total || 0);
+
+    for (const d of candResult.rows) {
+      if (d.starts_at && new Date(d.starts_at) > now) continue;
+      if (d.ends_at && new Date(d.ends_at) < now) continue;
+      if (d.usage_limit !== null && d.used_count >= d.usage_limit) continue;
+      if (d.days_of_week && Array.isArray(d.days_of_week) && d.days_of_week.length > 0) {
+        if (!d.days_of_week.includes(now.getDay())) continue;
+      }
+      if (d.start_time && d.end_time) {
+        const t = now.toTimeString().slice(0, 8);
+        if (t < String(d.start_time).slice(0, 8) || t > String(d.end_time).slice(0, 8)) continue;
+      }
+      if (grossTotal < Number(d.min_order_total || 0)) continue;
+      const already = await client.query(
+        "SELECT 1 FROM order_discounts WHERE order_id = $1 AND discount_id = $2",
+        [orderId, d.id]
+      );
+      if (already.rows.length > 0) continue;
+
+      let amount = 0;
+      if (d.promotion_kind === "bogo" && d.buy_qty && d.get_qty) {
+        const eligible = orderItems.find((it) => Number(it.qty) >= Number(d.buy_qty));
+        if (!eligible) continue;
+        amount = Number(eligible.unit_price) * Number(d.get_qty);
+      } else if (d.type === "percent") {
+        amount = Math.round(grossTotal * Number(d.value)) / 100;
+      } else if (d.type === "fixed") {
+        amount = Number(d.value);
+      } else {
+        continue;
+      }
+      if (d.max_discount !== null) amount = Math.min(amount, Number(d.max_discount));
+      const remaining = grossTotal - currentDiscountTotal;
+      if (amount > remaining) amount = remaining;
+      if (!Number.isFinite(amount) || amount <= 0) continue;
+
+      const actorId = req.user ? req.user.sub : null;
+      await client.query(
+        `INSERT INTO order_discounts (restaurant_id, order_id, discount_id, type, value, amount, reason, applied_by, approved_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [order.restaurant_id, orderId, d.id, d.type, d.value, amount, d.name || "auto promotion", actorId, null]
+      );
+      await client.query("UPDATE discounts SET used_count = used_count + 1 WHERE id = $1 AND restaurant_id = $2", [d.id, req.restaurant_id]);
+      currentDiscountTotal += amount;
+      applied.push(d.id);
+    }
+
+    // recompute
+    const discountsResult = await client.query(
+      `SELECT COALESCE(SUM(amount), 0) AS total_discount FROM order_discounts WHERE order_id = $1 AND restaurant_id = $2`,
+      [orderId, req.restaurant_id]
+    );
+    const totalDiscount = Number(discountsResult.rows[0].total_discount || 0);
+    await client.query("UPDATE orders SET discount_total = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3", [totalDiscount, orderId, req.restaurant_id]);
+    const { applyDiscountToLines } = require("../services/tax");
+    await applyDiscountToLines(client, { orderId, restaurantId: req.restaurant_id, discountTotal: totalDiscount });
+    await client.query("SELECT recalc_order_total($1)", [orderId]);
+    await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
+
+    await client.query("COMMIT");
+    res.json({ applied, count: applied.length });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = { createDiscount, listDiscounts, validateDiscountCode, applyDiscount, removeDiscount, updateDiscount, deleteDiscount, autoApplyPromotions };
