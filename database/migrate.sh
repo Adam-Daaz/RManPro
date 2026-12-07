@@ -80,6 +80,8 @@ MIGRATIONS="
 32_inventory_branch_transfer.sql
 33_inventory_transfer_details.sql
 34_mfa_devices.sql
+35_restaurant_settings.sql
+36_email_schedules.sql
 "
 
 psql_run() {
