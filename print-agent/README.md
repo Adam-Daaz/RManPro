@@ -23,9 +23,19 @@ DATABASE_URL=postgres://... NODE_ENV=production \
 | unset, other envs | `console` (renders the ticket as text, no hardware needed) |
 | `file` | writes raw ESC/POS bytes to `PRINT_DIR/<job-id>.bin` (default `./print-out`) |
 | `tcp` | sends bytes to the station's network printer from `PRINT_STATIONS` (`station=host:port`, port defaults to 9100) |
+| `usb` | writes raw bytes to the USB printer's character device (`station=/dev/usb/lp0`) |
+| `bluetooth` | writes raw bytes to the Bluetooth SPP device the OS bound (`station=/dev/rfcomm0`, macOS `/dev/tty.Printer-SPP`) |
 | `simulate` | demo only: random success/failure, never for production |
 
 Other settings: `PRINT_TIMEOUT_MS` (default 5000).
+
+USB and Bluetooth need no extra dependency: the OS exposes the paired/bound
+printer as a device node and the agent writes ESC/POS bytes to it. Pairing,
+`rfcomm bind` and permissions on `/dev/usb/lp0` are handled on the machine, and
+the printer's code page still has to be set to CP1256 for Arabic. A missing or
+unopenable node fails the job with `print_device_unavailable:<device>`; pointing
+a device transport at a `host:port` station fails with
+`print_station_not_a_device` instead of printing nothing.
 
 ## Behaviour
 

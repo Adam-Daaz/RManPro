@@ -111,6 +111,53 @@ describe("print transports", () => {
     expect(parseStations("").size).toBe(0);
   });
 
+  it("parses USB and Bluetooth device paths alongside network printers", () => {
+    const stations = parseStations(
+      "kitchen=/dev/usb/lp0, bar=/dev/rfcomm0, cashier=10.0.0.7:9100"
+    );
+    expect(stations.get("kitchen")).toEqual({ device: "/dev/usb/lp0" });
+    expect(stations.get("bar")).toEqual({ device: "/dev/rfcomm0" });
+    expect(stations.get("cashier")).toEqual({ host: "10.0.0.7", port: 9100 });
+  });
+
+  it("writes raw bytes to a USB or Bluetooth device node", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "rman-print-device-"));
+    const device = path.join(dir, "lp0");
+    await fs.writeFile(device, "");
+    try {
+      const buffer = buildEscPos(kitchenJob);
+      for (const mode of ["usb", "bluetooth"]) {
+        const transport = createTransport({
+          mode,
+          stations: new Map([["kitchen", { device }]]),
+        });
+        const result = await transport.print(kitchenJob, buffer, renderText(kitchenJob));
+        expect(result).toMatchObject({ transport: mode, device, bytes: buffer.length });
+        expect((await fs.readFile(device)).equals(buffer)).toBe(true);
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("fails when the device cannot be opened or the station is not one", async () => {
+    const missing = createTransport({
+      mode: "usb",
+      stations: new Map([["kitchen", { device: "/nonexistent/rman-lp0" }]]),
+    });
+    await expect(missing.print(kitchenJob, Buffer.from("x"), "x")).rejects.toThrow(
+      /print_device_unavailable:\/nonexistent\/rman-lp0/
+    );
+
+    const wrongMode = createTransport({
+      mode: "bluetooth",
+      stations: new Map([["kitchen", { host: "10.0.0.5", port: 9100 }]]),
+    });
+    await expect(wrongMode.print(kitchenJob, Buffer.from("x"), "x")).rejects.toThrow(
+      /print_station_not_a_device:kitchen/
+    );
+  });
+
   it("writes the exact bytes to a file and reports where", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "rman-print-"));
     try {

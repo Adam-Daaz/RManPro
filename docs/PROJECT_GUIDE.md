@@ -1266,7 +1266,7 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 - الحجز ذرّي (`UPDATE ... WHERE status IN ('queued','failed')`)، فلا يطبع وكيلان التذكرة نفسها، والمهمة العالقة في `printing` أكثر من دقيقتين (وكيل مات) تُعاد إلى `queued` مع `last_error` بدل أن تختفي.
 - **العربية:** ESC/POS يرسل بايتات لا Unicode؛ اضبط صفحة ترميز الطابعة على CP1256 على الجهاز نفسه (لا يُخمّنها الكود).
 - **تنبيه `print:job_failed`:** عامل في الـ API (`lib/print-alerts.js`) يفحص `print_jobs` كل 15 ثانية ويبثّ حدث `print:job_failed` عبر WebSocket لغرفة المطعم مرة واحدة لكل مهمة (عمود `alerted_at` — `migration 29`)، وشاشتا لوحة التحكم وKDS تفتحان بانر الصحة فورًا بدل انتظار دورة الثلاثين ثانية. المهمة التي ما زال لها إعادة تلقائية مجدولة (`next_attempt_at` مستقبلي و`attempts < 5`) لا تُنبَّه؛ إعادة المحاولة اليدوية تُصفّر `alerted_at` كي ينبّه فشل جديد.
-- المتبقي قبل الإطلاق: تعريف طابعات USB/بلوتوث في `transport.js` عند الحاجة.
+- **USB/بلوتوث:** `PRINT_TRANSPORT=usb` أو `bluetooth` يكتب البايتات الخام إلى عقدة الجهاز التي ينشئها النظام: `PRINT_STATIONS="kitchen=/dev/usb/lp0,bar=/dev/rfcomm0"` (على macOS `/dev/tty.Printer-SPP`). الاقتران و`rfcomm bind` مسؤولية النظام لا الوكيل. العقدة غير موجودة أو غير قابلة للفتح → `print_device_unavailable:<device>`، واستخدام محطة شبكة مع وضع جهاز → `print_station_not_a_device`، فلا تنجح مهمة بلا طابعة.
 
 **`print_jobs`:** `restaurant_id`، `type` (`kitchen_ticket` \| `receipt` \| `credit_note` \| `shift_report`)، `order_id`، `station` (`kitchen` \| `bar` \| `cashier`)، `payload` (snapshot JSON)، `status` (`queued` \| `printing` \| `printed` \| `failed` \| `cancelled`)، `attempts`، `last_error`، `printer_name`، `reprint_count`، `created_at`/`printed_at`.
 

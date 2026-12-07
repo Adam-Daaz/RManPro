@@ -13,6 +13,11 @@
  *              and awaited. Good for spoolers, tests, and diagnostics.
  *   tcp      — sends bytes to a network printer (usually port 9100) taken from
  *              `PRINT_STATIONS`, e.g. "kitchen=192.168.1.50:9100,bar=...".
+ *   usb      — writes raw bytes to the character device the OS exposes for a
+ *              USB printer, e.g. "kitchen=/dev/usb/lp0". Linux only in practice.
+ *   bluetooth — same raw write to a Bluetooth SPP device the OS bound, e.g.
+ *              "kitchen=/dev/rfcomm0" (macOS: /dev/tty.Printer-SPP). Pairing
+ *              and `rfcomm bind` happen at the OS level, not in this agent.
  *   simulate — the old behaviour (random success). Only when asked for; it must
  *              never be the default, because a fake "printed" hides a dead
  *              printer from the cashier.
@@ -27,7 +32,15 @@ const net = require("node:net");
 
 const CONNECT_TIMEOUT_MS = Number(process.env.PRINT_TIMEOUT_MS || 5000);
 
-/** "kitchen=10.0.0.5:9100,bar=10.0.0.6" -> Map(station -> {host, port}) */
+/** A filesystem path (device node), not a host:port pair. */
+function isDevicePath(address) {
+  return address.startsWith("/") || /^[A-Za-z]:[\\/]/.test(address);
+}
+
+/**
+ * "kitchen=10.0.0.5:9100,bar=10.0.0.6,cashier=/dev/usb/lp0" ->
+ * Map(station -> {host, port}) or Map(station -> {device}).
+ */
 function parseStations(value) {
   const stations = new Map();
   for (const entry of String(value || "").split(",")) {
@@ -35,10 +48,41 @@ function parseStations(value) {
     if (!trimmed) continue;
     const [name, address] = trimmed.split("=");
     if (!name || !address) continue;
-    const [host, port] = address.split(":");
+    const target = address.trim();
+    if (isDevicePath(target)) {
+      stations.set(name.trim(), { device: target });
+      continue;
+    }
+    const [host, port] = target.split(":");
     stations.set(name.trim(), { host: host.trim(), port: Number(port || 9100) });
   }
   return stations;
+}
+
+/**
+ * Raw write to a printer device node (USB or a bound Bluetooth SPP channel).
+ * Character devices reject O_TRUNC, so open write-only without it; a write
+ * resolves only once the kernel/driver accepted the bytes.
+ */
+async function writeToDevice(buffer, device, { chunkSize = 4096 } = {}) {
+  let handle;
+  try {
+    handle = await fs.open(device, fs.constants.O_WRONLY);
+  } catch (err) {
+    throw new Error(`print_device_unavailable:${device}:${err.code || err.message}`);
+  }
+  try {
+    for (let offset = 0; offset < buffer.length; offset += chunkSize) {
+      await handle.write(buffer.subarray(offset, offset + chunkSize));
+    }
+    // Not every character device supports fsync; the write itself already landed.
+    await handle.sync().catch((err) => {
+      if (err.code !== "EINVAL" && err.code !== "ENOTSUP") throw err;
+    });
+  } finally {
+    await handle.close();
+  }
+  return { device, bytes: buffer.length };
 }
 
 function sendOverTcp(buffer, { host, port }, { timeoutMs = CONNECT_TIMEOUT_MS } = {}) {
@@ -66,7 +110,7 @@ function sendOverTcp(buffer, { host, port }, { timeoutMs = CONNECT_TIMEOUT_MS } 
 
 /**
  * @param {object} options
- * @param {"console"|"file"|"tcp"|"simulate"} [options.mode]
+ * @param {"console"|"file"|"tcp"|"usb"|"bluetooth"|"simulate"} [options.mode]
  * @param {Map<string, {host:string, port:number}>} [options.stations]
  * @param {string} [options.dir] file-mode directory
  * @param {() => number} [options.random] injectable for tests
@@ -123,6 +167,19 @@ function createTransport(options = {}) {
         const result = await sendOverTcp(buffer, station, { timeoutMs: options.timeoutMs });
         return { transport: "tcp", ...result };
       }
+      case "usb":
+      case "bluetooth": {
+        const station = job.station ? stations.get(job.station) : null;
+        if (!station?.device) {
+          throw new Error(
+            station?.host
+              ? `print_station_not_a_device:${job.station} (use PRINT_TRANSPORT=tcp for ${station.host}:${station.port})`
+              : `printer_not_configured:${job.station || "unknown"}`
+          );
+        }
+        const result = await writeToDevice(buffer, station.device);
+        return { transport: mode, ...result };
+      }
       case "simulate": {
         // Explicit demo mode only: keep the old 30% failure so retry paths are
         // exercised, but never claim this is a real printer.
@@ -137,4 +194,12 @@ function createTransport(options = {}) {
   return { mode, stations, dir, print };
 }
 
-module.exports = { createTransport, resolveMode, parseStations, sendOverTcp, CONNECT_TIMEOUT_MS };
+module.exports = {
+  createTransport,
+  resolveMode,
+  parseStations,
+  sendOverTcp,
+  writeToDevice,
+  isDevicePath,
+  CONNECT_TIMEOUT_MS,
+};
