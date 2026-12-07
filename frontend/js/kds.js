@@ -103,7 +103,19 @@ function connectWs() {
   // The token travels as a subprotocol, not in the URL (URLs end up in logs
   // and history). JWT characters are valid in a protocol token.
   const socket = new WebSocket(`${proto}//${location.host}/ws`, ["rman.v1", `bearer.${token}`]);
-  socket.onmessage = () => loadOrders();
+  socket.onmessage = (event) => {
+    let message = {};
+    try {
+      message = JSON.parse(event.data);
+    } catch (_) {
+      /* not JSON: treat as a generic change */
+    }
+    if (message.type === "print:job_failed") {
+      refreshPrintHealth();
+      return;
+    }
+    loadOrders();
+  };
   socket.onclose = (e) => {
     if (e.code === 4401) {
       localStorage.removeItem("access_token");

@@ -223,15 +223,19 @@ async function retryPrintJob(req, res) {
       await client.query("ROLLBACK");
       return res.status(400).json({ error: { code: "invalid_state", message: "only failed jobs can be retried" } });
     }
-    if (job.attempts >= 5) {
-      await client.query("ROLLBACK");
-      return res.status(400).json({ error: { code: "max_attempts", message: "maximum retry attempts exceeded" } });
-    }
-
+    // A job that already spent its five automatic attempts is exactly the one
+    // the print:job_failed alert is about: the manager fixed the printer and is
+    // retrying by hand, so the attempt budget starts over and the alert marker
+    // is cleared (a new failure must be announced again).
+    const exhausted = job.attempts >= 5;
     const result = await client.query(
       // next_attempt_at reset: a manual retry must not sit out the backoff.
-      `UPDATE print_jobs SET status = 'queued', last_error = NULL, attempts = attempts + 1, next_attempt_at = now(), updated_at = now() WHERE id = $1 AND restaurant_id = $2 RETURNING id, status, attempts, next_attempt_at`,
-      [id, req.restaurant_id]
+      `UPDATE print_jobs SET status = 'queued', last_error = NULL,
+              attempts = CASE WHEN $3 THEN 0 ELSE attempts + 1 END,
+              alerted_at = NULL, next_attempt_at = now(), updated_at = now()
+        WHERE id = $1 AND restaurant_id = $2
+        RETURNING id, status, attempts, next_attempt_at`,
+      [id, req.restaurant_id, exhausted]
     );
 
     await client.query("COMMIT");

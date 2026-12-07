@@ -36,6 +36,18 @@ server.listen(PORT, HOST, () => {
     .then(({ latencyMs }) => console.log(`database reachable (${latencyMs}ms)`))
     .catch((err) => console.error(`database unreachable at startup: ${err.message}`));
 
+  // Announce print jobs that exhausted their retries (migration 29).
+  // Disable with PRINT_ALERT_WORKER=false.
+  if (process.env.PRINT_ALERT_WORKER !== "false") {
+    const { notifyFailedPrintJobs } = require("./lib/print-alerts");
+    const alerts = setInterval(() => {
+      notifyFailedPrintJobs().catch((err) =>
+        console.error(`print alert worker: ${err.message}`)
+      );
+    }, Number(process.env.PRINT_ALERT_INTERVAL_MS) || 15000);
+    alerts.unref();
+  }
+
   // Background ZATCA retry worker (item 2). Disable with ZATCA_RETRY_WORKER=false.
   if (process.env.ZATCA_RETRY_WORKER !== "false") {
     const { processDueSubmissions } = require("./controllers/invoices");

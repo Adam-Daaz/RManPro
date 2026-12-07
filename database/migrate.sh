@@ -74,6 +74,7 @@ MIGRATIONS="
 26_backfill_discount_allocation.sql
 27_fee_tax.sql
 28_order_tax_snapshot.sql
+29_print_job_alerts.sql
 "
 
 psql_run() {

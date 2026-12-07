@@ -1148,9 +1148,10 @@ RMan/
 - `inclusive`: `line_total` صافي البند (السعر ÷ 1+rate) و`line_tax_amount` هو الضريبة المستخرجة منه؛ `exclusive`: `line_total` هو السعر وتُضاف الضريبة فوقه.
 - التقريب `HALF_UP` لخانتين، والفرق النهائي في `rounding_adjustment` لا يُوزّع على البنود.
 - `service_charge_taxable` و`delivery_fee_taxable` في `restaurants` يحددان إن كانت الرسوم داخل الوعاء الضريبي.
-- `tax_rate` يُخزَّن snapshot؛ تغيير المعدل لاحقًا لا يمسّ فواتير سابقة.
+- `tax_rate` يُخزَّن snapshot على الطلب **وعلى كل بند**؛ تغيير المعدل لاحقًا لا يمسّ فواتير سابقة، و`recalc_order_total` يقرأ `orders.tax_mode`/`tax_rate` لا صف المطعم (`migration 28`؛ قبلها كان الإدخال لا يكتبهما فيبقى الافتراضي `inclusive` حتى في مطعم غير شامل).
+- **الرسوم في فاتورة UBL:** `delivery_fee` و`service_charge` تُضافان كسطور `cac:InvoiceLine` مستقلة (بند بكمية 1، `LineExtensionAmount` = صافي الرسم، و`TaxAmount` = ضريبته) حتى يساوي مجموع ضريبة السطور `TaxTotal/TaxAmount`. في `inclusive` يُستخرج الرسم من داخل المبلغ، وفي `exclusive` يُضاف فوقه، والرسم غير الخاضع (`*_taxable = false`) سطر بصافي = إجمالي وبلا ضريبة. `totals.tax_exclusive` = `subtotal + صافي الرسوم` ويُكتب في `LineExtensionAmount`/`TaxExclusiveAmount`، و`TaxInclusiveAmount`/`PayableAmount` = `grand_total`.
 
-**معيار قبول:** مجموع `line_total` = `subtotal`، و`subtotal + tax_amount + service_charge + delivery_fee + rounding_adjustment = grand_total` بالهللة في 10,000 فاتورة مولّدة.
+**معيار قبول:** مجموع `line_total` = `subtotal`، والفرق بين `grand_total` و`subtotal + tax_amount + service_charge + delivery_fee + rounding_adjustment` يساوي صفرًا في `inclusive` وضريبة الرسوم في `exclusive`، ومجموع `LineExtensionAmount` و`TaxAmount` لسطور XML يساوي `TaxExclusiveAmount` و`TaxTotal` — بالهللة في 10,000 فاتورة مولّدة.
 
 ---
 
@@ -1263,7 +1264,8 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 - محطة بلا طابعة معرّفة → `printer_not_configured:<station>` بدل نجاح مزيف.
 - الحجز ذرّي (`UPDATE ... WHERE status IN ('queued','failed')`)، فلا يطبع وكيلان التذكرة نفسها، والمهمة العالقة في `printing` أكثر من دقيقتين (وكيل مات) تُعاد إلى `queued` مع `last_error` بدل أن تختفي.
 - **العربية:** ESC/POS يرسل بايتات لا Unicode؛ اضبط صفحة ترميز الطابعة على CP1256 على الجهاز نفسه (لا يُخمّنها الكود).
-- المتبقي قبل الإطلاق: تعريف طابعات USB/بلوتوث في `transport.js` عند الحاجة، وتنبيه `print:job_failed` للمدير على الشاشة.
+- **تنبيه `print:job_failed`:** عامل في الـ API (`lib/print-alerts.js`) يفحص `print_jobs` كل 15 ثانية ويبثّ حدث `print:job_failed` عبر WebSocket لغرفة المطعم مرة واحدة لكل مهمة (عمود `alerted_at` — `migration 29`)، وشاشتا لوحة التحكم وKDS تفتحان بانر الصحة فورًا بدل انتظار دورة الثلاثين ثانية. المهمة التي ما زال لها إعادة تلقائية مجدولة (`next_attempt_at` مستقبلي و`attempts < 5`) لا تُنبَّه؛ إعادة المحاولة اليدوية تُصفّر `alerted_at` كي ينبّه فشل جديد.
+- المتبقي قبل الإطلاق: تعريف طابعات USB/بلوتوث في `transport.js` عند الحاجة.
 
 **`print_jobs`:** `restaurant_id`، `type` (`kitchen_ticket` \| `receipt` \| `credit_note` \| `shift_report`)، `order_id`، `station` (`kitchen` \| `bar` \| `cashier`)، `payload` (snapshot JSON)، `status` (`queued` \| `printing` \| `printed` \| `failed` \| `cancelled`)، `attempts`، `last_error`، `printer_name`، `reprint_count`، `created_at`/`printed_at`.
 
