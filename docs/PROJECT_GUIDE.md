@@ -971,7 +971,7 @@ RMan/
 └── docs/PROJECT_GUIDE.md
 ```
 
-> **غير موجود في المستودع** رغم ذكره في نسخ سابقة من هذا الدليل: `deployment/deploy.sh`، `deployment/backup.sh`، `deployment/nginx/`، `deployment/postgres/`، `print-agent/agent.js`، `print-agent/config.json`، `frontend/js/vendor/`، `src/ws/client.js`، `src/controllers/invoices.js`، `src/services/tax.js`، `src/services/zatca.js`.
+> **غير موجود في المستودع** رغم ذكره في نسخ سابقة من هذا الدليل: `deployment/deploy.sh`، `deployment/backup.sh`، `deployment/nginx/`، `deployment/postgres/`، `print-agent/agent.js`، `print-agent/config.json`، `frontend/js/vendor/`، `src/ws/client.js`. (`services/tax.js`، `services/zatca.js`، `controllers/invoices.js` موجودة الآن.)
 
 ---
 
@@ -1134,11 +1134,17 @@ RMan/
 
 **snapshot على `orders`:** `tax_mode` (`inclusive` \| `exclusive`)، `tax_rate`، `subtotal`، `discount_total`، `service_charge`، `delivery_fee`، `tax_amount`، `rounding_adjustment`، `grand_total`، `payment_status`.
 
+**التنفيذ (`services/tax.js`):** عند إنشاء الطلب تُقرأ `tax_mode`/`tax_rate` من صف المطعم وتُخزَّن على كل بند (`line_tax_rate`)، ثم:
+- `inclusive` (الافتراضي في السعودية): السعر المعروض يشمل الضريبة ⇒ `line_total = round(gross ÷ (1 + rate))` و`line_tax_amount = gross − line_total`، فيبقى إجمالي الزبون هو سعر المنيو.
+- `exclusive`: `line_total = gross` و`line_tax_amount = round(gross × rate)` وتُضاف فوق السعر.
+- التقريب هللة على مستوى **البند** ثم تُجمع البنود عبر `recalc_order_total`، فمجموع البنود = `grand_total` بلا فرق هللة في فاتورة متعددة البنود.
+- `restaurants.tax_rate` هو المصدر، لا 0.15 مكتوبة في الكود؛ وتغييرها لاحقًا لا يغيّر طلبًا سابقًا (snapshot).
+
 **snapshot على `order_items`:** `unit_price`، `modifier_delta`، `qty`، `line_discount`، `line_tax_rate`، `line_tax_amount`، `line_total`.
 
 **القواعد:**
 - الضريبة تُحسب **على مستوى البند ثم تُجمّع**، لا على الإجمالي — هذا ما يمنع فروق الهللة في التقارير.
-- `inclusive`: `line_total` يشمل الضريبة و`tax_amount = line_total × rate / (1 + rate)`؛ `exclusive`: تُضاف فوق السعر.
+- `inclusive`: `line_total` صافي البند (السعر ÷ 1+rate) و`line_tax_amount` هو الضريبة المستخرجة منه؛ `exclusive`: `line_total` هو السعر وتُضاف الضريبة فوقه.
 - التقريب `HALF_UP` لخانتين، والفرق النهائي في `rounding_adjustment` لا يُوزّع على البنود.
 - `service_charge_taxable` و`delivery_fee_taxable` في `restaurants` يحددان إن كانت الرسوم داخل الوعاء الضريبي.
 - `tax_rate` يُخزَّن snapshot؛ تغيير المعدل لاحقًا لا يمسّ فواتير سابقة.
@@ -1236,7 +1242,8 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 **`order_discounts`:** `order_id`، `order_item_id` (اختياري)، `discount_id` (اختياري للخصم اليدوي)، `type`، `value`، `amount`، `reason`، `applied_by`، `approved_by`، `created_at`.
 
 **القواعد:**
-- الخصم يُحسب قبل الضريبة، ويُخزَّن snapshot (`amount`)، ولا يُعاد حسابه لو تغيّر تعريف العرض.
+- الخصم يُحسب على **الإجمالي شامل الضريبة** (`subtotal + tax_amount`) لأن هذا ما يدفعه الزبون؛ استخدام الصافي كان يُصغّر كل كود نسبة بقيمة الضريبة. يُخزَّن snapshot (`amount`)، ولا يُعاد حسابه لو تغيّر تعريف العرض.
+- **قيد معروف:** خصم على مستوى الطلب يخفض `grand_total` بمقداره لكن `tax_amount` يبقى ضريبة البنود قبل الخصم (لا توزيع للخصم على البنود بعد)؛ أي أن ضريبة الفاتورة المخصومة أعلى من `grand_total − subtotal`. توزيع الخصم على البنود (لتخفيض الضريبة تناسبيًا) بند لاحق.
 - الخصم اليدوي فوق سقف الدور → `approved_by` إلزامي، وإلا `403 DISCOUNT_LIMIT`.
 - `usage_limit` يُستهلك بعدّاد atomic داخل transaction، لا بقراءة ثم كتابة.
 - لا خصم على طلب مدفوع؛ التصحيح بمرتجع بسبب `correction`.
@@ -1365,7 +1372,7 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 | 4 | `ws/server.js` (غرفة واحدة لكل مطعم) — **منفّذ** | إثبات أن Traefik يمرّر WebSocket قبل بناء أي real-time | اتصال `wss` من المتصفح + حدث تجريبي يصل |
 | 5 | `menu`، `tables`، `orders` + `frontend/pos.html`، `frontend/kds.html` | دورة البيع الأساسية | طلب من POS يظهر فورًا في KDS |
 | 6 | `shifts`، `payments`، `refunds`، `order_status_log` + شاشة الوردية في `pos.html` | المال والوردية قبل أي تقارير | طلب مدفوع + تقرير فرق درج صحيح |
-| 7 | `services/tax.js`، `services/zatca.js`، `controllers/invoices.js` — **غير منفّذ** (الجداول فقط) | الالتزام النظامي بعد صحة الحسابات | فاتورة مرقّمة بلا فجوة + QR صالح |
+| 7 | `services/tax.js` — **منفّذ** (ضريبة شاملة/غير شاملة على مستوى البند) · `services/zatca.js`، `controllers/invoices.js` — البنية والـmock منفّذان، الإرسال الحقيقي **لم يُختبر** بعد | الالتزام النظامي بعد صحة الحسابات | فاتورة مرقّمة بلا فجوة + QR صالح |
 | 8 | `modifiers`، `splits`، `discounts` + شاشاتها | تعقيد البيع فوق أساس ثابت | تعديل صنف وتقسيم فاتورة بلا كسر الإجمالي |
 | 9 | `controllers/print.js`، `print-agent/worker.js` (ESC/POS فعلي + `transport.js`)، `frontend/sw.js`، `frontend/js/offline-queue.js`، `frontend/js/kds.js` — **منفّذ** | الاعتماد التشغيلي أخيرًا | طباعة تذكرة على طابعة محددة + 10 طلبات offline تُزامن بلا تكرار |
 | 10 | `tests/`، `.github/workflows/ci.yml` | بوابة النشر | CI أخضر على PR |

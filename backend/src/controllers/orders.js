@@ -2,6 +2,7 @@
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
 
 // Helper: recalculate order totals via the DB-side recalc_order_total() function,
 // which is the single source of truth for subtotal/tax_amount/grand_total.
@@ -99,6 +100,10 @@ async function insertOrderWithItems(
     }
   }
 
+  // The restaurant's VAT settings are snapshotted onto every line below, so a
+  // later rate change cannot rewrite an already-issued order.
+  const vat = await taxSettings(client, restaurantId);
+
   const orderResult = await client.query(
     `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by, client_uuid, branch_id)
      VALUES ($4, $1, $2, $6, $7, $8, 'pending', $3,
@@ -152,12 +157,30 @@ async function insertOrderWithItems(
       }
     }
 
-    const lineTotal = Number(quantity) * chargedPrice;
+    // Menu prices are what the guest was told; for an inclusive restaurant VAT
+    // is backed out of that price, otherwise it is added on top. Either way the
+    // line stores net + tax + rate, and grand_total comes from their sum.
+    const lineGross = roundMoney(Number(quantity) * chargedPrice);
+    const lineTax = computeLineTax({
+      gross: lineGross,
+      taxRate: vat.taxRate,
+      taxMode: vat.taxMode,
+    });
 
     await client.query(
       `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name_snapshot, unit_price, qty, line_total, line_discount, line_tax_rate, line_tax_amount, modifier_delta, split_id)
-       VALUES ($7, $1, $2, COALESCE((SELECT name FROM menu_items WHERE id = $2 AND restaurant_id = $7), 'Item'), $4, $3, $5, 0, 0.15, 0, 0, $6)`,
-      [orderId, menu_item_id, quantity, chargedPrice, lineTotal, split_id || null, restaurantId]
+       VALUES ($7, $1, $2, COALESCE((SELECT name FROM menu_items WHERE id = $2 AND restaurant_id = $7), 'Item'), $4, $3, $5, 0, $6, $8, 0, $9)`,
+      [
+        orderId,
+        menu_item_id,
+        quantity,
+        chargedPrice,
+        lineTax.net,
+        lineTax.rate,
+        restaurantId,
+        lineTax.tax,
+        split_id || null,
+      ]
     );
   }
 

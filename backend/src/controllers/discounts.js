@@ -125,7 +125,7 @@ async function applyDiscount(req, res) {
 
     // FOR UPDATE serialises two cashiers discounting the same bill at once.
     const orderResult = await client.query(
-      `SELECT id, status, payment_status, grand_total, subtotal, discount_total, restaurant_id
+      `SELECT id, status, payment_status, grand_total, subtotal, tax_amount, discount_total, restaurant_id
          FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
       [orderId, req.restaurant_id]
     );
@@ -135,6 +135,11 @@ async function applyDiscount(req, res) {
     }
 
     const order = orderResult.rows[0];
+    // Discounts are quoted against what the guest actually pays. For an
+    // inclusive restaurant `subtotal` is the net part, so the gross bill is
+    // subtotal + tax; using the net would quietly shrink every percentage code
+    // and every "minimum order" by the VAT rate.
+    const grossTotal = Number(order.subtotal || 0) + Number(order.tax_amount || 0);
     // The actor always comes from the token: a client-supplied applied_by would
     // let a cashier write the write-off under somebody else's name.
     const actorId = req.user ? req.user.sub : null;
@@ -176,7 +181,7 @@ async function applyDiscount(req, res) {
         await client.query("ROLLBACK");
         return res.status(400).json({ error: { code: "discount_not_active", message: "discount is not active now" } });
       }
-      if (Number(order.subtotal) < Number(definition.min_order_total || 0)) {
+      if (grossTotal < Number(definition.min_order_total || 0)) {
         await client.query("ROLLBACK");
         return res.status(400).json({
           error: {
@@ -189,7 +194,7 @@ async function applyDiscount(req, res) {
       appliedType = definition.type;
       appliedValue = Number(definition.value);
       if (appliedType === "percent") {
-        appliedAmount = Math.round(Number(order.subtotal) * appliedValue) / 100;
+        appliedAmount = Math.round(grossTotal * appliedValue) / 100;
         if (definition.max_discount !== null) {
           appliedAmount = Math.min(appliedAmount, Number(definition.max_discount));
         }
@@ -213,7 +218,7 @@ async function applyDiscount(req, res) {
       });
     }
 
-    const remaining = Number(order.subtotal || 0) - Number(order.discount_total || 0);
+    const remaining = grossTotal - Number(order.discount_total || 0);
     if (appliedAmount > remaining) {
       await client.query("ROLLBACK");
       return res.status(400).json({
