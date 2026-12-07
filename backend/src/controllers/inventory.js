@@ -4,7 +4,7 @@ const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
-const TX_TYPES = new Set(["purchase", "usage", "waste", "adjustment", "refund_in", "count"]);
+const TX_TYPES = new Set(["purchase", "usage", "waste", "adjustment", "refund_in", "count", "transfer"]);
 
 function isUuid(v) {
   return typeof v === "string" && UUID_RE.test(v.trim());
@@ -842,6 +842,7 @@ async function createInventoryTransfer(req, res) {
       [restaurantId, fromBranchId.trim(), toBranchId.trim(), status, notes ? String(notes).trim() : null, req.user ? req.user.sub : null]
     );
     const transferId = tr.rows[0].id;
+    const createdItems = [];
 
     for (const it of items) {
       const sourceItemId = pickItemId(it).trim();
@@ -893,11 +894,19 @@ async function createInventoryTransfer(req, res) {
         }
       }
 
-      await client.query(
+      const itemInsert = await client.query(
         `INSERT INTO inventory_transfer_items (transfer_id, inventory_item_id, to_inventory_item_id, item_name, quantity, unit_cost)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
         [transferId, sourceItemId, destItemId, srcRow.name, qty, it.unit_cost != null ? it.unit_cost : srcRow.unit_cost]
       );
+      createdItems.push({
+        id: itemInsert.rows[0].id,
+        inventory_item_id: sourceItemId,
+        to_inventory_item_id: destItemId,
+        item_name: srcRow.name,
+        quantity: qty,
+        unit_cost: it.unit_cost != null ? it.unit_cost : srcRow.unit_cost,
+      });
 
       if (immediate) {
         const srcNew = Number(srcRow.quantity) - qty;
@@ -928,7 +937,18 @@ async function createInventoryTransfer(req, res) {
 
     await client.query("COMMIT");
     const statusNow = immediate ? "completed" : status;
-    res.status(201).json({ transfer: { id: transferId, status: statusNow, created_at: tr.rows[0].created_at }, items: items.length });
+    res.status(201).json({
+      transfer: {
+        id: transferId,
+        status: statusNow,
+        from_branch_id: fromBranchId.trim(),
+        to_branch_id: toBranchId.trim(),
+        notes: notes ? String(notes).trim() : null,
+        created_at: tr.rows[0].created_at,
+      },
+      items: createdItems,
+      item_count: createdItems.length,
+    });
   } catch (err) {
     await client.query("ROLLBACK");
     res.status(500).json({ error: { code: "internal_error", message: err.message } });
@@ -1025,6 +1045,35 @@ async function receiveInventoryTransfer(req, res) {
   }
 }
 
+async function cancelInventoryTransfer(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { id } = req.params;
+  if (!isUuid(id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  try {
+    const result = await pool.query(
+      "SELECT id, status FROM inventory_transfers WHERE id = $1 AND restaurant_id = $2",
+      [id.trim(), restaurantId]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "transfer not found" } });
+    }
+    const transfer = result.rows[0];
+    if (transfer.status === "cancelled") {
+      return res.status(200).json({ message: "transfer already cancelled", transfer: { id: transfer.id, status: transfer.status } });
+    }
+    if (transfer.status === "completed" || transfer.status === "received") {
+      return res.status(409).json({ error: { code: "conflict", message: "cannot cancel a completed transfer" } });
+    }
+    const upd = await pool.query(
+      "UPDATE inventory_transfers SET status = 'cancelled', updated_at = now() WHERE id = $1 AND restaurant_id = $2 RETURNING id, status, updated_at",
+      [id.trim(), restaurantId]
+    );
+    res.json({ message: "transfer cancelled", transfer: upd.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
 module.exports = {
   listInventory,
   listLowStockAlerts,
@@ -1044,4 +1093,5 @@ module.exports = {
   getInventoryTransfer,
   createInventoryTransfer,
   receiveInventoryTransfer,
+  cancelInventoryTransfer,
 };

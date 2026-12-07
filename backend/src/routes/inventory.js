@@ -21,6 +21,7 @@ const {
   getInventoryTransfer,
   createInventoryTransfer,
   receiveInventoryTransfer,
+  cancelInventoryTransfer,
 } = require("../controllers/inventory");
 
 const router = express.Router();
@@ -51,6 +52,12 @@ for (const base of ["/transfers", "/transfer", "/inventory-transfers"]) {
   });
   router.post(`${base}/:id/complete`, authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
     await receiveInventoryTransfer(req, res);
+  });
+  router.post(`${base}/:id/cancel`, authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+    await cancelInventoryTransfer(req, res);
+  });
+  router.delete(`${base}/:id`, authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+    await cancelInventoryTransfer(req, res);
   });
 }
 
