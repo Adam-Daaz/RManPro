@@ -15,8 +15,24 @@
   const tableLabel = document.getElementById("tableLabel");
 
   const cart = {}; // itemId -> { item, qty }
+  let loadedTableId = null;
+  let confirmedOrder = null; // { id, total } of the last accepted order
+
   function t(key, params) {
     return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
+  }
+
+  function renderTableLabel() {
+    tableLabel.textContent = loadedTableId ? t("table_label", { id: loadedTableId.slice(0, 8) }) : "";
+  }
+
+  function renderConfirmation() {
+    if (!confirmedOrder) return;
+    confirmEl.innerHTML =
+      '<div class="confirm"><h2>' + t("order_received") + '</h2>' +
+      '<p>' + t("order_number", { id: confirmedOrder.id }) + '</p>' +
+      '<p>' + t("order_total", { total: confirmedOrder.total }) + '</p>' +
+      '<p>' + t("preparing_soon") + '</p></div>';
   }
 
   function apiUrl(path) {
@@ -32,7 +48,8 @@
       const res = await fetch(apiUrl("/api/menu/public"));
       if (!res.ok) throw new Error("failed to load menu");
       const data = await res.json();
-      tableLabel.textContent = data.table_id ? t("table_label", { id: data.table_id.slice(0, 8) }) : "";
+      loadedTableId = data.table_id || null;
+      renderTableLabel();
       renderMenu(data.categories || []);
       statusEl.textContent = "";
     } catch (e) {
@@ -112,11 +129,11 @@
       if (!res.ok) throw new Error(data?.error?.message || "order failed");
       cartEl.style.display = "none";
       Object.keys(cart).forEach((k) => delete cart[k]);
-      confirmEl.innerHTML =
-        '<div class="confirm"><h2>' + t("order_received") + '</h2>' +
-        '<p>' + t("order_number", { id: data.order.id.slice(0, 8) }) + '</p>' +
-        '<p>' + t("order_total", { total: Number(data.order.grand_total).toFixed(2) }) + '</p>' +
-        '<p>' + t("preparing_soon") + '</p></div>';
+      confirmedOrder = {
+        id: data.order.id.slice(0, 8),
+        total: Number(data.order.grand_total).toFixed(2),
+      };
+      renderConfirmation();
       statusEl.textContent = "";
     } catch (e) {
       statusEl.textContent = t("order_send_fail", { error: e.message });
@@ -124,6 +141,14 @@
       submitBtn.disabled = false;
     }
   });
+
+  // Re-render the text built from data when the language is switched.
+  if (window.RManI18n && window.RManI18n.onChange) {
+    window.RManI18n.onChange(() => {
+      renderTableLabel();
+      renderConfirmation();
+    });
+  }
 
   loadMenu();
 })();
