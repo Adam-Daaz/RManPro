@@ -57,11 +57,11 @@ function statusLabel(status) {
 }
 const statusColors = {
   pending: "#6b7280",
-  confirmed: "#9ca3af",
-  preparing: "#f59e0b",
-  ready: "#10b981",
-  served: "#8b5cf6",
-  paid: "#6366f1",
+  confirmed: "#4b5563",
+  preparing: "#b45309",
+  ready: "#047857",
+  served: "#6d28d9",
+  paid: "#4f46e5",
 };
 
 async function loadOrders() {
@@ -130,7 +130,7 @@ async function loadOrders() {
         <div class="order-header">
           <span class="order-id">${t("order_no", { id: order.id })}</span>
           <span class="order-status">${statusLabel(status)}</span>
-          <span style="margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "#dc2626" : "#6b7280"}">${age}m</span>
+          <span style="margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "#b91c1c" : "#6b7280"}">${age}m</span>
         </div>
         <div class="order-items">${itemsHtml || `<div class="order-item"><span>${t("items_none")}</span></div>`}</div>
         ${recallBtn}

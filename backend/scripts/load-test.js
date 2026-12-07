@@ -175,6 +175,7 @@ async function runWs() {
 
   // 3. Open all connections and wait for them to be ready.
   const sockets = [];
+  const socketState = [];
   const openTimes = [];
   let triggerTime = null;
   const receivedLatencies = [];
@@ -184,14 +185,19 @@ async function runWs() {
   await Promise.all(Array.from({ length: CONNECTIONS }, () => new Promise((resolve) => {
     const t0 = Date.now();
     const socket = new WebSocket(wsUrl, protocols);
+    const state = { received: false };
     sockets.push(socket);
+    socketState.push(state);
     socket.on("open", () => {
       openTimes.push(Date.now() - t0);
       resolve();
     });
     socket.on("message", () => {
       receivedCount++;
-      if (triggerTime !== null) {
+      // Measure at most one delivered message per socket so a single trigger
+      // that fans out multiple broadcast types cannot inflate the count.
+      if (triggerTime !== null && !state.received) {
+        state.received = true;
         receivedAfterTrigger++;
         receivedLatencies.push(Date.now() - triggerTime);
       }
