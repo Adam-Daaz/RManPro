@@ -146,7 +146,9 @@ function buildInvoiceXml(invoice) {
   const supplier = doc.ele("cac:AccountingSupplierParty").ele("cac:Party");
   supplier.ele("cac:PartyName").ele("cbc:Name").txt(String(invoice.seller?.name || ""));
   if (invoice.seller?.vat_number) {
-    supplier.ele("cac:PartyTaxScheme").ele("cbc:CompanyID").txt(String(invoice.seller.vat_number));
+    const sellerTax = supplier.ele("cac:PartyTaxScheme");
+    sellerTax.ele("cbc:CompanyID").txt(String(invoice.seller.vat_number));
+    sellerTax.ele("cac:TaxScheme").ele("cbc:ID").txt("VAT");
   }
   if (invoice.seller?.address) {
     supplier.ele("cac:PostalAddress").ele("cbc:StreetName").txt(String(invoice.seller.address));
@@ -159,6 +161,14 @@ function buildInvoiceXml(invoice) {
   }
 
   const totals = invoice.totals || {};
+  // UN/EDIFACT 5305 category: S standard-rated, Z zero-rated, E exempt, O out of scope.
+  const taxCategoryId = (item) =>
+    item.tax_category
+      ? String(item.tax_category)
+      : Number(item.line_tax_rate || 0) > 0
+      ? "S"
+      : "Z";
+  const taxPercent = (rate) => (Number(rate || 0) * 100).toFixed(2);
   // Net of the lines plus net of the fees; the fee VAT is charged in the lines.
   const taxExclusive = totals.tax_exclusive ?? totals.subtotal ?? 0;
   const monetary = doc.ele("cac:LegalMonetaryTotal");
@@ -170,16 +180,47 @@ function buildInvoiceXml(invoice) {
   const taxTotal = doc.ele("cac:TaxTotal");
   taxTotal.ele("cbc:TaxAmount", { currencyID: "SAR" }).txt(String(totals.tax_amount ?? 0));
 
+  // ZATCA needs the invoice TaxTotal broken down by VAT category, and each
+  // breakdown must reference the VAT tax scheme.
+  const categories = new Map();
+  for (const item of invoice.items || []) {
+    const id = taxCategoryId(item);
+    const rate = Number(item.line_tax_rate || 0);
+    const entry = categories.get(id) || { taxable: 0, tax: 0, rate };
+    entry.taxable += Number(item.line_total || 0);
+    entry.tax += Number(item.line_tax_amount || 0);
+    entry.rate = Math.max(entry.rate, rate);
+    categories.set(id, entry);
+  }
+  for (const [id, entry] of categories) {
+    const sub = taxTotal.ele("cac:TaxSubtotal");
+    sub.ele("cbc:TaxableAmount", { currencyID: "SAR" }).txt(formatAmount(entry.taxable));
+    sub.ele("cbc:TaxAmount", { currencyID: "SAR" }).txt(formatAmount(entry.tax));
+    const category = sub.ele("cac:TaxCategory");
+    category.ele("cbc:ID").txt(id);
+    category.ele("cbc:Percent").txt(taxPercent(entry.rate));
+    category.ele("cac:TaxScheme").ele("cbc:ID").txt("VAT");
+  }
+
   for (const item of invoice.items || []) {
     const line = doc.ele("cac:InvoiceLine");
     line.ele("cbc:ID").txt(String(item.id || ""));
     line.ele("cbc:InvoicedQuantity", { unitCode: "PCE" }).txt(String(item.qty || 0));
     line.ele("cbc:LineExtensionAmount", { currencyID: "SAR" }).txt(String(item.line_total || 0));
-    line.ele("cac:TaxTotal").ele("cbc:TaxAmount", { currencyID: "SAR" }).txt(
+    const lineTax = line.ele("cac:TaxTotal");
+    lineTax.ele("cbc:TaxAmount", { currencyID: "SAR" }).txt(
       String(item.line_tax_amount || 0)
     );
+    lineTax
+      .ele("cbc:RoundingAmount", { currencyID: "SAR" })
+      .txt(formatAmount(Number(item.line_total || 0) + Number(item.line_tax_amount || 0)));
     const itemEl = line.ele("cac:Item");
     itemEl.ele("cbc:Name").txt(String(item.name || ""));
+    // Every line, fees included, must declare its VAT category and scheme.
+    const classified = itemEl.ele("cac:ClassifiedTaxCategory");
+    classified.ele("cbc:ID").txt(taxCategoryId(item));
+    classified.ele("cbc:Percent").txt(taxPercent(item.line_tax_rate));
+    classified.ele("cac:TaxScheme").ele("cbc:ID").txt("VAT");
     const price = line.ele("cac:Price");
     price.ele("cbc:PriceAmount", { currencyID: "SAR" }).txt(String(item.unit_price || 0));
   }

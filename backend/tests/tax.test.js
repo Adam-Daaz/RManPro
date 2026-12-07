@@ -572,6 +572,50 @@ describe("fee VAT and invoice lines", () => {
     expect(tag(xml, "PayableAmount")).toBe(264.5);
     expect(invoice.totals.grand_total).toBe(264.5);
     expect(invoice.totals.tax_amount).toBe(34.5);
+
+    // ZATCA requires a VAT category and tax scheme on every line, fees included.
+    for (const line of lines) {
+      expect(line).toMatch(
+        /<cac:ClassifiedTaxCategory><cbc:ID>S<\/cbc:ID><cbc:Percent>15\.00<\/cbc:Percent><cac:TaxScheme><cbc:ID>VAT<\/cbc:ID><\/cac:TaxScheme><\/cac:ClassifiedTaxCategory>/
+      );
+      expect(line).toMatch(/<cbc:RoundingAmount[^>]*>[^<]*<\/cbc:RoundingAmount>/);
+    }
+    // Invoice-level TaxTotal breaks the VAT down by category.
+    expect(xml).toMatch(
+      /<cac:TaxSubtotal><cbc:TaxableAmount[^>]*>230\.00<\/cbc:TaxableAmount><cbc:TaxAmount[^>]*>34\.50<\/cbc:TaxAmount><cac:TaxCategory><cbc:ID>S<\/cbc:ID><cbc:Percent>15\.00<\/cbc:Percent><cac:TaxScheme><cbc:ID>VAT<\/cbc:ID><\/cac:TaxScheme><\/cac:TaxCategory><\/cac:TaxSubtotal>/
+    );
+  });
+
+  it("marks an untaxed fee line as out of scope", async () => {
+    const fixture = await createTaxFixture({ serviceRate: 0.1, deliveryTaxable: false });
+    const created = await request(app)
+      .post("/api/orders")
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({
+        order_type: "delivery",
+        delivery_fee: 10,
+        delivery_address: "Riyadh, test street 1",
+        items: [{ menu_item_id: fixture.itemId, quantity: 1, unit_price: 100 }],
+      });
+    expect(created.status).toBe(201);
+
+    const issued = await request(app)
+      .post(`/api/orders/${created.body.order.id}/invoice/issue`)
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({});
+    expect(issued.status).toBe(201);
+
+    const xml = buildInvoiceXml(issued.body.invoice);
+    const deliveryLine = [...xml.matchAll(/<cac:InvoiceLine>([\s\S]*?)<\/cac:InvoiceLine>/g)]
+      .map((match) => match[1])
+      .find((line) => line.includes("delivery-fee"));
+    expect(deliveryLine).toMatch(
+      /<cbc:ID>O<\/cbc:ID><cbc:Percent>0\.00<\/cbc:Percent><cac:TaxScheme><cbc:ID>VAT<\/cbc:ID>/
+    );
+    // The invoice-level breakdown puts the untaxed fee in the O category.
+    expect(xml).toMatch(
+      /<cac:TaxSubtotal><cbc:TaxableAmount[^>]*>10\.00<\/cbc:TaxableAmount><cbc:TaxAmount[^>]*>0\.00<\/cbc:TaxAmount><cac:TaxCategory><cbc:ID>O<\/cbc:ID><cbc:Percent>0\.00<\/cbc:Percent>/
+    );
   });
 
   it("reverses the fees, with their VAT, on a credit note", async () => {

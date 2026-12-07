@@ -239,6 +239,7 @@ async function buildInvoice(order) {
     line_total: Number(it.line_total),
     line_tax_rate: Number(it.line_tax_rate),
     line_tax_amount: Number(it.line_tax_amount),
+    tax_category: Number(it.line_tax_rate) > 0 ? "S" : "Z",
   }));
 
   // Fees are taxable supplies and recalc_order_total already puts their VAT in
@@ -262,6 +263,8 @@ async function buildInvoice(order) {
       line_total: fee.net,
       line_tax_rate: fee.rate,
       line_tax_amount: fee.tax,
+      // An untaxed fee is outside the scope of VAT, not zero-rated.
+      tax_category: taxable === false ? "O" : fee.rate > 0 ? "S" : "Z",
       is_fee: true,
     });
   };
