@@ -255,6 +255,12 @@ const ROUTES = [
   { method: "get", path: "/api/delivery/my-orders", roles: ALL_ROLES },
   { method: "post", path: `/api/delivery/${MISSING_ID}/assign`, roles: MONEY },
   { method: "patch", path: `/api/delivery/${MISSING_ID}/status`, roles: ["admin", "manager", "cashier", "driver"] },
+
+  { method: "get", path: "/api/settings/email-schedules", roles: MGMT },
+  { method: "post", path: "/api/settings/email-schedules", roles: MGMT },
+  { method: "patch", path: `/api/settings/email-schedules/${MISSING_ID}`, roles: MGMT },
+  { method: "delete", path: `/api/settings/email-schedules/${MISSING_ID}`, roles: MGMT },
+  { method: "post", path: `/api/settings/email-schedules/${MISSING_ID}/run`, roles: MGMT },
 ];
 
 const matrixCases = ROUTES.flatMap((route) =>

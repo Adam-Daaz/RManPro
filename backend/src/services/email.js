@@ -16,7 +16,6 @@ function getSmtpConfig(smtp) {
   };
 }
 
-// Read one SMTP response (possibly multi-line) from the socket.
 function readResponse(socket) {
   return new Promise((resolve, reject) => {
     let buffer = "";
@@ -42,7 +41,7 @@ function readResponse(socket) {
   });
 }
 
-async function command(socket, cmd, expectedPrefix) {
+async function command(socket, cmd) {
   if (cmd) socket.write(cmd + "\r\n");
   const res = await readResponse(socket);
   const code = Number(res.slice(0, 3));
@@ -75,6 +74,29 @@ function buildMime({ from, to, subject, text, attachments }) {
   return headers + "\r\n" + parts.join("\r\n") + "\r\n";
 }
 
+function connectSocket(cfg) {
+  return new Promise((resolve, reject) => {
+    const opts = { host: cfg.host, port: cfg.port };
+    if (cfg.secure || cfg.port === 465) {
+      const s = tls.connect(opts, () => resolve(s));
+      s.on("error", reject);
+    } else {
+      const s = net.connect(opts, () => resolve(s));
+      s.on("error", reject);
+    }
+  });
+}
+
+async function upgradeToTls(socket, host) {
+  const tlsSocket = tls.connect({ socket, servername: host });
+  await new Promise((resolve, reject) => {
+    tlsSocket.once("secureConnect", resolve);
+    tlsSocket.once("error", reject);
+  });
+  tlsSocket.setMaxListeners(50);
+  return tlsSocket;
+}
+
 async function sendEmail(smtp, message) {
   const cfg = getSmtpConfig(smtp);
   if (!cfg.host) return { ok: false, skipped: true, reason: "smtp not configured" };
@@ -82,22 +104,20 @@ async function sendEmail(smtp, message) {
   const { to, subject, text, attachments } = message || {};
   const mime = buildMime({ from: cfg.from, to, subject, text, attachments });
 
-  const socket = await new Promise((resolve, reject) => {
-    const opts = { host: cfg.host, port: cfg.port };
-    const onConnect = (s) => resolve(s);
-    if (cfg.secure || cfg.port === 465) {
-      const s = tls.connect(opts, () => onConnect(s));
-      s.on("error", reject);
-    } else {
-      const s = net.connect(opts, () => onConnect(s));
-      s.on("error", reject);
-    }
-  });
+  let socket = await connectSocket(cfg);
   socket.setMaxListeners(50);
 
   try {
     await command(socket, null); // greeting
-    await command(socket, "EHLO rman");
+    const ehlo = await command(socket, "EHLO rman");
+
+    // STARTTLS upgrade for plain (non-implicit-TLS) connections when offered.
+    if (!(cfg.secure || cfg.port === 465) && /STARTTLS/i.test(ehlo)) {
+      await command(socket, "STARTTLS");
+      socket = await upgradeToTls(socket, cfg.host);
+      await command(socket, "EHLO rman");
+    }
+
     if (cfg.user) {
       await command(socket, "AUTH LOGIN");
       await command(socket, Buffer.from(cfg.user).toString("base64"));
