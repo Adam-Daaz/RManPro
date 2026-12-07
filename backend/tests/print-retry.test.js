@@ -71,7 +71,7 @@ async function jobRow(id) {
 
 describe("print agent retry backoff", () => {
   it("uses a growing delay per attempt and caps at the last step", () => {
-    expect(retryDelaySeconds(0)).toBe(0);
+    expect(retryDelaySeconds(0)).toBe(10);
     expect(retryDelaySeconds(1)).toBe(10);
     expect(retryDelaySeconds(2)).toBe(30);
     expect(retryDelaySeconds(3)).toBe(60);

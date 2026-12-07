@@ -22,12 +22,13 @@ const { buildEscPos, renderText } = require("./escpos");
 const MAX_RETRIES = 5;
 // Longer than any transport timeout, so only a dead agent is recovered.
 const STUCK_PRINTING_MINUTES = 2;
-// Seconds to wait after the attempt that just failed, indexed by attempt
-// number (1..5). Anything beyond the table uses the last entry.
-const RETRY_BACKOFF_SECONDS = [0, 10, 30, 60, 120];
+// Seconds to wait after the attempt that just failed: the first retry is quick,
+// later ones are not. Attempts past the table keep the last delay.
+const RETRY_BACKOFF_SECONDS = [10, 30, 60, 120];
 
 function retryDelaySeconds(attempts) {
-  const index = Math.min(Math.max(Number(attempts) || 0, 0), RETRY_BACKOFF_SECONDS.length - 1);
+  const attempt = Math.max(Number(attempts) || 1, 1);
+  const index = Math.min(attempt - 1, RETRY_BACKOFF_SECONDS.length - 1);
   return RETRY_BACKOFF_SECONDS[index];
 }
 
@@ -36,7 +37,7 @@ function retryDelaySeconds(attempts) {
  * @param {{connect: Function}} options.pool
  * @param {{print: Function}} options.transport
  * @param {number} [options.maxRetries] stop retrying after this many attempts
- * @param {number} [options.batchSize] jobs per status per poll
+ * @param {number} [options.batchSize] jobs per poll
  * @param {string|null} [options.restaurantId] restrict to one restaurant
  * @returns {Promise<Array<{job: object, ok: boolean, attempt: number, transport?: string, error?: string, retryInSeconds?: number}>>}
  */
@@ -44,7 +45,7 @@ async function pollPrintJobs({
   pool,
   transport,
   maxRetries = MAX_RETRIES,
-  batchSize = 5,
+  batchSize = 10,
   restaurantId = null,
 } = {}) {
   if (!pool) throw new Error("pollPrintJobs requires a pool");
@@ -62,29 +63,22 @@ async function pollPrintJobs({
           SET status = 'queued', last_error = 'recovered_from_stuck_printing',
               next_attempt_at = now(), updated_at = now()
         WHERE status = 'printing'
-          AND updated_at < now() - ($1::text || ' minutes')::interval`,
+          AND updated_at < now() - make_interval(mins => $1)`,
       [STUCK_PRINTING_MINUTES]
     );
 
-    const { rows: queued } = await client.query(
+    // Queued and retryable-failed jobs are one queue ordered by age: the oldest
+    // ticket is the one a customer is waiting for.
+    const { rows } = await client.query(
       `SELECT id, type, station, order_id, payload, attempts FROM print_jobs
-        WHERE status = 'queued'
-          AND (next_attempt_at IS NULL OR next_attempt_at <= now())
-          AND ($2::uuid IS NULL OR restaurant_id = $2::uuid)
-        ORDER BY created_at ASC LIMIT $1`,
-      [batchSize, restaurantId]
-    );
-
-    const { rows: failed } = await client.query(
-      `SELECT id, type, station, order_id, payload, attempts FROM print_jobs
-        WHERE status = 'failed' AND attempts < $1
+        WHERE (status = 'queued' OR (status = 'failed' AND attempts < $1))
           AND (next_attempt_at IS NULL OR next_attempt_at <= now())
           AND ($3::uuid IS NULL OR restaurant_id = $3::uuid)
         ORDER BY created_at ASC LIMIT $2`,
       [maxRetries, batchSize, restaurantId]
     );
 
-    for (const job of [...queued, ...failed]) {
+    for (const job of rows) {
       // Claim first: a second agent that selected the same row gets 0 rows and
       // skips it. A job whose backoff has not elapsed is not claimed either.
       const claim = await client.query(
@@ -116,7 +110,7 @@ async function pollPrintJobs({
         await client.query(
           `UPDATE print_jobs
               SET status = 'failed', last_error = $2,
-                  next_attempt_at = now() + ($3::text || ' seconds')::interval,
+                  next_attempt_at = now() + make_interval(secs => $3),
                   updated_at = now()
             WHERE id = $1`,
           [job.id, message, retryInSeconds]

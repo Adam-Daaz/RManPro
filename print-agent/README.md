@@ -42,5 +42,12 @@ Other settings: `PRINT_TIMEOUT_MS` (default 5000).
   back to `queued`.
 - Set `RESTAURANT_ID` to serve a single restaurant; leave it unset for a shared
   agent that drains every restaurant's queue.
+
+## End-to-end check
+
+`node scripts/print-agent-e2e.js` drives this worker against the local database:
+one job printed through the `file` transport (it checks the `.bin` exists), then
+one job failing against a closed TCP port to watch `failed` → backoff → second
+attempt → manual retry → printed. It cleans up the restaurant and files it made.
 - Arabic requires the printer's own code page to be set to CP1256; ESC/POS
   carries bytes, not Unicode.
