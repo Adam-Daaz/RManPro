@@ -184,6 +184,16 @@ async function insertOrderWithItems(
     );
   }
 
+  // Service charge is a percentage of the line net, fixed at creation like the
+  // tax snapshot. recalc_order_total adds the VAT on it (and on the delivery
+  // fee) according to the restaurant's tax mode.
+  if (vat.serviceChargeRate > 0) {
+    await client.query(
+      "UPDATE orders SET service_charge = ROUND(subtotal * $2, 2) WHERE id = $1",
+      [orderId, vat.serviceChargeRate]
+    );
+  }
+
   await recalculateOrderTotals(orderId, client);
 
   const totalsResult = await client.query(

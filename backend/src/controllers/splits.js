@@ -63,8 +63,12 @@ async function createSplit(req, res) {
         });
       }
 
+      // A split amount is what the guest pays for those items, so it includes
+      // VAT: `line_total` alone is the net part for an inclusive restaurant and
+      // the split would quietly leave the tax unpaid.
       const itemsResult = await client.query(
-        `SELECT id, line_total FROM order_items WHERE order_id = $1 AND restaurant_id = $3 AND id = ANY($2::uuid[])`,
+        `SELECT id, ROUND(line_total + line_tax_amount, 2) AS line_gross
+           FROM order_items WHERE order_id = $1 AND restaurant_id = $3 AND id = ANY($2::uuid[])`,
         [orderId, item_ids, req.restaurant_id]
       );
       if (itemsResult.rows.length !== item_ids.length) {
@@ -73,7 +77,7 @@ async function createSplit(req, res) {
           error: { code: "validation_error", message: "some items do not belong to this order" },
         });
       }
-      amountDue = itemsResult.rows.reduce((sum, r) => sum + Number(r.line_total || 0), 0);
+      amountDue = itemsResult.rows.reduce((sum, r) => sum + Number(r.line_gross || 0), 0);
     } else {
       await client.query("ROLLBACK");
       return res.status(400).json({

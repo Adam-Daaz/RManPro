@@ -41,10 +41,10 @@ function computeLineTax({ gross, taxRate = 0.15, taxMode = "inclusive" }) {
   return { net, tax: roundMoney(amount - net), rate };
 }
 
-/** The restaurant's VAT settings; the order's lines snapshot both. */
+/** The restaurant's VAT settings; the order's lines snapshot rate and mode. */
 async function taxSettings(db, restaurantId) {
   const result = await db.query(
-    "SELECT tax_mode, tax_rate FROM restaurants WHERE id = $1",
+    "SELECT tax_mode, tax_rate, service_charge_rate FROM restaurants WHERE id = $1",
     [restaurantId]
   );
   if (result.rows.length === 0) {
@@ -53,7 +53,34 @@ async function taxSettings(db, restaurantId) {
   return {
     taxMode: result.rows[0].tax_mode,
     taxRate: Number(result.rows[0].tax_rate),
+    // The service charge is computed once at creation; its VAT is added by
+    // recalc_order_total together with the delivery fee's.
+    serviceChargeRate: Number(result.rows[0].service_charge_rate) || 0,
   };
+}
+
+/**
+ * Split `totalGross - discountTotal` across lines in proportion to their gross.
+ * Pure, so the rounding rules are unit-tested without a database: each share is
+ * rounded at the halala and the last line takes the remainder, keeping the
+ * shares equal to the target exactly.
+ */
+function allocateGross(grosses, discountTotal) {
+  const rounded = grosses.map((gross) => roundMoney(gross));
+  const totalGross = roundMoney(rounded.reduce((sum, gross) => sum + gross, 0));
+  const target = roundMoney(Math.max(0, totalGross - (Number(discountTotal) || 0)));
+
+  const shares = [];
+  let cumulative = 0;
+  let allocated = 0;
+  for (let i = 0; i < rounded.length; i += 1) {
+    cumulative = roundMoney(cumulative + rounded[i]);
+    const isLast = i === rounded.length - 1;
+    const upTo = isLast || totalGross <= 0 ? target : roundMoney((target * cumulative) / totalGross);
+    shares.push(roundMoney(upTo - allocated));
+    allocated = upTo;
+  }
+  return { totalGross, target, shares };
 }
 
 /**
@@ -85,19 +112,10 @@ async function applyDiscountToLines(client, { orderId, restaurantId, discountTot
         Number(line.line_discount || 0)
     )
   );
-  const totalGross = roundMoney(grosses.reduce((sum, gross) => sum + gross, 0));
-  const target = roundMoney(Math.max(0, totalGross - (Number(discountTotal) || 0)));
+  const { shares } = allocateGross(grosses, discountTotal);
 
-  let cumulativeGross = 0;
-  let allocated = 0;
   for (let i = 0; i < lines.rows.length; i += 1) {
-    cumulativeGross = roundMoney(cumulativeGross + grosses[i]);
-    const isLast = i === lines.rows.length - 1;
-    const upTo = isLast || totalGross <= 0 ? target : roundMoney((target * cumulativeGross) / totalGross);
-    const discountedGross = roundMoney(upTo - allocated);
-    allocated = upTo;
-
-    const split = computeLineTax({ gross: discountedGross, taxRate, taxMode });
+    const split = computeLineTax({ gross: shares[i], taxRate, taxMode });
     await client.query(
       "UPDATE order_items SET line_total = $1, line_tax_amount = $2, line_tax_rate = $3 WHERE id = $4",
       [split.net, split.tax, split.rate, lines.rows[i].id]
@@ -105,4 +123,4 @@ async function applyDiscountToLines(client, { orderId, restaurantId, discountTot
   }
 }
 
-module.exports = { roundMoney, computeLineTax, taxSettings, applyDiscountToLines };
+module.exports = { roundMoney, computeLineTax, taxSettings, allocateGross, applyDiscountToLines };

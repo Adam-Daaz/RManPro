@@ -4,7 +4,7 @@ const request = require("supertest");
 const bcrypt = require("bcryptjs");
 const app = require("../src/app");
 const { pool } = require("../src/db/pool");
-const { computeLineTax, roundMoney } = require("../src/services/tax");
+const { computeLineTax, roundMoney, allocateGross } = require("../src/services/tax");
 
 const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
 let token;
@@ -36,6 +36,45 @@ afterAll(async () => {
 });
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
+
+// A throwaway restaurant with its own tax configuration and a 100 SAR item.
+async function createTaxFixture({
+  taxMode = "exclusive",
+  taxRate = 0.15,
+  serviceRate = 0,
+  deliveryTaxable = true,
+  serviceTaxable = true,
+} = {}) {
+  const phone = "05" + String(10000000 + Math.floor(Math.random() * 89999999));
+  const restaurant = await pool.query(
+    `INSERT INTO restaurants
+       (name, phone, tax_mode, tax_rate, service_charge_rate,
+        delivery_fee_taxable, service_charge_taxable)
+     VALUES ('Tax Fixture', $1, $2, $3, $4, $5, $6) RETURNING id`,
+    [phone, taxMode, taxRate, serviceRate, deliveryTaxable, serviceTaxable]
+  );
+  const restaurantId = restaurant.rows[0].id;
+  extraRestaurantIds.push(restaurantId);
+
+  const category = await pool.query(
+    "INSERT INTO categories (restaurant_id, name) VALUES ($1, 'Tax') RETURNING id",
+    [restaurantId]
+  );
+  const item = await pool.query(
+    `INSERT INTO menu_items (restaurant_id, category_id, name, price)
+     VALUES ($1, $2, 'Taxed Item', 100) RETURNING id`,
+    [restaurantId, category.rows[0].id]
+  );
+  await pool.query(
+    `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, monthly_salary, hired_at, is_active)
+     VALUES ($1, 'Tax Admin', $2, 'admin', $3, 3000, now(), TRUE)`,
+    [restaurantId, phone, await bcrypt.hash("Tax@1234", 10)]
+  );
+  const login = await request(app).post("/api/auth/login").send({ phone, password: "Tax@1234" });
+  if (login.status !== 200) throw new Error("fixture login failed");
+
+  return { restaurantId, itemId: item.rows[0].id, token: login.body.access_token };
+}
 
 async function firstSellableItem(restaurantId = RESTAURANT) {
   const result = await pool.query(
@@ -87,6 +126,19 @@ describe("VAT calculation", () => {
       const line = computeLineTax({ gross, taxRate: 0.15, taxMode: "inclusive" });
       expect(roundMoney(line.net + line.tax)).toBe(gross);
     }
+  });
+});
+
+describe("discount allocation", () => {
+  it("splits proportionally and keeps the last share exact", () => {
+    const { target, shares } = allocateGross([65, 5], 10);
+    expect(target).toBe(60);
+    expect(shares).toEqual([55.71, 4.29]);
+    expect(roundMoney(shares[0] + shares[1])).toBe(60);
+
+    expect(allocateGross([10], 10)).toMatchObject({ target: 0, shares: [0] });
+    expect(allocateGross([10], 50)).toMatchObject({ target: 0, shares: [0] });
+    expect(allocateGross([], 5)).toMatchObject({ target: 0, shares: [] });
   });
 });
 
@@ -232,6 +284,165 @@ describe("order lines snapshot VAT", () => {
     expect(Number(restored.rows[0].subtotal)).toBe(Number(before.rows[0].subtotal));
     expect(Number(restored.rows[0].tax_amount)).toBe(Number(before.rows[0].tax_amount));
     expect(Number(restored.rows[0].grand_total)).toBe(roundMoney(price));
+  });
+
+  it("applies a second percent code to the pre-discount bill", async () => {
+    const priced = await pool.query(
+      `SELECT id, price FROM menu_items
+        WHERE restaurant_id = $1 AND is_active AND is_available AND price > 1
+        ORDER BY price DESC LIMIT 1`,
+      [RESTAURANT]
+    );
+    const item = priced.rows[0];
+    const price = Number(item.price);
+    const created = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({ items: [{ menu_item_id: item.id, quantity: 1, unit_price: price }] });
+    expect(created.status).toBe(201);
+    const orderId = created.body.order.id;
+
+    const code = await request(app)
+      .post("/api/discounts")
+      .set(auth())
+      .send({ name: `VAT 10% ${Date.now()}`, type: "percent", value: 10 });
+    expect(code.status).toBe(201);
+    const discountId = code.body.discount.id;
+    const expectedOff = Math.round(price * 10) / 100;
+
+    const first = await request(app)
+      .post(`/api/orders/${orderId}/discounts`)
+      .set(auth())
+      .send({ discount_id: discountId });
+    expect(first.status).toBe(200);
+    expect(Number(first.body.order.total_discount)).toBe(expectedOff);
+
+    const second = await request(app)
+      .post(`/api/orders/${orderId}/discounts`)
+      .set(auth())
+      .send({ discount_id: discountId });
+    expect(second.status).toBe(200);
+    // 10% of the bill, not 10% of the already-discounted bill.
+    expect(Number(second.body.order.total_discount)).toBe(roundMoney(expectedOff * 2));
+    expect(Number(second.body.order.grand_total)).toBe(roundMoney(price - expectedOff * 2));
+    const row = await pool.query(
+      "SELECT tax_amount, subtotal FROM orders WHERE id = $1",
+      [orderId]
+    );
+    const expected = computeLineTax({
+      gross: roundMoney(price - expectedOff * 2),
+      taxRate: taxProfile.rate,
+      taxMode: taxProfile.mode,
+    });
+    expect(Number(row.rows[0].subtotal)).toBe(expected.net);
+    expect(Number(row.rows[0].tax_amount)).toBe(expected.tax);
+  });
+
+  it("charges an item split the gross amount, VAT included", async () => {
+    const item = await firstSellableItem();
+    const price = Number(item.price);
+    const created = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({ items: [{ menu_item_id: item.id, quantity: 1, unit_price: price }] });
+    const orderId = created.body.order.id;
+    const line = await pool.query(
+      "SELECT id FROM order_items WHERE order_id = $1 LIMIT 1",
+      [orderId]
+    );
+
+    const split = await request(app)
+      .post(`/api/orders/${orderId}/splits`)
+      .set(auth())
+      .send({ label: "one item", type: "item", amount_or_item_ids: { item_ids: [line.rows[0].id] } });
+
+    expect(split.status).toBe(200);
+    expect(Number(split.body.split.amount_due)).toBe(roundMoney(price));
+  });
+
+  it("includes VAT on a delivery fee for an inclusive restaurant", async () => {
+    const item = await firstSellableItem();
+    const price = Number(item.price);
+    const created = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        order_type: "delivery",
+        delivery_fee: 10,
+        delivery_address: "Riyadh, test street 1",
+        items: [{ menu_item_id: item.id, quantity: 1, unit_price: price }],
+      });
+    expect(created.status).toBe(201);
+
+    const lineTax = computeLineTax({ gross: price, taxRate: taxProfile.rate, taxMode: taxProfile.mode }).tax;
+    expect(Number(created.body.order.grand_total)).toBe(roundMoney(price + 10));
+    const row = await pool.query(
+      "SELECT subtotal, tax_amount, delivery_fee FROM orders WHERE id = $1",
+      [created.body.order.id]
+    );
+    expect(Number(row.rows[0].delivery_fee)).toBe(10);
+    expect(Number(row.rows[0].tax_amount)).toBe(roundMoney(lineTax + 1.3));
+  });
+
+  it("adds VAT on a delivery fee for an exclusive restaurant", async () => {
+    const fixture = await createTaxFixture();
+    const created = await request(app)
+      .post("/api/orders")
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({
+        order_type: "delivery",
+        delivery_fee: 10,
+        delivery_address: "Riyadh, test street 1",
+        items: [{ menu_item_id: fixture.itemId, quantity: 2, unit_price: 100 }],
+      });
+    expect(created.status).toBe(201);
+
+    const row = await pool.query(
+      "SELECT subtotal, tax_amount, grand_total FROM orders WHERE id = $1",
+      [created.body.order.id]
+    );
+    expect(Number(row.rows[0].subtotal)).toBe(200);
+    expect(Number(row.rows[0].tax_amount)).toBe(31.5);
+    expect(Number(row.rows[0].grand_total)).toBe(241.5);
+  });
+
+  it("adds VAT on a delivery fee only when it is taxable", async () => {
+    const fixture = await createTaxFixture({ deliveryTaxable: false });
+    const created = await request(app)
+      .post("/api/orders")
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({
+        order_type: "delivery",
+        delivery_fee: 10,
+        delivery_address: "Riyadh, test street 1",
+        items: [{ menu_item_id: fixture.itemId, quantity: 1, unit_price: 100 }],
+      });
+    expect(created.status).toBe(201);
+
+    const row = await pool.query(
+      "SELECT tax_amount, grand_total FROM orders WHERE id = $1",
+      [created.body.order.id]
+    );
+    expect(Number(row.rows[0].tax_amount)).toBe(15);
+    expect(Number(row.rows[0].grand_total)).toBe(125);
+  });
+
+  it("applies the service charge rate and taxes it", async () => {
+    const fixture = await createTaxFixture({ serviceRate: 0.1, deliveryTaxable: false });
+    const created = await request(app)
+      .post("/api/orders")
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({ items: [{ menu_item_id: fixture.itemId, quantity: 2, unit_price: 100 }] });
+    expect(created.status).toBe(201);
+
+    const row = await pool.query(
+      "SELECT subtotal, service_charge, tax_amount, grand_total FROM orders WHERE id = $1",
+      [created.body.order.id]
+    );
+    expect(Number(row.rows[0].subtotal)).toBe(200);
+    expect(Number(row.rows[0].service_charge)).toBe(20);
+    expect(Number(row.rows[0].tax_amount)).toBe(33);
+    expect(Number(row.rows[0].grand_total)).toBe(253);
   });
 
   it("adds VAT on top for an exclusive restaurant", async () => {

@@ -71,6 +71,8 @@ MIGRATIONS="
 23_receipt_deliveries.sql
 24_print_retry_backoff.sql
 25_discount_tax_allocation.sql
+26_backfill_discount_allocation.sql
+27_fee_tax.sql
 "
 
 psql_run() {

@@ -136,11 +136,28 @@ async function applyDiscount(req, res) {
     }
 
     const order = orderResult.rows[0];
-    // Discounts are quoted against what the guest actually pays. For an
-    // inclusive restaurant `subtotal` is the net part, so the gross bill is
-    // subtotal + tax; using the net would quietly shrink every percentage code
-    // and every "minimum order" by the VAT rate.
-    const grossTotal = Number(order.subtotal || 0) + Number(order.tax_amount || 0);
+    // Discounts are quoted against the bill before any discount. The lines'
+    // base prices give that number even after a previous discount re-priced
+    // them: using subtotal + tax here would count the earlier discount twice,
+    // so a second code would apply to a bill that no longer exists.
+    const baseResult = await client.query(
+      `SELECT COUNT(*)::int AS lines,
+              COALESCE(SUM(ROUND(unit_price * qty
+                + COALESCE(modifier_delta, 0)
+                - COALESCE(line_discount, 0), 2)), 0) AS gross
+         FROM order_items WHERE order_id = $1 AND restaurant_id = $2`,
+      [orderId, req.restaurant_id]
+    );
+    const base = baseResult.rows[0];
+    // An order written without line rows (a manual/imported bill) has no base
+    // prices to sum; its own totals plus the discounts already booked are the
+    // closest thing to the pre-discount bill.
+    const grossTotal =
+      base.lines > 0
+        ? Number(base.gross)
+        : Number(order.subtotal || 0) +
+          Number(order.tax_amount || 0) +
+          Number(order.discount_total || 0);
     // The actor always comes from the token: a client-supplied applied_by would
     // let a cashier write the write-off under somebody else's name.
     const actorId = req.user ? req.user.sub : null;
