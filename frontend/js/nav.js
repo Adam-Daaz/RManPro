@@ -39,7 +39,7 @@
     { href: "/kds.html", label: "المطبخ", i18nKey: "nav_kds", roles: ["admin", "manager", "chef"] },
     { href: "/driver.html", label: "السائق", i18nKey: "nav_driver", roles: ["admin", "manager", "driver"] },
     { href: "/menu-admin.html", label: "إدارة المنيو", i18nKey: "nav_menu", roles: ["admin", "manager"] },
-    { href: "/smtp-setup.html", label: "إعدادات SMTP", roles: ["admin"] },
+    { href: "/smtp-setup.html", label: "إعدادات SMTP", i18nKey: "nav_smtp", roles: ["admin"] },
   ];
 
   function roleHome(role) {

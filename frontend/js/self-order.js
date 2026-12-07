@@ -15,6 +15,9 @@
   const tableLabel = document.getElementById("tableLabel");
 
   const cart = {}; // itemId -> { item, qty }
+  function t(key, params) {
+    return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
+  }
 
   function apiUrl(path) {
     const q = new URLSearchParams();
@@ -24,16 +27,16 @@
   }
 
   async function loadMenu() {
-    statusEl.textContent = "جارٍ تحميل القائمة...";
+    statusEl.textContent = t("loading_menu");
     try {
       const res = await fetch(apiUrl("/api/menu/public"));
       if (!res.ok) throw new Error("failed to load menu");
       const data = await res.json();
-      tableLabel.textContent = data.table_id ? "طاولة: " + data.table_id.slice(0, 8) : "";
+      tableLabel.textContent = data.table_id ? t("table_label", { id: data.table_id.slice(0, 8) }) : "";
       renderMenu(data.categories || []);
       statusEl.textContent = "";
     } catch (e) {
-      statusEl.textContent = "تعذر تحميل القائمة.";
+      statusEl.textContent = t("menu_load_fail");
     }
   }
 
@@ -95,7 +98,7 @@
     }));
     if (items.length === 0) return;
     submitBtn.disabled = true;
-    statusEl.textContent = "جارٍ إرسال الطلب...";
+    statusEl.textContent = t("sending_order");
     try {
       const body = { items };
       if (tableId) body.table_id = tableId;
@@ -110,13 +113,13 @@
       cartEl.style.display = "none";
       Object.keys(cart).forEach((k) => delete cart[k]);
       confirmEl.innerHTML =
-        '<div class="confirm"><h2>تم استلام طلبك</h2>' +
-        '<p>رقم الطلب: ' + data.order.id.slice(0, 8) + '</p>' +
-        '<p>الإجمالي: ' + Number(data.order.grand_total).toFixed(2) + '</p>' +
-        '<p>سيتم تحضيره قريباً.</p></div>';
+        '<div class="confirm"><h2>' + t("order_received") + '</h2>' +
+        '<p>' + t("order_number", { id: data.order.id.slice(0, 8) }) + '</p>' +
+        '<p>' + t("order_total", { total: Number(data.order.grand_total).toFixed(2) }) + '</p>' +
+        '<p>' + t("preparing_soon") + '</p></div>';
       statusEl.textContent = "";
     } catch (e) {
-      statusEl.textContent = "فشل إرسال الطلب: " + e.message;
+      statusEl.textContent = t("order_send_fail", { error: e.message });
     } finally {
       submitBtn.disabled = false;
     }

@@ -49,8 +49,8 @@ function buildA4Html(invoice) {
     ".meta{display:grid;grid-template-columns:1fr 1fr;gap:.25rem .75rem;font-size:.9rem;margin-bottom:1rem}" +
     ".meta dt{font-weight:600}.meta dd{margin:0}" +
     "table{width:100%;border-collapse:collapse;font-size:.9rem}" +
-    "th,td{padding:.35rem .25rem;border-bottom:1px solid #ddd;text-align:right}" +
-    "th.num,td.num{text-align:left;font-variant-numeric:tabular-nums}" +
+    "th,td{padding:.35rem .25rem;border-bottom:1px solid #ddd;text-align:start}" +
+    "th.num,td.num{text-align:end;font-variant-numeric:tabular-nums}" +
     ".totals{margin-top:1rem;margin-inline-start:auto;width:60%;font-size:.95rem}" +
     ".totals div{display:flex;justify-content:space-between;padding:.2rem 0}" +
     ".totals .grand{font-weight:700;border-top:1px solid #111;padding-top:.4rem}" +
