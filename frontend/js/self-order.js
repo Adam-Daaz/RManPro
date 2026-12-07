@@ -23,10 +23,13 @@
     return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
   }
 
+  function getLang() {
+    return window.RManI18n && window.RManI18n.getLang ? window.RManI18n.getLang() : "ar";
+  }
+
   // The menu API serves Arabic names with an English `name_en` beside them.
   function localizedName(entry) {
-    const en = window.RManI18n && window.RManI18n.getLang && window.RManI18n.getLang() === "en";
-    return en && entry.name_en ? entry.name_en : entry.name;
+    return getLang() === "en" && entry.name_en ? entry.name_en : entry.name;
   }
 
   function renderTableLabel() {
@@ -109,7 +112,11 @@
       const line = c.item.price * c.qty;
       total += line;
       const div = document.createElement("div");
-      div.textContent = c.item.name + " × " + c.qty + " = " + line.toFixed(2);
+      div.textContent = t("cart_line", {
+        name: localizedName(c.item),
+        qty: c.qty,
+        total: line.toFixed(2),
+      });
       cartItemsEl.appendChild(div);
     });
     cartTotalEl.textContent = total.toFixed(2);
@@ -152,6 +159,7 @@
     window.RManI18n.onChange(() => {
       renderTableLabel();
       if (displayedCategories) renderMenu(displayedCategories);
+      renderCart();
       renderConfirmation();
     });
   }
