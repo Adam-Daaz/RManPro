@@ -97,38 +97,41 @@ function printInvoiceA4(invoice) {
   return true;
 }
 
+// Fetch (issuing on demand) an invoice for an order id. Returns the invoice
+// object or throws. Shared by the auto-print flow, pos.js and print-a4.html.
+async function fetchInvoice(orderId) {
+  const token = localStorage.getItem("access_token");
+  if (!token) {
+    window.location.href = "/login.html";
+    throw new Error("unauthorized");
+  }
+  const auth = { Authorization: "Bearer " + token };
+  const path = "/api/orders/" + encodeURIComponent(orderId);
+  let res = await fetch(path + "/invoice", { headers: auth });
+  if (res.status === 401) {
+    localStorage.removeItem("access_token");
+    window.location.href = "/login.html";
+    throw new Error("unauthorized");
+  }
+  if (res.status === 404) {
+    const issueRes = await fetch(path + "/invoice/issue", { method: "POST", headers: auth });
+    if (!issueRes.ok) throw new Error("issue failed");
+    res = await fetch(path + "/invoice", { headers: auth });
+  }
+  if (!res.ok) throw new Error("invoice not available");
+  const data = await res.json();
+  if (!data || !data.invoice) throw new Error("no invoice");
+  return data.invoice;
+}
+
 // Auto-print when the page is opened with ?order=<id> (and a valid token).
 function autoPrintFromQuery() {
   const params = new URLSearchParams(window.location.search);
   const orderId = params.get("order");
   if (!orderId) return;
-  const token = localStorage.getItem("access_token");
-  if (!token) return;
-  function fetchInvoice() {
-    return fetch("/api/orders/" + encodeURIComponent(orderId) + "/invoice", {
-      headers: { Authorization: "Bearer " + token },
-    }).then(function (res) {
-      if (res.status === 404) {
-        return fetch("/api/orders/" + encodeURIComponent(orderId) + "/invoice/issue", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + token },
-        }).then(function (ir) {
-          if (!ir.ok) throw new Error("issue");
-          return fetch("/api/orders/" + encodeURIComponent(orderId) + "/invoice", {
-            headers: { Authorization: "Bearer " + token },
-          });
-        });
-      }
-      if (!res.ok) throw new Error("invoice not available");
-      return res;
-    }).then(function (res) {
-      if (!res.ok) throw new Error("invoice not available");
-      return res.json();
-    });
-  }
-  fetchInvoice()
-    .then(function (data) {
-      if (data && data.invoice) printInvoiceA4(data.invoice);
+  fetchInvoice(orderId)
+    .then(function (invoice) {
+      printInvoiceA4(invoice);
     })
     .catch(function () {
       /* leave the page blank-ish; manual retry via the button */
@@ -136,11 +139,9 @@ function autoPrintFromQuery() {
 }
 
 if (typeof window !== "undefined") {
-  window.printInvoiceA4 = printInvoiceA4;
-  window.printA4 = printInvoiceA4;
-  window.printReceiptA4 = printInvoiceA4;
-  window.a4Print = printInvoiceA4;
   window.buildA4Html = buildA4Html;
+  window.printInvoiceA4 = printInvoiceA4;
+  window.fetchInvoice = fetchInvoice;
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", autoPrintFromQuery);
   } else {

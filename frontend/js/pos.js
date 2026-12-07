@@ -76,6 +76,11 @@ function clearStatus() {
   el.textContent = "";
 }
 
+function hideReceiptActions() {
+  const el = document.getElementById("receiptActions");
+  if (el) el.style.display = "none";
+}
+
 async function parseError(res) {
   try {
     const data = await res.json();
@@ -228,8 +233,7 @@ if (document.getElementById("branchSelect")) {
 // Select table
 function selectTable(table, btn) {
   lastPaidOrderId = null;
-  const raSel = document.getElementById("receiptActions");
-  if (raSel) raSel.style.display = "none";
+  hideReceiptActions();
   currentTable = table.id;
   document.querySelectorAll(".table-btn").forEach((b) => {
     b.classList.remove("selected");
@@ -404,37 +408,14 @@ function resetOrderUI() {
 // The window is opened synchronously (inside the click) so popup blockers
 // do not eat it, then filled in once the invoice has been issued/fetched.
 async function printPaidInvoiceA4(orderId) {
-  if (!orderId) return;
+  if (!orderId || !window.fetchInvoice) return;
   const win = window.open("", "_blank");
   if (!win) {
     showStatus(t("print_window_blocked"), "error");
     return;
   }
   try {
-    let invoice = null;
-    let res = await fetch(`/api/orders/${orderId}/invoice`, { headers: authHeaders() });
-    if (handleUnauthorized(res)) { win.close(); return; }
-    if (res.status === 404) {
-      const issueRes = await fetch(`/api/orders/${orderId}/invoice/issue`, {
-        method: "POST",
-        headers: authHeaders(),
-      });
-      if (handleUnauthorized(issueRes)) { win.close(); return; }
-      if (!issueRes.ok) throw new Error(await parseError(issueRes));
-      const issued = await issueRes.json();
-      invoice = issued && issued.invoice;
-      if (!invoice) {
-        res = await fetch(`/api/orders/${orderId}/invoice`, { headers: authHeaders() });
-        if (handleUnauthorized(res)) { win.close(); return; }
-        if (!res.ok) throw new Error(await parseError(res));
-        const data = await res.json();
-        invoice = data && data.invoice;
-      }
-    } else {
-      if (!res.ok) throw new Error(await parseError(res));
-      const data = await res.json();
-      invoice = data && data.invoice;
-    }
+    const invoice = await window.fetchInvoice(orderId);
     if (!invoice || !window.buildA4Html) {
       win.close();
       showStatus(t("print_invoice_missing"), "error");
@@ -495,8 +476,7 @@ async function payOrder() {
   if (!navigator.onLine) {
     queueOfflineCheckout(idempotencyKey, grandTotal);
     lastPaidOrderId = null;
-    const ra0 = document.getElementById("receiptActions");
-    if (ra0) ra0.style.display = "none";
+    hideReceiptActions();
     showStatus(t("offline_saved"), "success");
     resetOrderUI();
     await loadTables();
@@ -537,8 +517,7 @@ async function payOrder() {
   } catch (err) {
     queueOfflineCheckout(idempotencyKey, grandTotal);
     lastPaidOrderId = null;
-    const ra1 = document.getElementById("receiptActions");
-    if (ra1) ra1.style.display = "none";
+    hideReceiptActions();
     showStatus(t("conn_saved"), "error");
     resetOrderUI();
     await loadTables();
@@ -566,8 +545,7 @@ async function payOrder() {
   } catch (err) {
     queueOfflineCheckout(idempotencyKey, grandTotal);
     lastPaidOrderId = null;
-    const ra1 = document.getElementById("receiptActions");
-    if (ra1) ra1.style.display = "none";
+    hideReceiptActions();
     showStatus(t("conn_saved"), "error");
     resetOrderUI();
     await loadTables();
@@ -609,7 +587,6 @@ if (_printA4Btn) {
   _printA4Btn.addEventListener("click", function () {
     if (lastPaidOrderId) printPaidInvoiceA4(lastPaidOrderId);
   });
-  _printA4Btn.disabled = true;
 }
 
 // A queued sale in the shape the batch endpoint expects. `expected_unit_price`

@@ -36,39 +36,19 @@
       btn.addEventListener("click", function () {
         var id = (document.getElementById("orderId").value || "").trim();
         if (!id) return;
-        var token = localStorage.getItem("access_token");
-        if (!token) { window.location.href = "/login.html"; return; }
+        if (!window.fetchInvoice) return;
         // Open the print window now, inside the click, so popup blockers do not
         // eat it; fill it in once the invoice has been issued/fetched.
         var win = window.open("", "_blank");
         if (!win) { alert("تعذر فتح نافذة الطباعة"); return; }
-        function finish(invoice) {
+        window.fetchInvoice(id).then(function (invoice) {
           if (!invoice || !window.buildA4Html) { win.close(); alert("تعذر جلب الفاتورة"); return; }
           win.document.open();
           win.document.write(window.buildA4Html(invoice));
           win.document.close();
           win.focus();
           setTimeout(function () { try { win.print(); } catch (e) { /* manual print */ } }, 100);
-        }
-        fetch("/api/orders/" + encodeURIComponent(id) + "/invoice", { headers: { Authorization: "Bearer " + token } })
-          .then(function (r) {
-            if (r.status === 404) {
-              return fetch("/api/orders/" + encodeURIComponent(id) + "/invoice/issue", {
-                method: "POST",
-                headers: { Authorization: "Bearer " + token },
-              }).then(function (ir) {
-                if (!ir.ok) throw new Error("issue");
-                return fetch("/api/orders/" + encodeURIComponent(id) + "/invoice", {
-                  headers: { Authorization: "Bearer " + token },
-                });
-              });
-            }
-            if (!r.ok) throw new Error("invoice");
-            return r;
-          })
-          .then(function (r) { if (!r.ok) throw new Error("invoice"); return r.json(); })
-          .then(function (d) { finish(d && d.invoice); })
-          .catch(function () { win.close(); alert("تعذر جلب الفاتورة"); });
+        }).catch(function () { win.close(); alert("تعذر جلب الفاتورة"); });
       });
     });
   </script>
