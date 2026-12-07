@@ -123,6 +123,15 @@ async function login(req, res) {
   delete safeUser.pin_hash;
   delete safeUser.failed_login_attempts;
   delete safeUser.locked_until;
+  // The till shows the order total before the server ever sees it, so it needs
+  // the same VAT settings the order will be created with.
+  const settings = await pool.query(
+    "SELECT tax_mode, tax_rate FROM restaurants WHERE id = $1",
+    [user.restaurant_id]
+  );
+  safeUser.restaurant = settings.rows[0]
+    ? { tax_mode: settings.rows[0].tax_mode, tax_rate: Number(settings.rows[0].tax_rate) }
+    : null;
   res.json({
     access_token: accessToken,
     refresh_token: refreshToken,
@@ -137,7 +146,11 @@ async function login(req, res) {
  */
 async function me(req, res) {
   const result = await pool.query(
-    "SELECT id, name, role, restaurant_id, branch_id, phone FROM staff WHERE id = $1 AND is_active = TRUE",
+    `SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.phone,
+            r.tax_mode, r.tax_rate
+       FROM staff s
+       JOIN restaurants r ON r.id = s.restaurant_id
+      WHERE s.id = $1 AND s.is_active = TRUE`,
     [req.user.sub]
   );
 
@@ -147,7 +160,13 @@ async function me(req, res) {
     });
   }
 
-  res.json({ user: result.rows[0] });
+  const { tax_mode, tax_rate, ...user } = result.rows[0];
+  res.json({
+    user: {
+      ...user,
+      restaurant: { tax_mode, tax_rate: Number(tax_rate) },
+    },
+  });
 }
 
 /**

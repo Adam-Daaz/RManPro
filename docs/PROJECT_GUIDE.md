@@ -1139,6 +1139,7 @@ RMan/
 - `exclusive`: `line_total = gross` و`line_tax_amount = round(gross × rate)` وتُضاف فوق السعر.
 - التقريب هللة على مستوى **البند** ثم تُجمع البنود عبر `recalc_order_total`، فمجموع البنود = `grand_total` بلا فرق هللة في فاتورة متعددة البنود.
 - `restaurants.tax_rate` هو المصدر، لا 0.15 مكتوبة في الكود؛ وتغييرها لاحقًا لا يغيّر طلبًا سابقًا (snapshot).
+- الـ POS يعرض نفس الحساب: `/api/auth/login` و`/api/auth/me` يعيدان `user.restaurant { tax_mode, tax_rate }`، ويحسب `pos.js` صافي/ضريبة كل بند بنفس التقريب بدل `subtotal × 0.15`.
 
 **snapshot على `order_items`:** `unit_price`، `modifier_delta`، `qty`، `line_discount`، `line_tax_rate`، `line_tax_amount`، `line_total`.
 

@@ -17,6 +17,33 @@ function t(key, params) {
   return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
 }
 
+// VAT settings of the signed-in restaurant, mirrored from the server so the
+// till's running total matches the order the server will create.
+let taxConfig = { mode: "inclusive", rate: 0.15 };
+
+function roundMoney(value) {
+  const n = Number(value) || 0;
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+function applyTaxConfig(user) {
+  const restaurant = user && user.restaurant;
+  if (restaurant && restaurant.tax_mode) {
+    taxConfig = { mode: restaurant.tax_mode, rate: Number(restaurant.tax_rate) || 0 };
+  }
+}
+
+// Same rule as backend/src/services/tax.js: inclusive prices already contain
+// VAT, exclusive ones get it added, rounded per line.
+function lineTaxFor(gross) {
+  const amount = roundMoney(gross);
+  if (taxConfig.mode === "exclusive") {
+    return { net: amount, tax: roundMoney(amount * taxConfig.rate) };
+  }
+  const net = taxConfig.rate > 0 ? roundMoney(amount / (1 + taxConfig.rate)) : amount;
+  return { net, tax: roundMoney(amount - net) };
+}
+
 function storedUser() {
   try {
     return JSON.parse(localStorage.getItem("user") || "null");
@@ -141,6 +168,7 @@ async function loadBranches() {
   } catch (e) {
     preferred = null;
   }
+  applyTaxConfig(storedUser());
   if (!preferred) {
     let user = storedUser();
     if (!user || user.branch_id === undefined) {
@@ -150,6 +178,7 @@ async function loadBranches() {
           const me = await meRes.json();
           if (me && me.user) {
             user = me.user;
+            applyTaxConfig(user);
             localStorage.setItem("user", JSON.stringify(user));
           }
         }
@@ -306,11 +335,14 @@ function renderOrder() {
   const payBtn = document.getElementById("payBtn");
 
   let subtotal = 0;
+  let taxTotal = 0;
 
   container.innerHTML = "";
   orderItems.forEach((it) => {
     const lineTotal = Number(it.quantity) * Number(it.price || 0);
-    subtotal += lineTotal;
+    const lineTax = lineTaxFor(lineTotal);
+    subtotal += lineTax.net;
+    taxTotal += lineTax.tax;
 
     const div = document.createElement("div");
     div.className = "menu-item";
@@ -334,12 +366,13 @@ function renderOrder() {
     btn.addEventListener("click", () => removeItem(btn.dataset.remove));
   });
 
-  const tax = subtotal * 0.15;
-  const grandTotal = subtotal + tax;
+  // For an inclusive restaurant the guest pays the menu price, so the sum of
+  // net + VAT must land back on it, line by line.
+  const grandTotal = roundMoney(subtotal + taxTotal);
 
-  document.getElementById("subtotal").textContent = subtotal.toFixed(2);
+  document.getElementById("subtotal").textContent = roundMoney(subtotal).toFixed(2);
   document.getElementById("discount").textContent = "0.00";
-  document.getElementById("tax").textContent = tax.toFixed(2);
+  document.getElementById("tax").textContent = roundMoney(taxTotal).toFixed(2);
   document.getElementById("grandTotal").textContent = grandTotal.toFixed(2);
 
   payBtn.disabled = orderItems.length === 0 || !currentTable;

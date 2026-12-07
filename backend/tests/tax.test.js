@@ -91,6 +91,20 @@ describe("VAT calculation", () => {
 });
 
 describe("order lines snapshot VAT", () => {
+  it("exposes the restaurant VAT settings to the till", async () => {
+    const login = await request(app)
+      .post("/api/auth/login")
+      .send({ phone: "0501111111", password: "Admin@1234" });
+    expect(login.status).toBe(200);
+    expect(login.body.user.restaurant.tax_mode).toBe(taxProfile.mode);
+    expect(Number(login.body.user.restaurant.tax_rate)).toBe(taxProfile.rate);
+
+    const me = await request(app).get("/api/auth/me").set(auth());
+    expect(me.status).toBe(200);
+    expect(me.body.user.restaurant.tax_mode).toBe(taxProfile.mode);
+    expect(me.body.user.branch_id).toBeDefined();
+  });
+
   it("stores net and VAT from the restaurant settings, with the guest paying the menu price", async () => {
     const item = await firstSellableItem();
     expect(item).toBeDefined();
