@@ -497,6 +497,20 @@ async function changeOrderStatus(req, res) {
 
     await client.query("COMMIT");
 
+    // Broadcast status changes (including KDS recall) so kitchen screens refresh.
+    try {
+      const ws = require("../ws/server");
+      const room = `restaurant:${order.restaurant_id}`;
+      ws.broadcastToRoom(room, {
+        type: "order:status",
+        orderId: id,
+        status,
+        restaurant_id: order.restaurant_id,
+      });
+    } catch (e) {
+      // WebSocket broadcast is optional; ignore.
+    }
+
     res.json({
       order: {
         id: order.id,
