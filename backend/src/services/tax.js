@@ -56,4 +56,53 @@ async function taxSettings(db, restaurantId) {
   };
 }
 
-module.exports = { roundMoney, computeLineTax, taxSettings };
+/**
+ * Spread an order-level discount over the lines it applies to.
+ *
+ * The bill the guest pays is gross - discount, and the VAT on a discounted
+ * invoice must be the VAT inside that amount. Each line's discounted gross is
+ * its share of the target, rounded at the halala; the last line takes the
+ * remainder so the shares still add up to the target exactly. Calling it with
+ * discountTotal = 0 restores the undiscounted lines (removing a discount).
+ *
+ * Line rows are the invoice snapshot, so this rewrites their net/tax; the
+ * pre-discount price stays in unit_price for audit.
+ */
+async function applyDiscountToLines(client, { orderId, restaurantId, discountTotal }) {
+  const { taxMode, taxRate } = await taxSettings(client, restaurantId);
+  const lines = await client.query(
+    `SELECT id, unit_price, qty, modifier_delta, line_discount
+       FROM order_items WHERE order_id = $1
+      ORDER BY created_at, id`,
+    [orderId]
+  );
+  if (lines.rows.length === 0) return;
+
+  const grosses = lines.rows.map((line) =>
+    roundMoney(
+      Number(line.unit_price) * Number(line.qty) +
+        Number(line.modifier_delta || 0) -
+        Number(line.line_discount || 0)
+    )
+  );
+  const totalGross = roundMoney(grosses.reduce((sum, gross) => sum + gross, 0));
+  const target = roundMoney(Math.max(0, totalGross - (Number(discountTotal) || 0)));
+
+  let cumulativeGross = 0;
+  let allocated = 0;
+  for (let i = 0; i < lines.rows.length; i += 1) {
+    cumulativeGross = roundMoney(cumulativeGross + grosses[i]);
+    const isLast = i === lines.rows.length - 1;
+    const upTo = isLast || totalGross <= 0 ? target : roundMoney((target * cumulativeGross) / totalGross);
+    const discountedGross = roundMoney(upTo - allocated);
+    allocated = upTo;
+
+    const split = computeLineTax({ gross: discountedGross, taxRate, taxMode });
+    await client.query(
+      "UPDATE order_items SET line_total = $1, line_tax_amount = $2, line_tax_rate = $3 WHERE id = $4",
+      [split.net, split.tax, split.rate, lines.rows[i].id]
+    );
+  }
+}
+
+module.exports = { roundMoney, computeLineTax, taxSettings, applyDiscountToLines };

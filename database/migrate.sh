@@ -70,6 +70,7 @@ MIGRATIONS="
 22_branches.sql
 23_receipt_deliveries.sql
 24_print_retry_backoff.sql
+25_discount_tax_allocation.sql
 "
 
 psql_run() {

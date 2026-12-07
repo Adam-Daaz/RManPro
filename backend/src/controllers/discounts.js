@@ -1,6 +1,7 @@
 "use strict";
 
 const { pool } = require("../db/pool");
+const { applyDiscountToLines } = require("../services/tax");
 const { recordAudit } = require("../lib/audit");
 const z = require("zod");
 
@@ -286,6 +287,14 @@ async function applyDiscount(req, res) {
       "UPDATE orders SET discount_total = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
       [totalDiscount, orderId, req.restaurant_id]
     );
+    // The VAT on a discounted invoice must be the VAT inside what is actually
+    // charged, so the discount is spread over the lines before recalc. Running
+    // it with the remaining total also restores lines when a discount is removed.
+    await applyDiscountToLines(client, {
+      orderId,
+      restaurantId: req.restaurant_id,
+      discountTotal: totalDiscount,
+    });
     await client.query("SELECT recalc_order_total($1)", [orderId]);
     await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
 
@@ -369,6 +378,14 @@ async function removeDiscount(req, res) {
       "UPDATE orders SET discount_total = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
       [totalDiscount, orderId, req.restaurant_id]
     );
+    // The VAT on a discounted invoice must be the VAT inside what is actually
+    // charged, so the discount is spread over the lines before recalc. Running
+    // it with the remaining total also restores lines when a discount is removed.
+    await applyDiscountToLines(client, {
+      orderId,
+      restaurantId: req.restaurant_id,
+      discountTotal: totalDiscount,
+    });
     await client.query("SELECT recalc_order_total($1)", [orderId]);
     await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
 
