@@ -18,6 +18,32 @@ function t(key, params) {
   return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
 }
 
+const SLA_MINUTES = { pending: 5, confirmed: 3, preparing: 10, ready: 5 };
+
+function ageMinutes(order) {
+  if (!order.created_at) return 0;
+  return Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000);
+}
+
+function isOverdue(order) {
+  const threshold = SLA_MINUTES[order.status];
+  return threshold != null && ageMinutes(order) >= threshold;
+}
+
+async function recallOrder(orderId) {
+  try {
+    const res = await fetch(`/api/orders/${orderId}/status`, {
+      method: "PATCH",
+      headers: { ...authHeaders({ "Content-Type": "application/json" }) },
+      body: JSON.stringify({ status: "preparing", source: "kds_recall" }),
+    });
+    if (handleUnauthorized(res)) return;
+    if (res.ok) loadOrders();
+  } catch (err) {
+    /* ignore */
+  }
+}
+
 function statusLabel(status) {
   return window.RManI18n && window.RManI18n.statusLabel
     ? window.RManI18n.statusLabel(status)
@@ -75,12 +101,19 @@ async function loadOrders() {
             `<div class="order-item"><span>${it.name || t("item_fallback")}</span><span class="order-item-qty">${t("item_unit", { qty: it.quantity || 1 })}</span></div>`
         )
         .join("");
-      html += `<div class="order-card ${status}" style="border-color: ${statusColors[status] || "#e5e7eb"}">
+      const overdue = isOverdue(order);
+      const age = ageMinutes(order);
+      const recallBtn = (status === "ready" || status === "served")
+        ? `<button onclick="recallOrder('${order.id}')" style="margin-top:0.5rem;padding:0.3rem 0.6rem;background:#dc2626;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem">${t("recall") || "Recall"}</button>`
+        : "";
+      html += `<div class="order-card ${status}${overdue ? " sla-overdue" : ""}" style="border-color: ${overdue ? "#dc2626" : statusColors[status] || "#e5e7eb"};${overdue ? "box-shadow:0 0 0 2px #fecaca" : ""}">
         <div class="order-header">
           <span class="order-id">${t("order_no", { id: order.id })}</span>
           <span class="order-status">${statusLabel(status)}</span>
+          <span style="margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "#dc2626" : "#6b7280"}">${age}m</span>
         </div>
         <div class="order-items">${itemsHtml || `<div class="order-item"><span>${t("items_none")}</span></div>`}</div>
+        ${recallBtn}
       </div>`;
     });
     html += `</div>`;

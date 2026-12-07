@@ -402,7 +402,7 @@ async function createOrder(req, res) {
 // PATCH /api/orders/:id/status - Change order status
 async function changeOrderStatus(req, res) {
   const { id } = req.params;
-  const { status } = req.body;
+  const { status, source } = req.body || {};
 
   if (!status) {
     return res.status(400).json({
@@ -432,8 +432,8 @@ async function changeOrderStatus(req, res) {
       pending: ["confirmed", "cancelled"],
       confirmed: ["preparing", "cancelled"],
       preparing: ["ready", "cancelled"],
-      ready: ["served", "out_for_delivery", "cancelled"],
-      served: ["paid", "cancelled"],
+      ready: ["served", "out_for_delivery", "cancelled", "preparing"],
+      served: ["paid", "cancelled", "preparing"],
       out_for_delivery: ["delivered", "cancelled"],
       delivered: ["paid", "cancelled"],
       paid: [],
@@ -465,8 +465,8 @@ async function changeOrderStatus(req, res) {
     if (fromStatus !== status) {
       await client.query(
         `INSERT INTO order_status_log (restaurant_id, order_id, from_status, to_status, changed_by, role_at_time, source)
-         VALUES ($1, $2, $3, $4, $5, $6, 'pos')`,
-        [restaurantId, id, fromStatus, status, req.user ? req.user.sub : null, req.user ? req.user.role : null]
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [restaurantId, id, fromStatus, status, req.user ? req.user.sub : null, req.user ? req.user.role : null, source ? String(source).trim() : "pos"]
       );
     }
 
