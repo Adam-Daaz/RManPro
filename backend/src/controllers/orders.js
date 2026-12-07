@@ -327,7 +327,10 @@ async function createOrder(req, res) {
 
     const { order, orderId } = created;
 
-    // broadcast to kitchen WebSocket room
+    await client.query("COMMIT");
+
+    // broadcast to kitchen WebSocket room (after commit so clients never see a
+    // phantom order that failed to persist)
     try {
       const ws = require("../ws/server");
       const room = `restaurant:${order.restaurant_id}`;
@@ -341,8 +344,6 @@ async function createOrder(req, res) {
     } catch (e) {
       // WebSocket broadcast is optional (not available in tests); ignore.
     }
-
-    await client.query("COMMIT");
 
     // Record idempotency key (if supplied) so replays return the same order.
     if (idempotency_key) {
