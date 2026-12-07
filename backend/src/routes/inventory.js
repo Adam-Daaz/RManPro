@@ -4,6 +4,7 @@ const express = require("express");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 const {
   listInventory,
+  createInventoryItem,
   listLowStockAlerts,
   listInventoryTransactions,
   recordInventoryTransaction,
@@ -16,6 +17,10 @@ const {
   createPurchaseOrder,
   getPurchaseOrder,
   receivePurchaseOrder,
+  listInventoryTransfers,
+  getInventoryTransfer,
+  createInventoryTransfer,
+  receiveInventoryTransfer,
 } = require("../controllers/inventory");
 
 const router = express.Router();
@@ -24,6 +29,30 @@ const router = express.Router();
 router.get("/", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await listInventory(req, res);
 });
+
+// POST /api/inventory - create an inventory item (optional branch_id)
+router.post("/", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await createInventoryItem(req, res);
+});
+
+// Inventory transfers (plural + singular aliases)
+for (const base of ["/transfers", "/transfer", "/inventory-transfers"]) {
+  router.get(base, authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+    await listInventoryTransfers(req, res);
+  });
+  router.post(base, authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+    await createInventoryTransfer(req, res);
+  });
+  router.get(`${base}/:id`, authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+    await getInventoryTransfer(req, res);
+  });
+  router.post(`${base}/:id/receive`, authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+    await receiveInventoryTransfer(req, res);
+  });
+  router.post(`${base}/:id/complete`, authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+    await receiveInventoryTransfer(req, res);
+  });
+}
 
 // GET /api/inventory/alerts - low stock alerts
 router.get("/alerts", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {

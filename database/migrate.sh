@@ -77,6 +77,7 @@ MIGRATIONS="
 29_print_job_alerts.sql
 30_inventory_m10.sql
 31_promotions.sql
+32_inventory_branch_transfer.sql
 "
 
 psql_run() {
