@@ -708,10 +708,13 @@ async function listOrders(req, res) {
 
     const ids = orders.map((o) => o.id);
     const itemsResult = await pool.query(
-      `SELECT id, order_id, name_snapshot, qty, unit_price, line_total, status
-         FROM order_items
-        WHERE order_id = ANY($1::uuid[]) AND restaurant_id = $2
-        ORDER BY created_at`,
+      `SELECT oi.id, oi.order_id, oi.name_snapshot, oi.qty, oi.unit_price, oi.line_total, oi.status,
+              c.station
+         FROM order_items oi
+         LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id
+         LEFT JOIN categories c ON c.id = mi.category_id
+        WHERE oi.order_id = ANY($1::uuid[]) AND oi.restaurant_id = $2
+        ORDER BY oi.created_at`,
       [ids, restaurantId]
     );
     const itemsByOrder = new Map();
@@ -724,6 +727,7 @@ async function listOrders(req, res) {
         unit_price: Number(it.unit_price),
         line_total: Number(it.line_total),
         status: it.status,
+        station: it.station || "kitchen",
       });
     }
 

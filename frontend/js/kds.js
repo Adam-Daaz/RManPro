@@ -1,5 +1,11 @@
 "use strict";
 
+let selectedStation = "all";
+function setStation(station) {
+  selectedStation = station;
+  loadOrders();
+}
+
 function authHeaders(extra = {}) {
   const token = localStorage.getItem("access_token");
   return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
@@ -72,7 +78,21 @@ async function loadOrders() {
   if (handleUnauthorized(res)) return;
   if (!res.ok) return;
   const data = await res.json();
-  const orders = data.orders || [];
+  const allOrders = data.orders || [];
+  const stations = Array.from(new Set(allOrders.flatMap((o) => (o.items || []).map((i) => i.station || "kitchen"))));
+  const filter = document.getElementById("stationFilter");
+  if (filter) {
+    const buttons = ["all", ...stations];
+    filter.innerHTML = buttons
+      .map(
+        (s) =>
+          `<button onclick="setStation('${s}')" style="padding:0.35rem 0.7rem;border:1px solid #d1d5db;border-radius:4px;background:${selectedStation === s ? "#111827" : "#fff"};color:${selectedStation === s ? "#fff" : "#111"};cursor:pointer;font-size:0.85rem">${s === "all" ? (t("all_stations") || "All") : s}</button>`
+      )
+      .join("");
+  }
+  const orders = selectedStation === "all"
+    ? allOrders
+    : allOrders.filter((o) => (o.items || []).some((i) => (i.station || "kitchen") === selectedStation));
   const container = document.getElementById("ordersList");
 
   if (orders.length === 0) {
