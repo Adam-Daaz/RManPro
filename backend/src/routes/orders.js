@@ -12,6 +12,8 @@ const {
 const { issueInvoice, getInvoice, createCreditNote } = require("../controllers/invoices");
 const { validate } = require("../middleware/validate");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
+const { pool } = require("../db/pool");
+const { redeemLoyalty } = require("../controllers/customers");
 
 // Input schemas (Zod) - will be created per endpoint
 const orderCreateSchema = require("../schemas/order-create").orderCreateSchema;
@@ -105,6 +107,30 @@ router.post(
   authorizeRoles("admin", "manager"),
   async (req, res) => {
     await createCreditNote(req, res);
+  }
+);
+
+// POST /api/orders/:id/loyalty/redeem - alias for customer loyalty redemption
+router.post(
+  "/:id/loyalty/redeem",
+  authenticateToken,
+  authorizeRoles("cashier", "manager", "admin"),
+  async (req, res) => {
+    const orderId = req.params.id;
+    let custId = req.body && req.body.customer_id;
+    if (!custId) {
+      const r = await pool.query(
+        "SELECT customer_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+        [orderId, req.restaurant_id]
+      );
+      custId = r.rows[0]?.customer_id;
+    }
+    if (!custId) {
+      return res.status(400).json({ error: { code: "validation_error", message: "customer_id is required" } });
+    }
+    req.body = { ...(req.body || {}), order_id: orderId, customer_id: custId };
+    req.params.id = custId;
+    await redeemLoyalty(req, res);
   }
 );
 

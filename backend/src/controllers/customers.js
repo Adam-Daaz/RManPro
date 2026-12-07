@@ -223,4 +223,135 @@ async function adjustLoyalty(req, res) {
   }
 }
 
-module.exports = { listCustomers, getCustomer, getCustomerOrders, createCustomer, updateCustomer, adjustLoyalty };
+const UUID_RE_C = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
+
+/**
+ * POST /api/customers/:id/loyalty/redeem - Redeem loyalty points against an order
+ */
+async function redeemLoyalty(req, res) {
+  const { id } = req.params;
+  if (!UUID_RE_C.test(id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid customer id" } });
+  }
+  const { order_id, points, amount } = req.body || {};
+  if (!order_id || !UUID_RE_C.test(order_id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid order_id" } });
+  }
+  const pts = typeof points === "number" && points > 0 ? Math.floor(points) : 0;
+  if (pts <= 0) {
+    return res.status(400).json({ error: { code: "validation_error", message: "points must be a positive number" } });
+  }
+  const redeemAmount = typeof amount === "number" && amount > 0 ? amount : pts;
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const cust = await client.query(
+      "SELECT id, loyalty_points FROM customers WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      [id, req.restaurant_id]
+    );
+    if (cust.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "customer not found" } });
+    }
+    if (cust.rows[0].loyalty_points < pts) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: { code: "insufficient_points", message: "not enough loyalty points" } });
+    }
+
+    const order = await client.query(
+      "SELECT id, restaurant_id, grand_total, discount_total FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      [order_id, req.restaurant_id]
+    );
+    if (order.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+    }
+
+    // deduct points
+    await client.query(
+      "UPDATE customers SET loyalty_points = loyalty_points - $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+      [pts, id, req.restaurant_id]
+    );
+
+    const actorId = req.user ? req.user.sub : null;
+    await client.query(
+      `INSERT INTO order_discounts (restaurant_id, order_id, discount_id, type, value, amount, reason, applied_by, approved_by)
+       VALUES ($1, $2, NULL, 'fixed', $3, $4, $5, $6, NULL)`,
+      [req.restaurant_id, order_id, redeemAmount, redeemAmount, "loyalty redemption", actorId]
+    );
+
+    const discountsResult = await client.query(
+      `SELECT COALESCE(SUM(amount), 0) AS total_discount FROM order_discounts WHERE order_id = $1 AND restaurant_id = $2`,
+      [order_id, req.restaurant_id]
+    );
+    const totalDiscount = Number(discountsResult.rows[0].total_discount || 0);
+    await client.query(
+      "UPDATE orders SET discount_total = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+      [totalDiscount, order_id, req.restaurant_id]
+    );
+    const { applyDiscountToLines } = require("../services/tax");
+    await applyDiscountToLines(client, { orderId: order_id, restaurantId: req.restaurant_id, discountTotal: totalDiscount });
+    await client.query("SELECT recalc_order_total($1)", [order_id]);
+    await client.query("SELECT recalc_order_payment_status($1)", [order_id]);
+
+    await client.query("COMMIT");
+    res.json({ message: "loyalty redeemed", customer_id: id, order_id, points_redeemed: pts, amount: redeemAmount });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * GET /api/customers/:id/insights - Customer insights
+ */
+async function customerInsights(req, res) {
+  const { id } = req.params;
+  if (!UUID_RE_C.test(id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  }
+  const cust = await pool.query(
+    `SELECT id, name, phone, loyalty_points, total_spent, orders_count, created_at FROM customers WHERE id = $1 AND restaurant_id = $2`,
+    [id, req.restaurant_id]
+  );
+  if (cust.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "customer not found" } });
+  }
+  const orders = await pool.query(
+    `SELECT COUNT(*)::int AS orders, COALESCE(SUM(grand_total),0) AS total_spent,
+            COALESCE(AVG(grand_total),0) AS avg_order, COALESCE(MAX(grand_total),0) AS max_order,
+            COALESCE(MIN(created_at), now()) AS first_order, COALESCE(MAX(created_at), now()) AS last_order
+       FROM orders WHERE customer_id = $1 AND restaurant_id = $2`,
+    [id, req.restaurant_id]
+  );
+  const recent = await pool.query(
+    `SELECT id, grand_total, status, payment_status, created_at FROM orders WHERE customer_id = $1 AND restaurant_id = $2 ORDER BY created_at DESC LIMIT 5`,
+    [id, req.restaurant_id]
+  );
+  res.json({ customer: cust.rows[0], insights: orders.rows[0], recent_orders: recent.rows });
+}
+
+/**
+ * GET /api/customers/insights - Aggregate customer insights
+ */
+async function customerInsightsAggregate(req, res) {
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS total_customers,
+            COALESCE(SUM(total_spent),0) AS total_revenue,
+            COALESCE(SUM(loyalty_points),0)::int AS total_loyalty_points,
+            COALESCE(AVG(total_spent),0) AS avg_customer_spend
+       FROM customers WHERE restaurant_id = $1`,
+    [req.restaurant_id]
+  );
+  const top = await pool.query(
+    `SELECT id, name, phone, total_spent, orders_count, loyalty_points
+       FROM customers WHERE restaurant_id = $1 ORDER BY total_spent DESC NULLS LAST LIMIT 10`,
+    [req.restaurant_id]
+  );
+  res.json({ aggregate: result.rows[0], top_customers: top.rows });
+}
+
+module.exports = { listCustomers, getCustomer, getCustomerOrders, createCustomer, updateCustomer, adjustLoyalty, redeemLoyalty, customerInsights, customerInsightsAggregate };
