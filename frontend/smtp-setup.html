@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>إعدادات SMTP — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
+    .max{max-width:640px;margin:auto}
+    .card{background:#fff;padding:1.5rem;border-radius:8px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .card h2{margin-top:0;margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:2px solid #e5e7eb;font-size:1.2rem}
+    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.85rem;margin-bottom:0.8rem}
+    .field input,.field select{padding:0.5rem;border:1px solid #d1d5db;border-radius:4px;font-family:inherit;font-size:0.9rem}
+    .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end}
+    .btn{padding:0.5rem 1rem;border:none;border-radius:4px;background:#111827;color:#fff;cursor:pointer;font-size:0.9rem;font-family:inherit}
+    .btn:hover{background:#374151}
+    .alert{padding:0.5rem;border-radius:4;margin:0.5rem 0}
+    .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+    .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badbcc}
+    .hint{font-size:0.8rem;color:#6b7280;margin-top:0.2rem}
+    :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+  </style>
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+    <div class="card">
+      <h2>إعدادات SMTP (البريد المجدول)</h2>
+      <div id="msg" class="alert" role="status" aria-live="polite" style="display:none"></div>
+      <form id="smtpForm">
+        <label class="field"><span>مفعّل</span>
+          <select name="enabled">
+            <option value="false">معطّل</option>
+            <option value="true">مفعّل</option>
+          </select>
+        </label>
+        <label class="field"><span>المضيف (Host)</span>
+          <input name="host" type="text" placeholder="smtp.example.com">
+        </label>
+        <label class="field"><span>المنفذ (Port)</span>
+          <input name="port" type="number" min="1" max="65535" placeholder="587">
+        </label>
+        <label class="field"><span>اتصال آمن (TLS)</span>
+          <select name="secure">
+            <option value="false">STARTTLS / غير آمن</option>
+            <option value="true">TLS (465)</option>
+          </select>
+        </label>
+        <label class="field"><span>اسم المستخدم</span>
+          <input name="user" type="text" autocomplete="username">
+        </label>
+        <label class="field"><span>كلمة المرور</span>
+          <input name="password" type="password" autocomplete="new-password">
+          <span class="hint" id="passwordHint">اتركه فارغاً للإبقاء على القيمة المخزنة.</span>
+        </label>
+        <label class="field"><span>عنوان المرسل (From)</span>
+          <input name="from" type="email" placeholder="noreply@example.com">
+        </label>
+        <div class="form-row">
+          <button class="btn" type="submit">حفظ</button>
+          <button class="btn" type="button" id="testBtn" style="background:#6b7280">اختبار اتصال</button>
+        </div>
+      </form>
+      <p class="hint">ملاحظة: الإرسال المجدول (scheduled email) سيُفعّل لاحقاً (M13). هذه الصفحة تضبط بيانات الاعتماد فقط.</p>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/smtp-setup.js" defer></script>
+</body>
+</html>
