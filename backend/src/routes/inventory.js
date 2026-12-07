@@ -10,6 +10,12 @@ const {
   listInventoryUsage,
   createInventoryUsage,
   deleteInventoryUsage,
+  listExpiringItems,
+  listReorderItems,
+  listPurchaseOrders,
+  createPurchaseOrder,
+  getPurchaseOrder,
+  receivePurchaseOrder,
 } = require("../controllers/inventory");
 
 const router = express.Router();
@@ -47,6 +53,30 @@ router.post("/usage", authenticateToken, authorizeRoles("admin", "manager"), asy
 // DELETE /api/inventory/usage/:id - remove a usage mapping
 router.delete("/usage/:id", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await deleteInventoryUsage(req, res);
+});
+
+// GET /api/inventory/expiring - items expiring within ?days
+router.get("/expiring", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await listExpiringItems(req, res);
+});
+
+// GET /api/inventory/reorder - items at or below reorder point
+router.get("/reorder", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await listReorderItems(req, res);
+});
+
+// Purchase orders
+router.get("/purchase-orders", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await listPurchaseOrders(req, res);
+});
+router.post("/purchase-orders", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await createPurchaseOrder(req, res);
+});
+router.get("/purchase-orders/:id", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await getPurchaseOrder(req, res);
+});
+router.post("/purchase-orders/:id/receive", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await receivePurchaseOrder(req, res);
 });
 
 module.exports = router;

@@ -353,6 +353,252 @@ async function deleteInventoryUsage(req, res) {
   res.json({ message: "usage mapping deleted", id: result.rows[0].id });
 }
 
+/**
+ * GET /api/inventory/expiring - items expiring within ?days (default 30)
+ */
+async function listExpiringItems(req, res) {
+  const restaurantId = req.restaurant_id;
+  const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 1), 365);
+  const result = await pool.query(
+    `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
+            i.expiry_date, i.batch_no,
+            (i.expiry_date < CURRENT_DATE) AS is_expired,
+            (i.expiry_date - CURRENT_DATE) AS days_until_expiry
+       FROM inventory_items i
+      WHERE i.restaurant_id = $1 AND i.is_active = TRUE
+        AND i.expiry_date IS NOT NULL
+        AND i.expiry_date <= (CURRENT_DATE + ($2 || ' days')::interval)
+      ORDER BY i.expiry_date ASC, i.name`,
+    [restaurantId, days]
+  );
+  res.json({ items: result.rows, days });
+}
+
+/**
+ * GET /api/inventory/reorder - items at or below reorder point
+ */
+async function listReorderItems(req, res) {
+  const restaurantId = req.restaurant_id;
+  const result = await pool.query(
+    `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
+            i.min_quantity AS minimum_stock, i.reorder_point, i.reorder_qty,
+            i.supplier
+       FROM inventory_items i
+      WHERE i.restaurant_id = $1 AND i.is_active = TRUE
+        AND i.quantity <= GREATEST(i.min_quantity, i.reorder_point)
+      ORDER BY i.name`,
+    [restaurantId]
+  );
+  res.json({ items: result.rows });
+}
+
+/**
+ * GET /api/inventory/purchase-orders - list POs
+ */
+async function listPurchaseOrders(req, res) {
+  const restaurantId = req.restaurant_id;
+  const result = await pool.query(
+    `SELECT po.id, po.supplier, po.status, po.notes, po.created_at, po.received_at,
+            (SELECT COUNT(*)::int FROM purchase_order_items poi WHERE poi.purchase_order_id = po.id) AS item_count,
+            (SELECT COALESCE(SUM(poi.quantity * COALESCE(poi.unit_cost,0)),0) FROM purchase_order_items poi WHERE poi.purchase_order_id = po.id) AS total_cost
+       FROM purchase_orders po
+      WHERE po.restaurant_id = $1
+      ORDER BY po.created_at DESC`,
+    [restaurantId]
+  );
+  res.json({ purchase_orders: result.rows });
+}
+
+/**
+ * POST /api/inventory/purchase-orders - create a PO (draft/ordered)
+ */
+async function createPurchaseOrder(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { supplier, notes, status, items } = req.body || {};
+  const poStatus = status && ["draft", "ordered"].includes(status) ? status : "draft";
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: { code: "validation_error", message: "items (non-empty array) are required" } });
+  }
+  for (const it of items) {
+    if (!isUuid(it.inventory_item_id)) {
+      return res.status(400).json({ error: { code: "validation_error", message: "invalid inventory_item_id" } });
+    }
+    if (typeof it.quantity !== "number" || !Number.isFinite(it.quantity) || it.quantity <= 0) {
+      return res.status(400).json({ error: { code: "validation_error", message: "quantity must be a positive number" } });
+    }
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const po = await client.query(
+      `INSERT INTO purchase_orders (restaurant_id, supplier, status, notes, created_by)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id, status, created_at`,
+      [restaurantId, supplier ? String(supplier).trim() : null, poStatus, notes ? String(notes).trim() : null, req.user ? req.user.sub : null]
+    );
+    const poId = po.rows[0].id;
+    for (const it of items) {
+      const chk = await client.query(
+        "SELECT id FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+        [it.inventory_item_id.trim(), restaurantId]
+      );
+      if (chk.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
+      }
+      await client.query(
+        `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost, expiry_date, batch_no)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          poId,
+          it.inventory_item_id.trim(),
+          it.quantity,
+          it.unit_cost != null ? it.unit_cost : null,
+          it.expiry_date || null,
+          it.batch_no ? String(it.batch_no).trim() : null,
+        ]
+      );
+    }
+    await client.query("COMMIT");
+    res.status(201).json({ purchase_order: { id: poId, status: po.rows[0].status, created_at: po.rows[0].created_at } });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * GET /api/inventory/purchase-orders/:id - PO detail
+ */
+async function getPurchaseOrder(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { id } = req.params;
+  if (!isUuid(id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  const po = await pool.query(
+    "SELECT * FROM purchase_orders WHERE id = $1 AND restaurant_id = $2",
+    [id.trim(), restaurantId]
+  );
+  if (po.rows.length === 0) return res.status(404).json({ error: { code: "not_found", message: "purchase order not found" } });
+  const items = await pool.query(
+    `SELECT poi.*, i.name AS item_name, i.unit
+       FROM purchase_order_items poi JOIN inventory_items i ON i.id = poi.inventory_item_id
+      WHERE poi.purchase_order_id = $1`,
+    [id.trim()]
+  );
+  res.json({ purchase_order: po.rows[0], items: items.rows });
+}
+
+/**
+ * POST /api/inventory/purchase-orders/:id/receive - receive stock from a PO
+ */
+async function receivePurchaseOrder(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { id } = req.params;
+  if (!isUuid(id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  const { items } = req.body || {};
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: { code: "validation_error", message: "items (non-empty array) are required" } });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const po = await client.query(
+      "SELECT id, status FROM purchase_orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      [id.trim(), restaurantId]
+    );
+    if (po.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "purchase order not found" } });
+    }
+    if (po.rows[0].status === "cancelled") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: { code: "conflict", message: "purchase order is cancelled" } });
+    }
+
+    for (const it of items) {
+      if (!isUuid(it.purchase_order_item_id)) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ error: { code: "validation_error", message: "invalid purchase_order_item_id" } });
+      }
+      const poi = await client.query(
+        "SELECT * FROM purchase_order_items WHERE id = $1 AND purchase_order_id = $2 FOR UPDATE",
+        [it.purchase_order_item_id.trim(), id.trim()]
+      );
+      if (poi.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: { code: "not_found", message: "purchase order item not found" } });
+      }
+      const row = poi.rows[0];
+      const qty = typeof it.received_quantity === "number" && it.received_quantity > 0 ? it.received_quantity : row.quantity - row.received_quantity;
+      if (qty <= 0) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ error: { code: "validation_error", message: "received_quantity must be positive" } });
+      }
+
+      // update received qty
+      await client.query(
+        "UPDATE purchase_order_items SET received_quantity = received_quantity + $1, expiry_date = COALESCE($2, expiry_date), batch_no = COALESCE($3, batch_no) WHERE id = $4",
+        [qty, it.expiry_date || null, it.batch_no ? String(it.batch_no).trim() : null, row.id]
+      );
+
+      // update inventory stock
+      const inv = await client.query(
+        "SELECT quantity FROM inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+        [row.inventory_item_id, restaurantId]
+      );
+      const newQty = Number(inv.rows[0].quantity) + qty;
+      await client.query(
+        "UPDATE inventory_items SET quantity = $1, expiry_date = COALESCE($2, expiry_date), batch_no = COALESCE($3, batch_no), unit_cost = COALESCE($4, unit_cost) WHERE id = $5",
+        [newQty, it.expiry_date || row.expiry_date || null, it.batch_no ? String(it.batch_no).trim() : row.batch_no, it.unit_cost != null ? it.unit_cost : null, row.inventory_item_id]
+      );
+
+      // record transaction
+      await client.query(
+        `INSERT INTO inventory_transactions (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, staff_id, note, idempotency_key)
+         VALUES ($1, $2, 'purchase', $3, $4, $5, $6, $7, $8)`,
+        [
+          restaurantId,
+          row.inventory_item_id,
+          qty,
+          newQty,
+          it.unit_cost != null ? it.unit_cost : row.unit_cost,
+          req.user ? req.user.sub : null,
+          `PO receive ${id}`,
+          require("node:crypto").randomUUID(),
+        ]
+      );
+    }
+
+    // mark PO received if all items fully received
+    const remaining = await client.query(
+      "SELECT COUNT(*)::int AS c FROM purchase_order_items WHERE purchase_order_id = $1 AND received_quantity < quantity",
+      [id.trim()]
+    );
+    if (remaining.rows[0].c === 0) {
+      await client.query(
+        "UPDATE purchase_orders SET status = 'received', received_at = now(), updated_at = now() WHERE id = $1",
+        [id.trim()]
+      );
+    } else {
+      await client.query(
+        "UPDATE purchase_orders SET status = 'ordered', updated_at = now() WHERE id = $1 AND status = 'draft'",
+        [id.trim()]
+      );
+    }
+
+    await client.query("COMMIT");
+    res.json({ message: "stock received", purchase_order_id: id.trim() });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   listInventory,
   listLowStockAlerts,
@@ -361,4 +607,10 @@ module.exports = {
   listInventoryUsage,
   createInventoryUsage,
   deleteInventoryUsage,
+  listExpiringItems,
+  listReorderItems,
+  listPurchaseOrders,
+  createPurchaseOrder,
+  getPurchaseOrder,
+  receivePurchaseOrder,
 };

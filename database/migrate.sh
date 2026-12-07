@@ -75,6 +75,7 @@ MIGRATIONS="
 27_fee_tax.sql
 28_order_tax_snapshot.sql
 29_print_job_alerts.sql
+30_inventory_m10.sql
 "
 
 psql_run() {
