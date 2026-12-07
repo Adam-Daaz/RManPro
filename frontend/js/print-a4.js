@@ -120,6 +120,9 @@ function autoPrintFromQuery() {
 
 if (typeof window !== "undefined") {
   window.printInvoiceA4 = printInvoiceA4;
+  window.printA4 = printInvoiceA4;
+  window.printReceiptA4 = printInvoiceA4;
+  window.a4Print = printInvoiceA4;
   window.buildA4Html = buildA4Html;
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", autoPrintFromQuery);
