@@ -17,9 +17,16 @@
   const cart = {}; // itemId -> { item, qty }
   let tableLabelId = ""; // short id shown in the header, "" when there is no table
   let confirmedOrder = null; // order returned by the last accepted submission
+  let displayedCategories = null; // last menu payload, re-rendered on a language switch
 
   function t(key, params) {
     return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
+  }
+
+  // The menu API serves Arabic names with an English `name_en` beside them.
+  function localizedName(entry) {
+    const en = window.RManI18n && window.RManI18n.getLang && window.RManI18n.getLang() === "en";
+    return en && entry.name_en ? entry.name_en : entry.name;
   }
 
   function renderTableLabel() {
@@ -50,7 +57,8 @@
       const data = await res.json();
       tableLabelId = data.table_id ? data.table_id.slice(0, 8) : "";
       renderTableLabel();
-      renderMenu(data.categories || []);
+      displayedCategories = data.categories || [];
+      renderMenu(displayedCategories);
       statusEl.textContent = "";
     } catch (e) {
       statusEl.textContent = t("menu_load_fail");
@@ -63,13 +71,13 @@
       const sec = document.createElement("section");
       sec.className = "cat";
       const h = document.createElement("h2");
-      h.textContent = cat.name;
+      h.textContent = localizedName(cat);
       sec.appendChild(h);
       (cat.items || []).forEach((it) => {
         const row = document.createElement("div");
         row.className = "item";
         row.innerHTML =
-          '<div class="meta"><div class="name">' + escapeHtml(it.name) + '</div>' +
+          '<div class="meta"><div class="name">' + escapeHtml(localizedName(it)) + '</div>' +
           (it.description ? '<div style="font-size:.85rem;color:#666;">' + escapeHtml(it.description) + '</div>' : '') +
           '</div><div class="price">' + Number(it.price).toFixed(2) + '</div>' +
           '<button class="add" data-id="' + it.id + '">+</button>';
@@ -143,6 +151,7 @@
   if (window.RManI18n && window.RManI18n.onChange) {
     window.RManI18n.onChange(() => {
       renderTableLabel();
+      if (displayedCategories) renderMenu(displayedCategories);
       renderConfirmation();
     });
   }
