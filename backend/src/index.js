@@ -48,6 +48,15 @@ server.listen(PORT, HOST, () => {
     alerts.unref();
   }
 
+  // Scheduled report email worker (M13). Disable with EMAIL_SCHEDULE_WORKER=false.
+  if (process.env.EMAIL_SCHEDULE_WORKER !== "false") {
+    const { processDueSchedules } = require("./controllers/email-schedules");
+    const interval = setInterval(() => {
+      processDueSchedules().catch((err) => console.error(`email schedule worker: ${err.message}`));
+    }, Number(process.env.EMAIL_SCHEDULE_INTERVAL_MS) || 60000);
+    interval.unref();
+  }
+
   // Background ZATCA retry worker (item 2). Disable with ZATCA_RETRY_WORKER=false.
   if (process.env.ZATCA_RETRY_WORKER !== "false") {
     const { processDueSubmissions } = require("./controllers/invoices");

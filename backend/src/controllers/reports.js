@@ -22,6 +22,7 @@ async function resolveBranch(req, res) {
 }
 
 function periodRange(period) {
+  // exported below
   const now = new Date();
   if (period === "week") {
     const from = new Date(now);
@@ -430,4 +431,4 @@ async function exportReport(req, res) {
   }
 }
 
-module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport };
+module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, periodRange, toCsv };
