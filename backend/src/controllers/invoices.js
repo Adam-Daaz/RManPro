@@ -3,6 +3,7 @@
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 const { deliverReceipt } = require("../services/receipts");
+const { computeFeeTax, roundMoney } = require("../services/tax");
 const {
   encodeQrTlv,
   hashInvoice,
@@ -20,7 +21,8 @@ const {
 async function fetchOrderWithItems(orderId, restaurantId, db = pool, { lock = false } = {}) {
   const orderRes = await db.query(
     `SELECT o.*, r.name AS restaurant_name, r.legal_name, r.vat_number AS seller_vat,
-            r.address AS seller_address
+            r.address AS seller_address,
+            r.delivery_fee_taxable, r.service_charge_taxable
        FROM orders o
        JOIN restaurants r ON r.id = o.restaurant_id
       WHERE o.id = $1 AND o.restaurant_id = $2${lock ? " FOR UPDATE" : ""}`,
@@ -239,6 +241,35 @@ async function buildInvoice(order) {
     line_tax_amount: Number(it.line_tax_amount),
   }));
 
+  // Fees are taxable supplies and recalc_order_total already puts their VAT in
+  // tax_amount. UBL needs them as invoice lines too, or the line VAT no longer
+  // adds up to the invoice TaxTotal and a clearance request is rejected.
+  const rate = Number(order.tax_rate || 0);
+  const feeLines = [];
+  const addFeeLine = (id, name, amount, taxable) => {
+    const fee = computeFeeTax({
+      amount,
+      taxRate: rate,
+      taxMode: order.tax_mode,
+      taxable: taxable !== false,
+    });
+    if (fee.gross <= 0) return;
+    feeLines.push({
+      id,
+      name,
+      unit_price: fee.net,
+      qty: 1,
+      line_total: fee.net,
+      line_tax_rate: fee.rate,
+      line_tax_amount: fee.tax,
+      is_fee: true,
+    });
+  };
+  addFeeLine("delivery-fee", "رسوم التوصيل", Number(order.delivery_fee || 0), order.delivery_fee_taxable);
+  addFeeLine("service-charge", "رسوم الخدمة", Number(order.service_charge || 0), order.service_charge_taxable);
+
+  const feeNet = roundMoney(feeLines.reduce((sum, line) => sum + line.line_total, 0));
+
   return {
     order_id: order.id,
     invoice_number: order.invoice_number,
@@ -267,9 +298,11 @@ async function buildInvoice(order) {
       tax_amount: Number(order.tax_amount || 0),
       service_charge: Number(order.service_charge || 0),
       delivery_fee: Number(order.delivery_fee || 0),
+      // Net of the fees as well: UBL LineExtensionAmount/TaxExclusiveAmount.
+      tax_exclusive: roundMoney(Number(order.subtotal || 0) + feeNet),
       grand_total: Number(order.grand_total || 0),
     },
-    items,
+    items: [...items, ...feeLines],
   };
 }
 
@@ -584,10 +617,14 @@ async function createCreditNote(req, res) {
   try {
     await client.query("BEGIN");
     const ins = await client.query(
+      // The note reverses the whole bill, fees included, and must use the same
+      // VAT rule as the original: copying service_charge and the tax snapshot
+      // keeps recalc_order_total and the UBL fee lines identical to it.
       `INSERT INTO orders
          (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee,
+          service_charge, tax_mode, tax_rate,
           status, payment_status, notes, document_type, credit_note_of, created_by, branch_id)
-       VALUES ($1,$2,$3,$4,$5,$6,'paid','paid',$7,'credit_note',$8,$9,$10)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'paid','paid',$10,'credit_note',$11,$12,$13)
        RETURNING id`,
       [
         restaurantId,
@@ -596,6 +633,9 @@ async function createCreditNote(req, res) {
         original.order_type,
         original.delivery_address,
         original.delivery_fee,
+        original.service_charge,
+        original.tax_mode,
+        original.tax_rate,
         original.notes,
         id,
         req.user ? req.user.sub : null,

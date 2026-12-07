@@ -105,10 +105,10 @@ async function insertOrderWithItems(
   const vat = await taxSettings(client, restaurantId);
 
   const orderResult = await client.query(
-    `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by, client_uuid, branch_id)
+    `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by, client_uuid, branch_id, tax_mode, tax_rate)
      VALUES ($4, $1, $2, $6, $7, $8, 'pending', $3,
              (SELECT id FROM shifts WHERE status = 'open' AND restaurant_id = $4 LIMIT 1),
-             $5, $9, $10)
+             $5, $9, $10, $11, $12)
      RETURNING id, status, subtotal, discount_total, tax_amount, grand_total, restaurant_id`,
     [
       table_id || null,
@@ -121,6 +121,8 @@ async function insertOrderWithItems(
       delivery_fee || 0,
       client_uuid || null,
       branch_id || null,
+      vat.taxMode,
+      vat.taxRate,
     ]
   );
   const order = orderResult.rows[0];

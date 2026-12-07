@@ -41,6 +41,36 @@ function computeLineTax({ gross, taxRate = 0.15, taxMode = "inclusive" }) {
   return { net, tax: roundMoney(amount - net), rate };
 }
 
+/**
+ * VAT on an order-level fee (delivery, service charge).
+ *
+ * Same rule as prices: an inclusive fee already contains its VAT, so the VAT is
+ * backed out and reported inside the fee; an exclusive fee is net and its VAT is
+ * added on top. A non-taxable fee is a net line with no VAT. This mirrors the
+ * arithmetic in recalc_order_total (migration 27) exactly, so an invoice line
+ * built from it carries the same halalas the order total charged.
+ *
+ * @param {object} fee
+ * @param {number} fee.amount the fee as charged (gross in inclusive mode)
+ * @param {number} [fee.taxRate]
+ * @param {"inclusive"|"exclusive"} [fee.taxMode]
+ * @param {boolean} [fee.taxable]
+ * @returns {{gross: number, net: number, tax: number, rate: number}}
+ */
+function computeFeeTax({ amount, taxRate = 0.15, taxMode = "inclusive", taxable = true }) {
+  const gross = roundMoney(amount);
+  if (gross < 0) throw new Error("fee amount must not be negative");
+  if (!taxable) return { gross, net: gross, tax: 0, rate: 0 };
+
+  const rate = Number(taxRate) || 0;
+  if (rate === 0) return { gross, net: gross, tax: 0, rate: 0 };
+  if (taxMode === "exclusive") {
+    return { gross, net: gross, tax: roundMoney(gross * rate), rate };
+  }
+  const tax = roundMoney((gross * rate) / (1 + rate));
+  return { gross, net: roundMoney(gross - tax), tax, rate };
+}
+
 /** The restaurant's VAT settings; the order's lines snapshot rate and mode. */
 async function taxSettings(db, restaurantId) {
   const result = await db.query(
@@ -123,4 +153,11 @@ async function applyDiscountToLines(client, { orderId, restaurantId, discountTot
   }
 }
 
-module.exports = { roundMoney, computeLineTax, taxSettings, allocateGross, applyDiscountToLines };
+module.exports = {
+  roundMoney,
+  computeLineTax,
+  computeFeeTax,
+  taxSettings,
+  allocateGross,
+  applyDiscountToLines,
+};

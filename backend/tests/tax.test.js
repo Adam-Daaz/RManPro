@@ -4,7 +4,8 @@ const request = require("supertest");
 const bcrypt = require("bcryptjs");
 const app = require("../src/app");
 const { pool } = require("../src/db/pool");
-const { computeLineTax, roundMoney, allocateGross } = require("../src/services/tax");
+const { computeLineTax, computeFeeTax, roundMoney, allocateGross } = require("../src/services/tax");
+const { buildInvoiceXml } = require("../src/services/zatca");
 
 const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
 let token;
@@ -27,6 +28,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const id of extraRestaurantIds) {
+    await pool.query("DELETE FROM invoice_submissions WHERE restaurant_id = $1", [id]);
     await pool.query("DELETE FROM order_items WHERE restaurant_id = $1", [id]);
     await pool.query("DELETE FROM orders WHERE restaurant_id = $1", [id]);
     await pool.query("DELETE FROM staff WHERE restaurant_id = $1", [id]);
@@ -499,5 +501,111 @@ describe("order lines snapshot VAT", () => {
     );
     expect(Number(row.rows[0].subtotal)).toBe(170);
     expect(Number(row.rows[0].tax_amount)).toBe(25.5);
+  });
+});
+
+describe("fee VAT and invoice lines", () => {
+  it("splits a fee the same way recalc_order_total does", () => {
+    expect(computeFeeTax({ amount: 10, taxRate: 0.15, taxMode: "inclusive" })).toEqual({
+      gross: 10,
+      net: 8.7,
+      tax: 1.3,
+      rate: 0.15,
+    });
+    expect(computeFeeTax({ amount: 10, taxRate: 0.15, taxMode: "exclusive" })).toEqual({
+      gross: 10,
+      net: 10,
+      tax: 1.5,
+      rate: 0.15,
+    });
+    expect(computeFeeTax({ amount: 10, taxRate: 0.15, taxMode: "exclusive", taxable: false })).toEqual({
+      gross: 10,
+      net: 10,
+      tax: 0,
+      rate: 0,
+    });
+  });
+
+  it("issues delivery and service fees as invoice lines whose VAT matches the totals", async () => {
+    const fixture = await createTaxFixture({ serviceRate: 0.1 });
+    const created = await request(app)
+      .post("/api/orders")
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({
+        order_type: "delivery",
+        delivery_fee: 10,
+        delivery_address: "Riyadh, test street 1",
+        items: [{ menu_item_id: fixture.itemId, quantity: 2, unit_price: 100 }],
+      });
+    expect(created.status).toBe(201);
+
+    const issued = await request(app)
+      .post(`/api/orders/${created.body.order.id}/invoice/issue`)
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({});
+    expect(issued.status).toBe(201);
+    const invoice = issued.body.invoice;
+
+    // One line for the two items (qty 2) plus one line for each fee.
+    expect(invoice.items).toHaveLength(3);
+    const xml = buildInvoiceXml(invoice);
+    const lines = [...xml.matchAll(/<cac:InvoiceLine>([\s\S]*?)<\/cac:InvoiceLine>/g)].map(
+      (match) => match[1]
+    );
+    const tag = (chunk, name) => {
+      const match = chunk.match(new RegExp(`<cbc:${name}[^>]*>([^<]*)<`));
+      return match ? Number(match[1]) : null;
+    };
+
+    expect(lines).toHaveLength(3);
+    const lineNet = roundMoney(lines.reduce((sum, line) => sum + tag(line, "LineExtensionAmount"), 0));
+    const lineTax = roundMoney(lines.reduce((sum, line) => sum + tag(line, "TaxAmount"), 0));
+    // 200 net items + 10 delivery + 20 service (10% of the 200 net).
+    expect(lineNet).toBe(230);
+    // 30 VAT on the items + 1.50 on delivery + 3.00 on the service charge.
+    expect(lineTax).toBe(34.5);
+
+    expect(tag(xml, "TaxAmount")).toBe(34.5);
+    expect(tag(xml, "LineExtensionAmount")).toBe(230);
+    expect(tag(xml, "TaxExclusiveAmount")).toBe(230);
+    expect(tag(xml, "TaxInclusiveAmount")).toBe(264.5);
+    expect(tag(xml, "PayableAmount")).toBe(264.5);
+    expect(invoice.totals.grand_total).toBe(264.5);
+    expect(invoice.totals.tax_amount).toBe(34.5);
+  });
+
+  it("reverses the fees, with their VAT, on a credit note", async () => {
+    const fixture = await createTaxFixture({ serviceRate: 0.1 });
+    const created = await request(app)
+      .post("/api/orders")
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({
+        order_type: "delivery",
+        delivery_fee: 10,
+        delivery_address: "Riyadh, test street 1",
+        items: [{ menu_item_id: fixture.itemId, quantity: 2, unit_price: 100 }],
+      });
+    expect(created.status).toBe(201);
+    const orderId = created.body.order.id;
+
+    const issued = await request(app)
+      .post(`/api/orders/${orderId}/invoice/issue`)
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({});
+    expect(issued.status).toBe(201);
+
+    const note = await request(app)
+      .post(`/api/orders/${orderId}/credit-note`)
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({});
+    expect(note.status).toBe(201);
+    const invoice = note.body.invoice;
+
+    expect(invoice.document_type).toBe("credit_note");
+    expect(invoice.totals.service_charge).toBe(20);
+    expect(invoice.totals.tax_amount).toBe(34.5);
+    expect(invoice.totals.grand_total).toBe(264.5);
+    const fees = invoice.items.filter((line) => line.is_fee);
+    expect(fees.map((line) => line.line_tax_amount)).toEqual([1.5, 3]);
   });
 });

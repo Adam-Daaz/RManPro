@@ -159,9 +159,11 @@ function buildInvoiceXml(invoice) {
   }
 
   const totals = invoice.totals || {};
+  // Net of the lines plus net of the fees; the fee VAT is charged in the lines.
+  const taxExclusive = totals.tax_exclusive ?? totals.subtotal ?? 0;
   const monetary = doc.ele("cac:LegalMonetaryTotal");
-  monetary.ele("cbc:LineExtensionAmount", { currencyID: "SAR" }).txt(String(totals.subtotal ?? 0));
-  monetary.ele("cbc:TaxExclusiveAmount", { currencyID: "SAR" }).txt(String(totals.subtotal ?? 0));
+  monetary.ele("cbc:LineExtensionAmount", { currencyID: "SAR" }).txt(String(taxExclusive));
+  monetary.ele("cbc:TaxExclusiveAmount", { currencyID: "SAR" }).txt(String(taxExclusive));
   monetary.ele("cbc:TaxInclusiveAmount", { currencyID: "SAR" }).txt(String(totals.grand_total ?? 0));
   monetary.ele("cbc:PayableAmount", { currencyID: "SAR" }).txt(String(totals.grand_total ?? 0));
 
