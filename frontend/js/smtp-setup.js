@@ -34,23 +34,26 @@ let storedPassword = false;
 // messages are shown verbatim because they are not dictionary keys.
 let shownMsg = null;
 
-function showMsg(key, isError, rawText) {
-  shownMsg = { key, isError, rawText: rawText || null };
-  msg.textContent = shownMsg.rawText || L(key);
-  msg.className = "alert " + (isError ? "alert-error" : "alert-success");
+function renderMsg() {
+  if (!shownMsg) return;
+  msg.textContent = shownMsg.rawText || L(shownMsg.key);
+  msg.className = "alert " + (shownMsg.isError ? "alert-error" : "alert-success");
   msg.style.display = "block";
 }
 
+function showMsg(key, isError, rawText) {
+  shownMsg = { key, isError, rawText: rawText || null };
+  renderMsg();
+}
+
 function renderPasswordHint() {
-  const key = storedPassword ? "smtp_password_stored" : "smtp_password_hint";
-  passwordHint.setAttribute("data-i18n", key);
-  passwordHint.textContent = L(key);
+  passwordHint.textContent = L(storedPassword ? "smtp_password_stored" : "smtp_password_hint");
 }
 
 if (window.RManI18n && window.RManI18n.onChange) {
   window.RManI18n.onChange(() => {
     renderPasswordHint();
-    if (shownMsg) msg.textContent = shownMsg.rawText || L(shownMsg.key);
+    renderMsg();
   });
 }
 
