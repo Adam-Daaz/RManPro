@@ -93,7 +93,6 @@ async function runWs() {
   const protocols = AUTH_TOKEN ? ["rman.v1", `bearer.${AUTH_TOKEN}`] : ["rman.v1"];
 
   const opened = [];
-  const start = Date.now();
   let messages = 0;
   await Promise.all(Array.from({ length: CONNECTIONS }, () => new Promise((resolve) => {
     const t0 = Date.now();
@@ -103,7 +102,7 @@ async function runWs() {
       resolve();
     });
     socket.on("message", () => { messages++; });
-    socket.on("error", () => resolve());
+    socket.on("error", (err) => { console.error("ws error", err.message); resolve(); });
     socket.on("close", () => resolve());
     setTimeout(() => { try { socket.close(); } catch (e) {} resolve(); }, DURATION_MS);
   })));
