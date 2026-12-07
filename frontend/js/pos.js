@@ -660,6 +660,8 @@ async function processBatch(entries) {
   const data = await res.json();
   const results = new Map((data.results || []).map((r) => [r.client_uuid, r]));
   const outcomes = [];
+  const conflictMessages = [];
+  const mismatchCount = { n: 0 };
 
   for (const entry of entries) {
     const result = results.get(entry.client_uuid);
@@ -668,6 +670,7 @@ async function processBatch(entries) {
       continue;
     }
     if (result.status === "conflict") {
+      conflictMessages.push(result.message || "rejected by server");
       outcomes.push({
         client_uuid: entry.client_uuid,
         ok: false,
@@ -676,12 +679,30 @@ async function processBatch(entries) {
       });
       continue;
     }
+    if (Array.isArray(result.warnings) && result.warnings.length) {
+      mismatchCount.n += result.warnings.filter((w) => w && w.code === "price_mismatch").length;
+    }
     try {
       await settleSyncedOrder(entry, result);
       outcomes.push({ client_uuid: entry.client_uuid, ok: true });
     } catch (err) {
       outcomes.push({ client_uuid: entry.client_uuid, ok: false, status: err.status, error: err.message });
     }
+  }
+
+  // Surface sync conflicts and price mismatches instead of failing silently.
+  if (conflictMessages.length) {
+    showStatus(
+      (conflictMessages.length === 1
+        ? conflictMessages[0]
+        : `${conflictMessages.length} طلبات مرفوضة أثناء المزامنة: ${conflictMessages.join("؛ ")}`),
+      "error"
+    );
+  } else if (mismatchCount.n > 0) {
+    showStatus(
+      `تمت المزامنة، لكن ${mismatchCount.n} بندًا بسعر مختلف عن الخادم (استُخدم سعر الخادم).`,
+      "error"
+    );
   }
 
   return outcomes;
