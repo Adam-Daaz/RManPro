@@ -4,6 +4,7 @@ const express = require("express");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 const {
   listMenu,
+  publicMenu,
   createCategory,
   updateCategory,
   deleteCategory,
@@ -15,6 +16,11 @@ const {
 
 const router = express.Router();
 const mgmt = authorizeRoles("manager", "admin");
+
+// GET /api/menu/public - customer-facing menu (no auth)
+router.get("/public", async (req, res) => {
+  await publicMenu(req, res);
+});
 
 // GET /api/menu - list categories and items
 router.get("/", authenticateToken, async (req, res) => {

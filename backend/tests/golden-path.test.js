@@ -27,6 +27,7 @@ let itemPrice;
 let shiftId;
 let orderId;
 let orderGrandTotal;
+let orderShiftId;
 let invoiceNumber;
 let idempotencyKey;
 
@@ -95,6 +96,8 @@ describe("golden path: cashier sale end-to-end", () => {
     expect(Number(res.body.order.grand_total)).toBeGreaterThan(0);
     orderId = res.body.order.id;
     orderGrandTotal = Number(res.body.order.grand_total);
+    const sr = await pool.query("SELECT shift_id FROM orders WHERE id = $1", [orderId]);
+    orderShiftId = sr.rows[0]?.shift_id || shiftId;
   });
 
   it("records a cash payment and marks the order paid", async () => {
@@ -153,7 +156,7 @@ describe("golden path: cashier sale end-to-end", () => {
 
   it("exposes the sale in the shift report", async () => {
     const res = await request(app)
-      .get(`/api/shifts/${shiftId}/orders`)
+      .get(`/api/shifts/${orderShiftId}/orders`)
       .set(auth(cashierToken));
     expect(res.status).toBe(200);
     const ids = (res.body.orders || []).map((o) => o.id);

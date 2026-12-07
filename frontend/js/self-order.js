@@ -1,0 +1,126 @@
+(function () {
+  "use strict";
+
+  const params = new URLSearchParams(window.location.search);
+  const tableId = params.get("table") || params.get("table_id");
+  const restaurantId = params.get("restaurant") || params.get("restaurant_id");
+
+  const menuEl = document.getElementById("menu");
+  const statusEl = document.getElementById("status");
+  const confirmEl = document.getElementById("confirm");
+  const cartEl = document.getElementById("cart");
+  const cartItemsEl = document.getElementById("cartItems");
+  const cartTotalEl = document.getElementById("cartTotal");
+  const submitBtn = document.getElementById("submitBtn");
+  const tableLabel = document.getElementById("tableLabel");
+
+  const cart = {}; // itemId -> { item, qty }
+
+  function apiUrl(path) {
+    const q = new URLSearchParams();
+    if (tableId) q.set("table_id", tableId);
+    else if (restaurantId) q.set("restaurant_id", restaurantId);
+    return path + (q.toString() ? "?" + q.toString() : "");
+  }
+
+  async function loadMenu() {
+    statusEl.textContent = "جارٍ تحميل القائمة...";
+    try {
+      const res = await fetch(apiUrl("/api/menu/public"));
+      if (!res.ok) throw new Error("failed to load menu");
+      const data = await res.json();
+      tableLabel.textContent = data.table_id ? "طاولة: " + data.table_id.slice(0, 8) : "";
+      renderMenu(data.categories || []);
+      statusEl.textContent = "";
+    } catch (e) {
+      statusEl.textContent = "تعذر تحميل القائمة.";
+    }
+  }
+
+  function renderMenu(categories) {
+    menuEl.innerHTML = "";
+    categories.forEach((cat) => {
+      const sec = document.createElement("section");
+      sec.className = "cat";
+      const h = document.createElement("h2");
+      h.textContent = cat.name;
+      sec.appendChild(h);
+      (cat.items || []).forEach((it) => {
+        const row = document.createElement("div");
+        row.className = "item";
+        row.innerHTML =
+          '<div class="meta"><div class="name">' + escapeHtml(it.name) + '</div>' +
+          (it.description ? '<div style="font-size:.85rem;color:#666;">' + escapeHtml(it.description) + '</div>' : '') +
+          '</div><div class="price">' + Number(it.price).toFixed(2) + '</div>' +
+          '<button class="add" data-id="' + it.id + '">+</button>';
+        row.querySelector(".add").addEventListener("click", () => addToCart(it));
+        sec.appendChild(row);
+      });
+      menuEl.appendChild(sec);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function addToCart(item) {
+    if (!cart[item.id]) cart[item.id] = { item, qty: 0 };
+    cart[item.id].qty += 1;
+    renderCart();
+  }
+
+  function renderCart() {
+    const ids = Object.keys(cart);
+    if (ids.length === 0) { cartEl.style.display = "none"; return; }
+    cartEl.style.display = "block";
+    cartItemsEl.innerHTML = "";
+    let total = 0;
+    ids.forEach((id) => {
+      const c = cart[id];
+      const line = c.item.price * c.qty;
+      total += line;
+      const div = document.createElement("div");
+      div.textContent = c.item.name + " × " + c.qty + " = " + line.toFixed(2);
+      cartItemsEl.appendChild(div);
+    });
+    cartTotalEl.textContent = total.toFixed(2);
+  }
+
+  submitBtn.addEventListener("click", async () => {
+    const items = Object.keys(cart).map((id) => ({
+      menu_item_id: id,
+      quantity: cart[id].qty,
+      unit_price: Number(cart[id].item.price),
+    }));
+    if (items.length === 0) return;
+    submitBtn.disabled = true;
+    statusEl.textContent = "جارٍ إرسال الطلب...";
+    try {
+      const body = { items };
+      if (tableId) body.table_id = tableId;
+      if (restaurantId) body.restaurant_id = restaurantId;
+      const res = await fetch("/api/orders/public", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || "order failed");
+      cartEl.style.display = "none";
+      Object.keys(cart).forEach((k) => delete cart[k]);
+      confirmEl.innerHTML =
+        '<div class="confirm"><h2>تم استلام طلبك</h2>' +
+        '<p>رقم الطلب: ' + data.order.id.slice(0, 8) + '</p>' +
+        '<p>الإجمالي: ' + Number(data.order.grand_total).toFixed(2) + '</p>' +
+        '<p>سيتم تحضيره قريباً.</p></div>';
+      statusEl.textContent = "";
+    } catch (e) {
+      statusEl.textContent = "فشل إرسال الطلب: " + e.message;
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  loadMenu();
+})();

@@ -3,6 +3,7 @@
 const express = require("express");
 const {
   createOrder,
+  createPublicOrder,
   changeOrderStatus,
   payOrder,
   getOrderStatusHistory,
@@ -17,6 +18,11 @@ const orderCreateSchema = require("../schemas/order-create").orderCreateSchema;
 const orderStatusSchema = require("../schemas/order-status").orderStatusSchema;
 
 const router = express.Router();
+
+// ── POST /api/orders/public - customer self-order (no auth) ─────────────────
+router.post("/public", async (req, res) => {
+  await createPublicOrder(req, res);
+});
 
 // ── GET /api/orders ──────────────────────────────────────────────────────────
 // POS + kitchen read the order list; delivery drivers use /api/delivery.

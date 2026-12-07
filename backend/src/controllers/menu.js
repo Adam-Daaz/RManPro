@@ -488,8 +488,84 @@ async function setItemAvailability(req, res) {
   }
 }
 
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
+
+/**
+ * GET /api/menu/public - customer-facing menu (no auth), for QR self-ordering.
+ *
+ * Resolves the restaurant from ?table_id (preferred, via the table) or
+ * ?restaurant_id. Only available items are returned.
+ */
+async function publicMenu(req, res) {
+  const tableId = req.query.table_id || req.query.table;
+  const restaurantParam = req.query.restaurant_id || req.query.restaurant;
+  let restaurantId = restaurantParam;
+
+  if (tableId) {
+    if (!UUID_RE.test(tableId)) {
+      return res.status(400).json({ error: { code: "validation_error", message: "invalid table_id" } });
+    }
+    const t = await pool.query("SELECT restaurant_id FROM tables WHERE id = $1", [tableId]);
+    if (t.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "table not found" } });
+    }
+    restaurantId = t.rows[0].restaurant_id;
+  }
+
+  if (!restaurantId || !UUID_RE.test(restaurantId)) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "restaurant_id or table_id is required" },
+    });
+  }
+
+  const result = await pool.query(
+    `SELECT c.id AS category_id, c.name AS category_name, c.name_en AS category_name_en,
+            c.station, c.sort_order AS category_sort,
+            m.id AS item_id, m.name AS item_name, m.name_en AS item_name_en,
+            m.description, m.price, m.is_available, m.sort_order AS item_sort
+       FROM categories c
+       LEFT JOIN menu_items m
+         ON m.category_id = c.id
+        AND m.restaurant_id = c.restaurant_id
+        AND m.is_active = TRUE
+        AND m.is_available = TRUE
+      WHERE c.restaurant_id = $1 AND c.is_active = TRUE
+      ORDER BY c.sort_order, c.id, m.sort_order, m.id`,
+    [restaurantId]
+  );
+
+  const grouped = {};
+  for (const row of result.rows) {
+    if (!grouped[row.category_id]) {
+      grouped[row.category_id] = {
+        id: row.category_id,
+        name: row.category_name,
+        name_en: row.category_name_en,
+        station: row.station,
+        sort_order: row.category_sort,
+        items: [],
+      };
+    }
+    if (row.item_id) {
+      grouped[row.category_id].items.push({
+        id: row.item_id,
+        name: row.item_name,
+        name_en: row.item_name_en,
+        description: row.description,
+        price: row.price,
+        sort_order: row.item_sort,
+      });
+    }
+  }
+
+  // Drop categories with no available items to keep the customer view clean.
+  const categories = Object.values(grouped).filter((c) => c.items.length > 0);
+  res.json({ restaurant_id: restaurantId, table_id: tableId || null, categories });
+}
+
 module.exports = {
   listMenu,
+  publicMenu,
   createCategory,
   updateCategory,
   deleteCategory,

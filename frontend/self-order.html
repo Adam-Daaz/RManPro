@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>طلب ذاتي — Self Order</title>
+  <style>
+    body { font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; margin: 0; background: #f7f7f9; color: #222; }
+    header { background: #1f3864; color: #fff; padding: 1rem; text-align: center; }
+    main { max-width: 720px; margin: 0 auto; padding: 1rem; }
+    .cat { margin: 1.2rem 0; }
+    .cat h2 { border-bottom: 2px solid #1f3864; padding-bottom: .3rem; }
+    .item { background: #fff; border-radius: 8px; padding: .8rem 1rem; margin: .5rem 0; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .item .meta { flex: 1; }
+    .item .name { font-weight: 600; }
+    .item .price { color: #1f3864; font-weight: 700; }
+    button { cursor: pointer; border: none; border-radius: 6px; padding: .45rem .9rem; }
+    .add { background: #1f3864; color: #fff; }
+    .cart { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #ddd; padding: 1rem; }
+    .cart-items { max-height: 140px; overflow: auto; font-size: .9rem; }
+    .submit { width: 100%; background: #2e7d32; color: #fff; padding: .7rem; font-size: 1rem; margin-top: .5rem; }
+    .submit:disabled { background: #aaa; }
+    .status { text-align: center; padding: 1rem; }
+    .confirm { background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 8px; padding: 1rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <header><h1>طلب ذاتي — Self Order</h1><div id="tableLabel"></div></header>
+  <main>
+    <div id="menu"></div>
+    <div id="status" class="status"></div>
+    <div id="confirm"></div>
+  </main>
+  <div class="cart" id="cart" style="display:none;">
+    <div class="cart-items" id="cartItems"></div>
+    <div style="display:flex;justify-content:space-between;margin:.5rem 0;font-weight:700;">
+      <span>الإجمالي</span><span id="cartTotal">0.00</span>
+    </div>
+    <button class="submit" id="submitBtn">إرسال الطلب</button>
+  </div>
+  <script src="/js/self-order.js"></script>
+</body>
+</html>

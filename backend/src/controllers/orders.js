@@ -107,7 +107,8 @@ async function insertOrderWithItems(
   const orderResult = await client.query(
     `INSERT INTO orders (restaurant_id, table_id, customer_id, order_type, delivery_address, delivery_fee, status, notes, shift_id, created_by, client_uuid, branch_id, tax_mode, tax_rate)
      VALUES ($4, $1, $2, $6, $7, $8, 'pending', $3,
-             (SELECT id FROM shifts WHERE status = 'open' AND restaurant_id = $4 LIMIT 1),
+             (SELECT id FROM shifts WHERE status = 'open' AND restaurant_id = $4
+               ORDER BY CASE WHEN staff_id = $5 THEN 0 ELSE 1 END, opened_at DESC LIMIT 1),
              $5, $9, $10, $11, $12)
      RETURNING id, status, subtotal, discount_total, tax_amount, grand_total, restaurant_id`,
     [
@@ -742,8 +743,183 @@ async function listOrders(req, res) {
   }
 }
 
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
+
+/**
+ * POST /api/orders/public - customer-facing order creation (no auth),
+ * used by QR self-ordering. Resolves the restaurant from the table or body.
+ */
+async function createPublicOrder(req, res) {
+  const z = require("zod");
+  const orderItemSchema = z.object({
+    menu_item_id: z.string().trim().regex(UUID_RE, "invalid menu_item_id"),
+    quantity: z.number().int().positive(),
+    unit_price: z.number().nonnegative().optional(),
+  });
+  const schema = z
+    .object({
+      restaurant_id: z.string().trim().regex(UUID_RE).optional(),
+      table_id: z.string().trim().regex(UUID_RE).optional(),
+      order_type: z.enum(["dine_in", "takeaway"]).optional(),
+      items: z.array(orderItemSchema).min(1, "at least one item is required"),
+      customer_name: z.string().trim().optional(),
+      customer_phone: z.string().trim().optional(),
+      idempotency_key: z.string().trim().optional(),
+    })
+    .superRefine((data, ctx) => {
+      const type = data.order_type || (data.table_id ? "dine_in" : "takeaway");
+      if (type === "dine_in" && !data.table_id) {
+        ctx.addIssue({ code: "custom", path: ["table_id"], message: "table_id is required for dine_in orders" });
+      }
+    });
+
+  const parsed = schema.safeParse(req.body || {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: parsed.error.format() } });
+  }
+  const data = parsed.data;
+
+  let restaurantId = data.restaurant_id;
+  if (data.table_id) {
+    const t = await pool.query("SELECT restaurant_id FROM tables WHERE id = $1", [data.table_id]);
+    if (t.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "table not found" } });
+    }
+    restaurantId = t.rows[0].restaurant_id;
+  }
+  if (!restaurantId) {
+    return res.status(400).json({ error: { code: "validation_error", message: "restaurant_id or table_id is required" } });
+  }
+
+  const orderType = data.order_type || (data.table_id ? "dine_in" : "takeaway");
+  const table_id = data.table_id || null;
+
+  // Resolve customer (best-effort) by phone.
+  const customerRow = await resolveCustomer(restaurantId, {
+    customer_id: null,
+    customer_phone: data.customer_phone,
+  });
+
+  // Validate menu items belong to restaurant and are available.
+  for (const it of data.items) {
+    const m = await pool.query(
+      "SELECT id, is_available, is_active FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+      [it.menu_item_id, restaurantId]
+    );
+    if (m.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "menu item not found" } });
+    }
+    if (!m.rows[0].is_active || m.rows[0].is_available === false) {
+      return res.status(409).json({ error: { code: "item_unavailable", message: "menu item is not available" } });
+    }
+  }
+
+  // Idempotency replay.
+  if (data.idempotency_key) {
+    const existing = await pool.query(
+      `SELECT resource_id FROM idempotency_keys
+        WHERE restaurant_id = $1 AND scope = 'orders.create' AND key = $2
+          AND expires_at > now()`,
+      [restaurantId, data.idempotency_key]
+    );
+    if (existing.rows.length > 0 && existing.rows[0].resource_id) {
+      const ord = await pool.query(
+        `SELECT id, status, subtotal, discount_total, tax_amount, grand_total
+           FROM orders WHERE id = $1 AND restaurant_id = $2`,
+        [existing.rows[0].resource_id, restaurantId]
+      );
+      if (ord.rows.length > 0) {
+        const o = ord.rows[0];
+        return res.status(200).json({
+          order: {
+            id: o.id,
+            status: o.status,
+            table_id,
+            subtotal: o.subtotal,
+            discount_total: o.discount_total,
+            tax_amount: o.tax_amount,
+            grand_total: o.grand_total,
+          },
+          message: "order already created (idempotent)",
+        });
+      }
+    }
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    let created;
+    try {
+      created = await insertOrderWithItems(client, {
+        restaurantId,
+        userId: null,
+        table_id,
+        orderType,
+        customer_id: null,
+        customerRow,
+        delivery_address: null,
+        delivery_fee: 0,
+        notes: data.customer_name ? `self-order: ${data.customer_name}` : null,
+        items: data.items,
+        branch_id: null,
+        allowUnavailable: false,
+      });
+    } catch (err) {
+      await client.query("ROLLBACK");
+      if (err.status) {
+        return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+      }
+      throw err;
+    }
+    const { order, orderId } = created;
+    await client.query("COMMIT");
+
+    if (data.idempotency_key) {
+      try {
+        await pool.query(
+          `INSERT INTO idempotency_keys
+             (restaurant_id, scope, key, request_hash, response_status, response_body, resource_id, expires_at)
+           VALUES ($1, 'orders.create', $2, $3, 201, $4, $5, now() + interval '24 hours')
+           ON CONFLICT (restaurant_id, scope, key) DO NOTHING`,
+          [
+            restaurantId,
+            data.idempotency_key,
+            require("node:crypto").createHash("sha256").update(JSON.stringify(req.body)).digest("hex"),
+            JSON.stringify({ order: { id: order.id, status: order.status, grand_total: order.grand_total } }),
+            orderId,
+          ]
+        );
+      } catch (e) {
+        // best-effort
+      }
+    }
+
+    res.status(201).json({
+      order: {
+        id: order.id,
+        status: order.status,
+        order_type: orderType,
+        table_id,
+        subtotal: order.subtotal,
+        discount_total: order.discount_total,
+        tax_amount: order.tax_amount,
+        grand_total: order.grand_total,
+      },
+      message: "order created",
+    });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   createOrder,
+  createPublicOrder,
+  changeOrderStatus,
   changeOrderStatus,
   payOrder,
   getOrderStatusHistory,
