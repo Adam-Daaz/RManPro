@@ -11,6 +11,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "test": "jest",
+    "test:golden": "jest tests/golden-path.test.js",
     "test:cov": "jest --coverage",
     "lint": "eslint .",
     "create-admin": "node scripts/create-admin.js"
