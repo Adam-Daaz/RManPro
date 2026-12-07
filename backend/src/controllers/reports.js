@@ -335,8 +335,10 @@ async function exportReport(req, res) {
   const branch = await resolveBranch(req, res);
   if (!branch.valid) return;
   try {
-    let csv = "";
-    let filename = `${report}.csv`;
+    const format = String(req.query.format || "csv").toLowerCase();
+    let columns = [];
+    let rows = [];
+    let filename = `${report}.${format === "pdf" ? "pdf" : "csv"}`;
     if (report === "sales") {
       const result = await pool.query(
         `SELECT created_at::date AS date, COUNT(*)::int AS orders_count, COALESCE(SUM(grand_total),0) AS invoiced
@@ -346,7 +348,8 @@ async function exportReport(req, res) {
            GROUP BY created_at::date ORDER BY created_at::date`,
         [req.restaurant_id, from, to, branch.branchId]
       );
-      csv = toCsv(result.rows, ["date", "orders_count", "invoiced"]);
+      columns = ["date", "orders_count", "invoiced"];
+      rows = result.rows;
     } else if (report === "top-items") {
       const result = await pool.query(
         `SELECT mi.name, SUM(oi.qty)::int AS qty_sold, COALESCE(SUM(oi.line_total),0) AS revenue
@@ -356,7 +359,8 @@ async function exportReport(req, res) {
           GROUP BY mi.name ORDER BY qty_sold DESC`,
         [req.restaurant_id, from, to, branch.branchId]
       );
-      csv = toCsv(result.rows, ["name", "qty_sold", "revenue"]);
+      columns = ["name", "qty_sold", "revenue"];
+      rows = result.rows;
     } else if (report === "payment-breakdown") {
       const result = await pool.query(
         `SELECT method, COUNT(*)::int AS count, COALESCE(SUM(amount),0) AS total
@@ -364,7 +368,8 @@ async function exportReport(req, res) {
            GROUP BY method ORDER BY total DESC`,
         [req.restaurant_id, from, to]
       );
-      csv = toCsv(result.rows, ["method", "count", "total"]);
+      columns = ["method", "count", "total"];
+      rows = result.rows;
     } else if (report === "reconciliation") {
       const result = await pool.query(
         `SELECT created_at::date AS date, COALESCE(SUM(grand_total),0) AS invoiced
@@ -373,7 +378,8 @@ async function exportReport(req, res) {
            GROUP BY created_at::date ORDER BY created_at::date`,
         [req.restaurant_id, from, to]
       );
-      csv = toCsv(result.rows, ["date", "invoiced"]);
+      columns = ["date", "invoiced"];
+      rows = result.rows;
     } else if (report === "orders") {
       const result = await pool.query(
         `SELECT o.id, o.order_type, o.status, o.payment_status, o.grand_total, o.created_at,
@@ -383,13 +389,42 @@ async function exportReport(req, res) {
           ORDER BY o.created_at DESC`,
         [req.restaurant_id, from, to]
       );
-      csv = toCsv(result.rows, ["id", "order_type", "status", "payment_status", "grand_total", "created_at", "customer_name"]);
+      columns = ["id", "order_type", "status", "payment_status", "grand_total", "created_at", "customer_name"];
+      rows = result.rows;
     } else {
       return res.status(400).json({ error: { code: "validation_error", message: "unknown report" } });
     }
+    if (format === "pdf") {
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      const PDFDocument = require("pdfkit");
+      const doc = new PDFDocument({ margin: 40, size: "A4" });
+      doc.pipe(res);
+      doc.fontSize(14).text(`RMan Report: ${report}`);
+      doc.fontSize(9).text(`From ${from} to ${to}`);
+      doc.moveDown(1);
+      const colWidth = 515 / Math.max(1, columns.length);
+      let y = doc.y;
+      doc.font("Helvetica-Bold").fontSize(9);
+      columns.forEach((c, i) => doc.text(String(c), 40 + i * colWidth, y, { width: colWidth }));
+      y += 14;
+      doc.font("Helvetica").fontSize(8);
+      for (const r of rows) {
+        columns.forEach((c, i) =>
+          doc.text(String(r[c] === null || r[c] === undefined ? "" : r[c]), 40 + i * colWidth, y, { width: colWidth })
+        );
+        y += 12;
+        if (y > 760) {
+          doc.addPage();
+          y = 40;
+        }
+      }
+      doc.end();
+      return;
+    }
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-    res.send(csv);
+    res.send(toCsv(rows, columns));
   } catch (err) {
     res.status(500).json({ error: { code: "internal_error", message: err.message } });
   }

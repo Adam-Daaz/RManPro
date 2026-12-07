@@ -24,6 +24,7 @@
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.0",
     "node-forge": "^1.4.4",
+    "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "pino": "^9.0.0",
     "pino-http": "^9.0.0",

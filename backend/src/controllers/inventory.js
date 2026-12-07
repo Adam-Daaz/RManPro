@@ -567,7 +567,7 @@ async function receivePurchaseOrder(req, res) {
           it.unit_cost != null ? it.unit_cost : row.unit_cost,
           req.user ? req.user.sub : null,
           `PO receive ${id}`,
-          require("node:crypto").randomUUID(),
+          crypto.randomUUID(),
         ]
       );
     }

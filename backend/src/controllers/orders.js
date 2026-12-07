@@ -800,10 +800,12 @@ async function createPublicOrder(req, res) {
     customer_phone: data.customer_phone,
   });
 
-  // Validate menu items belong to restaurant and are available.
+  // Validate menu items belong to restaurant and are available; charge the
+  // live menu price so a client cannot tamper with the total.
+  const livePrice = new Map();
   for (const it of data.items) {
     const m = await pool.query(
-      "SELECT id, is_available, is_active FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+      "SELECT id, price, is_available, is_active FROM menu_items WHERE id = $1 AND restaurant_id = $2",
       [it.menu_item_id, restaurantId]
     );
     if (m.rows.length === 0) {
@@ -812,7 +814,13 @@ async function createPublicOrder(req, res) {
     if (!m.rows[0].is_active || m.rows[0].is_available === false) {
       return res.status(409).json({ error: { code: "item_unavailable", message: "menu item is not available" } });
     }
+    livePrice.set(it.menu_item_id, Number(m.rows[0].price));
   }
+  const pricedItems = data.items.map((it) => ({
+    menu_item_id: it.menu_item_id,
+    quantity: it.quantity,
+    unit_price: livePrice.get(it.menu_item_id),
+  }));
 
   // Idempotency replay.
   if (data.idempotency_key) {
@@ -861,7 +869,7 @@ async function createPublicOrder(req, res) {
         delivery_address: null,
         delivery_fee: 0,
         notes: data.customer_name ? `self-order: ${data.customer_name}` : null,
-        items: data.items,
+        items: pricedItems,
         branch_id: null,
         allowUnavailable: false,
       });
@@ -885,7 +893,7 @@ async function createPublicOrder(req, res) {
           [
             restaurantId,
             data.idempotency_key,
-            require("node:crypto").createHash("sha256").update(JSON.stringify(req.body)).digest("hex"),
+            crypto.createHash("sha256").update(JSON.stringify(req.body)).digest("hex"),
             JSON.stringify({ order: { id: order.id, status: order.status, grand_total: order.grand_total } }),
             orderId,
           ]
@@ -919,7 +927,6 @@ async function createPublicOrder(req, res) {
 module.exports = {
   createOrder,
   createPublicOrder,
-  changeOrderStatus,
   changeOrderStatus,
   payOrder,
   getOrderStatusHistory,

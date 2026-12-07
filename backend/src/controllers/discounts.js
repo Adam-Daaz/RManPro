@@ -496,9 +496,6 @@ async function updateDiscount(req, res) {
   if (updates.length === 0) {
     return res.status(400).json({ error: { code: "validation_error", message: "no fields to update" } });
   }
-  if (updates.length === 0) {
-    return res.status(400).json({ error: { code: "validation_error", message: "no fields to update" } });
-  }
   updates.push("updated_at = now()");
   try {
     const result = await pool.query(
