@@ -21,13 +21,37 @@ function escapeHtml(value) {
   });
 }
 
+function L(key) {
+  return window.RManI18n ? window.RManI18n.t(key) : key;
+}
+
 const form = document.getElementById("smtpForm");
 const msg = document.getElementById("msg");
+const passwordHint = document.getElementById("passwordHint");
 
-function showMsg(text, isError) {
-  msg.textContent = text;
+let storedPassword = false;
+// The visible status is re-rendered on a language switch. Server error
+// messages are shown verbatim because they are not dictionary keys.
+let shownMsg = null;
+
+function showMsg(key, isError, rawText) {
+  shownMsg = { key, isError, rawText: rawText || null };
+  msg.textContent = shownMsg.rawText || L(key);
   msg.className = "alert " + (isError ? "alert-error" : "alert-success");
   msg.style.display = "block";
+}
+
+function renderPasswordHint() {
+  const key = storedPassword ? "smtp_password_stored" : "smtp_password_hint";
+  passwordHint.setAttribute("data-i18n", key);
+  passwordHint.textContent = L(key);
+}
+
+if (window.RManI18n && window.RManI18n.onChange) {
+  window.RManI18n.onChange(() => {
+    renderPasswordHint();
+    if (shownMsg) msg.textContent = shownMsg.rawText || L(shownMsg.key);
+  });
 }
 
 async function loadSettings() {
@@ -35,7 +59,7 @@ async function loadSettings() {
     const res = await fetch("/api/settings/smtp", { headers: authHeaders() });
     if (handleUnauthorized(res)) return;
     if (!res.ok) {
-      showMsg("تعذر تحميل الإعدادات", true);
+      showMsg("smtp_load_fail", true);
       return;
     }
     const data = await res.json();
@@ -46,11 +70,10 @@ async function loadSettings() {
     form.elements.secure.value = s.secure ? "true" : "false";
     form.elements.user.value = s.user || "";
     form.elements.from.value = s.from || "";
-    if (s.has_password) {
-      document.getElementById("passwordHint").textContent = "كلمة مرور مخزنة. اترك الحقل فارغاً للإبقاء عليها.";
-    }
+    storedPassword = !!s.has_password;
+    renderPasswordHint();
   } catch (err) {
-    showMsg("تعذر تحميل الإعدادات", true);
+    showMsg("smtp_load_fail", true);
   }
 }
 
@@ -78,21 +101,21 @@ form.addEventListener("submit", async (event) => {
     if (handleUnauthorized(res)) return;
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      showMsg(data.error?.message || "فشل الحفظ", true);
+      const serverMessage = data.error && data.error.message;
+      showMsg("smtp_save_fail", true, serverMessage);
       return;
     }
-    showMsg("تم حفظ الإعدادات", false);
+    showMsg("smtp_saved", false);
     form.elements.password.value = "";
-    if (data.smtp && data.smtp.has_password) {
-      document.getElementById("passwordHint").textContent = "كلمة مرور مخزنة. اترك الحقل فارغاً للإبقاء عليها.";
-    }
+    if (data.smtp && data.smtp.has_password) storedPassword = true;
+    renderPasswordHint();
   } catch (err) {
-    showMsg("تعذر الاتصال بالخادم", true);
+    showMsg("conn_error", true);
   }
 });
 
 document.getElementById("testBtn").addEventListener("click", () => {
-  showMsg("اختبار الاتصال غير مُفعّل بعد (M13).", true);
+  showMsg("smtp_test_unavailable", true);
 });
 
 // Guard: only admins may use this page.
