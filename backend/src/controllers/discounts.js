@@ -456,16 +456,45 @@ async function updateDiscount(req, res) {
   if (!UUID_RE_D.test(id)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
   }
-  const allowed = ["name", "type", "value", "scope", "applies_to", "min_order_total", "max_discount", "starts_at", "ends_at", "usage_limit", "per_customer_limit", "requires_approval_over", "is_active", "auto_apply", "days_of_week", "start_time", "end_time", "buy_qty", "get_qty", "promotion_kind", "code"];
+  const schema = z.object({
+    code: z.string().trim().optional(),
+    name: z.string().trim().min(1).optional(),
+    type: z.enum(["percent", "fixed", "free_item"]).optional(),
+    value: z.number().nonnegative().optional(),
+    scope: z.enum(["order", "item", "category"]).optional(),
+    applies_to: z.string().trim().regex(UUID_RE_D).optional().nullable(),
+    min_order_total: z.number().nonnegative().optional(),
+    max_discount: z.number().nonnegative().optional().nullable(),
+    starts_at: z.string().trim().optional().nullable(),
+    ends_at: z.string().trim().optional().nullable(),
+    usage_limit: z.number().int().positive().optional().nullable(),
+    per_customer_limit: z.number().int().positive().optional().nullable(),
+    requires_approval_over: z.number().nonnegative().optional().nullable(),
+    is_active: z.boolean().optional(),
+    auto_apply: z.boolean().optional(),
+    days_of_week: z.array(z.number().int().min(0).max(6)).optional().nullable(),
+    start_time: z.string().trim().optional().nullable(),
+    end_time: z.string().trim().optional().nullable(),
+    buy_qty: z.number().int().positive().optional().nullable(),
+    get_qty: z.number().int().positive().optional().nullable(),
+    promotion_kind: z.enum(["manual", "happy_hour", "bogo", "combo", "auto"]).optional(),
+  });
+  const parsed = schema.safeParse(req.body || {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: parsed.error.format() } });
+  }
+  const data = parsed.data;
+  const allowed = Object.keys(data).filter((k) => data[k] !== undefined);
   const updates = [];
   const params = [req.restaurant_id, id.trim()];
   let idx = 3;
   for (const k of allowed) {
-    if (Object.prototype.hasOwnProperty.call(req.body || {}, k)) {
-      updates.push(`${k} = $${idx}`);
-      params.push(req.body[k]);
-      idx += 1;
-    }
+    updates.push(`${k} = $${idx}`);
+    params.push(data[k]);
+    idx += 1;
+  }
+  if (updates.length === 0) {
+    return res.status(400).json({ error: { code: "validation_error", message: "no fields to update" } });
   }
   if (updates.length === 0) {
     return res.status(400).json({ error: { code: "validation_error", message: "no fields to update" } });
@@ -551,6 +580,17 @@ async function autoApplyPromotions(req, res) {
     );
     const orderItems = itemsResult.rows;
 
+    // category lookup for category-scoped promotions
+    const itemIds = orderItems.map((i) => i.menu_item_id).filter(Boolean);
+    let categoryByItem = {};
+    if (itemIds.length > 0) {
+      const catRes = await client.query(
+        `SELECT id, category_id FROM menu_items WHERE id = ANY($1::uuid[])`,
+        [itemIds]
+      );
+      for (const r of catRes.rows) categoryByItem[r.id] = r.category_id;
+    }
+
     const now = new Date();
     const applied = [];
     let currentDiscountTotal = Number(order.discount_total || 0);
@@ -567,6 +607,18 @@ async function autoApplyPromotions(req, res) {
         if (t < String(d.start_time).slice(0, 8) || t > String(d.end_time).slice(0, 8)) continue;
       }
       if (grossTotal < Number(d.min_order_total || 0)) continue;
+      // scope enforcement
+      if (d.scope === "item" && d.applies_to) {
+        if (!orderItems.some((it) => it.menu_item_id === d.applies_to)) continue;
+      }
+      if (d.scope === "category" && d.applies_to) {
+        const cats = orderItems.map((it) => categoryByItem[it.menu_item_id]);
+        if (!cats.includes(d.applies_to)) continue;
+      }
+      // combo: applies_to must be a menu item present in the order
+      if (d.promotion_kind === "combo" && d.applies_to) {
+        if (!orderItems.some((it) => it.menu_item_id === d.applies_to)) continue;
+      }
       const already = await client.query(
         "SELECT 1 FROM order_discounts WHERE order_id = $1 AND discount_id = $2",
         [orderId, d.id]
