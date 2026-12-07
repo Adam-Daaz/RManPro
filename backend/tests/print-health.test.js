@@ -37,6 +37,24 @@ describe("print health", () => {
     expect(typeof res.body.oldest_queued_age_s).toBe("number");
   });
 
+  it("separates jobs waiting for an automatic retry from real failures", async () => {
+    const job = await pool.query(
+      `INSERT INTO print_jobs
+         (restaurant_id, type, station, payload, status, attempts, last_error, next_attempt_at)
+       VALUES ($1, 'receipt', 'cashier', '{}'::jsonb, 'failed', 1, 'printer offline',
+               now() + interval '1 minute')
+       RETURNING id`,
+      [RESTAURANT]
+    );
+    try {
+      const res = await request(app).get("/api/print/health").set(auth());
+      expect(res.status).toBe(200);
+      expect(res.body.waiting_retry).toBeGreaterThanOrEqual(1);
+    } finally {
+      await pool.query("DELETE FROM print_jobs WHERE id = $1", [job.rows[0].id]);
+    }
+  });
+
   it("closing a shift enqueues its Z report", async () => {
     // Own staff member so other test files' open shifts cannot interfere.
     const phone = "05" + String(Date.now()).slice(-8);

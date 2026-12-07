@@ -450,25 +450,21 @@ GET /api/reports/by-branch                    ← تجميع الطلبات/ال
 
 **تصفية الفرع:** كل تقارير الطلبات/الدفع (`kpis`, `sales`, `top-items`, `payment-breakdown`, `hourly`, `order-types`) تقبل `branch_id=` اختياريًا؛ تُربط المدفوعات والمرتجعات بالطلب لتصفية نفس الفرع، وفرع لا يتبع `restaurant_id` يرجع `400 validation_error`. لوحة التحكم تعرض قائمة «كل الفروع / فرع» في شريط التقارير.
 
-```
-```
-
 **تعريف الإيراد:** `revenue` = المدفوعات المحصّلة ناقص المرتجعات المعتمدة (أساس نقدي)، و`invoiced` = مجموع `grand_total` للطلبات غير الملغاة (قد يشمل غير المدفوع). لا تُجمع القيمتان في رقم واحد.
 
 **تنبيهات اللوحة:** تستخدم `GET /api/inventory/alerts` للتنبيهات، و`GET /api/reports/kpis` لبطاقات الأرقام.
 
 ### Printing
 ```
-POST   /api/print/jobs                    ← تذكرة مطبخ / إعادة طباعة
-GET    /api/print/jobs?status=&station=
-POST   /api/print/jobs/:id/retry
-POST   /api/print/jobs/:id/cancel
-GET    /api/print/printers                ← الطابعات المسجّلة وحالتها
-
-# من الـ agent المحلي (توكن خاص بالجهاز، لا JWT المستخدم):
-POST   /printing/agent/claim              ← سحب المهمة التالية
-POST   /printing/agent/jobs/:id/result    ← printed | failed + السبب
+POST   /api/print/jobs                     ← تذكرة مطبخ / إيصال (queued)
+GET    /api/print/jobs?status=&type=&station=&from=
+GET    /api/print/jobs/:id
+PATCH  /api/print/jobs/:id                 ← printing | printed | failed | cancelled (+ last_error / reprint_reason)
+POST   /api/print/jobs/:id/retry           ← إعادة مهمة فاشلة (أقل من 5 محاولات)
+GET    /api/print/health                   ← failed/queued/printing وعمر أقدم مهمة معلّقة (needs_attention)
 ```
+
+**الطابور والـ agent:** لا يوجد endpoint للطابور من جهة الـ agent؛ `print-agent/worker.js` يتصل بقاعدة البيانات مباشرة (نفس شبكة الـ API) ويسحب المهام الذرّية بـ`UPDATE ... WHERE status IN ('queued','failed')`، فلا تطبع مهمة مرتين لو شغّلت أكثر من agent. الإخفاق لا يمنع البيع: المهمة تصير `failed` مع `last_error` وتُعاد تلقائيًا بعد `next_attempt_at` بتباعد 10/30/60/120 ثانية (migration 24)، فانقطاع طابعة لدقائق يُشفى وحده بدل أن يستهلك المحاولات الخمس في ثوانٍ. بعد 5 محاولات تبقى `failed` وتظهر في `GET /api/print/health` (الذي يفصل `waiting_retry` — بانتظار إعادة تلقائية — عن `failed` الذي يحتاج تدخلًا)، وإعادة المحاولة اليدوية تُصفّر موعد المحاولة التالية. إلغاء مهمة لم تُطبع بعد يتم بـ`PATCH` بحالة `cancelled`.
 
 ### Monitoring (admin / manager)
 ```

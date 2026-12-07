@@ -5,6 +5,9 @@ const { pool } = require("../db/pool");
 const VALID_TYPES = ["kitchen_ticket", "receipt", "credit_note", "shift_report"];
 const VALID_STATIONS = ["kitchen", "bar", "cashier"];
 const VALID_STATUSES = ["queued", "printing", "printed", "failed", "cancelled"];
+// Matches print-agent's MAX_RETRIES: past this many attempts nothing will retry
+// the job automatically, so only then is it a failure a human must handle.
+const PRINT_MAX_ATTEMPTS = 5;
 
 async function createPrintJob(req, res) {
   const { type, station, order_id, payload } = req.body;
@@ -105,7 +108,10 @@ async function listPrintJobs(req, res) {
 async function printHealth(req, res) {
   const result = await pool.query(
     `SELECT
-       COUNT(*) FILTER (WHERE status = 'failed')::int AS failed,
+       COUNT(*) FILTER (WHERE status = 'failed'
+         AND (attempts >= $2 OR next_attempt_at IS NULL OR next_attempt_at <= now()))::int AS failed,
+       COUNT(*) FILTER (WHERE status = 'failed' AND attempts < $2
+         AND next_attempt_at > now())::int AS waiting_retry,
        COUNT(*) FILTER (WHERE status = 'queued')::int AS queued,
        COUNT(*) FILTER (WHERE status = 'printing')::int AS printing,
        COALESCE(
@@ -115,7 +121,7 @@ async function printHealth(req, res) {
        )::int AS oldest_queued_age_s
      FROM print_jobs
      WHERE restaurant_id = $1`,
-    [req.restaurant_id]
+    [req.restaurant_id, PRINT_MAX_ATTEMPTS]
   );
 
   const row = result.rows[0];
@@ -171,30 +177,36 @@ async function updatePrintJob(req, res) {
       return res.status(400).json({ error: { code: "invalid_state", message: "cannot cancel a printed job" } });
     }
 
-    const sets = [];
-    const params = [];
-    const add = (col, val) => {
-      params.push(val);
-      sets.push(`${col} = $${params.length}`);
-    };
-
-    if (status) add("status", status);
+    // A Map, not parallel arrays: a request may legitimately carry both
+    // `status` and `reprint_reason`, and two assignments to the same column in
+    // one UPDATE is a PostgreSQL error rather than "last one wins".
+    const values = new Map();
+    if (status) values.set("status", status);
     if (last_error !== undefined) {
-      add("last_error", last_error);
-      add("attempts", job.attempts + 1);
+      values.set("last_error", last_error);
+      values.set("attempts", job.attempts + 1);
     }
     if (reprint_reason) {
-      add("reprint_reason", reprint_reason);
+      values.set("reprint_reason", reprint_reason);
       if (job.status !== "failed" && job.reprint_count < 3) {
-        add("reprint_count", job.reprint_count + 1);
-        add("status", "queued");
+        values.set("reprint_count", job.reprint_count + 1);
+        values.set("status", "queued");
+        // Reproduce immediately; a manual reprint should not wait out a backoff.
+        values.set("next_attempt_at", new Date());
       }
     }
-    if (status === "printed") add("printed_at", new Date().toISOString());
+    if (values.get("status") === "printed") values.set("printed_at", new Date().toISOString());
 
-    if (sets.length === 0) {
+    if (values.size === 0) {
       await client.query("ROLLBACK");
       return res.status(400).json({ error: { code: "validation_error", message: "no fields to update" } });
+    }
+
+    const params = [];
+    const sets = [];
+    for (const [col, val] of values) {
+      params.push(val);
+      sets.push(`${col} = $${params.length}`);
     }
 
     sets.push("updated_at = now()");
@@ -243,7 +255,8 @@ async function retryPrintJob(req, res) {
     }
 
     const result = await client.query(
-      `UPDATE print_jobs SET status = 'queued', last_error = NULL, attempts = attempts + 1, updated_at = now() WHERE id = $1 AND restaurant_id = $2 RETURNING id, status, attempts`,
+      // next_attempt_at reset: a manual retry must not sit out the backoff.
+      `UPDATE print_jobs SET status = 'queued', last_error = NULL, attempts = attempts + 1, next_attempt_at = now(), updated_at = now() WHERE id = $1 AND restaurant_id = $2 RETURNING id, status, attempts, next_attempt_at`,
       [id, req.restaurant_id]
     );
 

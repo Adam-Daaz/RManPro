@@ -33,7 +33,14 @@ Other settings: `PRINT_TIMEOUT_MS` (default 5000).
   same ticket twice.
 - Marks `printed` only after the transport accepted the bytes; otherwise
   `failed` with `last_error` and retries up to 5 attempts.
+- Retries back off (10s / 30s / 60s / 120s via `next_attempt_at`), so a printer
+  that is rebooting for a few minutes heals itself instead of burning all five
+  attempts in ~15 seconds. After five attempts the job stays `failed` and shows
+  up in `GET /api/print/health`; `POST /api/print/jobs/:id/retry` makes it due
+  immediately.
 - Recovers jobs stuck in `printing` for more than 2 minutes (a crashed agent)
   back to `queued`.
+- Set `RESTAURANT_ID` to serve a single restaurant; leave it unset for a shared
+  agent that drains every restaurant's queue.
 - Arabic requires the printer's own code page to be set to CP1256; ESC/POS
   carries bytes, not Unicode.

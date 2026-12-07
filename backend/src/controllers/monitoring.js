@@ -4,6 +4,8 @@ const { pool } = require("../db/pool");
 const errorTracker = require("../lib/error-tracker");
 
 const RESTAURANT_DEFAULT_TOLERANCE = 5;
+// Matches print-agent's MAX_RETRIES (see controllers/print.js).
+const PRINT_MAX_ATTEMPTS = 5;
 
 function num(v, fallback) {
   const n = Number(v);
@@ -13,7 +15,10 @@ function num(v, fallback) {
 async function printHealth(restaurantId) {
   const result = await pool.query(
     `SELECT
-       COUNT(*) FILTER (WHERE status = 'failed')::int AS failed,
+       COUNT(*) FILTER (WHERE status = 'failed'
+         AND (attempts >= $2 OR next_attempt_at IS NULL OR next_attempt_at <= now()))::int AS failed,
+       COUNT(*) FILTER (WHERE status = 'failed' AND attempts < $2
+         AND next_attempt_at > now())::int AS waiting_retry,
        COUNT(*) FILTER (WHERE status = 'queued')::int AS queued,
        COUNT(*) FILTER (WHERE status = 'printing')::int AS printing,
        COALESCE(
@@ -23,12 +28,13 @@ async function printHealth(restaurantId) {
        )::int AS oldest_queued_age_s
      FROM print_jobs
      WHERE restaurant_id = $1`,
-    [restaurantId]
+    [restaurantId, PRINT_MAX_ATTEMPTS]
   );
   const row = result.rows[0] || {};
   const staleQueue = Number(row.oldest_queued_age_s || 0) > 120;
   return {
     failed: Number(row.failed || 0),
+    waiting_retry: Number(row.waiting_retry || 0),
     queued: Number(row.queued || 0),
     printing: Number(row.printing || 0),
     oldest_queued_age_s: Number(row.oldest_queued_age_s || 0),

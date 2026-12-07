@@ -69,6 +69,7 @@ MIGRATIONS="
 21_credit_notes.sql
 22_branches.sql
 23_receipt_deliveries.sql
+24_print_retry_backoff.sql
 "
 
 psql_run() {

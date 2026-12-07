@@ -67,9 +67,9 @@ async function sendReceipt({ invoice, order, restaurantId }) {
 
 /**
  * Deliver one e-receipt and write the attempt to receipt_deliveries.
- * Never lets a delivery or logging failure escape: the caller issues the
- * invoice regardless. Returns the provider result, or rethrows the delivery
- * error after the failure row is stored so the caller can log it.
+ * The caller issues the invoice regardless: a failure row is stored first, then
+ * the delivery error is rethrown so the fire-and-forget caller can log it. Only
+ * a failure to *record* the attempt is swallowed (and logged) here.
  */
 async function deliverReceipt({ invoice, order, restaurantId }) {
   const orderId = order.id;
