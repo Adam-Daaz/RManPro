@@ -23,6 +23,39 @@ async function branchBelongsToRestaurant(restaurantId, branchId, client) {
 /**
  * GET /api/inventory - List inventory items with stock levels
  */
+async function findOrCreateDestinationItem(client, restaurantId, srcRow, toBranchId) {
+  const found = await client.query(
+    "SELECT id FROM inventory_items WHERE restaurant_id = $1 AND name = $2 AND branch_id IS NOT DISTINCT FROM $3 LIMIT 1",
+    [restaurantId, srcRow.name, toBranchId]
+  );
+  if (found.rows.length > 0) return found.rows[0].id;
+  const created = await client.query(
+    `INSERT INTO inventory_items (restaurant_id, name, unit, quantity, min_quantity, unit_cost, branch_id)
+     VALUES ($1, $2, $3, 0, 0, $4, $5) RETURNING id`,
+    [restaurantId, srcRow.name, srcRow.unit, srcRow.unit_cost, toBranchId]
+  );
+  return created.rows[0].id;
+}
+
+async function recordTransferMovement(client, params) {
+  await client.query(
+    `INSERT INTO inventory_transactions
+       (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, staff_id, note, idempotency_key, branch_id)
+     VALUES ($1, $2, 'transfer', $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      params.restaurantId,
+      params.itemId,
+      params.qtyChange,
+      params.qtyAfter,
+      params.unitCost,
+      params.staffId,
+      params.note,
+      params.idempotencyKey,
+      params.branchId,
+    ]
+  );
+}
+
 async function listInventory(req, res) {
   const restaurantId = req.restaurant_id;
   const branchId = req.query.branch_id || req.query.branch;
@@ -741,11 +774,7 @@ function pickItemId(it) {
   return it.inventory_item_id || it.item_id || it.id || it.source_item_id || it.source_item;
 }
 
-async function listInventoryTransfers(req, res) {
-  const restaurantId = req.restaurant_id;
-  try {
-    const result = await pool.query(
-      `SELECT t.id, t.restaurant_id, t.from_branch_id, t.to_branch_id, t.status, t.notes,
+const TRANSFER_SELECT = `SELECT t.id, t.restaurant_id, t.from_branch_id, t.to_branch_id, t.status, t.notes,
               t.created_by, t.created_at, t.updated_at, t.received_at,
               COALESCE((SELECT json_agg(json_build_object(
                 'id', i.id,
@@ -755,9 +784,13 @@ async function listInventoryTransfers(req, res) {
                 'quantity', i.quantity,
                 'unit_cost', i.unit_cost
               )) FROM inventory_transfer_items i WHERE i.transfer_id = t.id), '[]'::json) AS items
-         FROM inventory_transfers t
-        WHERE t.restaurant_id = $1
-        ORDER BY t.created_at DESC`,
+         FROM inventory_transfers t`;
+
+async function listInventoryTransfers(req, res) {
+  const restaurantId = req.restaurant_id;
+  try {
+    const result = await pool.query(
+      `${TRANSFER_SELECT} WHERE t.restaurant_id = $1 ORDER BY t.created_at DESC`,
       [restaurantId]
     );
     res.json({ transfers: result.rows });
@@ -772,18 +805,7 @@ async function getInventoryTransfer(req, res) {
   if (!isUuid(id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
   try {
     const result = await pool.query(
-      `SELECT t.id, t.restaurant_id, t.from_branch_id, t.to_branch_id, t.status, t.notes,
-              t.created_by, t.created_at, t.updated_at, t.received_at,
-              COALESCE((SELECT json_agg(json_build_object(
-                'id', i.id,
-                'inventory_item_id', i.inventory_item_id,
-                'to_inventory_item_id', i.to_inventory_item_id,
-                'item_name', i.item_name,
-                'quantity', i.quantity,
-                'unit_cost', i.unit_cost
-              )) FROM inventory_transfer_items i WHERE i.transfer_id = t.id), '[]'::json) AS items
-         FROM inventory_transfers t
-        WHERE t.id = $1 AND t.restaurant_id = $2`,
+      `${TRANSFER_SELECT} WHERE t.id = $1 AND t.restaurant_id = $2`,
       [id.trim(), restaurantId]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: { code: "not_found", message: "transfer not found" } });
@@ -878,20 +900,7 @@ async function createInventoryTransfer(req, res) {
         }
         destItemId = destItemId.trim();
       } else {
-        const found = await client.query(
-          "SELECT id FROM inventory_items WHERE restaurant_id = $1 AND name = $2 AND branch_id IS NOT DISTINCT FROM $3 LIMIT 1",
-          [restaurantId, srcRow.name, toBranchId.trim()]
-        );
-        if (found.rows.length > 0) {
-          destItemId = found.rows[0].id;
-        } else {
-          const created = await client.query(
-            `INSERT INTO inventory_items (restaurant_id, name, unit, quantity, min_quantity, unit_cost, branch_id)
-             VALUES ($1, $2, $3, 0, 0, $4, $5) RETURNING id`,
-            [restaurantId, srcRow.name, srcRow.unit, srcRow.unit_cost, toBranchId.trim()]
-          );
-          destItemId = created.rows[0].id;
-        }
+        destItemId = await findOrCreateDestinationItem(client, restaurantId, srcRow, toBranchId.trim());
       }
 
       const itemInsert = await client.query(
@@ -915,16 +924,28 @@ async function createInventoryTransfer(req, res) {
         const destNew = Number(destCur.rows[0].quantity) + qty;
         await client.query("UPDATE inventory_items SET quantity = $1 WHERE id = $2", [destNew, destItemId]);
 
-        await client.query(
-          `INSERT INTO inventory_transactions (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, staff_id, note, idempotency_key, branch_id)
-           VALUES ($1, $2, 'transfer', $3, $4, $5, $6, $7, $8, $9)`,
-          [restaurantId, sourceItemId, -qty, srcNew, srcRow.unit_cost, req.user ? req.user.sub : null, `Transfer ${transferId} out`, crypto.randomUUID(), srcRow.branch_id]
-        );
-        await client.query(
-          `INSERT INTO inventory_transactions (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, staff_id, note, idempotency_key, branch_id)
-           VALUES ($1, $2, 'transfer', $3, $4, $5, $6, $7, $8, $9)`,
-          [restaurantId, destItemId, qty, destNew, srcRow.unit_cost, req.user ? req.user.sub : null, `Transfer ${transferId} in`, crypto.randomUUID(), toBranchId.trim()]
-        );
+        await recordTransferMovement(client, {
+          restaurantId,
+          itemId: sourceItemId,
+          qtyChange: -qty,
+          qtyAfter: srcNew,
+          unitCost: srcRow.unit_cost,
+          staffId: req.user ? req.user.sub : null,
+          note: `Transfer ${transferId} out`,
+          idempotencyKey: crypto.randomUUID(),
+          branchId: srcRow.branch_id,
+        });
+        await recordTransferMovement(client, {
+          restaurantId,
+          itemId: destItemId,
+          qtyChange: qty,
+          qtyAfter: destNew,
+          unitCost: srcRow.unit_cost,
+          staffId: req.user ? req.user.sub : null,
+          note: `Transfer ${transferId} in`,
+          idempotencyKey: crypto.randomUUID(),
+          branchId: toBranchId.trim(),
+        });
       }
     }
 
@@ -1001,35 +1022,40 @@ async function receiveInventoryTransfer(req, res) {
 
       let destId = it.to_inventory_item_id;
       if (!destId) {
-        const found = await client.query(
-          "SELECT id FROM inventory_items WHERE restaurant_id = $1 AND name = $2 AND branch_id IS NOT DISTINCT FROM $3 LIMIT 1",
-          [restaurantId, it.item_name, transfer.to_branch_id]
+        const srcLookup = await client.query(
+          "SELECT name, unit, unit_cost FROM inventory_items WHERE id = $1",
+          [it.inventory_item_id]
         );
-        if (found.rows.length > 0) destId = found.rows[0].id;
-        else {
-          const created = await client.query(
-            `INSERT INTO inventory_items (restaurant_id, name, unit, quantity, min_quantity, unit_cost, branch_id)
-             SELECT $1, name, unit, 0, 0, unit_cost, $3 FROM inventory_items WHERE id = $4 RETURNING id`,
-            [restaurantId, it.item_name, transfer.to_branch_id, it.inventory_item_id]
-          );
-          destId = created.rows[0].id;
-        }
+        const srcRow = srcLookup.rows[0] || { name: it.item_name, unit: "pcs", unit_cost: null };
+        destId = await findOrCreateDestinationItem(client, restaurantId, srcRow, transfer.to_branch_id);
       }
       const destCur = await client.query("SELECT quantity FROM inventory_items WHERE id = $1 FOR UPDATE", [destId]);
       const destNew = Number(destCur.rows[0].quantity) + qty;
       await client.query("UPDATE inventory_items SET quantity = $1 WHERE id = $2", [destNew, destId]);
       await client.query("UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2", [destId, it.id]);
 
-      await client.query(
-        `INSERT INTO inventory_transactions (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, staff_id, note, idempotency_key, branch_id)
-         VALUES ($1, $2, 'transfer', $3, $4, $5, $6, $7, $8, $9)`,
-        [restaurantId, it.inventory_item_id, -qty, srcNew, srcRow.unit_cost, req.user ? req.user.sub : null, `Transfer ${id} out`, crypto.randomUUID(), srcRow.branch_id]
-      );
-      await client.query(
-        `INSERT INTO inventory_transactions (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, staff_id, note, idempotency_key, branch_id)
-         VALUES ($1, $2, 'transfer', $3, $4, $5, $6, $7, $8, $9)`,
-        [restaurantId, destId, qty, destNew, srcRow.unit_cost, req.user ? req.user.sub : null, `Transfer ${id} in`, crypto.randomUUID(), transfer.to_branch_id]
-      );
+      await recordTransferMovement(client, {
+        restaurantId,
+        itemId: it.inventory_item_id,
+        qtyChange: -qty,
+        qtyAfter: srcNew,
+        unitCost: srcRow.unit_cost,
+        staffId: req.user ? req.user.sub : null,
+        note: `Transfer ${id} out`,
+        idempotencyKey: crypto.randomUUID(),
+        branchId: srcRow.branch_id,
+      });
+      await recordTransferMovement(client, {
+        restaurantId,
+        itemId: destId,
+        qtyChange: qty,
+        qtyAfter: destNew,
+        unitCost: srcRow.unit_cost,
+        staffId: req.user ? req.user.sub : null,
+        note: `Transfer ${id} in`,
+        idempotencyKey: crypto.randomUUID(),
+        branchId: transfer.to_branch_id,
+      });
     }
     await client.query(
       "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1",
