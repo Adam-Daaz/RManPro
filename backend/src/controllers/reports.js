@@ -313,4 +313,86 @@ async function byBranch(req, res) {
   }
 }
 
-module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch };
+function toCsv(rows, columns) {
+  const header = columns.join(",");
+  const lines = rows.map((r) =>
+    columns
+      .map((c) => {
+        const v = r[c];
+        if (v === null || v === undefined) return "";
+        const s = String(v).replace(/"/g, '""');
+        return /[",\n]/.test(s) ? `"${s}"` : s;
+      })
+      .join(",")
+  );
+  return [header, ...lines].join("\n") + "\n";
+}
+
+async function exportReport(req, res) {
+  const report = String(req.query.report || "sales").toLowerCase();
+  const from = req.query.from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const to = req.query.to || new Date().toISOString().slice(0, 10);
+  const branch = await resolveBranch(req, res);
+  if (!branch.valid) return;
+  try {
+    let csv = "";
+    let filename = `${report}.csv`;
+    if (report === "sales") {
+      const result = await pool.query(
+        `SELECT created_at::date AS date, COUNT(*)::int AS orders_count, COALESCE(SUM(grand_total),0) AS invoiced
+           FROM orders WHERE restaurant_id = $1 AND status <> 'cancelled'
+             AND created_at::date BETWEEN $2::date AND $3::date
+             AND ($4::uuid IS NULL OR branch_id = $4::uuid)
+           GROUP BY created_at::date ORDER BY created_at::date`,
+        [req.restaurant_id, from, to, branch.branchId]
+      );
+      csv = toCsv(result.rows, ["date", "orders_count", "invoiced"]);
+    } else if (report === "top-items") {
+      const result = await pool.query(
+        `SELECT mi.name, SUM(oi.qty)::int AS qty_sold, COALESCE(SUM(oi.line_total),0) AS revenue
+           FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN menu_items mi ON mi.id = oi.menu_item_id
+          WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+            AND ($3::uuid IS NULL OR o.branch_id = $3::uuid)
+          GROUP BY mi.name ORDER BY qty_sold DESC`,
+        [req.restaurant_id, from, to, branch.branchId]
+      );
+      csv = toCsv(result.rows, ["name", "qty_sold", "revenue"]);
+    } else if (report === "payment-breakdown") {
+      const result = await pool.query(
+        `SELECT method, COUNT(*)::int AS count, COALESCE(SUM(amount),0) AS total
+           FROM payments WHERE restaurant_id = $1 AND created_at::date BETWEEN $2::date AND $3::date
+           GROUP BY method ORDER BY total DESC`,
+        [req.restaurant_id, from, to]
+      );
+      csv = toCsv(result.rows, ["method", "count", "total"]);
+    } else if (report === "reconciliation") {
+      const result = await pool.query(
+        `SELECT created_at::date AS date, COALESCE(SUM(grand_total),0) AS invoiced
+           FROM orders WHERE restaurant_id = $1 AND status <> 'cancelled'
+             AND created_at::date BETWEEN $2::date AND $3::date
+           GROUP BY created_at::date ORDER BY created_at::date`,
+        [req.restaurant_id, from, to]
+      );
+      csv = toCsv(result.rows, ["date", "invoiced"]);
+    } else if (report === "orders") {
+      const result = await pool.query(
+        `SELECT o.id, o.order_type, o.status, o.payment_status, o.grand_total, o.created_at,
+                c.name AS customer_name
+           FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
+          WHERE o.restaurant_id = $1 AND o.created_at::date BETWEEN $2::date AND $3::date
+          ORDER BY o.created_at DESC`,
+        [req.restaurant_id, from, to]
+      );
+      csv = toCsv(result.rows, ["id", "order_type", "status", "payment_status", "grand_total", "created_at", "customer_name"]);
+    } else {
+      return res.status(400).json({ error: { code: "validation_error", message: "unknown report" } });
+    }
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.send(csv);
+  } catch (err) {
+    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+  }
+}
+
+module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport };
