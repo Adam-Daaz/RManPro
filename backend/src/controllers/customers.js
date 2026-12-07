@@ -1,6 +1,7 @@
 "use strict";
 
 const { pool } = require("../db/pool");
+const { applyDiscountToLines } = require("../services/tax");
 const z = require("zod");
 
 const createSchema = z.object({
@@ -290,7 +291,6 @@ async function redeemLoyalty(req, res) {
       "UPDATE orders SET discount_total = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
       [totalDiscount, order_id, req.restaurant_id]
     );
-    const { applyDiscountToLines } = require("../services/tax");
     await applyDiscountToLines(client, { orderId: order_id, restaurantId: req.restaurant_id, discountTotal: totalDiscount });
     await client.query("SELECT recalc_order_total($1)", [order_id]);
     await client.query("SELECT recalc_order_payment_status($1)", [order_id]);

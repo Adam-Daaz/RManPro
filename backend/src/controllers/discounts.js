@@ -660,7 +660,6 @@ async function autoApplyPromotions(req, res) {
     );
     const totalDiscount = Number(discountsResult.rows[0].total_discount || 0);
     await client.query("UPDATE orders SET discount_total = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3", [totalDiscount, orderId, req.restaurant_id]);
-    const { applyDiscountToLines } = require("../services/tax");
     await applyDiscountToLines(client, { orderId, restaurantId: req.restaurant_id, discountTotal: totalDiscount });
     await client.query("SELECT recalc_order_total($1)", [orderId]);
     await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
