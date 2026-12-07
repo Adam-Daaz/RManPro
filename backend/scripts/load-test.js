@@ -104,7 +104,7 @@ async function runWs() {
     socket.on("message", () => { messages++; });
     socket.on("error", (err) => { console.error("ws error", err.message); resolve(); });
     socket.on("close", () => resolve());
-    setTimeout(() => { try { socket.close(); } catch (e) {} resolve(); }, DURATION_MS);
+    setTimeout(() => { try { socket.close(); } catch (e) { /* ignore */ } resolve(); }, DURATION_MS);
   })));
 
   const connected = opened.length;
