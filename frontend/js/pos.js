@@ -109,11 +109,13 @@ async function loadTables() {
   const tables = Array.isArray(data) ? data : (data?.tables || []);
   const container = document.getElementById("tableList");
   container.innerHTML = "";
-  tables.forEach((t) => {
+  // `table`, not `t`: the iterator used to shadow the translation helper, so
+  // every render threw "t is not a function" and the till showed no tables.
+  tables.forEach((table) => {
     const btn = document.createElement("button");
-    btn.className = `table-btn ${t.status}`;
-    btn.textContent = t("table_option", { number: t.table_number, capacity: t.capacity });
-    btn.addEventListener("click", () => selectTable(t, btn));
+    btn.className = `table-btn ${table.status}`;
+    btn.textContent = t("table_option", { number: table.table_number, capacity: table.capacity });
+    btn.addEventListener("click", () => selectTable(table, btn));
     container.appendChild(btn);
   });
   if (tables.length === 0) {
