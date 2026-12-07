@@ -4,6 +4,8 @@ const bcrypt = require("bcryptjs");
 
 const { pool } = require("../db/pool");
 const { generateRefreshToken, parseRefreshToken, revokeRefreshToken } = require("../services/auth-session");
+const mfaService = require("../services/mfa");
+const mfaController = require("../controllers/mfa");
 
 /**
  * POST /api/auth/login
@@ -108,8 +110,7 @@ async function login(req, res) {
         error: { code: "mfa_required", message: "mfa code is required" },
       });
     }
-    const mfaSvc = require("../services/mfa");
-    let ok = mfaSvc.verifyTotp(mfaSvc.decryptSecret(user.mfa_secret), mfa_code);
+    let ok = mfaService.verifyTotp(mfaService.decryptSecret(user.mfa_secret), mfa_code);
     if (!ok) {
       const hash = require("../services/mfa").hashRecoveryCode(mfa_code);
       const rc = await pool.query(
@@ -130,8 +131,7 @@ async function login(req, res) {
 
   // Device enforcement (only when a device_id is supplied).
   if (device_id) {
-    const { enforceDevice } = require("../controllers/mfa");
-    const dev = await enforceDevice(pool, user.id, user.restaurant_id, device_id, device_name);
+    const dev = await mfaController.enforceDevice(pool, user.id, user.restaurant_id, device_id, device_name);
     if (!dev.ok) {
       return res.status(dev.status).json({
         error: { code: dev.code, message: dev.message },

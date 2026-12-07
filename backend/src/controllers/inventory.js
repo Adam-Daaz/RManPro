@@ -904,9 +904,9 @@ async function createInventoryTransfer(req, res) {
       }
 
       const itemInsert = await client.query(
-        `INSERT INTO inventory_transfer_items (transfer_id, inventory_item_id, to_inventory_item_id, item_name, quantity, unit_cost)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [transferId, sourceItemId, destItemId, srcRow.name, qty, it.unit_cost != null ? it.unit_cost : srcRow.unit_cost]
+        `INSERT INTO inventory_transfer_items (transfer_id, inventory_item_id, to_inventory_item_id, item_name, item_unit, quantity, unit_cost)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [transferId, sourceItemId, destItemId, srcRow.name, srcRow.unit, qty, it.unit_cost != null ? it.unit_cost : srcRow.unit_cost]
       );
       createdItems.push({
         id: itemInsert.rows[0].id,
@@ -999,12 +999,12 @@ async function receiveInventoryTransfer(req, res) {
       return res.status(200).json({ message: "transfer already " + transfer.status, transfer: { id: transfer.id, status: transfer.status } });
     }
     const items = await client.query(
-      "SELECT id, inventory_item_id, to_inventory_item_id, quantity, item_name FROM inventory_transfer_items WHERE transfer_id = $1",
+      "SELECT id, inventory_item_id, to_inventory_item_id, quantity, item_name, item_unit, unit_cost FROM inventory_transfer_items WHERE transfer_id = $1",
       [id.trim()]
     );
     for (const it of items.rows) {
       const src = await client.query(
-        "SELECT id, quantity, unit_cost, branch_id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+        "SELECT id, name, unit, quantity, unit_cost, branch_id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
         [it.inventory_item_id, restaurantId]
       );
       if (src.rows.length === 0) {
@@ -1022,11 +1022,6 @@ async function receiveInventoryTransfer(req, res) {
 
       let destId = it.to_inventory_item_id;
       if (!destId) {
-        const srcLookup = await client.query(
-          "SELECT name, unit, unit_cost FROM inventory_items WHERE id = $1",
-          [it.inventory_item_id]
-        );
-        const srcRow = srcLookup.rows[0] || { name: it.item_name, unit: "pcs", unit_cost: null };
         destId = await findOrCreateDestinationItem(client, restaurantId, srcRow, transfer.to_branch_id);
       }
       const destCur = await client.query("SELECT quantity FROM inventory_items WHERE id = $1 FOR UPDATE", [destId]);
