@@ -49,8 +49,8 @@ const DICT = {
     sending_order: "جارٍ إرسال الطلب...",
     order_received: "تم استلام طلبك",
     order_number: "رقم الطلب: {id}",
-    order_total: "الإجمالي: {total}",
     preparing_soon: "سيتم تحضيره قريباً.",
+    submit_order: "إرسال الطلب",
     order_send_fail: "فشل إرسال الطلب: {error}",
 
     status_pending: "في انتظار التأكيد",
@@ -314,8 +314,8 @@ const DICT = {
     sending_order: "Sending your order...",
     order_received: "Your order was received",
     order_number: "Order number: {id}",
-    order_total: "Total: {total}",
     preparing_soon: "It will be prepared shortly.",
+    submit_order: "Send order",
     order_send_fail: "Could not send the order: {error}",
 
     status_pending: "Awaiting confirmation",
