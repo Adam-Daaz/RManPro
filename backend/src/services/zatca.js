@@ -186,7 +186,7 @@ function buildInvoiceXml(invoice) {
   for (const item of invoice.items || []) {
     const id = taxCategoryId(item);
     const rate = Number(item.line_tax_rate || 0);
-    const entry = categories.get(id) || { taxable: 0, tax: 0, rate };
+    const entry = categories.get(id) || { taxable: 0, tax: 0, rate: 0 };
     entry.taxable += Number(item.line_total || 0);
     entry.tax += Number(item.line_tax_amount || 0);
     entry.rate = Math.max(entry.rate, rate);

@@ -248,11 +248,12 @@ async function buildInvoice(order) {
   const rate = Number(order.tax_rate || 0);
   const feeLines = [];
   const addFeeLine = (id, name, amount, taxable) => {
+    const isTaxable = taxable !== false;
     const fee = computeFeeTax({
       amount,
       taxRate: rate,
       taxMode: order.tax_mode,
-      taxable: taxable !== false,
+      taxable: isTaxable,
     });
     if (fee.gross <= 0) return;
     feeLines.push({
@@ -264,7 +265,7 @@ async function buildInvoice(order) {
       line_tax_rate: fee.rate,
       line_tax_amount: fee.tax,
       // An untaxed fee is outside the scope of VAT, not zero-rated.
-      tax_category: taxable === false ? "O" : fee.rate > 0 ? "S" : "Z",
+      tax_category: isTaxable ? (fee.rate > 0 ? "S" : "Z") : "O",
       is_fee: true,
     });
   };
