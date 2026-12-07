@@ -1,0 +1,129 @@
+"use strict";
+
+// A4 browser-print fallback for receipts and invoices.
+//
+// This is the documented alternative when no thermal print agent is available:
+// it renders the invoice in a new window and hands it to the browser's print
+// dialog (window.print()), so any A4 printer reachable from the workstation
+// can produce a paper copy. It is NOT an ESC/POS ticket: no cut, no drawer
+// kick, no CP1256 code page handling. Thermal printers must still go through
+// print-agent/.
+
+function escapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function money(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(2) : "0.00";
+}
+
+function buildA4Html(invoice) {
+  const items = Array.isArray(invoice.items) ? invoice.items : [];
+  const totals = invoice.totals || {};
+  const rows = items
+    .map(function (it) {
+      return (
+        "<tr>" +
+        "<td>" + escapeHtml(it.name || "") + "</td>" +
+        "<td class=\"num\">" + (it.qty || 0) + "</td>" +
+        "<td class=\"num\">" + money(it.unit_price) + "</td>" +
+        "<td class=\"num\">" + money(it.line_total) + "</td>" +
+        "<td class=\"num\">" + money(it.line_tax_amount) + "</td>" +
+        "</tr>"
+      );
+    })
+    .join("");
+
+  return (
+    "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">" +
+    "<title>" + escapeHtml(invoice.invoice_number || "Receipt") + "</title>" +
+    "<style>" +
+    "body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:2rem;color:#111}" +
+    ".sheet{max-width:210mm;margin:auto}" +
+    "h1{font-size:1.4rem;margin:0 0 .5rem}" +
+    ".meta{display:grid;grid-template-columns:1fr 1fr;gap:.25rem .75rem;font-size:.9rem;margin-bottom:1rem}" +
+    ".meta dt{font-weight:600}.meta dd{margin:0}" +
+    "table{width:100%;border-collapse:collapse;font-size:.9rem}" +
+    "th,td{padding:.35rem .25rem;border-bottom:1px solid #ddd;text-align:right}" +
+    "th.num,td.num{text-align:left;font-variant-numeric:tabular-nums}" +
+    ".totals{margin-top:1rem;margin-inline-start:auto;width:60%;font-size:.95rem}" +
+    ".totals div{display:flex;justify-content:space-between;padding:.2rem 0}" +
+    ".totals .grand{font-weight:700;border-top:1px solid #111;padding-top:.4rem}" +
+    ".note{margin-top:1.5rem;font-size:.75rem;color:#555}" +
+    "@media print{body{padding:0}.no-print{display:none}}" +
+    "</style></head><body><div class=\"sheet\">" +
+    "<h1>" + escapeHtml(invoice.seller && invoice.seller.name || "") + "</h1>" +
+    "<div class=\"meta\">" +
+    "<dt>رقم الفاتورة</dt><dd>" + escapeHtml(invoice.invoice_number || "") + "</dd>" +
+    "<dt>التاريخ</dt><dd>" + escapeHtml(invoice.issued_at || "") + "</dd>" +
+    "<dt>الرقم الضريبي</dt><dd>" + escapeHtml((invoice.seller && invoice.seller.vat_number) || "") + "</dd>" +
+    "<dt>العميل</dt><dd>" + escapeHtml((invoice.buyer && invoice.buyer.name) || "Consumer") + "</dd>" +
+    "</div>" +
+    "<table><thead><tr><th>الصنف</th><th class=\"num\">الكمية</th><th class=\"num\">السعر</th><th class=\"num\">الصافي</th><th class=\"num\">الضريبة</th></tr></thead>" +
+    "<tbody>" + rows + "</tbody></table>" +
+    "<div class=\"totals\">" +
+    "<div><span>المجموع الفرعي</span><span>" + money(totals.tax_exclusive) + "</span></div>" +
+    "<div><span>الضريبة</span><span>" + money(totals.tax_amount) + "</span></div>" +
+    "<div class=\"grand\"><span>الإجمالي</span><span>" + money(totals.grand_total) + "</span></div>" +
+    "</div>" +
+    (invoice.qr_payload ? "<div class=\"note\">QR: " + escapeHtml(invoice.qr_payload) + "</div>" : "") +
+    "<div class=\"note\">طُبعت من المتصفح (A4) — ليست تذكرة ESC/POS حرارية.</div>" +
+    "<button class=\"no-print\" onclick=\"window.print()\">طباعة</button>" +
+    "</div></body></html>"
+  );
+}
+
+function printInvoiceA4(invoice) {
+  const win = window.open("", "_blank");
+  if (!win) return false;
+  win.document.open();
+  win.document.write(buildA4Html(invoice));
+  win.document.close();
+  win.focus();
+  // Give the new document a tick to render before invoking the dialog.
+  setTimeout(function () {
+    try {
+      win.print();
+    } catch (err) {
+      /* printing is best-effort; the window stays open for manual print */
+    }
+  }, 100);
+  return true;
+}
+
+// Auto-print when the page is opened with ?order=<id> (and a valid token).
+function autoPrintFromQuery() {
+  const params = new URLSearchParams(window.location.search);
+  const orderId = params.get("order");
+  if (!orderId) return;
+  const token = localStorage.getItem("access_token");
+  if (!token) return;
+  fetch("/api/orders/" + encodeURIComponent(orderId) + "/invoice", {
+    headers: { Authorization: "Bearer " + token },
+  })
+    .then(function (res) {
+      if (!res.ok) throw new Error("invoice not available");
+      return res.json();
+    })
+    .then(function (data) {
+      if (data && data.invoice) printInvoiceA4(data.invoice);
+    })
+    .catch(function () {
+      /* leave the page blank-ish; manual retry via the button */
+    });
+}
+
+if (typeof window !== "undefined") {
+  window.printInvoiceA4 = printInvoiceA4;
+  window.buildA4Html = buildA4Html;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", autoPrintFromQuery);
+  } else {
+    autoPrintFromQuery();
+  }
+}

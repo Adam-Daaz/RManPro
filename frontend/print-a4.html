@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title data-i18n="print_a4_title">طباعة فاتورة A4 — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
+    .max{max-width:960px;margin:auto}
+    .section{background:#fff;padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .btn-primary{padding:.6rem 1rem;background:#111827;color:#fff;border:none;border-radius:4;font-size:1rem;cursor:pointer}
+    .muted{color:#6b7280;font-size:.85rem}
+  </style>
+</head>
+<body>
+  <div class="max">
+    <div id="appNav"></div>
+    <div class="section">
+      <h3>طباعة فاتورة (A4)</h3>
+      <p class="muted">بديل للمتصفح عندما لا يوجد وكيل طباعة حراري (ESC/POS). ليست تذكرة حرارية.</p>
+      <p>
+        <label>رقم الطلب:
+          <input id="orderId" type="text" style="padding:.4rem;border:1px solid #d1d5db;border-radius:4">
+        </label>
+        <button class="btn-primary" id="printBtn">طباعة</button>
+      </p>
+    </div>
+  </div>
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/print-a4.js" defer></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      var btn = document.getElementById("printBtn");
+      if (!btn) return;
+      btn.addEventListener("click", function () {
+        var id = (document.getElementById("orderId").value || "").trim();
+        if (!id) return;
+        var token = localStorage.getItem("access_token");
+        if (!token) { window.location.href = "/login.html"; return; }
+        fetch("/api/orders/" + encodeURIComponent(id) + "/invoice", { headers: { Authorization: "Bearer " + token } })
+          .then(function (r) { if (!r.ok) throw new Error("invoice"); return r.json(); })
+          .then(function (d) { if (d && d.invoice && window.printInvoiceA4) window.printInvoiceA4(d.invoice); })
+          .catch(function () { alert("تعذر جلب الفاتورة"); });
+      });
+    });
+  </script>
+</body>
+</html>
