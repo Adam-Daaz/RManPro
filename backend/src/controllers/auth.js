@@ -32,7 +32,7 @@ async function login(req, res) {
   // Let's check staff table; if not found, return 401 (generic, no user enumeration)
 
   const staffResult = await pool.query(
-    "SELECT id, name, role, restaurant_id, branch_id, password_hash, pin_hash, phone, failed_login_attempts, locked_until FROM staff WHERE phone = $1 AND is_active = TRUE",
+    "SELECT id, name, role, restaurant_id, branch_id, password_hash, pin_hash, phone, failed_login_attempts, locked_until, mfa_secret, mfa_enabled FROM staff WHERE phone = $1 AND is_active = TRUE",
     [phone]
   );
 
@@ -99,6 +99,45 @@ async function login(req, res) {
     });
   }
 
+  const { mfa_code, device_id, device_name } = req.body || {};
+
+  // MFA challenge for enrolled users.
+  if (user.mfa_enabled) {
+    if (!mfa_code) {
+      return res.status(401).json({
+        error: { code: "mfa_required", message: "mfa code is required" },
+      });
+    }
+    let ok = require("../services/mfa").verifyTotp(user.mfa_secret, mfa_code);
+    if (!ok) {
+      const hash = require("../services/mfa").hashRecoveryCode(mfa_code);
+      const rc = await pool.query(
+        "SELECT id FROM mfa_recovery_codes WHERE staff_id = $1 AND code_hash = $2 AND used_at IS NULL",
+        [user.id, hash]
+      );
+      if (rc.rows.length > 0) {
+        ok = true;
+        await pool.query("UPDATE mfa_recovery_codes SET used_at = now() WHERE id = $1", [rc.rows[0].id]);
+      }
+    }
+    if (!ok) {
+      return res.status(401).json({
+        error: { code: "unauthenticated", message: "invalid mfa code" },
+      });
+    }
+  }
+
+  // Device enforcement (only when a device_id is supplied).
+  if (device_id) {
+    const { enforceDevice } = require("../controllers/mfa");
+    const dev = await enforceDevice(pool, user.id, user.restaurant_id, device_id, device_name);
+    if (!dev.ok) {
+      return res.status(dev.status).json({
+        error: { code: dev.code, message: dev.message },
+      });
+    }
+  }
+
   // Successful login clears the lockout window.
   await pool.query(
     `UPDATE staff
@@ -123,6 +162,7 @@ async function login(req, res) {
   delete safeUser.pin_hash;
   delete safeUser.failed_login_attempts;
   delete safeUser.locked_until;
+  delete safeUser.mfa_secret;
   // The till shows the order total before the server ever sees it, so it needs
   // the same VAT settings the order will be created with.
   const settings = await pool.query(

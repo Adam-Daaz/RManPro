@@ -78,6 +78,8 @@ MIGRATIONS="
 30_inventory_m10.sql
 31_promotions.sql
 32_inventory_branch_transfer.sql
+33_inventory_transfer_details.sql
+34_mfa_devices.sql
 "
 
 psql_run() {

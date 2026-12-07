@@ -3,6 +3,7 @@
 const express = require("express");
 const rateLimit = require("express-rate-limit");
 const { login, refresh, logout, me } = require("../controllers/auth");
+const mfaCtrl = require("../controllers/mfa");
 const { validate } = require("../middleware/validate");
 const { authenticateToken } = require("../middleware/auth");
 
@@ -50,5 +51,14 @@ router.post("/refresh", async (req, res) => {
 router.post("/logout", authenticateToken, async (req, res) => {
   await logout(req, res);
 });
+
+// ── MFA ─────────────────────────────────────────────────────────────────────
+router.post("/mfa/enroll", authenticateToken, async (req, res) => { await mfaCtrl.enroll(req, res); });
+router.post("/mfa/verify", authenticateToken, async (req, res) => { await mfaCtrl.verifyEnrollment(req, res); });
+router.post("/mfa/disable", authenticateToken, async (req, res) => { await mfaCtrl.disable(req, res); });
+
+// ── Devices ─────────────────────────────────────────────────────────────────
+router.get("/devices", authenticateToken, async (req, res) => { await mfaCtrl.listDevices(req, res); });
+router.delete("/devices/:id", authenticateToken, async (req, res) => { await mfaCtrl.revokeDevice(req, res); });
 
 module.exports = router;

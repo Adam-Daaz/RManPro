@@ -1,0 +1,168 @@
+"use strict";
+
+const bcrypt = require("bcryptjs");
+
+const { pool } = require("../db/pool");
+const mfa = require("../services/mfa");
+
+const MAX_DEVICES = Number(process.env.MFA_MAX_DEVICES || 5);
+
+async function passwordMatches(user, password) {
+  for (const hash of [user.password_hash, user.pin_hash]) {
+    if (hash && (await bcrypt.compare(password, hash))) return true;
+  }
+  return false;
+}
+
+async function enroll(req, res) {
+  const userId = req.user.sub;
+  const result = await pool.query(
+    "SELECT id, phone, mfa_enabled, mfa_secret FROM staff WHERE id = $1 AND is_active = TRUE",
+    [userId]
+  );
+  if (result.rows.length === 0) return res.status(404).json({ error: { code: "not_found", message: "user not found" } });
+  const user = result.rows[0];
+  if (user.mfa_enabled) {
+    return res.status(409).json({ error: { code: "conflict", message: "mfa already enabled" } });
+  }
+  const secret = mfa.generateSecret();
+  await pool.query("UPDATE staff SET mfa_secret = $1, updated_at = now() WHERE id = $2", [secret, userId]);
+  res.json({
+    secret,
+    otpauth_url: mfa.buildOtpAuthUrl(secret, user.phone || userId),
+  });
+}
+
+async function verifyEnrollment(req, res) {
+  const userId = req.user.sub;
+  const code = (req.body || {}).code;
+  const result = await pool.query(
+    "SELECT mfa_secret FROM staff WHERE id = $1 AND is_active = TRUE",
+    [userId]
+  );
+  if (result.rows.length === 0) return res.status(404).json({ error: { code: "not_found", message: "user not found" } });
+  const secret = result.rows[0].mfa_secret;
+  if (!secret) return res.status(400).json({ error: { code: "validation_error", message: "enrollment not started" } });
+  if (!mfa.verifyTotp(secret, code)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid mfa code" } });
+  }
+  const recoveryCodes = mfa.generateRecoveryCodes();
+  await pool.query("BEGIN");
+  await pool.query(
+    "UPDATE staff SET mfa_enabled = TRUE, mfa_verified_at = now(), updated_at = now() WHERE id = $1",
+    [userId]
+  );
+  await pool.query("DELETE FROM mfa_recovery_codes WHERE staff_id = $1", [userId]);
+  for (const code of recoveryCodes) {
+    await pool.query(
+      "INSERT INTO mfa_recovery_codes (staff_id, code_hash) VALUES ($1, $2)",
+      [userId, mfa.hashRecoveryCode(code)]
+    );
+  }
+  await pool.query("COMMIT");
+  res.json({ message: "mfa enabled", recovery_codes: recoveryCodes });
+}
+
+async function disable(req, res) {
+  const userId = req.user.sub;
+  const { password, code } = req.body || {};
+  const result = await pool.query(
+    "SELECT password_hash, pin_hash, mfa_secret, mfa_enabled FROM staff WHERE id = $1 AND is_active = TRUE",
+    [userId]
+  );
+  if (result.rows.length === 0) return res.status(404).json({ error: { code: "not_found", message: "user not found" } });
+  const user = result.rows[0];
+  if (!user.mfa_enabled) {
+    return res.status(400).json({ error: { code: "validation_error", message: "mfa not enabled" } });
+  }
+  if (!password || !(await passwordMatches(user, password))) {
+    return res.status(401).json({ error: { code: "unauthenticated", message: "invalid password" } });
+  }
+  let ok = mfa.verifyTotp(user.mfa_secret, code);
+  if (!ok) {
+    const hash = mfa.hashRecoveryCode(code);
+    const rc = await pool.query(
+      "SELECT id FROM mfa_recovery_codes WHERE staff_id = $1 AND code_hash = $2 AND used_at IS NULL",
+      [userId, hash]
+    );
+    if (rc.rows.length > 0) {
+      ok = true;
+      await pool.query("UPDATE mfa_recovery_codes SET used_at = now() WHERE id = $1", [rc.rows[0].id]);
+    }
+  }
+  if (!ok) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid mfa code" } });
+  }
+  await pool.query("BEGIN");
+  await pool.query(
+    "UPDATE staff SET mfa_secret = NULL, mfa_enabled = FALSE, mfa_verified_at = NULL, updated_at = now() WHERE id = $1",
+    [userId]
+  );
+  await pool.query("DELETE FROM mfa_recovery_codes WHERE staff_id = $1", [userId]);
+  await pool.query("COMMIT");
+  res.json({ message: "mfa disabled" });
+}
+
+async function listDevices(req, res) {
+  const userId = req.user.sub;
+  const result = await pool.query(
+    `SELECT id, device_id, device_name, last_seen_at, revoked_at, created_at
+       FROM staff_devices WHERE staff_id = $1 ORDER BY last_seen_at DESC`,
+    [userId]
+  );
+  res.json({ devices: result.rows });
+}
+
+async function revokeDevice(req, res) {
+  const userId = req.user.sub;
+  const { id } = req.params;
+  const result = await pool.query(
+    "UPDATE staff_devices SET revoked_at = now() WHERE id = $1 AND staff_id = $2 RETURNING id",
+    [id, userId]
+  );
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "device not found" } });
+  }
+  res.json({ message: "device revoked" });
+}
+
+async function enforceDevice(client, userId, restaurantId, deviceId, deviceName) {
+  if (!deviceId) return { ok: true };
+  // upsert device
+  const existing = await client.query(
+    "SELECT id, revoked_at FROM staff_devices WHERE staff_id = $1 AND device_id = $2",
+    [userId, deviceId]
+  );
+  if (existing.rows.length > 0) {
+    if (existing.rows[0].revoked_at) {
+      return { ok: false, status: 403, code: "device_revoked", message: "device is revoked" };
+    }
+    await client.query(
+      "UPDATE staff_devices SET last_seen_at = now(), device_name = COALESCE($1, device_name) WHERE id = $2",
+      [deviceName || null, existing.rows[0].id]
+    );
+    return { ok: true };
+  }
+  const countRes = await client.query(
+    "SELECT COUNT(*)::int AS c FROM staff_devices WHERE staff_id = $1 AND revoked_at IS NULL",
+    [userId]
+  );
+  if (countRes.rows[0].c >= MAX_DEVICES) {
+    return { ok: false, status: 403, code: "device_limit", message: "too many active devices" };
+  }
+  await client.query(
+    "INSERT INTO staff_devices (staff_id, restaurant_id, device_id, device_name) VALUES ($1,$2,$3,$4)",
+    [userId, restaurantId, deviceId, deviceName || null]
+  );
+  return { ok: true };
+}
+
+module.exports = {
+  enroll,
+  verifyEnrollment,
+  disable,
+  listDevices,
+  revokeDevice,
+  enforceDevice,
+  passwordMatches,
+};
