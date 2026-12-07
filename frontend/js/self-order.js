@@ -15,23 +15,23 @@
   const tableLabel = document.getElementById("tableLabel");
 
   const cart = {}; // itemId -> { item, qty }
-  let loadedTableId = null;
-  let confirmedOrder = null; // { id, total } of the last accepted order
+  let tableLabelId = ""; // short id shown in the header, "" when there is no table
+  let confirmedOrder = null; // order returned by the last accepted submission
 
   function t(key, params) {
     return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
   }
 
   function renderTableLabel() {
-    tableLabel.textContent = loadedTableId ? t("table_label", { id: loadedTableId.slice(0, 8) }) : "";
+    tableLabel.textContent = tableLabelId ? t("table_label", { id: tableLabelId }) : "";
   }
 
   function renderConfirmation() {
     if (!confirmedOrder) return;
     confirmEl.innerHTML =
       '<div class="confirm"><h2>' + t("order_received") + '</h2>' +
-      '<p>' + t("order_number", { id: confirmedOrder.id }) + '</p>' +
-      '<p>' + t("order_total", { total: confirmedOrder.total }) + '</p>' +
+      '<p>' + t("order_number", { id: confirmedOrder.id.slice(0, 8) }) + '</p>' +
+      '<p>' + t("order_total", { total: Number(confirmedOrder.grand_total).toFixed(2) }) + '</p>' +
       '<p>' + t("preparing_soon") + '</p></div>';
   }
 
@@ -48,7 +48,7 @@
       const res = await fetch(apiUrl("/api/menu/public"));
       if (!res.ok) throw new Error("failed to load menu");
       const data = await res.json();
-      loadedTableId = data.table_id || null;
+      tableLabelId = data.table_id ? data.table_id.slice(0, 8) : "";
       renderTableLabel();
       renderMenu(data.categories || []);
       statusEl.textContent = "";
@@ -129,10 +129,7 @@
       if (!res.ok) throw new Error(data?.error?.message || "order failed");
       cartEl.style.display = "none";
       Object.keys(cart).forEach((k) => delete cart[k]);
-      confirmedOrder = {
-        id: data.order.id.slice(0, 8),
-        total: Number(data.order.grand_total).toFixed(2),
-      };
+      confirmedOrder = data.order;
       renderConfirmation();
       statusEl.textContent = "";
     } catch (e) {
