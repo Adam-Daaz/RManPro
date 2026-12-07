@@ -6,10 +6,36 @@ const { pool } = require("../db/pool");
  * GET /api/audit - who did what, scoped to the caller's restaurant.
  * Filters: action, entity_type, entity_id, actor_id, from, to, limit.
  */
-async function listAudit(req, res) {
-  const { action, entity_type, entity_id, actor_id, from, to } = req.query;
-  const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 100));
+function parseDate(value, label) {
+  if (!value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) {
+    const err = new Error(`invalid ${label}`);
+    err.status = 400;
+    throw err;
+  }
+  return d.toISOString();
+}
 
+function csvCell(value) {
+  let v = value == null ? "" : String(value);
+  // Neutralize spreadsheet formula injection.
+  if (/^[=+\-@]/.test(v)) v = "'" + v;
+  return `"${v.replace(/"/g, '""')}"`;
+}
+
+async function listAudit(req, res) {
+  let fromIso;
+  let toIso;
+  try {
+    fromIso = parseDate(req.query.from, "from");
+    toIso = parseDate(req.query.to, "to");
+  } catch (e) {
+    return res.status(e.status || 400).json({ error: { code: "validation_error", message: e.message } });
+  }
+  const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit, 10) || 100));
+
+  const { action, entity_type, entity_id, actor_id } = req.query;
   const params = [req.restaurant_id];
   let query = `
     SELECT a.id, a.actor_id, s.name AS actor_name, a.actor_role, a.action,
@@ -34,13 +60,13 @@ async function listAudit(req, res) {
     params.push(actor_id);
     query += ` AND a.actor_id = $${params.length}`;
   }
-  if (from) {
-    params.push(from);
-    query += ` AND a.created_at >= to_timestamp($${params.length})`;
+  if (fromIso) {
+    params.push(fromIso);
+    query += ` AND a.created_at >= $${params.length}::timestamptz`;
   }
-  if (to) {
-    params.push(to);
-    query += ` AND a.created_at <= to_timestamp($${params.length})`;
+  if (toIso) {
+    params.push(toIso);
+    query += ` AND a.created_at <= $${params.length}::timestamptz`;
   }
 
   params.push(limit);
@@ -48,7 +74,7 @@ async function listAudit(req, res) {
 
   const result = await pool.query(query, params);
   if (req.query.format === "csv") {
-    const header = ["id", "actor_id", "actor_name", "actor_role", "action", "entity_type", "entity_id", "created_at"];
+    const header = ["id", "actor_id", "actor_name", "actor_role", "action", "entity_type", "entity_id", "details", "created_at"];
     const lines = [header.join(",")];
     for (const r of result.rows) {
       lines.push(
@@ -60,13 +86,16 @@ async function listAudit(req, res) {
           r.action,
           r.entity_type,
           r.entity_id,
+          r.details ? JSON.stringify(r.details) : "",
           r.created_at,
         ]
-          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .map(csvCell)
           .join(",")
       );
     }
-    res.type("text/csv").send(lines.join("\n"));
+    res.type("text/csv");
+    res.set("Content-Disposition", 'attachment; filename="audit-export.csv"');
+    res.send(lines.join("\n"));
     return;
   }
   res.json({ entries: result.rows });

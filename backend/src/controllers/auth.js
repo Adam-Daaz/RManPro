@@ -108,7 +108,8 @@ async function login(req, res) {
         error: { code: "mfa_required", message: "mfa code is required" },
       });
     }
-    let ok = require("../services/mfa").verifyTotp(user.mfa_secret, mfa_code);
+    const mfaSvc = require("../services/mfa");
+    let ok = mfaSvc.verifyTotp(mfaSvc.decryptSecret(user.mfa_secret), mfa_code);
     if (!ok) {
       const hash = require("../services/mfa").hashRecoveryCode(mfa_code);
       const rc = await pool.query(

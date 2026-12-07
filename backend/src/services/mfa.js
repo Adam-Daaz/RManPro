@@ -63,6 +63,41 @@ function hashRecoveryCode(code) {
   return crypto.createHash("sha256").update(String(code)).digest("hex");
 }
 
+function getMfaKey() {
+  const raw = process.env.MFA_ENCRYPTION_KEY;
+  if (raw) {
+    if (/^[0-9a-fA-F]{64}$/.test(raw)) return Buffer.from(raw, "hex");
+    return crypto.createHash("sha256").update(raw).digest();
+  }
+  return crypto.createHash("sha256").update(process.env.JWT_SECRET || "rman-dev-jwt-secret-change-in-production").digest();
+}
+
+function encryptSecret(plain) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", getMfaKey(), iv);
+  const enc = Buffer.concat([cipher.update(String(plain), "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return [iv, tag, enc].map((b) => b.toString("base64")).join(":");
+}
+
+function decryptSecret(stored) {
+  if (!stored) return null;
+  if (!String(stored).includes(":")) return stored; // legacy plaintext
+  const parts = String(stored).split(":");
+  if (parts.length !== 3) return stored;
+  try {
+    const iv = Buffer.from(parts[0], "base64");
+    const tag = Buffer.from(parts[1], "base64");
+    const enc = Buffer.from(parts[2], "base64");
+    const decipher = crypto.createDecipheriv("aes-256-gcm", getMfaKey(), iv);
+    decipher.setAuthTag(tag);
+    const dec = Buffer.concat([decipher.update(enc), decipher.final()]);
+    return dec.toString("utf8");
+  } catch (e) {
+    return null;
+  }
+}
+
 function generateRecoveryCodes(count = 8) {
   const codes = [];
   for (let i = 0; i < count; i++) {
@@ -77,6 +112,8 @@ module.exports = {
   verifyTotp,
   hashRecoveryCode,
   generateRecoveryCodes,
+  encryptSecret,
+  decryptSecret,
   buildOtpAuthUrl(secret, account, issuer = "RMan") {
     return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
   },

@@ -26,7 +26,7 @@ async function enroll(req, res) {
     return res.status(409).json({ error: { code: "conflict", message: "mfa already enabled" } });
   }
   const secret = mfa.generateSecret();
-  await pool.query("UPDATE staff SET mfa_secret = $1, updated_at = now() WHERE id = $2", [secret, userId]);
+  await pool.query("UPDATE staff SET mfa_secret = $1, updated_at = now() WHERE id = $2", [mfa.encryptSecret(secret), userId]);
   res.json({
     secret,
     otpauth_url: mfa.buildOtpAuthUrl(secret, user.phone || userId),
@@ -41,7 +41,7 @@ async function verifyEnrollment(req, res) {
     [userId]
   );
   if (result.rows.length === 0) return res.status(404).json({ error: { code: "not_found", message: "user not found" } });
-  const secret = result.rows[0].mfa_secret;
+  const secret = mfa.decryptSecret(result.rows[0].mfa_secret);
   if (!secret) return res.status(400).json({ error: { code: "validation_error", message: "enrollment not started" } });
   if (!mfa.verifyTotp(secret, code)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid mfa code" } });
@@ -78,7 +78,8 @@ async function disable(req, res) {
   if (!password || !(await passwordMatches(user, password))) {
     return res.status(401).json({ error: { code: "unauthenticated", message: "invalid password" } });
   }
-  let ok = mfa.verifyTotp(user.mfa_secret, code);
+  const secret = mfa.decryptSecret(user.mfa_secret);
+  let ok = mfa.verifyTotp(secret, code);
   if (!ok) {
     const hash = mfa.hashRecoveryCode(code);
     const rc = await pool.query(
