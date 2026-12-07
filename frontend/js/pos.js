@@ -3,6 +3,9 @@
 let currentTable = null;
 let currentBranch = null;
 let orderItems = [];
+// Order id of the most recent completed sale, kept so the A4 print button
+// can issue and print its invoice after the till has been reset.
+let lastPaidOrderId = null;
 // The menu currently on screen, whether it came from the sync cache or from
 // /api/menu. Kept so a live availability push can update it without clearing
 // the till when the cache is empty.
@@ -224,6 +227,9 @@ if (document.getElementById("branchSelect")) {
 
 // Select table
 function selectTable(table, btn) {
+  lastPaidOrderId = null;
+  const raSel = document.getElementById("receiptActions");
+  if (raSel) raSel.style.display = "none";
   currentTable = table.id;
   document.querySelectorAll(".table-btn").forEach((b) => {
     b.classList.remove("selected");
@@ -394,6 +400,63 @@ function resetOrderUI() {
   renderOrder();
 }
 
+// Print the invoice of a completed sale as an A4 page via the browser.
+// The window is opened synchronously (inside the click) so popup blockers
+// do not eat it, then filled in once the invoice has been issued/fetched.
+async function printPaidInvoiceA4(orderId) {
+  if (!orderId) return;
+  const win = window.open("", "_blank");
+  if (!win) {
+    showStatus(t("print_window_blocked"), "error");
+    return;
+  }
+  try {
+    let invoice = null;
+    let res = await fetch(`/api/orders/${orderId}/invoice`, { headers: authHeaders() });
+    if (handleUnauthorized(res)) { win.close(); return; }
+    if (res.status === 404) {
+      const issueRes = await fetch(`/api/orders/${orderId}/invoice/issue`, {
+        method: "POST",
+        headers: authHeaders(),
+      });
+      if (handleUnauthorized(issueRes)) { win.close(); return; }
+      if (!issueRes.ok) throw new Error(await parseError(issueRes));
+      const issued = await issueRes.json();
+      invoice = issued && issued.invoice;
+      if (!invoice) {
+        res = await fetch(`/api/orders/${orderId}/invoice`, { headers: authHeaders() });
+        if (handleUnauthorized(res)) { win.close(); return; }
+        if (!res.ok) throw new Error(await parseError(res));
+        const data = await res.json();
+        invoice = data && data.invoice;
+      }
+    } else {
+      if (!res.ok) throw new Error(await parseError(res));
+      const data = await res.json();
+      invoice = data && data.invoice;
+    }
+    if (!invoice || !window.buildA4Html) {
+      win.close();
+      showStatus(t("print_invoice_missing"), "error");
+      return;
+    }
+    win.document.open();
+    win.document.write(window.buildA4Html(invoice));
+    win.document.close();
+    win.focus();
+    setTimeout(function () {
+      try {
+        win.print();
+      } catch (err) {
+        /* the window stays open for a manual print */
+      }
+    }, 100);
+  } catch (err) {
+    win.close();
+    showStatus(t("print_invoice_fail", { error: err.message }), "error");
+  }
+}
+
 // Pay order
 /** Save one offline checkout. The key makes re-enqueue of the same sale a refresh, not a twin. */
 function queueOfflineCheckout(idempotencyKey, grandTotal) {
@@ -431,6 +494,9 @@ async function payOrder() {
 
   if (!navigator.onLine) {
     queueOfflineCheckout(idempotencyKey, grandTotal);
+    lastPaidOrderId = null;
+    const ra0 = document.getElementById("receiptActions");
+    if (ra0) ra0.style.display = "none";
     showStatus(t("offline_saved"), "success");
     resetOrderUI();
     await loadTables();
@@ -470,6 +536,9 @@ async function payOrder() {
     }
   } catch (err) {
     queueOfflineCheckout(idempotencyKey, grandTotal);
+    lastPaidOrderId = null;
+    const ra1 = document.getElementById("receiptActions");
+    if (ra1) ra1.style.display = "none";
     showStatus(t("conn_saved"), "error");
     resetOrderUI();
     await loadTables();
@@ -496,6 +565,9 @@ async function payOrder() {
     }
   } catch (err) {
     queueOfflineCheckout(idempotencyKey, grandTotal);
+    lastPaidOrderId = null;
+    const ra1 = document.getElementById("receiptActions");
+    if (ra1) ra1.style.display = "none";
     showStatus(t("conn_saved"), "error");
     resetOrderUI();
     await loadTables();
@@ -520,12 +592,25 @@ async function payOrder() {
   }
 
   showStatus(t("paid_ok"), "success");
+  lastPaidOrderId = orderId;
+  const receiptActions = document.getElementById("receiptActions");
+  if (receiptActions) receiptActions.style.display = "block";
+  const printA4Btn = document.getElementById("printA4Btn");
+  if (printA4Btn) printA4Btn.disabled = false;
   resetOrderUI();
   await loadTables();
   payBtn.disabled = true;
 }
 
 document.getElementById("payBtn").addEventListener("click", payOrder);
+
+const _printA4Btn = document.getElementById("printA4Btn");
+if (_printA4Btn) {
+  _printA4Btn.addEventListener("click", function () {
+    if (lastPaidOrderId) printPaidInvoiceA4(lastPaidOrderId);
+  });
+  _printA4Btn.disabled = true;
+}
 
 // A queued sale in the shape the batch endpoint expects. `expected_unit_price`
 // is what the cashier saw, so a reprice during the outage comes back as a

@@ -68,6 +68,7 @@ function buildA4Html(invoice) {
     "<tbody>" + rows + "</tbody></table>" +
     "<div class=\"totals\">" +
     "<div><span>المجموع الفرعي</span><span>" + money(totals.tax_exclusive) + "</span></div>" +
+    (Number(totals.discount_total) > 0 ? "<div><span>الخصم</span><span>-" + money(totals.discount_total) + "</span></div>" : "") +
     "<div><span>الضريبة</span><span>" + money(totals.tax_amount) + "</span></div>" +
     "<div class=\"grand\"><span>الإجمالي</span><span>" + money(totals.grand_total) + "</span></div>" +
     "</div>" +
@@ -103,13 +104,29 @@ function autoPrintFromQuery() {
   if (!orderId) return;
   const token = localStorage.getItem("access_token");
   if (!token) return;
-  fetch("/api/orders/" + encodeURIComponent(orderId) + "/invoice", {
-    headers: { Authorization: "Bearer " + token },
-  })
-    .then(function (res) {
+  function fetchInvoice() {
+    return fetch("/api/orders/" + encodeURIComponent(orderId) + "/invoice", {
+      headers: { Authorization: "Bearer " + token },
+    }).then(function (res) {
+      if (res.status === 404) {
+        return fetch("/api/orders/" + encodeURIComponent(orderId) + "/invoice/issue", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token },
+        }).then(function (ir) {
+          if (!ir.ok) throw new Error("issue");
+          return fetch("/api/orders/" + encodeURIComponent(orderId) + "/invoice", {
+            headers: { Authorization: "Bearer " + token },
+          });
+        });
+      }
+      if (!res.ok) throw new Error("invoice not available");
+      return res;
+    }).then(function (res) {
       if (!res.ok) throw new Error("invoice not available");
       return res.json();
-    })
+    });
+  }
+  fetchInvoice()
     .then(function (data) {
       if (data && data.invoice) printInvoiceA4(data.invoice);
     })

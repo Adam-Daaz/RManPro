@@ -108,6 +108,10 @@ const DICT = {
     pay_fail: "فشل تسجيل الدفع: {error}",
     table_update_fail: "تم الدفع، لكن فشل تحديث حالة الطاولة: {error}",
     paid_ok: "تم الدفع بنجاح.",
+    print_a4_btn: "طباعة إيصال A4",
+    print_window_blocked: "تعذر فتح نافذة الطباعة — اسمح بالنوافذ المنبثقة.",
+    print_invoice_missing: "لا توجد فاتورة للطباعة.",
+    print_invoice_fail: "فشل جلب الفاتورة: {error}",
     sold_out_now: "{name} نفد الآن — أزله من الطلب قبل الدفع.",
     stranded_sales:
       "تحذير: {count} عملية بيع غير متصلة رُفضت من الخادم ولم تُسجّل — راجعها قبل إغلاق الوردية.",
@@ -255,6 +259,7 @@ const DICT = {
     aria_name_en: "الاسم بالإنجليزية",
     aria_station: "القسم",
 
+    print_a4_title: "طباعة فاتورة A4 — RMan",
     api_docs_title: "توثيق API — RMan",
     api_docs_heading: "توثيق واجهة برمجة التطبيقات",
     api_docs_home: "الصفحة الرئيسية",
@@ -357,6 +362,10 @@ const DICT = {
     pay_fail: "Could not record the payment: {error}",
     table_update_fail: "Payment succeeded, but the table status could not be updated: {error}",
     paid_ok: "Payment completed successfully.",
+    print_a4_btn: "Print A4 receipt",
+    print_window_blocked: "Could not open the print window — allow popups for this site.",
+    print_invoice_missing: "No invoice available to print.",
+    print_invoice_fail: "Could not fetch the invoice: {error}",
     sold_out_now: "{name} just sold out — remove it from the order before payment.",
     stranded_sales:
       "Warning: {count} offline sale(s) were rejected by the server and not recorded — review them before closing the shift.",
@@ -504,6 +513,7 @@ const DICT = {
     aria_name_en: "English name",
     aria_station: "Station",
 
+    print_a4_title: "A4 invoice print — RMan",
     api_docs_title: "API docs — RMan",
     api_docs_heading: "API documentation",
     api_docs_home: "Home",
