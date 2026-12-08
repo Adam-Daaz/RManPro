@@ -9,14 +9,6 @@
 // kick, no CP1256 code page handling. Thermal printers must still go through
 // print-agent/.
 
-function escapeHtml(value) {
-  return String(value == null ? "" : value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 function money(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n.toFixed(2) : "0.00";

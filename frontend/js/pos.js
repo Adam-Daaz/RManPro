@@ -16,10 +16,6 @@ const offlineQueue = new OfflineQueue();
 // the cashier must pick one before taking payment.
 let branchCount = 0;
 
-function t(key, params) {
-  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
-}
-
 // VAT settings of the signed-in restaurant, mirrored from the server so the
 // till's running total matches the order the server will create.
 let taxConfig = { mode: "inclusive", rate: 0.15 };

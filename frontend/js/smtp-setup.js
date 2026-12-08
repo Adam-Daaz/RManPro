@@ -14,17 +14,6 @@ function handleUnauthorized(res) {
   return false;
 }
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>\"']/g, (ch) => {
-    const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-    return map[ch];
-  });
-}
-
-function L(key) {
-  return window.RManI18n ? window.RManI18n.t(key) : key;
-}
-
 const form = document.getElementById("smtpForm");
 const msg = document.getElementById("msg");
 const passwordHint = document.getElementById("passwordHint");
@@ -36,7 +25,7 @@ let shownMsg = null;
 
 function renderMsg() {
   if (!shownMsg) return;
-  msg.textContent = shownMsg.rawText || L(shownMsg.key);
+  msg.textContent = shownMsg.rawText || t(shownMsg.key);
   msg.className = "alert " + (shownMsg.isError ? "alert-error" : "alert-success");
   msg.style.display = "block";
 }
@@ -47,7 +36,7 @@ function showMsg(key, isError, rawText) {
 }
 
 function renderPasswordHint() {
-  passwordHint.textContent = L(storedPassword ? "smtp_password_stored" : "smtp_password_hint");
+  passwordHint.textContent = t(storedPassword ? "smtp_password_stored" : "smtp_password_hint");
 }
 
 if (window.RManI18n && window.RManI18n.onChange) {

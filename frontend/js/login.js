@@ -3,10 +3,6 @@
 const form = document.getElementById("loginForm");
 const msg = document.getElementById("msg");
 
-function t(key, params) {
-  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
-}
-
 
 // Where each role lands after a successful login.
 const HOME_BY_ROLE = {

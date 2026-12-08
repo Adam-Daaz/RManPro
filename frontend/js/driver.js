@@ -26,17 +26,6 @@ function currentUser() {
   }
 }
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (ch) => {
-    const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-    return map[ch];
-  });
-}
-
-function t(key, params) {
-  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
-}
-
 function statusLabel(status) {
   return window.RManI18n && window.RManI18n.statusLabel
     ? window.RManI18n.statusLabel(status)

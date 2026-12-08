@@ -20,10 +20,6 @@ function handleUnauthorized(res) {
   return false;
 }
 
-function t(key, params) {
-  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
-}
-
 const SLA_MINUTES = { pending: 5, confirmed: 3, preparing: 10, ready: 5 };
 
 function ageMinutes(order) {

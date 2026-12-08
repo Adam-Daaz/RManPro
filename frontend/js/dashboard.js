@@ -27,10 +27,6 @@ function currentUser() {
   }
 }
 
-function t(key, params) {
-  return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
-}
-
 function roleLabel(role) {
   return window.RManI18n && window.RManI18n.roleLabel ? window.RManI18n.roleLabel(role) : role;
 }
@@ -47,13 +43,6 @@ function paymentLabel(method) {
   return window.RManI18n && window.RManI18n.paymentLabel
     ? window.RManI18n.paymentLabel(method)
     : String(method);
-}
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (ch) => {
-    const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-    return map[ch];
-  });
 }
 
 async function fetchJson(path) {

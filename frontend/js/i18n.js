@@ -597,6 +597,16 @@ const DICT = {
   },
 };
 
+// One HTML escaper for every page. Values that come from the database (item
+// names, customer names, notes) are staff/customer input and must never be
+// interpolated raw.
+function escapeHtml(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => {
+    const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    return map[ch];
+  });
+}
+
 function getLang() {
   let v = null;
   try {
@@ -731,6 +741,7 @@ const RManI18n = {
   getLang,
   has,
   t,
+  escapeHtml,
   roleLabel,
   statusLabel,
   paymentLabel,
@@ -740,7 +751,13 @@ const RManI18n = {
   onChange,
 };
 
-if (typeof window !== "undefined") window.RManI18n = RManI18n;
+if (typeof window !== "undefined") {
+  window.RManI18n = RManI18n;
+  // Bare aliases for page scripts, so the implementation lives in one place
+  // instead of a copy per file. Every page loads this script first.
+  window.t = t;
+  window.escapeHtml = escapeHtml;
+}
 if (typeof module !== "undefined" && module.exports) module.exports = RManI18n;
 
 // Set the saved language (and page direction) as soon as the DOM is parsed.

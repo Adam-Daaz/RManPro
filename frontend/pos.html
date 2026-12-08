@@ -13,24 +13,24 @@
     .section{background:#fff;padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
     .h3{margin-top:0;margin-bottom:0.8rem;font-size:1.2rem}
     .table-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0.5rem;margin:0.5rem 0}
-    .table-btn{padding:0.5rem;border:2px solid #d1d5db;border-radius:6;background:#fff;cursor:pointer;transition:background 0.2s}
+    .table-btn{padding:0.5rem;border:2px solid #d1d5db;border-radius:6px;background:#fff;cursor:pointer;transition:background 0.2s}
     .table-btn:hover{background:#e5e7eb}
     .table-btn.occupied{background:#fef3c7;border-color:#f59e0b;color:#92400e}
     .table-btn.free{background:#d1e7dd;border-color:#10b981;color:#052e16}
-    .menu-item{padding:0.5rem;border:1px solid #e5e7eb;border-radius:4;margin:0.3rem 0;background:#f9fafb;cursor:pointer}
+    .menu-item{padding:0.5rem;border:1px solid #e5e7eb;border-radius:4px;margin:0.3rem 0;background:#f9fafb;cursor:pointer}
     .menu-item:hover{background:#e5e7eb}
     .menu-item.sold-out{background:#f3f4f6;color:#4b5563;text-decoration:line-through;cursor:not-allowed;border-style:dashed}
     .menu-item.selected{background:#dbeafe;border-color:#3b82f6;color:#1e40af}
     .qty-control{display:flex;align-items:center;width:60px}
-    .qty-btn{width:24px;height:24px;border:1px solid #d1d5db;border-radius:4;background:#fff;cursor:pointer}
-    .qty-input{width:24px;text-align:center;border:1px solid #d1d5db;border-radius:4;padding:0 0.2rem}
+    .qty-btn{width:24px;height:24px;border:1px solid #d1d5db;border-radius:4px;background:#fff;cursor:pointer}
+    .qty-input{width:24px;text-align:center;border:1px solid #d1d5db;border-radius:4px;padding:0 0.2rem}
     .order-summary{border-top:1px solid #e5e7eb;padding-top:1rem;margin-top:1rem}
     .summary-row{display:flex;justify-content:space-between;margin:0.3rem 0}
     .btn-primary{width:100%;padding:0.6rem;background:#111827;color:#fff;border:none;border-radius:4px;font-size:1rem;cursor:pointer}
     .btn-primary:disabled{background:#6b7280;cursor:not-allowed}
-    .alert{padding:0.5rem;border-radius:4;margin:0.5rem 0}
+    .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0}
     .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
-    .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badiff}
+    .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badbcc}
     #orderList{max-height:300px;overflow-y:auto;margin:0.5rem 0}
   </style>
 </head>
@@ -42,7 +42,7 @@
 
     <div class="section" id="branchSection">
       <h3 data-i18n="branches_heading">الفروع</h3>
-      <select id="branchSelect" aria-label="الفرع" data-i18n-attr="aria-label:branches_heading" style="padding:0.5rem;border:1px solid #d1d5db;border-radius:4;font-size:1rem">
+      <select id="branchSelect" aria-label="الفرع" data-i18n-attr="aria-label:branches_heading" style="padding:0.5rem;border:1px solid #d1d5db;border-radius:4px;font-size:1rem">
         <option value="" data-i18n="branch_select">اختر فرعاً</option>
       </select>
       <p id="branchHint" role="status" aria-live="polite" style="display:none;margin:0.5rem 0 0;font-size:0.8rem;color:#b45309"></p>

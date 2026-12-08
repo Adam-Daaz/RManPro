@@ -21,10 +21,6 @@
     driver: "سائق",
   };
 
-  function t(key, params) {
-    return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
-  }
-
   function roleLabel(role) {
     return window.RManI18n && window.RManI18n.roleLabel
       ? window.RManI18n.roleLabel(role)

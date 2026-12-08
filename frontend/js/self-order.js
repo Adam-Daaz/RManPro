@@ -19,10 +19,6 @@
   let confirmedOrder = null; // order returned by the last accepted submission
   let displayedCategories = null; // last menu payload, re-rendered on a language switch
 
-  function t(key, params) {
-    return window.RManI18n && window.RManI18n.t ? window.RManI18n.t(key, params) : key;
-  }
-
   function getLang() {
     return window.RManI18n && window.RManI18n.getLang ? window.RManI18n.getLang() : "ar";
   }
@@ -89,10 +85,6 @@
       });
       menuEl.appendChild(sec);
     });
-  }
-
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
   function addToCart(item) {
