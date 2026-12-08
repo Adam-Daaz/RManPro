@@ -50,6 +50,25 @@ async function recallOrder(orderId) {
   }
 }
 
+// CSP forbids inline handlers, so every node is built here and wired with
+// addEventListener. Text goes through textContent, never innerHTML, because
+// item names are staff-entered menu text.
+function el(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null) continue;
+    if (key === "text") node.textContent = value;
+    else if (key === "className") node.className = value;
+    else if (key === "style") node.setAttribute("style", value);
+    else if (key === "id") node.id = value;
+    else if (key.startsWith("data-")) node.setAttribute(key, value);
+  }
+  for (const child of [].concat(children)) {
+    if (child !== undefined && child !== null) node.append(child);
+  }
+  return node;
+}
+
 function statusLabel(status) {
   return window.RManI18n && window.RManI18n.statusLabel
     ? window.RManI18n.statusLabel(status)
@@ -82,21 +101,28 @@ async function loadOrders() {
   const stations = Array.from(new Set(allOrders.flatMap((o) => (o.items || []).map((i) => i.station || "kitchen"))));
   const filter = document.getElementById("stationFilter");
   if (filter) {
-    const buttons = ["all", ...stations];
-    filter.innerHTML = buttons
-      .map(
-        (s) =>
-          `<button onclick="setStation('${s}')" style="padding:0.35rem 0.7rem;border:1px solid #d1d5db;border-radius:4px;background:${selectedStation === s ? "#111827" : "#fff"};color:${selectedStation === s ? "#fff" : "#111"};cursor:pointer;font-size:0.85rem">${s === "all" ? (t("all_stations") || "All") : s}</button>`
-      )
-      .join("");
+    filter.replaceChildren();
+    for (const s of ["all", ...stations]) {
+      const active = selectedStation === s;
+      const button = el("button", {
+        text: s === "all" ? t("all_stations") : s,
+        style: `padding:0.35rem 0.7rem;border:1px solid #d1d5db;border-radius:4px;background:${active ? "#111827" : "#fff"};color:${active ? "#fff" : "#111"};cursor:pointer;font-size:0.85rem`,
+      });
+      button.addEventListener("click", () => setStation(s));
+      filter.append(button);
+    }
   }
   const orders = selectedStation === "all"
     ? allOrders
     : allOrders.filter((o) => (o.items || []).some((i) => (i.station || "kitchen") === selectedStation));
   const container = document.getElementById("ordersList");
 
+  container.replaceChildren();
+
   if (orders.length === 0) {
-    container.innerHTML = `<div class="no-orders" data-i18n="no_orders_now">${t("no_orders_now")}</div>`;
+    const empty = el("div", { className: "no-orders", text: t("no_orders_now") });
+    empty.setAttribute("data-i18n", "no_orders_now");
+    container.append(empty);
     return;
   }
 
@@ -108,38 +134,67 @@ async function loadOrders() {
   });
 
   const statusOrder = ["pending", "confirmed", "preparing", "ready", "served", "paid"];
-  let html = "";
-  statusOrder.forEach((status) => {
+  for (const status of statusOrder) {
     const group = groups[status];
-    if (!group || group.length === 0) return;
-    html += `<div class="status-group" style="margin-bottom:1rem">
-      <h3 style="color:${statusColors[status] || "#111"};margin:0.5rem 0">${statusLabel(status)}</h3>`;
-    group.forEach((order) => {
-      const itemsHtml = (order.items || [])
-        .map(
-          (it) =>
-            `<div class="order-item"><span>${it.name || t("item_fallback")}</span><span class="order-item-qty">${t("item_unit", { qty: it.quantity || 1 })}</span></div>`
-        )
-        .join("");
+    if (!group || group.length === 0) continue;
+
+    const section = el("div", { className: "status-group", style: "margin-bottom:1rem" });
+    section.append(
+      el("h3", {
+        text: statusLabel(status),
+        style: `color:${statusColors[status] || "#111"};margin:0.5rem 0`,
+      })
+    );
+
+    for (const order of group) {
       const overdue = isOverdue(order);
       const age = ageMinutes(order);
-      const recallBtn = (status === "ready" || status === "served")
-        ? `<button onclick="recallOrder('${order.id}')" style="margin-top:0.5rem;padding:0.3rem 0.6rem;background:#dc2626;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem">${t("recall") || "Recall"}</button>`
-        : "";
-      html += `<div class="order-card ${status}${overdue ? " sla-overdue" : ""}" style="border-color: ${overdue ? "#dc2626" : statusColors[status] || "#e5e7eb"};${overdue ? "box-shadow:0 0 0 2px #fecaca" : ""}">
-        <div class="order-header">
-          <span class="order-id">${t("order_no", { id: order.id })}</span>
-          <span class="order-status">${statusLabel(status)}</span>
-          <span style="margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "#b91c1c" : "#6b7280"}">${age}m</span>
-        </div>
-        <div class="order-items">${itemsHtml || `<div class="order-item"><span>${t("items_none")}</span></div>`}</div>
-        ${recallBtn}
-      </div>`;
-    });
-    html += `</div>`;
-  });
+      const card = el("div", {
+        className: `order-card ${status}${overdue ? " sla-overdue" : ""}`,
+        style: `border-color: ${overdue ? "#dc2626" : statusColors[status] || "#e5e7eb"};${overdue ? "box-shadow:0 0 0 2px #fecaca" : ""}`,
+      });
 
-  container.innerHTML = html;
+      card.append(
+        el("div", { className: "order-header" }, [
+          el("span", { className: "order-id", text: t("order_no", { id: order.id }) }),
+          el("span", { className: "order-status", text: statusLabel(status) }),
+          el("span", {
+            text: `${age}m`,
+            style: `margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "#b91c1c" : "#6b7280"}`,
+          }),
+        ])
+      );
+
+      const items = el("div", { className: "order-items" });
+      const orderItems = order.items || [];
+      if (orderItems.length === 0) {
+        items.append(el("div", { className: "order-item" }, [el("span", { text: t("items_none") })]));
+      } else {
+        for (const it of orderItems) {
+          items.append(
+            el("div", { className: "order-item" }, [
+              el("span", { text: it.name || t("item_fallback") }),
+              el("span", { className: "order-item-qty", text: t("item_unit", { qty: it.quantity || 1 }) }),
+            ])
+          );
+        }
+      }
+      card.append(items);
+
+      if (status === "ready" || status === "served") {
+        const recallBtn = el("button", {
+          text: t("recall"),
+          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:#dc2626;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
+        });
+        recallBtn.addEventListener("click", () => recallOrder(order.id));
+        card.append(recallBtn);
+      }
+
+      section.append(card);
+    }
+
+    container.append(section);
+  }
 }
 
 // Initial load

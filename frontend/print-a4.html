@@ -16,41 +16,19 @@
   <div class="max">
     <div id="appNav"></div>
     <div class="section">
-      <h3>طباعة فاتورة (A4)</h3>
-      <p class="muted">بديل للمتصفح عندما لا يوجد وكيل طباعة حراري (ESC/POS). ليست تذكرة حرارية.</p>
+      <h3 data-i18n="print_a4_heading">طباعة فاتورة (A4)</h3>
+      <p class="muted" data-i18n="print_a4_desc">بديل للمتصفح عندما لا يوجد وكيل طباعة حراري (ESC/POS). ليست تذكرة حرارية.</p>
       <p>
-        <label>رقم الطلب:
-          <input id="orderId" type="text" style="padding:.4rem;border:1px solid #d1d5db;border-radius:4">
+        <label><span data-i18n="print_a4_order_label">رقم الطلب</span>:
+          <input id="orderId" type="text" style="padding:.4rem;border:1px solid #d1d5db;border-radius:4px">
         </label>
-        <button class="btn-primary" id="printBtn">طباعة</button>
+        <button class="btn-primary" id="printBtn" data-i18n="print_a4_print">طباعة</button>
       </p>
     </div>
   </div>
   <script src="/js/i18n.js" defer></script>
   <script src="/js/nav.js" defer></script>
   <script src="/js/print-a4.js" defer></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      var btn = document.getElementById("printBtn");
-      if (!btn) return;
-      btn.addEventListener("click", function () {
-        var id = (document.getElementById("orderId").value || "").trim();
-        if (!id) return;
-        if (!window.fetchInvoice) return;
-        // Open the print window now, inside the click, so popup blockers do not
-        // eat it; fill it in once the invoice has been issued/fetched.
-        var win = window.open("", "_blank");
-        if (!win) { alert("تعذر فتح نافذة الطباعة"); return; }
-        window.fetchInvoice(id).then(function (invoice) {
-          if (!invoice || !window.buildA4Html) { win.close(); alert("تعذر جلب الفاتورة"); return; }
-          win.document.open();
-          win.document.write(window.buildA4Html(invoice));
-          win.document.close();
-          win.focus();
-          setTimeout(function () { try { win.print(); } catch (e) { /* manual print */ } }, 100);
-        }).catch(function () { win.close(); alert("تعذر جلب الفاتورة"); });
-      });
-    });
-  </script>
+  <script src="/js/print-a4-page.js" defer></script>
 </body>
 </html>

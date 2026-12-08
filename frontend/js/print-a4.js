@@ -74,18 +74,29 @@ function buildA4Html(invoice) {
     "</div>" +
     (invoice.qr_payload ? "<div class=\"note\">QR: " + escapeHtml(invoice.qr_payload) + "</div>" : "") +
     "<div class=\"note\">طُبعت من المتصفح (A4) — ليست تذكرة ESC/POS حرارية.</div>" +
-    "<button class=\"no-print\" onclick=\"window.print()\">طباعة</button>" +
+    "<button class=\"no-print\" id=\"printBtn\">طباعة</button>" +
     "</div></body></html>"
   );
 }
 
-function printInvoiceA4(invoice) {
-  const win = window.open("", "_blank");
-  if (!win) return false;
+// Write the invoice into an already-opened window. The print button is wired
+// with addEventListener after the write: the new document inherits this page's
+// CSP, which blocks inline `onclick` handlers.
+function writeA4Document(win, invoice) {
   win.document.open();
   win.document.write(buildA4Html(invoice));
   win.document.close();
   win.focus();
+  const btn = win.document.getElementById("printBtn");
+  if (btn) {
+    btn.addEventListener("click", function () {
+      try {
+        win.print();
+      } catch (err) {
+        /* manual print stays available */
+      }
+    });
+  }
   // Give the new document a tick to render before invoking the dialog.
   setTimeout(function () {
     try {
@@ -94,6 +105,12 @@ function printInvoiceA4(invoice) {
       /* printing is best-effort; the window stays open for manual print */
     }
   }, 100);
+}
+
+function printInvoiceA4(invoice) {
+  const win = window.open("", "_blank");
+  if (!win) return false;
+  writeA4Document(win, invoice);
   return true;
 }
 
@@ -140,6 +157,7 @@ function autoPrintFromQuery() {
 
 if (typeof window !== "undefined") {
   window.buildA4Html = buildA4Html;
+  window.writeA4Document = writeA4Document;
   window.printInvoiceA4 = printInvoiceA4;
   window.fetchInvoice = fetchInvoice;
   if (document.readyState === "loading") {

@@ -22,7 +22,27 @@ function jsFiles(dir) {
     .map((name) => `${dir}/${name}`);
 }
 
-const FILES = [...jsFiles("frontend/js"), "frontend/sw.js", ...jsFiles("print-agent")];
+const FILES = [...jsFiles("frontend/js"), ...jsFiles("print-agent")];
+
+const PAGE_FILES = fs
+  .readdirSync(path.join(ROOT, "frontend"))
+  .filter((name) => name.endsWith(".html"))
+  .map((name) => `frontend/${name}`);
+
+// backend/src/app.js sets scriptSrc: ["'self'"], so a browser refuses to run
+// inline <script> blocks and on*="" handlers. They fail silently (a console
+// error only), which is how the KDS station filter sat broken while every API
+// test passed. Catch them at build time instead.
+function cspViolations(source, { html }) {
+  const problems = [];
+  if (html && /<script\b(?![^>]*\bsrc=)[^>]*>/i.test(source)) {
+    problems.push("inline <script>");
+  }
+  if (/\bon(?:click|change|submit|input|load|error|keydown|keyup)\s*=\s*\\?["']/i.test(source)) {
+    problems.push("inline event handler");
+  }
+  return problems;
+}
 
 describe("browser and print-agent scripts parse", () => {
   it("finds the scripts it is supposed to guard", () => {
@@ -31,7 +51,6 @@ describe("browser and print-agent scripts parse", () => {
         "frontend/js/pos.js",
         "frontend/js/kds.js",
         "frontend/js/offline-queue.js",
-        "frontend/sw.js",
         "print-agent/worker.js",
       ])
     );
@@ -44,5 +63,18 @@ describe("browser and print-agent scripts parse", () => {
 
   it("ships the nav script that five pages import", () => {
     expect(fs.existsSync(path.join(ROOT, "frontend/js/nav.js"))).toBe(true);
+  });
+
+  it("has no script the content-security policy would block", () => {
+    const offenders = [];
+    for (const file of PAGE_FILES) {
+      const problems = cspViolations(fs.readFileSync(path.join(ROOT, file), "utf8"), { html: true });
+      if (problems.length) offenders.push(`${file}: ${problems.join(", ")}`);
+    }
+    for (const file of jsFiles("frontend/js")) {
+      const problems = cspViolations(fs.readFileSync(path.join(ROOT, file), "utf8"), { html: false });
+      if (problems.length) offenders.push(`${file}: ${problems.join(", ")}`);
+    }
+    expect(offenders).toEqual([]);
   });
 });

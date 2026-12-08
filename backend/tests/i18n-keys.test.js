@@ -25,6 +25,21 @@ function htmlFiles() {
     .map((name) => `frontend/${name}`);
 }
 
+function jsFiles() {
+  return fs
+    .readdirSync(path.join(ROOT, "frontend", "js"))
+    .filter((name) => name.endsWith(".js") && name !== "i18n.js")
+    .map((name) => `frontend/js/${name}`);
+}
+
+// Literal keys passed to a translation call: t("key") and L("key"). Dynamic
+// keys (t("status_" + x)) are resolved through helpers and are not checked.
+function referencedJsKeys(source) {
+  const keys = [];
+  for (const m of source.matchAll(/\b(?:t|L)\(\s*["']([A-Za-z0-9_]+)["']/g)) keys.push(m[1]);
+  return keys;
+}
+
 // data-i18n="key" plus the key side of data-i18n-attr="attr:key,attr2:key2".
 function referencedKeys(source) {
   const keys = [];
@@ -66,6 +81,18 @@ describe("i18n dictionary", () => {
     const missing = [];
     for (const file of files) {
       const keys = referencedKeys(fs.readFileSync(path.join(ROOT, file), "utf8"));
+      for (const key of keys) if (!has(key)) missing.push(`${file}: ${key}`);
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("resolves every literal key passed to t()/L() in the scripts", () => {
+    const files = jsFiles();
+    expect(files).toEqual(expect.arrayContaining(["frontend/js/kds.js", "frontend/js/pos.js"]));
+
+    const missing = [];
+    for (const file of files) {
+      const keys = referencedJsKeys(fs.readFileSync(path.join(ROOT, file), "utf8"));
       for (const key of keys) if (!has(key)) missing.push(`${file}: ${key}`);
     }
     expect(missing).toEqual([]);
