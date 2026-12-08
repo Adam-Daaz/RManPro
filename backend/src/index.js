@@ -6,21 +6,19 @@
  */
 const http = require("node:http");
 
-// A known fallback secret in production would let anyone forge an admin token.
-// Fail closed instead of silently signing with the development value.
-if (process.env.NODE_ENV === "production" && !process.env.JWT_SECRET) {
-  console.error("FATAL: JWT_SECRET is required when NODE_ENV=production");
+// One config module validates the environment. It refuses to boot in
+// production without DATABASE_URL or JWT_SECRET instead of falling back to the
+// development database or the well-known development signing key.
+let config;
+try {
+  config = require("./config");
+} catch (err) {
+  console.error(`FATAL: ${err.message}`);
   process.exit(1);
 }
 
-const PORT = Number(process.env.PORT || 3000);
-const HOST = process.env.HOST || "0.0.0.0";
-
- // Use default DATABASE_URL if not set (for Coolify/Docker Compose deployments)
- if (!process.env.DATABASE_URL) {
-   process.env.DATABASE_URL = "postgres://restaurant_user:local_dev_password@postgres:5432/restaurant";
- }
- // Note: In production Coolify, set DATABASE_URL in Application → Environment Variables for proper connectivity
+const PORT = config.port;
+const HOST = config.host;
 
 const app = require("./app");
 const { checkDatabase, closePool } = require("./db/pool");

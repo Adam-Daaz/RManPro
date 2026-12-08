@@ -1,6 +1,14 @@
 "use strict";
 
 module.exports = async () => {
+  // This truncates every order-side table in whatever DATABASE_URL points at.
+  // One mistyped shell variable must not be able to wipe a real database.
+  if (process.env.NODE_ENV !== "test") {
+    throw new Error(
+      `refusing to truncate: NODE_ENV must be "test" (got ${JSON.stringify(process.env.NODE_ENV)})`
+    );
+  }
+
   const { Pool } = require("pg");
   const pool = new Pool({
     connectionString:

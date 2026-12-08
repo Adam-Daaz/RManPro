@@ -4,9 +4,7 @@ const crypto = require("node:crypto");
 const jwt = require("jsonwebtoken");
 
 const { pool } = require("../db/pool");
-
-const jwtSecret = process.env.JWT_SECRET || "rman-dev-jwt-secret-change-in-production";
-const jwtRefreshSecret = process.env.JWT_REFRESH_SECRET || jwtSecret;
+const { jwtSecret, jwtRefreshSecret } = require("../config");
 
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const ACCESS_TTL_MS = 15 * 60 * 1000; // 15 min

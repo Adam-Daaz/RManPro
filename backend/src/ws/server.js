@@ -3,8 +3,7 @@
 const { WebSocketServer } = require("ws");
 const jwt = require("jsonwebtoken");
 
-const jwtSecret =
-  process.env.JWT_SECRET || "rman-dev-jwt-secret-change-in-production";
+const { jwtSecret } = require("../config");
 
 let wss = null;
 const rooms = new Map(); // room -> Set<WebSocket>

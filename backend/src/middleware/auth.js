@@ -1,10 +1,8 @@
 "use strict";
 
-// Use default JWT_SECRET if not set (for Coolify/Docker Compose deployments)
-const defaultJwtSecret = "rman-dev-jwt-secret-change-in-production";
-const jwtSecret = process.env.JWT_SECRET || defaultJwtSecret;
-
 const jwt = require("jsonwebtoken");
+
+const { jwtSecret } = require("../config");
 
 /**
  * Verify JWT token from Authorization header.

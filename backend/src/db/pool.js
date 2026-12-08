@@ -6,13 +6,11 @@
  */
 const { Pool } = require("pg");
 
- // Use default DATABASE_URL if not set (for Coolify/Docker Compose deployments)
- const defaultDatabaseUrl = "postgres://restaurant_user:local_dev_password@postgres:5432/restaurant";
- const databaseUrl = process.env.DATABASE_URL || defaultDatabaseUrl;
+const config = require("../config");
 
- const pool = new Pool({
-  connectionString: databaseUrl,
-  max: Number(process.env.PG_POOL_MAX || 10),
+const pool = new Pool({
+  connectionString: config.databaseUrl,
+  max: config.pgPoolMax,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
   application_name: "rman-api",

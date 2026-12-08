@@ -1,5 +1,9 @@
 "use strict";
 
+// global-setup.js truncates tables and refuses to run outside a test
+// environment; make sure `npm test` always declares it.
+process.env.NODE_ENV = process.env.NODE_ENV || "test";
+
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant";
 }

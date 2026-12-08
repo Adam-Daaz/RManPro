@@ -23,11 +23,11 @@ const { Pool } = require("pg");
 const { createTransport } = require("./transport");
 const { pollPrintJobs } = require("./worker-core");
 
-if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = "postgres://restaurant_user:local_dev_password@postgres:5432/restaurant";
-}
+// Same fail-closed configuration as the API: in production the agent refuses
+// to start without DATABASE_URL rather than polling a guessed database.
+const { databaseUrl } = require("../backend/src/config");
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: databaseUrl });
 
 const POLL_INTERVAL = 3000; // ms
 
