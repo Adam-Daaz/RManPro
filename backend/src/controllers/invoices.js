@@ -18,6 +18,7 @@ const {
   generateCsr,
   certificateExpiry,
   computeBackoff,
+  isLiveConfigured,
 } = require("../services/zatca");
 
 async function fetchOrderWithItems(orderId, restaurantId, db = pool, { lock = false } = {}) {
@@ -167,6 +168,34 @@ async function issueInvoice(req, res) {
     const signed = signXml(xml, process.env.ZATCA_PRIVATE_KEY || null);
     signedXmlHash = signed.hash;
 
+    // Phase 2 QR: append hash/signature/public key when the signing key produces
+    // values that fit the one-byte TLV length. RSA signatures exceed 255 bytes,
+    // so such a receipt keeps its phase 1 QR instead of a corrupt one.
+    if (signed.signature && signed.publicKey) {
+      try {
+        qr = encodeQrTlv({
+          sellerName,
+          vatNumber,
+          timestamp: issuedAt,
+          total,
+          tax,
+          invoiceHash: Buffer.from(signed.hash, "hex").toString("base64"),
+          signature: signed.signature,
+          publicKey: signed.publicKey,
+          stamp: process.env.ZATCA_STAMP_SIGNATURE || null,
+        });
+        order.qr_payload = qr;
+        await client.query(
+          "UPDATE orders SET qr_payload = $1 WHERE id = $2 AND restaurant_id = $3",
+          [qr, id, restaurantId]
+        );
+      } catch (qrErr) {
+        if (req.log && typeof req.log.warn === "function") {
+          req.log.warn({ err: qrErr.message }, "phase 2 QR not generated; keeping phase 1 QR");
+        }
+      }
+    }
+
     const csid = await getStoredCsid(restaurantId, zatcaEnvironment());
     await client.query(
       `INSERT INTO invoice_submissions
@@ -276,6 +305,22 @@ async function buildInvoice(order) {
 
   const feeNet = roundMoney(feeLines.reduce((sum, line) => sum + line.line_total, 0));
 
+  // A credit note must reference the invoice it reverses; ZATCA expects it in
+  // cac:BillingReference, not only in the internal credit_note_of column.
+  let billingReference = null;
+  if ((order.document_type || "invoice") === "credit_note" && order.credit_note_of) {
+    const orig = await pool.query(
+      "SELECT invoice_number, invoice_uuid FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [order.credit_note_of, order.restaurant_id]
+    );
+    if (orig.rows[0]?.invoice_number) {
+      billingReference = {
+        id: orig.rows[0].invoice_number,
+        uuid: orig.rows[0].invoice_uuid || null,
+      };
+    }
+  }
+
   return {
     order_id: order.id,
     invoice_number: order.invoice_number,
@@ -283,6 +328,7 @@ async function buildInvoice(order) {
     invoice_hash: order.invoice_hash,
     invoice_type: order.invoice_type,
     document_type: order.document_type || "invoice",
+    billing_reference: billingReference,
     invoice_counter: order.invoice_counter,
     previous_invoice_hash: order.previous_invoice_hash,
     issued_at: order.issued_at ? new Date(order.issued_at).toISOString() : null,
@@ -516,6 +562,16 @@ async function onboardCsid(req, res) {
   const targetEnv = env || zatcaEnvironment();
 
   if (otp && csr) {
+    // A mock deployment must not quietly create a "certificate" that is not
+    // signed by ZATCA, and must not call the real gateway either.
+    if ((process.env.ZATCA_MODE || "mock") !== "live") {
+      return res.status(409).json({
+        error: {
+          code: "zatca_not_live",
+          message: "OTP onboarding needs ZATCA_MODE=live; otherwise store a CSID with the manual form",
+        },
+      });
+    }
     const result = await onboardCompliance({ otp, csr, environment: targetEnv });
     if (result.ok && result.csid) {
       await upsertCsid(restaurantId, targetEnv, result.csid, result.certificate, {
@@ -527,6 +583,9 @@ async function onboardCsid(req, res) {
     }
     return res.status(result.ok ? 200 : 502).json({
       onboarding: result,
+      ...(result.ok
+        ? {}
+        : { error: { code: "onboarding_failed", message: result.message || "ZATCA onboarding failed" } }),
       note: result.ok
         ? "Store the returned secret in ZATCA_SECRET (env/secret store). It is not persisted in the database."
         : "Onboarding failed",
@@ -579,6 +638,35 @@ async function onboardProductionCsid(req, res) {
   });
 }
 
+/**
+ * GET /api/invoices/zatca/status - onboarding state without exposing secrets.
+ */
+async function zatcaStatus(req, res) {
+  const environment = zatcaEnvironment();
+  const result = await pool.query(
+    `SELECT csid_type, status, expires_at, onboarded_at
+       FROM zatca_credentials
+      WHERE restaurant_id = $1 AND environment = $2`,
+    [req.restaurant_id, environment]
+  );
+  const row = result.rows[0] || null;
+  res.json({
+    environment,
+    mode: process.env.ZATCA_MODE || "mock",
+    configured: Boolean(row),
+    credential: row
+      ? {
+          csid_type: row.csid_type,
+          status: row.status,
+          expires_at: row.expires_at,
+          onboarded_at: row.onboarded_at,
+        }
+      : null,
+    secret_in_environment: Boolean(process.env.ZATCA_SECRET),
+    live_ready: isLiveConfigured(null, process.env.ZATCA_SECRET),
+  });
+}
+
 async function generateCsrEndpoint(req, res) {
   const fields = req.body || {};
   try {
@@ -625,6 +713,23 @@ async function createCreditNote(req, res) {
   let newId;
   try {
     await client.query("BEGIN");
+    // Lock the original and refuse a second note: two concurrent requests used
+    // to issue two credit notes for the same invoice.
+    await client.query(
+      "SELECT id FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      [id, restaurantId]
+    );
+    const existingNote = await client.query(
+      "SELECT id FROM orders WHERE restaurant_id = $1 AND credit_note_of = $2 AND status <> 'cancelled' LIMIT 1",
+      [restaurantId, id]
+    );
+    if (existingNote.rows.length > 0) {
+      await client.query("ROLLBACK");
+      client.release();
+      return res.status(409).json({
+        error: { code: "conflict", message: "a credit note already exists for this invoice" },
+      });
+    }
     const ins = await client.query(
       // The note reverses the whole bill, fees included, and must use the same
       // VAT rule as the original: copying service_charge and the tax snapshot
@@ -700,4 +805,5 @@ module.exports = {
   generateCsrEndpoint,
   processDueSubmissions,
   createCreditNote,
+  zatcaStatus,
 };

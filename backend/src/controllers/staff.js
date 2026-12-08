@@ -67,6 +67,11 @@ async function createStaff(req, res) {
   if (!data.password && !data.pin) {
     return res.status(400).json({ error: { code: "validation_error", message: "password or pin is required" } });
   }
+  // Only an admin may create another admin; a manager must not be able to
+  // grant a role above their own.
+  if (data.role === "admin" && req.user.role !== "admin") {
+    return res.status(403).json({ error: { code: "forbidden", message: "only an admin can create an admin" } });
+  }
   if (!(await branchBelongsToRestaurant(req.restaurant_id, data.branch_id))) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
   }
@@ -97,6 +102,23 @@ async function updateStaff(req, res) {
   const data = result.data;
   if (!(await branchBelongsToRestaurant(req.restaurant_id, data.branch_id))) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+  }
+  // A manager may manage staff below them, but must not promote anyone to
+  // admin or change an existing admin (that would be privilege escalation).
+  if (req.user.role !== "admin") {
+    if (data.role === "admin") {
+      return res.status(403).json({ error: { code: "forbidden", message: "only an admin can grant the admin role" } });
+    }
+    const target = await pool.query(
+      "SELECT role FROM staff WHERE id = $1 AND restaurant_id = $2",
+      [id, req.restaurant_id]
+    );
+    if (target.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "staff not found" } });
+    }
+    if (target.rows[0].role === "admin") {
+      return res.status(403).json({ error: { code: "forbidden", message: "only an admin can modify an admin" } });
+    }
   }
   const fields = [];
   const values = [];
@@ -195,6 +217,13 @@ async function createSchedule(req, res) {
   }
   const data = result.data;
   try {
+    const staffCheck = await pool.query(
+      "SELECT 1 FROM staff WHERE id = $1 AND restaurant_id = $2",
+      [data.staff_id, req.restaurant_id]
+    );
+    if (staffCheck.rows.length === 0) {
+      return res.status(400).json({ error: { code: "validation_error", message: "staff not in this restaurant" } });
+    }
     const insert = await pool.query(
       `INSERT INTO schedules (restaurant_id, staff_id, work_date, start_time, end_time, role, notes, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
@@ -237,6 +266,15 @@ async function checkIn(req, res) {
     );
     if (staffCheck.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "staff not found" } });
+    }
+    if (schedule_id) {
+      const scheduleCheck = await pool.query(
+        "SELECT 1 FROM schedules WHERE id = $1 AND staff_id = $2 AND restaurant_id = $3",
+        [schedule_id, id, req.restaurant_id]
+      );
+      if (scheduleCheck.rows.length === 0) {
+        return res.status(400).json({ error: { code: "validation_error", message: "schedule not found for this staff member" } });
+      }
     }
     const insert = await pool.query(
       `INSERT INTO attendance (restaurant_id, staff_id, schedule_id, notes)

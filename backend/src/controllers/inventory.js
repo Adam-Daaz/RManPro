@@ -222,7 +222,7 @@ async function recordInventoryTransaction(req, res) {
     }
 
     const itemResult = await client.query(
-      "SELECT id, quantity, branch_id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+      "SELECT id, quantity, branch_id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE FOR UPDATE",
       [inventory_item_id.trim(), restaurantId]
     );
     if (itemResult.rows.length === 0) {
@@ -252,6 +252,17 @@ async function recordInventoryTransaction(req, res) {
     }
 
     const newQty = Number(itemResult.rows[0].quantity) + qty_change;
+    // Stock can never go negative: an adjustment or issue larger than what is
+    // on hand is a data error, not a valid movement.
+    if (newQty < 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        error: {
+          code: "insufficient_stock",
+          message: `only ${Number(itemResult.rows[0].quantity)} on hand`,
+        },
+      });
+    }
     await client.query(
       "UPDATE inventory_items SET quantity = $1 WHERE id = $2",
       [newQty, inventory_item_id.trim()]
@@ -651,10 +662,21 @@ async function receivePurchaseOrder(req, res) {
         return res.status(404).json({ error: { code: "not_found", message: "purchase order item not found" } });
       }
       const row = poi.rows[0];
-      const qty = typeof it.received_quantity === "number" && it.received_quantity > 0 ? it.received_quantity : row.quantity - row.received_quantity;
+      const outstanding = Number(row.quantity) - Number(row.received_quantity);
+      const qty = typeof it.received_quantity === "number" && it.received_quantity > 0 ? it.received_quantity : outstanding;
       if (qty <= 0) {
         await client.query("ROLLBACK");
         return res.status(400).json({ error: { code: "validation_error", message: "received_quantity must be positive" } });
+      }
+      // Receiving more than was ordered would inflate stock and the payables.
+      if (qty > outstanding + 0.000001) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: {
+            code: "over_receipt",
+            message: `received ${qty} but only ${outstanding} is still outstanding`,
+          },
+        });
       }
 
       // update received qty
@@ -880,6 +902,14 @@ async function createInventoryTransfer(req, res) {
         return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
       }
       const srcRow = src.rows[0];
+      // The source item must actually live in the source branch (a
+      // restaurant-wide item has no branch and is allowed from any branch).
+      if (srcRow.branch_id && String(srcRow.branch_id) !== String(fromBranchId).trim()) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: { code: "validation_error", message: "source item does not belong to the from branch" },
+        });
+      }
       if (immediate && Number(srcRow.quantity) < qty) {
         await client.query("ROLLBACK");
         return res.status(400).json({ error: { code: "validation_error", message: "insufficient stock for transfer" } });
@@ -893,8 +923,8 @@ async function createInventoryTransfer(req, res) {
           return res.status(400).json({ error: { code: "validation_error", message: "invalid destination item id" } });
         }
         const destChk = await client.query(
-          "SELECT id FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
-          [destItemId.trim(), restaurantId]
+          "SELECT id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND (branch_id IS NULL OR branch_id = $3)",
+          [destItemId.trim(), restaurantId, toBranchId.trim()]
         );
         if (destChk.rows.length === 0) {
           await client.query("ROLLBACK");

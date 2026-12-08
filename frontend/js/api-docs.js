@@ -19,7 +19,6 @@ const endpoints = {
   orders: [
     "POST /api/orders",
     "PATCH /api/orders/:id/status",
-    "PATCH /api/orders/:id/pay",
     "GET /api/orders/:id/status-history",
   ],
   payments: [

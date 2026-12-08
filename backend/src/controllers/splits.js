@@ -4,6 +4,7 @@ const { handleError } = require("../lib/http-error");
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const { resolveShiftId } = require("../lib/current-shift");
 
 /**
  * POST /api/orders/:id/splits - Divide order into splits by amount or items
@@ -22,8 +23,10 @@ async function createSplit(req, res) {
   try {
     await client.query("BEGIN");
 
+    // Lock the order so two cashiers cannot create splits that together
+    // exceed the bill.
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
       [orderId, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
@@ -87,6 +90,24 @@ async function createSplit(req, res) {
       });
     }
 
+    // Existing open/paid splits plus this one must not exceed the bill.
+    const allocatedResult = await client.query(
+      `SELECT COALESCE(SUM(amount_due), 0) AS allocated
+         FROM order_splits
+        WHERE order_id = $1 AND restaurant_id = $2 AND status <> 'void'`,
+      [orderId, req.restaurant_id]
+    );
+    const allocated = Number(allocatedResult.rows[0].allocated);
+    if (allocated + amountDue > Number(order.grand_total) + 0.005) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: {
+          code: "split_exceeds_order",
+          message: `splits would total ${(allocated + amountDue).toFixed(2)} but the order is ${Number(order.grand_total).toFixed(2)}`,
+        },
+      });
+    }
+
     const result = await client.query(
       `INSERT INTO order_splits (restaurant_id, order_id, label, amount_due, status)
        VALUES ($1, $2, $3, $4, 'open')
@@ -144,14 +165,14 @@ async function listSplits(req, res) {
  */
 async function paySplit(req, res) {
   const { id: orderId, splitId } = req.params;
-  const { amount, payment_method } = req.body;
+  const { amount, payment_method, idempotency_key: idempotencyKey } = req.body;
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
     const splitResult = await client.query(
-      "SELECT id, order_id, amount_due, status, payment_id, paid_at FROM order_splits WHERE id = $1 AND order_id = $2 AND restaurant_id = $3",
+      "SELECT id, order_id, amount_due, status, payment_id, paid_at FROM order_splits WHERE id = $1 AND order_id = $2 AND restaurant_id = $3 FOR UPDATE",
       [splitId, orderId, req.restaurant_id]
     );
     if (splitResult.rows.length === 0) {
@@ -168,7 +189,7 @@ async function paySplit(req, res) {
     }
 
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      "SELECT id, status, payment_status, grand_total, restaurant_id, shift_id FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
       [orderId, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
@@ -177,15 +198,39 @@ async function paySplit(req, res) {
     }
 
     const order = orderResult.rows[0];
-    const paymentAmount = Number(amount) || Number(split.amount_due);
+    const paymentAmount = amount != null ? Number(amount) : Number(split.amount_due);
+    if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: { code: "validation_error", message: "amount must be a positive number" },
+      });
+    }
+    // A split can never be paid for more than it is worth: the overpayment
+    // would be cash the drawer cannot explain.
+    if (paymentAmount > Number(split.amount_due) + 0.005) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: {
+          code: "overpayment",
+          message: `amount exceeds the split amount (${Number(split.amount_due).toFixed(2)})`,
+        },
+      });
+    }
     const method = payment_method || "cash";
-    const key = crypto.randomUUID();
+    const key = idempotencyKey || crypto.randomUUID();
+    // Without a shift the cash never reaches drawer reconciliation.
+    const shiftId = await resolveShiftId(
+      client,
+      order.restaurant_id,
+      req.user ? req.user.sub : null,
+      order.shift_id
+    );
 
     const paymentResult = await client.query(
-      `INSERT INTO payments (restaurant_id, order_id, amount, method, status, idempotency_key, received_by)
-       VALUES ($1, $2, $3, $4, 'captured', $5, $6)
+      `INSERT INTO payments (restaurant_id, order_id, shift_id, amount, method, status, idempotency_key, received_by)
+       VALUES ($1, $2, $3, $4, $5, 'captured', $6, $7)
        RETURNING id, amount, method, status, created_at`,
-      [order.restaurant_id, orderId, paymentAmount, method, key, req.user ? req.user.sub : null]
+      [order.restaurant_id, orderId, shiftId, paymentAmount, method, key, req.user ? req.user.sub : null]
     );
     const payment = paymentResult.rows[0];
 

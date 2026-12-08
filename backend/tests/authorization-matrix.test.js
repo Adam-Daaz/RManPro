@@ -126,7 +126,6 @@ const ROUTES = [
   { method: "get", path: "/api/orders", roles: ["admin", "manager", "cashier", "waiter", "chef"] },
   { method: "post", path: "/api/orders", roles: POS },
   { method: "patch", path: `/api/orders/${MISSING_ID}/status`, roles: ["admin", "manager", "cashier", "waiter", "chef"], body: { status: "confirmed" } },
-  { method: "patch", path: `/api/orders/${MISSING_ID}/pay`, roles: MONEY },
   { method: "get", path: `/api/orders/${MISSING_ID}/status-history`, roles: ["admin", "manager", "cashier", "waiter", "chef"] },
   { method: "get", path: `/api/orders/${MISSING_ID}/invoice`, roles: MONEY },
   { method: "post", path: `/api/orders/${MISSING_ID}/invoice/issue`, roles: MONEY },

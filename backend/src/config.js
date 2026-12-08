@@ -32,7 +32,9 @@ const config = {
   host: process.env.HOST || "0.0.0.0",
   databaseUrl: read("DATABASE_URL", DEV_DATABASE_URL),
   jwtSecret,
-  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || jwtSecret,
+  // Refresh tokens must not be signed with the access-token secret: a leaked
+  // access secret would then also mint long-lived refresh tokens.
+  jwtRefreshSecret: read("JWT_REFRESH_SECRET", jwtSecret),
   pgPoolMax: Number(process.env.PG_POOL_MAX || 10),
 };
 

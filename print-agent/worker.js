@@ -23,9 +23,14 @@ const { Pool } = require("pg");
 const { createTransport } = require("./transport");
 const { pollPrintJobs } = require("./worker-core");
 
-// Same fail-closed configuration as the API: in production the agent refuses
-// to start without DATABASE_URL rather than polling a guessed database.
-const { databaseUrl } = require("../backend/src/config");
+// The agent ships as its own package, so it must not require the API's config
+// (which also demands JWT_SECRET, a value printing does not need). Fail closed
+// on its own: without DATABASE_URL there is nothing to poll.
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) {
+  console.error("Print agent fatal error: DATABASE_URL is required");
+  process.exit(1);
+}
 
 const pool = new Pool({ connectionString: databaseUrl });
 

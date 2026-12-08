@@ -6,6 +6,10 @@ let orderItems = [];
 // Order id of the most recent completed sale, kept so the A4 print button
 // can issue and print its invoice after the till has been reset.
 let lastPaidOrderId = null;
+// An order created by a checkout that failed at the payment step. Retrying
+// reuses it instead of creating a second (stray, unpaid) order.
+let pendingOrderId = null;
+let pendingDiscountApplied = false;
 // The menu currently on screen, whether it came from the sync cache or from
 // /api/menu. Kept so a live availability push can update it without clearing
 // the till when the cache is empty.
@@ -291,7 +295,7 @@ function renderMenu(categories) {
   container.innerHTML = "";
   categories.forEach((cat) => {
     const catDiv = document.createElement("div");
-    catDiv.innerHTML = `<div><strong>${cat.name}</strong></div>`;
+    catDiv.innerHTML = `<div><strong>${escapeHtml(cat.name)}</strong></div>`;
     container.appendChild(catDiv);
     (cat.items || []).forEach((mi) => {
       const soldOut = mi.is_available === false;
@@ -401,6 +405,10 @@ function renderOrder() {
 function resetOrderUI() {
   orderItems = [];
   currentTable = null;
+  pendingOrderId = null;
+  pendingDiscountApplied = false;
+  const codeEl = document.getElementById("discountCode");
+  if (codeEl) codeEl.value = "";
   // The table buttons keep their "selected" class across a menu reload, so
   // clear it here or the next sale looks like it is still on that table.
   document.querySelectorAll(".table-btn.selected").forEach((btn) => {
@@ -469,8 +477,19 @@ async function payOrder() {
 
   const grandTotal = Number(document.getElementById("grandTotal").textContent);
   const idempotencyKey = "co-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+  const methodEl = document.getElementById("paymentMethod");
+  const paymentMethod = methodEl && methodEl.value ? methodEl.value : "cash";
+  const codeEl = document.getElementById("discountCode");
+  const discountCode = codeEl ? codeEl.value.trim() : "";
 
   if (!navigator.onLine) {
+    // A code can only be validated by the server; queueing it would silently
+    // charge the guest the undiscounted total later.
+    if (discountCode) {
+      showStatus(t("discount_offline"));
+      payBtn.disabled = false;
+      return;
+    }
     queueOfflineCheckout(idempotencyKey, grandTotal);
     lastPaidOrderId = null;
     hideReceiptActions();
@@ -481,9 +500,9 @@ async function payOrder() {
     return;
   }
 
-  // 1. Create the order.
-  let orderId;
-  try {
+  // 1. Create the order (or reuse the one a failed payment left behind).
+  let orderId = pendingOrderId;
+  if (!orderId) try {
     const res = await fetch("/api/orders", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
@@ -511,6 +530,7 @@ async function payOrder() {
       payBtn.disabled = false;
       return;
     }
+    pendingOrderId = orderId;
   } catch (err) {
     queueOfflineCheckout(idempotencyKey, grandTotal);
     lastPaidOrderId = null;
@@ -522,14 +542,54 @@ async function payOrder() {
     return;
   }
 
-  // 2. Record the payment.
+  // 2. Apply the discount code, if any, and pay the total the server computed.
+  let amount = grandTotal;
+  if (discountCode && !pendingDiscountApplied) {
+    try {
+      const validateRes = await fetch(
+        `/api/discounts/validate?code=${encodeURIComponent(discountCode)}`,
+        { headers: authHeaders() }
+      );
+      if (handleUnauthorized(validateRes)) return;
+      const valid = validateRes.ok ? await validateRes.json() : null;
+      if (!valid || !valid.valid) {
+        showStatus(t("discount_invalid", { code: discountCode }));
+        payBtn.disabled = false;
+        return;
+      }
+      const applyRes = await fetch(`/api/orders/${orderId}/discounts`, {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ discount_id: valid.discount.id }),
+      });
+      if (!applyRes.ok) {
+        showStatus(t("discount_apply_fail", { error: await parseError(applyRes) }));
+        payBtn.disabled = false;
+        return;
+      }
+      const applied = await applyRes.json();
+      amount = Number(applied?.order?.grand_total ?? grandTotal);
+      const discountEl = document.getElementById("discount");
+      if (discountEl && applied?.order?.total_discount != null) {
+        discountEl.textContent = Number(applied.order.total_discount).toFixed(2);
+      }
+      const totalEl = document.getElementById("grandTotal");
+      if (totalEl) totalEl.textContent = amount.toFixed(2);
+      pendingDiscountApplied = true;
+    } catch (err) {
+      showStatus(t("discount_apply_fail", { error: err.message }));
+      payBtn.disabled = false;
+      return;
+    }
+  }
+
   try {
     const res = await fetch(`/api/orders/${orderId}/payments`, {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
-        amount: grandTotal,
-        payment_method: "cash",
+        amount,
+        payment_method: paymentMethod,
         idempotency_key: idempotencyKey + "-pay",
       }),
     });
@@ -540,13 +600,11 @@ async function payOrder() {
       return;
     }
   } catch (err) {
-    queueOfflineCheckout(idempotencyKey, grandTotal);
-    lastPaidOrderId = null;
-    hideReceiptActions();
-    showStatus(t("conn_saved"), "error");
-    resetOrderUI();
-    await loadTables();
-    payBtn.disabled = true;
+    // The order already exists and may carry a discount: queueing the sale now
+    // would create a second order. Leave the drawer on screen until the payment
+    // can be retried.
+    showStatus(t("pay_retry"), "error");
+    payBtn.disabled = false;
     return;
   }
 
@@ -578,6 +636,10 @@ async function payOrder() {
 }
 
 document.getElementById("payBtn").addEventListener("click", payOrder);
+
+// Changing how the guest pays is a fresh choice; drop any stale message.
+const _paymentMethod = document.getElementById("paymentMethod");
+if (_paymentMethod) _paymentMethod.addEventListener("change", clearStatus);
 
 const _printA4Btn = document.getElementById("printA4Btn");
 if (_printA4Btn) {

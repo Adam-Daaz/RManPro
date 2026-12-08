@@ -5,7 +5,6 @@ const {
   createOrder,
   createPublicOrder,
   changeOrderStatus,
-  payOrder,
   getOrderStatusHistory,
   listOrders,
 } = require("../controllers/orders");
@@ -57,17 +56,6 @@ router.patch(
   validate(orderStatusSchema, "body"),
   async (req, res) => {
     await changeOrderStatus(req, res);
-  }
-);
-
-// ── PATCH /api/orders/:id/pay ────────────────────────────────────────────────
-// Collecting payment stays with cashier/manager, matching the payments routes.
-router.patch(
-  "/:id/pay",
-  authenticateToken,
-  authorizeRoles("admin", "manager", "cashier"),
-  async (req, res) => {
-    await payOrder(req, res);
   }
 );
 

@@ -5,6 +5,7 @@ const { handleError } = require("../lib/http-error");
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 const { recordAudit } = require("../lib/audit");
+const { resolveShiftId } = require("../lib/current-shift");
 
 /**
  * POST /api/orders/:id/payments - Add a payment to an order
@@ -17,8 +18,10 @@ async function addPayment(req, res) {
   try {
     await client.query("BEGIN");
 
+    // FOR UPDATE serialises concurrent payments on the same order so the
+    // remaining-balance check below cannot be raced by two devices.
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, shift_id, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      "SELECT id, status, payment_status, shift_id, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
       [orderId, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
@@ -52,11 +55,35 @@ async function addPayment(req, res) {
       });
     }
 
+    // Never take more than what is still owed on the order.
+    const paidResult = await client.query(
+      "SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE order_id = $1 AND restaurant_id = $2",
+      [orderId, restaurantId]
+    );
+    const remaining = Number(order.grand_total) - Number(paidResult.rows[0].paid);
+    if (Number(amount) > remaining + 0.005) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: {
+          code: "overpayment",
+          message: `payment exceeds the remaining balance (${remaining.toFixed(2)})`,
+          remaining,
+        },
+      });
+    }
+
+    const shiftId = await resolveShiftId(
+      client,
+      restaurantId,
+      req.user ? req.user.sub : null,
+      order.shift_id
+    );
+
     const paymentResult = await client.query(
       `INSERT INTO payments (restaurant_id, order_id, shift_id, method, amount, idempotency_key, received_by, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'captured')
        RETURNING id, amount, method, status, created_at`,
-      [restaurantId, orderId, order.shift_id, payment_method, amount, key, req.user ? req.user.sub : null]
+      [restaurantId, orderId, shiftId, payment_method, amount, key, req.user ? req.user.sub : null]
     );
 
     // Auto-deduct inventory based on order items -> inventory_usage mappings.

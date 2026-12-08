@@ -11,6 +11,8 @@ const {
   updateModifierOption,
   getItemModifiers,
   addComboComponent,
+  getItemModifierGroups,
+  setItemModifierGroups,
 } = require("../controllers/modifiers");
 const {
   modifierGroupCreateSchema,
@@ -21,8 +23,8 @@ const { validate } = require("../middleware/validate");
 const router = express.Router();
 
 // GET /api/menu/modifier-groups - List modifier groups with options
-// Auth: optional (public - POS needs to read menu)
-router.get("/modifier-groups", async (req, res) => {
+// Auth: required - the list is scoped to the caller's restaurant.
+router.get("/modifier-groups", authenticateToken, async (req, res) => {
   await listModifierGroups(req, res);
 });
 
@@ -69,10 +71,25 @@ router.patch("/modifiers/:id", authenticateToken, authorizeRoles("admin", "manag
 });
 
 // GET /api/menu/items/:id/modifiers - Get modifiers for a menu item
-// Auth: optional (POS needs to read options)
-router.get("/items/:id/modifiers", async (req, res) => {
+// Auth: required - the item must belong to the caller's restaurant.
+router.get("/items/:id/modifiers", authenticateToken, async (req, res) => {
   await getItemModifiers(req, res);
 });
+
+// GET /api/menu/items/:id/modifier-groups - groups linked to this item
+router.get("/items/:id/modifier-groups", authenticateToken, async (req, res) => {
+  await getItemModifierGroups(req, res);
+});
+
+// PUT /api/menu/items/:id/modifier-groups - replace the linked groups
+router.put(
+  "/items/:id/modifier-groups",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  async (req, res) => {
+    await setItemModifierGroups(req, res);
+  }
+);
 
 // POST /api/menu/items/:id/combo - Add combo component
 // Auth: required (admin)

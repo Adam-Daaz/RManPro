@@ -28,7 +28,7 @@ async function fetchReportData(restaurantId, report, from, to) {
     const result = await pool.query(
       `SELECT created_at::date AS date, COUNT(*)::int AS orders_count, COALESCE(SUM(grand_total),0) AS invoiced
          FROM orders WHERE restaurant_id = $1 AND status <> 'cancelled'
-           AND created_at::date BETWEEN $2::date AND $3::date
+           AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
          GROUP BY created_at::date ORDER BY created_at::date`,
       [restaurantId, from, to]
     );
@@ -39,6 +39,7 @@ async function fetchReportData(restaurantId, report, from, to) {
       `SELECT mi.name, SUM(oi.qty)::int AS qty_sold, COALESCE(SUM(oi.line_total),0) AS revenue
          FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN menu_items mi ON mi.id = oi.menu_item_id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+          AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
         GROUP BY mi.name ORDER BY qty_sold DESC`,
       [restaurantId, from, to]
     );
@@ -47,7 +48,7 @@ async function fetchReportData(restaurantId, report, from, to) {
   } else if (report === "payment-breakdown") {
     const result = await pool.query(
       `SELECT method, COUNT(*)::int AS count, COALESCE(SUM(amount),0) AS total
-         FROM payments WHERE restaurant_id = $1 AND created_at::date BETWEEN $2::date AND $3::date
+         FROM payments WHERE restaurant_id = $1 AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
          GROUP BY method ORDER BY total DESC`,
       [restaurantId, from, to]
     );
@@ -57,7 +58,7 @@ async function fetchReportData(restaurantId, report, from, to) {
     const result = await pool.query(
       `SELECT created_at::date AS date, COALESCE(SUM(grand_total),0) AS invoiced
          FROM orders WHERE restaurant_id = $1 AND status <> 'cancelled'
-           AND created_at::date BETWEEN $2::date AND $3::date
+           AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
          GROUP BY created_at::date ORDER BY created_at::date`,
       [restaurantId, from, to]
     );
@@ -68,7 +69,7 @@ async function fetchReportData(restaurantId, report, from, to) {
       `SELECT o.id, o.order_type, o.status, o.payment_status, o.grand_total, o.created_at,
               c.name AS customer_name
          FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
-        WHERE o.restaurant_id = $1 AND o.created_at::date BETWEEN $2::date AND $3::date
+        WHERE o.restaurant_id = $1 AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
         ORDER BY o.created_at DESC`,
       [restaurantId, from, to]
     );
@@ -91,13 +92,15 @@ async function runSchedule(schedule, now = new Date()) {
     text: `Attached is the ${schedule.report} report for ${from} to ${to}.`,
     attachments: [{ filename: `${schedule.report}.csv`, content: csv, contentType: "text/csv" }],
   });
-  if (result.ok || result.skipped) {
+  if (result.ok) {
     await pool.query(
       "UPDATE email_schedules SET last_sent_at = now(), next_run_at = $1, updated_at = now() WHERE id = $2",
       [nextRunAt(schedule.hour_utc, now).toISOString(), schedule.id]
     );
   } else {
-    // retry in one hour
+    // Not sent (including `skipped` because SMTP is not configured): retry in
+    // an hour without claiming last_sent_at, otherwise the report is silently
+    // dropped and the schedule looks healthy.
     const retry = new Date(now.getTime() + 60 * 60 * 1000);
     await pool.query(
       "UPDATE email_schedules SET next_run_at = $1, updated_at = now() WHERE id = $2",
@@ -161,7 +164,7 @@ async function updateSchedule(req, res) {
     const period = body.period != null && VALID_PERIODS.includes(body.period) ? body.period : c.period;
     const hour = body.hour_utc != null ? Number(body.hour_utc) : c.hour_utc;
     const enabled = typeof body.enabled === "boolean" ? body.enabled : c.enabled;
-    if (hour < 0 || hour > 23) {
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
       return res.status(400).json({ error: { code: "validation_error", message: "hour_utc must be 0-23" } });
     }
     const nextRun = (hour !== c.hour_utc || enabled !== c.enabled)

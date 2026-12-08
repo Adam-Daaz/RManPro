@@ -23,19 +23,52 @@ async function resolveBranch(req, res) {
   return { valid: true, branchId };
 }
 
+// The restaurant operates on Asia/Riyadh time: a sale at 01:00 local belongs to
+// that local day, not to the previous UTC day. Period boundaries are therefore
+// computed in the restaurant's timezone, never from the server's UTC clock.
+const REPORT_TIME_ZONE = process.env.REPORT_TIME_ZONE || "Asia/Riyadh";
+
+function todayInZone() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: REPORT_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function addDaysISO(iso, days) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 function periodRange(period) {
-  // exported below
-  const now = new Date();
+  const today = todayInZone();
   if (period === "week") {
-    const from = new Date(now);
-    from.setDate(now.getDate() - 7);
-    return { from: from.toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) };
+    return { from: addDaysISO(today, -6), to: today };
   }
   if (period === "month") {
-    const from = new Date(now.getFullYear(), now.getMonth(), 1);
-    return { from: from.toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) };
+    return { from: `${today.slice(0, 7)}-01`, to: today };
   }
-  return { from: now.toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) };
+  if (period === "year") {
+    return { from: `${today.slice(0, 4)}-01-01`, to: today };
+  }
+  return { from: today, to: today };
+}
+
+// Every report resolves its window the same way: explicit from/to wins, then a
+// period, then the last 30 local days. Without this each endpoint quietly
+// reported a different range (top items used all time, sales 30 days, ...).
+function reportRange(req) {
+  const { from, to, period } = req.query;
+  if (from || to) {
+    const today = todayInZone();
+    return { from: from || addDaysISO(today, -29), to: to || today };
+  }
+  if (period) return periodRange(period);
+  const today = todayInZone();
+  return { from: addDaysISO(today, -29), to: today };
 }
 
 async function kpis(req, res) {
@@ -50,27 +83,27 @@ async function kpis(req, res) {
       `SELECT
          (SELECT COALESCE(SUM(grand_total), 0) FROM orders
            WHERE restaurant_id = $1 AND status <> 'cancelled'
-             AND created_at::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR branch_id = $4::uuid)) AS invoiced,
          (SELECT COUNT(*) FROM orders
            WHERE restaurant_id = $1 AND status <> 'cancelled'
-             AND created_at::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR branch_id = $4::uuid))::int AS orders_count,
          (SELECT COALESCE(SUM(amount), 0) FROM payments
            WHERE restaurant_id = $1
-             AND created_at::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $4::uuid))) AS collected,
          (SELECT COALESCE(SUM(amount), 0) FROM refunds
            WHERE restaurant_id = $1 AND status = 'approved'
-             AND created_at::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = refunds.order_id AND o.branch_id = $4::uuid))) AS refunded`,
       [req.restaurant_id, from, to, branch.branchId]
     );
     const newCustomersResult = await pool.query(
       `SELECT COUNT(*)::int AS c FROM customers
-        WHERE restaurant_id = $1 AND created_at::date BETWEEN $2::date AND $3::date`,
+        WHERE restaurant_id = $1 AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date`,
       [req.restaurant_id, from, to]
     );
     const profitResult = await pool.query(
@@ -79,7 +112,7 @@ async function kpis(req, res) {
          JOIN orders o ON o.id = oi.order_id
          JOIN menu_items mi ON mi.id = oi.menu_item_id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-          AND o.created_at::date BETWEEN $2::date AND $3::date
+          AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
           AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)`,
       [req.restaurant_id, from, to, branch.branchId]
     );
@@ -108,9 +141,8 @@ async function kpis(req, res) {
 }
 
 async function sales(req, res) {
-  const { from, to, group = "day" } = req.query;
-  const f = from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const t = to || new Date().toISOString().slice(0, 10);
+  const { group = "day" } = req.query;
+  const { from: f, to: t } = reportRange(req);
   const trunc = group === "month" ? "month" : group === "week" ? "week" : "day";
   const branch = await resolveBranch(req, res);
   if (!branch.valid) return;
@@ -124,14 +156,14 @@ async function sales(req, res) {
                 0::numeric AS refunded
            FROM orders
           WHERE restaurant_id = $1 AND status <> 'cancelled'
-            AND created_at::date BETWEEN $2::date AND $3::date
+            AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
             AND ($5::uuid IS NULL OR branch_id = $5::uuid)
           GROUP BY 1
          UNION ALL
          SELECT date_trunc($4, created_at)::date, 0, 0, SUM(amount), 0
            FROM payments
           WHERE restaurant_id = $1
-            AND created_at::date BETWEEN $2::date AND $3::date
+            AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
             AND ($5::uuid IS NULL OR EXISTS (
               SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $5::uuid))
           GROUP BY 1
@@ -139,7 +171,7 @@ async function sales(req, res) {
          SELECT date_trunc($4, created_at)::date, 0, 0, 0, SUM(amount)
            FROM refunds
           WHERE restaurant_id = $1 AND status = 'approved'
-            AND created_at::date BETWEEN $2::date AND $3::date
+            AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
             AND ($5::uuid IS NULL OR EXISTS (
               SELECT 1 FROM orders o WHERE o.id = refunds.order_id AND o.branch_id = $5::uuid))
           GROUP BY 1
@@ -159,6 +191,7 @@ async function sales(req, res) {
 
 async function topItems(req, res) {
   const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+  const { from, to } = reportRange(req);
   const branch = await resolveBranch(req, res);
   if (!branch.valid) return;
   try {
@@ -169,19 +202,21 @@ async function topItems(req, res) {
          JOIN orders o ON o.id = oi.order_id
          JOIN menu_items mi ON mi.id = oi.menu_item_id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+          AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $4::date AND $5::date
           AND ($3::uuid IS NULL OR o.branch_id = $3::uuid)
         GROUP BY mi.id, mi.name
         ORDER BY qty_sold DESC
         LIMIT $2`,
-      [req.restaurant_id, limit, branch.branchId]
+      [req.restaurant_id, limit, branch.branchId, from, to]
     );
-    res.json({ items: result.rows });
+    res.json({ from, to, items: result.rows });
   } catch (err) {
     handleError(res, err, req);
   }
 }
 
 async function paymentBreakdown(req, res) {
+  const { from, to } = reportRange(req);
   const branch = await resolveBranch(req, res);
   if (!branch.valid) return;
   try {
@@ -189,11 +224,13 @@ async function paymentBreakdown(req, res) {
       `WITH flows AS (
          SELECT method, amount, 0::numeric AS refunded, 1 AS is_payment
            FROM payments WHERE restaurant_id = $1
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $3::date AND $4::date
              AND ($2::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $2::uuid))
          UNION ALL
          SELECT refund_method AS method, 0::numeric, amount, 0
            FROM refunds WHERE restaurant_id = $1 AND status = 'approved'
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $3::date AND $4::date
              AND ($2::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = refunds.order_id AND o.branch_id = $2::uuid))
        )
@@ -203,16 +240,16 @@ async function paymentBreakdown(req, res) {
               SUM(refunded) AS refunded,
               SUM(amount) - SUM(refunded) AS total
          FROM flows GROUP BY method ORDER BY total DESC`,
-      [req.restaurant_id, branch.branchId]
+      [req.restaurant_id, branch.branchId, from, to]
     );
-    res.json({ breakdown: result.rows });
+    res.json({ from, to, breakdown: result.rows });
   } catch (err) {
     handleError(res, err, req);
   }
 }
 
 async function hourly(req, res) {
-  const date = req.query.date || new Date().toISOString().slice(0, 10);
+  const date = req.query.date || todayInZone();
   const branch = await resolveBranch(req, res);
   if (!branch.valid) return;
   try {
@@ -231,6 +268,7 @@ async function hourly(req, res) {
 }
 
 async function orderTypes(req, res) {
+  const { from, to } = reportRange(req);
   const branch = await resolveBranch(req, res);
   if (!branch.valid) return;
   try {
@@ -238,40 +276,50 @@ async function orderTypes(req, res) {
       `SELECT order_type, COUNT(*)::int AS count, COALESCE(SUM(grand_total), 0) AS revenue
          FROM orders
         WHERE restaurant_id = $1 AND status <> 'cancelled'
+          AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $3::date AND $4::date
           AND ($2::uuid IS NULL OR branch_id = $2::uuid)
         GROUP BY order_type`,
-      [req.restaurant_id, branch.branchId]
+      [req.restaurant_id, branch.branchId, from, to]
     );
-    res.json({ types: result.rows });
+    res.json({ from, to, types: result.rows });
   } catch (err) {
     handleError(res, err, req);
   }
 }
 
 async function reconciliation(req, res) {
-  const { from, to } = req.query;
-  const f = from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const t = to || new Date().toISOString().slice(0, 10);
+  const { from, to } = reportRange(req);
+  const f = from;
+  const t = to;
+  const branch = await resolveBranch(req, res);
+  if (!branch.valid) return;
   try {
     const totalsRes = await pool.query(
       `SELECT
          (SELECT COALESCE(SUM(grand_total),0) FROM orders
            WHERE restaurant_id=$1 AND status <> 'cancelled'
-             AND created_at::date BETWEEN $2::date AND $3::date) AS invoiced,
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND ($4::uuid IS NULL OR branch_id = $4::uuid)) AS invoiced,
          (SELECT COALESCE(SUM(amount),0) FROM payments
            WHERE restaurant_id=$1
-             AND created_at::date BETWEEN $2::date AND $3::date) AS collected,
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND ($4::uuid IS NULL OR EXISTS (
+               SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $4::uuid))) AS collected,
          (SELECT COALESCE(SUM(amount),0) FROM refunds
            WHERE restaurant_id=$1 AND status='approved'
-             AND created_at::date BETWEEN $2::date AND $3::date) AS refunded`,
-      [req.restaurant_id, f, t]
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND ($4::uuid IS NULL OR EXISTS (
+               SELECT 1 FROM orders o WHERE o.id = refunds.order_id AND o.branch_id = $4::uuid))) AS refunded`,
+      [req.restaurant_id, f, t, branch.branchId]
     );
     const byMethodRes = await pool.query(
       `SELECT method, COALESCE(SUM(amount),0) AS collected
          FROM payments
-        WHERE restaurant_id=$1 AND created_at::date BETWEEN $2::date AND $3::date
+        WHERE restaurant_id=$1 AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+          AND ($4::uuid IS NULL OR EXISTS (
+            SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $4::uuid))
         GROUP BY method ORDER BY method`,
-      [req.restaurant_id, f, t]
+      [req.restaurant_id, f, t, branch.branchId]
     );
     const r = totalsRes.rows[0];
     const invoiced = Number(r.invoiced);
@@ -333,8 +381,7 @@ function toCsv(rows, columns) {
 
 async function exportReport(req, res) {
   const report = String(req.query.report || "sales").toLowerCase();
-  const from = req.query.from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const to = req.query.to || new Date().toISOString().slice(0, 10);
+  const { from, to } = reportRange(req);
   const branch = await resolveBranch(req, res);
   if (!branch.valid) return;
   try {
@@ -346,7 +393,7 @@ async function exportReport(req, res) {
       const result = await pool.query(
         `SELECT created_at::date AS date, COUNT(*)::int AS orders_count, COALESCE(SUM(grand_total),0) AS invoiced
            FROM orders WHERE restaurant_id = $1 AND status <> 'cancelled'
-             AND created_at::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR branch_id = $4::uuid)
            GROUP BY created_at::date ORDER BY created_at::date`,
         [req.restaurant_id, from, to, branch.branchId]
@@ -358,7 +405,8 @@ async function exportReport(req, res) {
         `SELECT mi.name, SUM(oi.qty)::int AS qty_sold, COALESCE(SUM(oi.line_total),0) AS revenue
            FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN menu_items mi ON mi.id = oi.menu_item_id
           WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-            AND ($3::uuid IS NULL OR o.branch_id = $3::uuid)
+            AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
           GROUP BY mi.name ORDER BY qty_sold DESC`,
         [req.restaurant_id, from, to, branch.branchId]
       );
@@ -367,9 +415,11 @@ async function exportReport(req, res) {
     } else if (report === "payment-breakdown") {
       const result = await pool.query(
         `SELECT method, COUNT(*)::int AS count, COALESCE(SUM(amount),0) AS total
-           FROM payments WHERE restaurant_id = $1 AND created_at::date BETWEEN $2::date AND $3::date
+           FROM payments WHERE restaurant_id = $1 AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND ($4::uuid IS NULL OR EXISTS (
+               SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $4::uuid))
            GROUP BY method ORDER BY total DESC`,
-        [req.restaurant_id, from, to]
+        [req.restaurant_id, from, to, branch.branchId]
       );
       columns = ["method", "count", "total"];
       rows = result.rows;
@@ -377,9 +427,10 @@ async function exportReport(req, res) {
       const result = await pool.query(
         `SELECT created_at::date AS date, COALESCE(SUM(grand_total),0) AS invoiced
            FROM orders WHERE restaurant_id = $1 AND status <> 'cancelled'
-             AND created_at::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND ($4::uuid IS NULL OR branch_id = $4::uuid)
            GROUP BY created_at::date ORDER BY created_at::date`,
-        [req.restaurant_id, from, to]
+        [req.restaurant_id, from, to, branch.branchId]
       );
       columns = ["date", "invoiced"];
       rows = result.rows;
@@ -388,9 +439,10 @@ async function exportReport(req, res) {
         `SELECT o.id, o.order_type, o.status, o.payment_status, o.grand_total, o.created_at,
                 c.name AS customer_name
            FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
-          WHERE o.restaurant_id = $1 AND o.created_at::date BETWEEN $2::date AND $3::date
+          WHERE o.restaurant_id = $1 AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
           ORDER BY o.created_at DESC`,
-        [req.restaurant_id, from, to]
+        [req.restaurant_id, from, to, branch.branchId]
       );
       columns = ["id", "order_type", "status", "payment_status", "grand_total", "created_at", "customer_name"];
       rows = result.rows;

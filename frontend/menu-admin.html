@@ -84,6 +84,40 @@
         <div class="empty" data-i18n="loading">جارٍ التحميل...</div>
       </div>
     </div>
+
+    <div class="section">
+      <h2 data-i18n="modifiers_heading">مجموعات الإضافات</h2>
+      <form id="groupForm" class="form-row">
+        <label class="field"><span data-i18n="name">الاسم</span>
+          <input name="name" required maxlength="80">
+        </label>
+        <label class="field"><span data-i18n="modifiers_type">نوع الاختيار</span>
+          <select name="selection_type">
+            <option value="single">single</option>
+            <option value="multi">multi</option>
+          </select>
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:0.3rem">
+          <input name="required" type="checkbox"> <span data-i18n="modifiers_required">إلزامي</span>
+        </label>
+        <button class="btn" type="submit" data-i18n="add">إضافة</button>
+      </form>
+      <div id="modifierGroups"><div class="empty" data-i18n="loading">جارٍ التحميل...</div></div>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="modifiers_link">ربط الإضافات بصنف</h2>
+      <form id="linkForm" class="form-row">
+        <label class="field"><span data-i18n="modifiers_item">الصنف</span>
+          <select name="item_id" id="linkItem" required></select>
+        </label>
+        <label class="field"><span data-i18n="modifiers_group">المجموعة</span>
+          <select name="group_id" id="linkGroup" required></select>
+        </label>
+        <button class="btn" type="submit" data-i18n="modifiers_link_btn">ربط</button>
+      </form>
+      <div id="itemLinks" style="font-size:0.85rem"></div>
+    </div>
   </div>
 
   <script src="/js/i18n.js" defer></script>

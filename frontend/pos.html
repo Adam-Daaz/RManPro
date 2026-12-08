@@ -88,6 +88,17 @@
           <span data-i18n="grand_total">الإجمالي</span>
           <span id="grandTotal">0</span>
         </div>
+        <div class="summary-row">
+          <span data-i18n="discount_code">كود الخصم</span>
+          <input id="discountCode" autocomplete="off" placeholder="—" style="width:45%;padding:0.3rem;border:1px solid #d1d5db;border-radius:4px;text-align:end">
+        </div>
+        <div class="summary-row">
+          <label for="paymentMethod" data-i18n="payment_method">طريقة الدفع</label>
+          <select id="paymentMethod" style="width:45%;padding:0.3rem;border:1px solid #d1d5db;border-radius:4px">
+            <option value="cash" data-i18n="pay_cash">نقداً</option>
+            <option value="card" data-i18n="pay_card">بطاقة</option>
+          </select>
+        </div>
       </div>
       <button class="btn-primary" disabled id="payBtn" data-i18n="pay_btn">إكمال الدفع</button>
     </div>

@@ -132,6 +132,8 @@ async function loadMenu() {
   menu = data.categories || [];
   renderMenu();
   document.getElementById("itemCategory").innerHTML = categoryChoices();
+  fillLinkSelects();
+  loadModifierGroups();
 }
 
 document.getElementById("menuList").addEventListener("click", async (event) => {
@@ -235,6 +237,187 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
   }
 });
 
+// ---- modifier groups & item links ----
+
+let modifierGroups = [];
+
+function flatItems() {
+  return menu.flatMap((category) => (category.items || []).map((item) => ({ ...item, category_name: category.name })));
+}
+
+function fillLinkSelects() {
+  const itemSelect = document.getElementById("linkItem");
+  const groupSelect = document.getElementById("linkGroup");
+  if (itemSelect) {
+    itemSelect.innerHTML = flatItems()
+      .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`)
+      .join("");
+  }
+  if (groupSelect) {
+    groupSelect.innerHTML = modifierGroups
+      .map((group) => `<option value="${escapeHtml(group.id)}">${escapeHtml(group.name)}</option>`)
+      .join("");
+  }
+}
+
+function renderModifierGroups() {
+  const container = document.getElementById("modifierGroups");
+  if (!container) return;
+  if (modifierGroups.length === 0) {
+    container.innerHTML = `<div class="empty">${escapeHtml(t("modifiers_none"))}</div>`;
+    return;
+  }
+  container.innerHTML = modifierGroups
+    .map(
+      (group) => `<div class="category" data-group="${escapeHtml(group.id)}">
+        <div class="category-header">
+          <strong class="cat-name">${escapeHtml(group.name)}</strong>
+          <span class="badge">${escapeHtml(group.selection_type)}${group.required ? " • " + escapeHtml(t("modifiers_required")) : ""}</span>
+          <button class="btn btn-sm btn-danger" data-delete-group="${escapeHtml(group.id)}">${escapeHtml(t("delete"))}</button>
+        </div>
+        <div class="item-row">
+          <input class="mod-option-name" placeholder="${escapeHtml(t("name"))}" maxlength="80">
+          <input class="mod-option-price" type="number" step="0.01" min="0" placeholder="0.00" style="width:100px">
+          <button class="btn btn-sm" data-add-option="${escapeHtml(group.id)}">${escapeHtml(t("add"))}</button>
+        </div>
+        ${(group.modifiers || [])
+          .map(
+            (option) => `<div class="item-row" data-option="${escapeHtml(option.id)}">
+              <input class="mod-option-name" maxlength="80" value="${escapeHtml(option.name)}">
+              <input class="mod-option-price" type="number" step="0.01" min="0" style="width:100px" value="${Number(option.price_delta || 0).toFixed(2)}">
+              <button class="btn btn-sm" data-save-option="${escapeHtml(option.id)}">${escapeHtml(t("save"))}</button>
+              <button class="btn btn-sm btn-secondary" data-toggle-option="${escapeHtml(option.id)}" data-available="${option.is_available !== false}">${escapeHtml(t("activate"))}</button>
+            </div>`
+          )
+          .join("")}
+      </div>`
+    )
+    .join("");
+}
+
+async function loadModifierGroups() {
+  const result = await api("GET", "/api/menu/modifier-groups");
+  modifierGroups = (result && result.groups) || [];
+  renderModifierGroups();
+  fillLinkSelects();
+  showItemLinks();
+}
+
+async function showItemLinks() {
+  const itemSelect = document.getElementById("linkItem");
+  const container = document.getElementById("itemLinks");
+  if (!itemSelect || !container || !itemSelect.value) {
+    if (container) container.innerHTML = "";
+    return;
+  }
+  const result = await api("GET", `/api/menu/items/${itemSelect.value}/modifier-groups`);
+  const groups = (result && result.groups) || [];
+  container.innerHTML = groups.length
+    ? `<span class="muted">${escapeHtml(t("modifiers_linked"))}: </span>` +
+      groups
+        .map(
+          (group) => `<span class="badge" style="margin-inline-end:0.3rem">${escapeHtml(group.name)}
+            <button class="btn btn-sm btn-danger" data-unlink="${escapeHtml(group.id)}" style="padding:0 0.3rem">×</button></span>`
+        )
+        .join("")
+    : `<span class="muted">${escapeHtml(t("modifiers_not_linked"))}</span>`;
+}
+
+document.getElementById("groupForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(event.target).entries());
+  const result = await api("POST", "/api/menu/modifier-groups", {
+    name: data.name,
+    selection_type: data.selection_type || "single",
+    required: data.required === "on",
+  });
+  if (!result) return;
+  showMsg(t("modifiers_saved"));
+  event.target.reset();
+  loadModifierGroups();
+});
+
+document.getElementById("modifierGroups").addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-delete-group],button[data-add-option],button[data-save-option],button[data-toggle-option]");
+  if (!button) return;
+  const { deleteGroup, addOption, saveOption, toggleOption, available } = button.dataset;
+  const card = button.closest("[data-group]");
+
+  if (deleteGroup) {
+    if (!confirm(t("modifiers_delete_confirm"))) return;
+    if (await api("DELETE", `/api/menu/modifier-groups/${deleteGroup}`)) {
+      showMsg(t("modifiers_deleted"));
+      loadModifierGroups();
+    }
+    return;
+  }
+
+  if (addOption) {
+    const nameInput = card.querySelector(".mod-option-name");
+    const priceInput = card.querySelector(".mod-option-price");
+    if (!nameInput.value.trim()) return showMsg(t("enter_item_name"), true);
+    if (
+      await api("POST", `/api/menu/modifier-groups/${addOption}/modifiers`, {
+        name: nameInput.value.trim(),
+        price_delta: Number(priceInput.value) || 0,
+      })
+    ) {
+      showMsg(t("modifiers_saved"));
+      loadModifierGroups();
+    }
+    return;
+  }
+
+  if (saveOption) {
+    const row = button.closest("[data-option]");
+    const name = row.querySelector(".mod-option-name").value.trim();
+    const price = Number(row.querySelector(".mod-option-price").value);
+    if (!name) return showMsg(t("enter_item_name"), true);
+    if (await api("PATCH", `/api/menu/modifiers/${saveOption}`, { name, price_delta: price })) {
+      showMsg(t("modifiers_saved"));
+      loadModifierGroups();
+    }
+    return;
+  }
+
+  if (toggleOption) {
+    const next = available !== "true";
+    if (await api("PATCH", `/api/menu/modifiers/${toggleOption}`, { is_available: next })) {
+      showMsg(t("modifiers_saved"));
+      loadModifierGroups();
+    }
+  }
+});
+
+document.getElementById("linkForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(event.target).entries());
+  if (!data.item_id || !data.group_id) return;
+  const current = await api("GET", `/api/menu/items/${data.item_id}/modifier-groups`);
+  const ids = ((current && current.groups) || []).map((group) => group.id);
+  if (!ids.includes(data.group_id)) ids.push(data.group_id);
+  if (await api("PUT", `/api/menu/items/${data.item_id}/modifier-groups`, { group_ids: ids })) {
+    showMsg(t("modifiers_linked_ok"));
+    showItemLinks();
+  }
+});
+
+document.getElementById("itemLinks").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-unlink]");
+  if (!button) return;
+  const itemSelect = document.getElementById("linkItem");
+  const current = await api("GET", `/api/menu/items/${itemSelect.value}/modifier-groups`);
+  const ids = ((current && current.groups) || [])
+    .map((group) => group.id)
+    .filter((id) => id !== button.dataset.unlink);
+  if (await api("PUT", `/api/menu/items/${itemSelect.value}/modifier-groups`, { group_ids: ids })) {
+    showMsg(t("modifiers_saved"));
+    showItemLinks();
+  }
+});
+
+document.getElementById("linkItem").addEventListener("change", showItemLinks);
+
 // Role-based access is enforced once by the page guard in nav.js.
 if (!currentUser()) {
   window.location.href = "/login.html";
@@ -246,6 +429,7 @@ if (!currentUser()) {
 if (window.RManI18n && window.RManI18n.onChange) {
   window.RManI18n.onChange(() => {
     renderMenu();
+    renderModifierGroups();
     const stationSelect = document.getElementById("stationSelect");
     if (stationSelect) stationSelect.innerHTML = stationChoices(stationSelect.value);
   });

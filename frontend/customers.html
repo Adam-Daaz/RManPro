@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title data-i18n="customers_title">العملاء — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
+    .max{max-width:960px;margin:auto}
+    .section{background:#fff;padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .section h2{margin:0 0 0.8rem;font-size:1.05rem;padding-bottom:0.5rem;border-bottom:2px solid #e5e7eb}
+    .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
+    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.8rem;color:#374151}
+    .field input{padding:0.4rem;border:1px solid #d1d5db;border-radius:4px;font-family:inherit;font-size:0.9rem}
+    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:#111827;color:#fff;cursor:pointer;font-size:0.85rem;font-family:inherit}
+    .btn-sm{padding:0.25rem 0.6rem;font-size:0.75rem}
+    .btn-secondary{background:#6b7280}
+    table{width:100%;border-collapse:collapse;font-size:0.85rem}
+    th,td{padding:0.45rem;border-bottom:1px solid #e5e7eb;text-align:start}
+    th{background:#f9fafb;font-weight:600}
+    .kpis{display:flex;gap:1rem;flex-wrap:wrap}
+    .kpi{flex:1;min-width:140px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:0.6rem}
+    .kpi span{display:block;font-size:0.75rem;color:#6b7280}
+    .kpi strong{font-size:1.1rem}
+    .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
+    .alert.show{display:block}
+    .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+    .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badbcc}
+    .empty{padding:0.8rem;color:#6b7280;text-align:center}
+    #detailCard{display:none}
+    .muted{color:#6b7280;font-size:0.8rem}
+  </style>
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+    <div id="msg" class="alert"></div>
+
+    <div class="section">
+      <h2 data-i18n="customers_heading">العملاء</h2>
+      <div class="kpis">
+        <div class="kpi"><span data-i18n="customers_total">إجمالي العملاء</span><strong id="kpiCustomers">0</strong></div>
+        <div class="kpi"><span data-i18n="customers_revenue">إجمالي الإنفاق</span><strong id="kpiRevenue">0</strong></div>
+        <div class="kpi"><span data-i18n="customers_points">نقاط الولاء</span><strong id="kpiPoints">0</strong></div>
+        <div class="kpi"><span data-i18n="customers_avg">متوسط الإنفاق</span><strong id="kpiAvg">0</strong></div>
+      </div>
+      <form id="searchForm" class="form-row" style="margin-top:0.8rem">
+        <label class="field"><span data-i18n="search">بحث</span><input name="search" placeholder="05..." maxlength="40"></label>
+        <button class="btn" type="submit" data-i18n="search">بحث</button>
+      </form>
+      <table>
+        <thead><tr>
+          <th data-i18n="name">الاسم</th><th data-i18n="phone">الجوال</th>
+          <th data-i18n="customers_points">النقاط</th><th data-i18n="customers_spent">الإنفاق</th><th></th>
+        </tr></thead>
+        <tbody id="customersBody"></tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="customers_add">إضافة عميل</h2>
+      <form id="customerForm" class="form-row">
+        <label class="field"><span data-i18n="name">الاسم</span><input name="name" maxlength="100"></label>
+        <label class="field"><span data-i18n="phone">الجوال</span><input name="phone" required maxlength="20"></label>
+        <label class="field"><span data-i18n="email">البريد</span><input name="email" type="email" maxlength="120"></label>
+        <label class="field"><span data-i18n="notes">ملاحظات</span><input name="notes" maxlength="200"></label>
+        <button class="btn" type="submit" data-i18n="save">حفظ</button>
+      </form>
+    </div>
+
+    <div class="section" id="detailCard">
+      <h2 data-i18n="customers_detail">بيانات العميل</h2>
+      <p><strong id="detailName">—</strong> <span class="muted" id="detailPhone"></span></p>
+      <p class="muted" id="detailStats"></p>
+      <ul id="detailOrders" style="padding-inline-start:1.2rem;font-size:0.85rem"></ul>
+      <form id="loyaltyForm" class="form-row">
+        <input type="hidden" name="customer_id" id="loyaltyCustomer">
+        <label class="field"><span data-i18n="customers_points_change">نقاط (+/-)</span>
+          <input name="points" type="number" step="1" required style="width:110px"></label>
+        <label class="field"><span data-i18n="reason">السبب</span><input name="reason" required maxlength="120"></label>
+        <button class="btn" type="submit" data-i18n="save">حفظ</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/admin-common.js" defer></script>
+  <script src="/js/customers.js" defer></script>
+</body>
+</html>

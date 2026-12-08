@@ -186,10 +186,15 @@ async function loadReports() {
   const branchId = branchSelect && branchSelect.value;
   const withBranch = (url) =>
     branchId ? `${url}${url.includes("?") ? "&" : "?"}branch_id=${encodeURIComponent(branchId)}` : url;
+  // Every report on this page must follow the same selected period; sending the
+  // period only to the KPIs used to show all-time top items under a daily header.
+  const withPeriod = (url) =>
+    withBranch(`${url}${url.includes("?") ? "&" : "?"}period=${encodeURIComponent(period)}`);
   const [kpiData, topData, payData, salesData] = await Promise.all([
     fetchJson(withBranch(`/api/reports/kpis?period=${period}`)),
-    fetchJson(withBranch("/api/reports/top-items?limit=5")),
-    fetchJson(withBranch("/api/reports/payment-breakdown")),
+    fetchJson(withPeriod("/api/reports/top-items?limit=5")),
+    fetchJson(withPeriod("/api/reports/payment-breakdown")),
+    // The trend panel shows the last days regardless of the selected period.
     fetchJson(withBranch("/api/reports/sales?group=day")),
   ]);
 

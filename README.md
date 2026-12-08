@@ -12,7 +12,7 @@ API واحد (Express 5 + PostgreSQL) يخدم واجهات `frontend/` من ن�
 | كل المسارات مركّبة خلف المصادقة، الواجهات الثابتة، CSP بلا سكربتات مضمّنة | **WebSocket**: غرفة واحدة `restaurant:<id>` في ذاكرة العملية (نسخة واحدة)؛ KDS يعود لـ polling كل 60 ثانية |
 | menu، inventory، tables، orders، payments/refunds، splits، discounts، modifiers، shifts، customers، delivery، staff، reports، dashboard، invoices | **استعادة قاعدة البيانات**: `deployment/restore-check.sh` جاهز، لكن تمرين استعادة كامل لم يُنفَّذ بعد |
 | WebSocket لبث الطلبات إلى KDS، طابور offline مع إعادة إرسال idempotent | |
-| 40 حزمة اختبار / 1065 اختبارًا خضراء، ESLint نظيف، CI، صورة Docker، سكربت أول admin | |
+| 42 حزمة اختبار / 1105 اختبارًا خضراء، ESLint نظيف، `npm audit` بلا ثغرات، CI، صورة Docker، سكربت أول admin | |
 
 الفحص السريع: `cd backend && npm test` (يحتاج PostgreSQL مهيأ بالـ seed).
 

@@ -32,12 +32,12 @@ function isOverdue(order) {
   return threshold != null && ageMinutes(order) >= threshold;
 }
 
-async function recallOrder(orderId) {
+async function setOrderStatus(orderId, status, source) {
   try {
     const res = await fetch(`/api/orders/${orderId}/status`, {
       method: "PATCH",
       headers: { ...authHeaders({ "Content-Type": "application/json" }) },
-      body: JSON.stringify({ status: "preparing", source: "kds_recall" }),
+      body: JSON.stringify({ status, source }),
     });
     if (handleUnauthorized(res)) return;
     if (res.ok) loadOrders();
@@ -45,6 +45,19 @@ async function recallOrder(orderId) {
     /* ignore */
   }
 }
+
+async function recallOrder(orderId) {
+  await setOrderStatus(orderId, "preparing", "kds_recall");
+}
+
+// The kitchen must be able to move a ticket forward from this screen; without
+// these buttons the display was read-only and orders never left `pending`.
+const NEXT_STATUS = {
+  pending: { status: "confirmed", labelKey: "kds_confirm" },
+  confirmed: { status: "preparing", labelKey: "kds_start" },
+  preparing: { status: "ready", labelKey: "kds_ready" },
+  ready: { status: "served", labelKey: "kds_serve" },
+};
 
 // CSP forbids inline handlers, so every node is built here and wired with
 // addEventListener. Text goes through textContent, never innerHTML, because
@@ -176,6 +189,16 @@ async function loadOrders() {
         }
       }
       card.append(items);
+
+      const next = NEXT_STATUS[status];
+      if (next) {
+        const nextBtn = el("button", {
+          text: t(next.labelKey),
+          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:#047857;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
+        });
+        nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds"));
+        card.append(nextBtn);
+      }
 
       if (status === "ready" || status === "served") {
         const recallBtn = el("button", {

@@ -132,8 +132,12 @@ describe("KDS page", () => {
     const window = await loadKds([order(3, "ready", "kitchen", "Soup")]);
     await flush();
 
-    const recall = window.document.querySelector("#ordersList button");
-    expect(recall.textContent).toBe("Recall");
+    // A ready ticket also carries its forward action ("Served"); the recall
+    // button is the one labelled Recall.
+    const recall = Array.from(window.document.querySelectorAll("#ordersList button")).find(
+      (button) => button.textContent === "Recall"
+    );
+    expect(recall).toBeTruthy();
     click(window, recall);
     await flush();
 
@@ -142,6 +146,24 @@ describe("KDS page", () => {
     );
     expect(patch).toBeDefined();
     expect(JSON.parse(patch[1].body)).toEqual({ status: "preparing", source: "kds_recall" });
+  });
+
+  it("advances a pending ticket to confirmed from the board", async () => {
+    const window = await loadKds([order(4, "pending", "kitchen", "Fries")]);
+    await flush();
+
+    const confirm = Array.from(window.document.querySelectorAll("#ordersList button")).find(
+      (button) => button.textContent === "Confirm order"
+    );
+    expect(confirm).toBeTruthy();
+    click(window, confirm);
+    await flush();
+
+    const patch = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders/4/status" && init && init.method === "PATCH"
+    );
+    expect(patch).toBeDefined();
+    expect(JSON.parse(patch[1].body)).toEqual({ status: "confirmed", source: "kds" });
   });
 });
 

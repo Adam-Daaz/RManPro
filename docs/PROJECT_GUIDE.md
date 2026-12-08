@@ -339,11 +339,7 @@ expected_cash = opening_cash + المبيعات النقدية - المرتجع�
 ### Tables (`pos.html` — شبكة الطاولات)
 ```
 GET    /api/tables              ← كل الطاولات + الحالة + الطلب المفتوح عليها
-GET    /api/tables/:id          ← تفاصيل طاولة
-POST   /api/tables              ← طاولة جديدة (رقم، سعة، منطقة)
-PATCH  /api/tables/:id          ← تعديل بيانات الطاولة
-PATCH  /api/tables/:id/status   ← free | occupied | reserved | cleaning
-DELETE /api/tables/:id          ← حذف (أو تعطيل لو مرتبطة بطلبات)
+PATCH  /api/tables/:id          ← تغيير حالة الطاولة: free | occupied | reserved | cleaning
 ```
 
 **علاقة الطاولة بالطلب:** `POST /api/orders` يقبل `table_id`؛ تُصبح الطاولة `occupied` تلقائياً عند أول طلب مفتوح، وتعود `free` عند `paid` أو `cancelled`.

@@ -35,6 +35,21 @@
     { href: "/kds.html", label: "المطبخ", i18nKey: "nav_kds", roles: ["admin", "manager", "chef"] },
     { href: "/driver.html", label: "السائق", i18nKey: "nav_driver", roles: ["admin", "manager", "driver"] },
     { href: "/menu-admin.html", label: "إدارة المنيو", i18nKey: "nav_menu", roles: ["admin", "manager"] },
+    { href: "/inventory.html", label: "المخزون", i18nKey: "nav_inventory", roles: ["admin", "manager"] },
+    {
+      href: "/customers.html",
+      label: "العملاء",
+      i18nKey: "nav_customers",
+      roles: ["admin", "manager", "cashier"],
+    },
+    {
+      href: "/orders.html",
+      label: "الطلبات والاسترجاع",
+      i18nKey: "nav_orders",
+      roles: ["admin", "manager", "cashier"],
+    },
+    { href: "/audit.html", label: "سجل التدقيق", i18nKey: "nav_audit", roles: ["admin", "manager"] },
+    { href: "/zatca.html", label: "ربط ZATCA", i18nKey: "nav_zatca", roles: ["admin", "manager"] },
     { href: "/smtp-setup.html", label: "إعدادات SMTP", i18nKey: "nav_smtp", roles: ["admin"] },
   ];
 

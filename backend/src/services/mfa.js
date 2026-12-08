@@ -69,7 +69,13 @@ function getMfaKey() {
     if (/^[0-9a-fA-F]{64}$/.test(raw)) return Buffer.from(raw, "hex");
     return crypto.createHash("sha256").update(raw).digest();
   }
-  return crypto.createHash("sha256").update(process.env.JWT_SECRET || "rman-dev-jwt-secret-change-in-production").digest();
+  // Production must not derive the MFA key from the JWT secret: rotating one
+  // would silently make every stored TOTP secret undecryptable, and a leaked
+  // JWT secret must never unlock the MFA secrets too.
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("MFA_ENCRYPTION_KEY is required when NODE_ENV=production");
+  }
+  return crypto.createHash("sha256").update("rman-dev-mfa-key-not-for-production").digest();
 }
 
 function encryptSecret(plain) {

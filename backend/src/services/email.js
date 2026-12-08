@@ -51,6 +51,14 @@ async function command(socket, cmd) {
   return res;
 }
 
+// A header value may not contain CR/LF (header injection) and non-ASCII text
+// must be RFC 2047 encoded, or Arabic subjects arrive as mojibake.
+function headerValue(value) {
+  const s = String(value == null ? "" : value).replace(/[\r\n]+/g, " ");
+  if (/^[\x20-\x7E]*$/.test(s)) return s;
+  return `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`;
+}
+
 function buildMime({ from, to, subject, text, attachments }) {
   const boundary = "rman-" + Date.now().toString(16);
   const parts = [`--${boundary}`, 'Content-Type: text/plain; charset="utf-8"', "Content-Transfer-Encoding: 8bit", "", text || ""];
@@ -64,9 +72,9 @@ function buildMime({ from, to, subject, text, attachments }) {
   }
   parts.push(`--${boundary}--`);
   const headers = [
-    `From: ${from}`,
-    `To: ${to}`,
-    `Subject: ${subject}`,
+    `From: ${headerValue(from)}`,
+    `To: ${headerValue(to)}`,
+    `Subject: ${headerValue(subject)}`,
     "MIME-Version: 1.0",
     `Content-Type: multipart/mixed; boundary="${boundary}"`,
     "",

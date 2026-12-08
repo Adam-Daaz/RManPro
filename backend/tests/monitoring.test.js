@@ -104,7 +104,16 @@ describe("monitoring overview", () => {
   });
 
   it("tracks a recorded error", async () => {
-    errorTracker.record(new Error("boom"), { method: "GET", originalUrl: "/x" });
+    // Errors are scoped to their restaurant, so record one for the tenant whose
+    // admin is about to read the overview.
+    const staff = await pool.query(
+      "SELECT restaurant_id FROM staff WHERE phone = '0501111111' LIMIT 1"
+    );
+    errorTracker.record(new Error("boom"), {
+      method: "GET",
+      originalUrl: "/x",
+      restaurant_id: staff.rows[0].restaurant_id,
+    });
     const res = await request(app).get("/api/monitoring/overview").set(auth());
     expect(res.status).toBe(200);
     expect(res.body.errors.total).toBeGreaterThanOrEqual(1);

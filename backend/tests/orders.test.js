@@ -104,7 +104,7 @@ describe("orders", () => {
     await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status: "preparing" });
 
     const res = await request(app)
-      .patch(`/api/orders/${id}/pay`)
+      .post(`/api/orders/${id}/payments`)
       .set(auth())
       .send({ amount: 10, payment_method: "cash" });
     expect(res.status).toBe(200);

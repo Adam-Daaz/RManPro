@@ -2,9 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [beam, main]
   pull_request:
-    branches: [beam, main]
 
 jobs:
   test:

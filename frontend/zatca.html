@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title data-i18n="zatca_title">ربط ZATCA — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
+    .max{max-width:960px;margin:auto}
+    .section{background:#fff;padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .section h2{margin:0 0 0.8rem;font-size:1.05rem;padding-bottom:0.5rem;border-bottom:2px solid #e5e7eb}
+    .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
+    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.8rem;color:#374151;flex:1;min-width:180px}
+    .field input,.field textarea{padding:0.4rem;border:1px solid #d1d5db;border-radius:4px;font-family:inherit;font-size:0.85rem;width:100%;box-sizing:border-box}
+    textarea{min-height:90px;font-family:monospace;font-size:0.75rem}
+    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:#111827;color:#fff;cursor:pointer;font-size:0.85rem;font-family:inherit}
+    .btn-secondary{background:#6b7280}
+    .status-grid{display:flex;gap:1rem;flex-wrap:wrap}
+    .status{flex:1;min-width:150px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:0.6rem}
+    .status span{display:block;font-size:0.75rem;color:#6b7280}
+    .status strong{font-size:1rem}
+    .warn{background:#fef3c7;border:1px solid #fcd34d;color:#92400e;padding:0.6rem;border-radius:4px;font-size:0.85rem}
+    .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
+    .alert.show{display:block}
+    .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+    .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badbcc}
+    pre{background:#f3f4f6;padding:0.6rem;border-radius:4px;overflow:auto;font-size:0.7rem;max-height:220px}
+  </style>
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+    <div id="msg" class="alert"></div>
+
+    <div class="section">
+      <h2 data-i18n="zatca_status_heading">حالة الربط</h2>
+      <div class="status-grid">
+        <div class="status"><span data-i18n="zatca_env">البيئة</span><strong id="stEnv">—</strong></div>
+        <div class="status"><span data-i18n="zatca_mode">الوضع</span><strong id="stMode">—</strong></div>
+        <div class="status"><span data-i18n="zatca_configured">الشهادة</span><strong id="stConfigured">—</strong></div>
+        <div class="status"><span data-i18n="zatca_expires">الانتهاء</span><strong id="stExpires">—</strong></div>
+        <div class="status"><span data-i18n="zatca_live_ready">جاهز للإرسال الحي</span><strong id="stLive">—</strong></div>
+      </div>
+      <p class="warn" style="margin-top:0.8rem" data-i18n="zatca_secret_note">
+        السر (ZATCA_SECRET) لا يُخزَّن في قاعدة البيانات؛ أضفه في متغيرات بيئة الخادم.
+      </p>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="zatca_csr_heading">١) توليد CSR</h2>
+      <form id="csrForm" class="form-row">
+        <label class="field"><span data-i18n="zatca_cn">الاسم الشائع</span><input name="commonName" maxlength="120" placeholder="RMan POS"></label>
+        <label class="field"><span data-i18n="zatca_vat">الرقم الضريبي</span><input name="organizationIdentifier" maxlength="20" placeholder="300000000000003"></label>
+        <button class="btn" type="submit" data-i18n="zatca_generate">توليد</button>
+      </form>
+      <pre id="csrOutput" style="display:none"></pre>
+      <p class="warn" id="keyWarning" style="display:none" data-i18n="zatca_key_warning">
+        احفظ المفتاح الخاص الآن — لن يظهر مرة أخرى — ولا تضعه في المتصفح أو المستودع.
+      </p>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="zatca_onboard_heading">٢) شهادة الامتثال (OTP + CSR)</h2>
+      <form id="onboardForm" class="form-row">
+        <label class="field"><span data-i18n="zatca_otp">رمز OTP</span><input name="otp" required maxlength="10"></label>
+        <label class="field" style="flex-basis:100%"><span data-i18n="zatca_csr">CSR</span>
+          <textarea name="csr" required></textarea>
+        </label>
+        <button class="btn" type="submit" data-i18n="zatca_onboard">ربط</button>
+      </form>
+      <p class="muted" id="onboardResult"></p>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="zatca_store_heading">أو تخزين CSID يدوياً</h2>
+      <form id="csidForm" class="form-row">
+        <label class="field"><span data-i18n="zatca_csid">CSID</span><input name="csid" required></label>
+        <label class="field"><span data-i18n="zatca_cert">الشهادة (اختياري)</span><input name="certificate"></label>
+        <button class="btn" type="submit" data-i18n="save">حفظ</button>
+      </form>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="zatca_production_heading">٣) شهادة الإنتاج</h2>
+      <form id="productionForm" class="form-row">
+        <label class="field"><span data-i18n="zatca_request_id">رقم طلب الامتثال (اختياري)</span><input name="compliance_request_id"></label>
+        <button class="btn" type="submit" data-i18n="zatca_upgrade">ترقية للإنتاج</button>
+      </form>
+      <p class="muted" id="productionResult"></p>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/admin-common.js" defer></script>
+  <script src="/js/zatca.js" defer></script>
+</body>
+</html>

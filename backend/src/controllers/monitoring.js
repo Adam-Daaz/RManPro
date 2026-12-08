@@ -90,8 +90,8 @@ async function overview(req, res) {
     ]);
 
     const errors = {
-      total: errorTracker.count(),
-      recent: errorTracker.recent(10),
+      total: errorTracker.count(restaurantId),
+      recent: errorTracker.recent(10, restaurantId),
     };
 
     const alerts = [];
@@ -154,7 +154,7 @@ async function overview(req, res) {
 }
 
 async function listErrors(req, res) {
-  res.json({ errors: errorTracker.recent(50) });
+  res.json({ errors: errorTracker.recent(50, req.restaurant_id) });
 }
 
 module.exports = { overview, listErrors, printHealth, shiftVariances, lockoutSummary };

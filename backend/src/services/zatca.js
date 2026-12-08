@@ -9,11 +9,13 @@ function zatcaBase() {
   return process.env.ZATCA_BASE_URL || ZATCA_BASE_DEFAULT;
 }
 
-function isLiveConfigured() {
+// Credentials are normally stored per restaurant in zatca_credentials and
+// passed in, so a live deployment must not depend on the environment only.
+function isLiveConfigured(csid, secret) {
   return (
     process.env.ZATCA_MODE === "live" &&
-    !!process.env.ZATCA_CSID &&
-    !!process.env.ZATCA_SECRET
+    !!(csid || process.env.ZATCA_CSID) &&
+    !!(secret || process.env.ZATCA_SECRET)
   );
 }
 
@@ -49,7 +51,7 @@ function generateCsr(fields = {}) {
   return {
     privateKeyPem,
     csrPem,
-    csrBase64: Buffer.from(csrPem).toString("base64"),
+    csrBase64: Buffer.from(csrPem, "utf8").toString("base64"),
     metadata: { commonName, organizationName, organizationUnitName, organizationIdentifier, serialNumber, countryName, invoiceType, location, industry },
   };
 }
@@ -73,19 +75,31 @@ function environment() {
   return process.env.ZATCA_ENVIRONMENT || "sandbox";
 }
 
-function encodeQrTlv({ sellerName, vatNumber, timestamp, total, tax }) {
-  const tlv = Buffer.concat([
+// Phase 2 (e-invoicing) QR carries four more tags after the phase 1 five:
+// 6 invoice hash, 7 ECDSA signature, 8 public key, 9 stamp signature. They are
+// appended only when supplied, so a phase 1 receipt still decodes as before.
+function encodeQrTlv({ sellerName, vatNumber, timestamp, total, tax, invoiceHash, signature, publicKey, stamp }) {
+  const fields = [
     tlvField(1, sellerName),
     tlvField(2, vatNumber),
     tlvField(3, timestamp),
     tlvField(4, formatAmount(total)),
     tlvField(5, formatAmount(tax)),
-  ]);
-  return tlv.toString("base64");
+  ];
+  if (invoiceHash) fields.push(tlvField(6, invoiceHash));
+  if (signature) fields.push(tlvField(7, signature));
+  if (publicKey) fields.push(tlvField(8, publicKey));
+  if (stamp) fields.push(tlvField(9, stamp));
+  return Buffer.concat(fields).toString("base64");
 }
 
 function tlvField(tag, value) {
   const val = Buffer.from(String(value ?? ""), "utf8");
+  // The TLV length is a single byte (max 255); silently truncating would
+  // corrupt every tag after it.
+  if (val.length > 255) {
+    throw new Error(`QR tag ${tag} is ${val.length} bytes, the TLV limit is 255`);
+  }
   const header = Buffer.from([tag, val.length]);
   return Buffer.concat([header, val]);
 }
@@ -141,6 +155,14 @@ function buildInvoiceXml(invoice) {
     attachment
       .ele("cbc:EmbeddedDocumentBinaryObject", { mimeCode: "text/plain" })
       .txt(String(invoice.previous_invoice_hash));
+  }
+  // A credit/debit note must point at the invoice it adjusts.
+  if (invoice.billing_reference && invoice.billing_reference.id) {
+    const ref = doc.ele("cac:BillingReference").ele("cac:InvoiceDocumentReference");
+    ref.ele("cbc:ID").txt(String(invoice.billing_reference.id));
+    if (invoice.billing_reference.uuid) {
+      ref.ele("cbc:UUID").txt(String(invoice.billing_reference.uuid));
+    }
   }
 
   const supplier = doc.ele("cac:AccountingSupplierParty").ele("cac:Party");
@@ -229,7 +251,19 @@ function buildInvoiceXml(invoice) {
 }
 
 async function submitToZatca({ xml, csid, secret, invoiceType }) {
-  if (!isLiveConfigured()) {
+  // Never pretend a live deployment was accepted: a missing credential in live
+  // mode is a hard failure, so the invoice stays pending instead of looking
+  // cleared to ZATCA.
+  if (process.env.ZATCA_MODE === "live" && !isLiveConfigured(csid, secret)) {
+    return {
+      ok: false,
+      status: "rejected",
+      code: "MISSING_CREDENTIALS",
+      message: "ZATCA_MODE=live requires a CSID and secret",
+      zatcaUuid: null,
+    };
+  }
+  if (!isLiveConfigured(csid, secret)) {
     return { ok: true, status: "accepted", code: "MOCK", message: "mock submission", zatcaUuid: null };
   }
   const path =
@@ -280,6 +314,14 @@ async function submitToZatca({ xml, csid, secret, invoiceType }) {
   }
 }
 
+// The UI and operators have the PEM CSR; the compliance API takes it as
+// base64 text of the PEM block (verified against the sandbox).
+function csrForApi(csr) {
+  const text = String(csr || "").trim();
+  if (!text.includes("-----BEGIN")) return text;
+  return Buffer.from(text, "utf8").toString("base64");
+}
+
 async function onboardCompliance({ otp, csr, environment: env }) {
   const url = `${zatcaBase()}/core/compliance`;
   const res = await fetch(url, {
@@ -290,7 +332,7 @@ async function onboardCompliance({ otp, csr, environment: env }) {
       "Content-Type": "application/json",
       Accept: "application/json",
     },
-    body: JSON.stringify({ csr }),
+    body: JSON.stringify({ csr: csrForApi(csr) }),
   });
   const text = await res.text();
   let parsed = {};
@@ -306,7 +348,11 @@ async function onboardCompliance({ otp, csr, environment: env }) {
     secret: parsed?.secret || null,
     requestId: parsed?.requestID || parsed?.requestId || null,
     certificate: parsed?.certificate || null,
-    message: parsed?.dispositionMessage || parsed?.message || text.slice(0, 500),
+    message:
+      parsed?.dispositionMessage ||
+      (parsed?.errorMessage ? `${parsed.errorCode || "error"}: ${parsed.errorMessage}` : null) ||
+      parsed?.message ||
+      text.slice(0, 500),
     environment: env || environment(),
   };
 }
@@ -337,7 +383,11 @@ async function onboardProduction({ complianceRequestId, csid, secret, environmen
     csid: parsed?.binarySecurityToken || parsed?.csid || null,
     secret: parsed?.secret || null,
     requestId: parsed?.requestID || parsed?.requestId || null,
-    message: parsed?.dispositionMessage || parsed?.message || text.slice(0, 500),
+    message:
+      parsed?.dispositionMessage ||
+      (parsed?.errorMessage ? `${parsed.errorCode || "error"}: ${parsed.errorMessage}` : null) ||
+      parsed?.message ||
+      text.slice(0, 500),
     environment: env || environment(),
   };
 }
@@ -350,13 +400,21 @@ function computeBackoff(attempts) {
 function signXml(xml, privateKeyPem) {
   const hash = hashInvoice(xml);
   if (!privateKeyPem) {
-    return { xml, hash, signature: null };
+    return { xml, hash, signature: null, publicKey: null };
   }
-  const signer = crypto.createSign("RSA-SHA256");
+  // ZATCA uses ECDSA (secp256k1) keys; RSA keys are still accepted for local
+  // testing. EC keys cannot be signed with "RSA-SHA256".
+  const key = crypto.createPrivateKey(privateKeyPem);
+  const isEc = key.asymmetricKeyType === "ec";
+  const signer = crypto.createSign(isEc ? "SHA256" : "RSA-SHA256");
   signer.update(xml);
   signer.end();
-  const signature = signer.sign(privateKeyPem, "base64");
-  return { xml, hash, signature };
+  const signature = signer.sign(key, "base64");
+  const publicKey = crypto
+    .createPublicKey(key)
+    .export({ type: "spki", format: "der" })
+    .toString("base64");
+  return { xml, hash, signature, publicKey };
 }
 
 module.exports = {

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title data-i18n="orders_title">الطلبات والاسترجاع — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
+    .max{max-width:1000px;margin:auto}
+    .section{background:#fff;padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .section h2{margin:0 0 0.8rem;font-size:1.05rem;padding-bottom:0.5rem;border-bottom:2px solid #e5e7eb}
+    .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
+    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.8rem;color:#374151}
+    .field input,.field select{padding:0.4rem;border:1px solid #d1d5db;border-radius:4px;font-family:inherit;font-size:0.9rem}
+    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:#111827;color:#fff;cursor:pointer;font-size:0.85rem;font-family:inherit}
+    .btn-sm{padding:0.25rem 0.6rem;font-size:0.75rem}
+    .btn-secondary{background:#6b7280}
+    .btn-danger{background:#dc2626}
+    table{width:100%;border-collapse:collapse;font-size:0.83rem}
+    th,td{padding:0.45rem;border-bottom:1px solid #e5e7eb;text-align:start}
+    th{background:#f9fafb;font-weight:600}
+    .badge{display:inline-block;padding:0.1rem 0.5rem;border-radius:10px;font-size:0.7rem;background:#e5e7eb}
+    .badge.paid{background:#d1e7dd;color:#0f5132}
+    .badge.partial{background:#fef3c7;color:#92400e}
+    .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
+    .alert.show{display:block}
+    .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+    .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badbcc}
+    .empty{padding:0.8rem;color:#6b7280;text-align:center}
+    .muted{color:#6b7280;font-size:0.8rem}
+    #orderPanel{display:none}
+  </style>
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+    <div id="msg" class="alert"></div>
+
+    <div class="section">
+      <h2 data-i18n="orders_heading">الطلبات</h2>
+      <div class="form-row">
+        <label class="field"><span data-i18n="status">الحالة</span>
+          <select id="statusFilter">
+            <option value="">—</option>
+            <option value="pending">pending</option>
+            <option value="confirmed">confirmed</option>
+            <option value="preparing">preparing</option>
+            <option value="ready">ready</option>
+            <option value="served">served</option>
+            <option value="paid">paid</option>
+            <option value="cancelled">cancelled</option>
+          </select>
+        </label>
+        <button class="btn" id="refreshBtn" type="button" data-i18n="refresh">تحديث</button>
+      </div>
+      <table>
+        <thead><tr>
+          <th data-i18n="orders_id">الطلب</th><th data-i18n="grand_total">الإجمالي</th>
+          <th data-i18n="status">الحالة</th><th data-i18n="orders_payment">الدفع</th>
+          <th data-i18n="date">التاريخ</th><th></th>
+        </tr></thead>
+        <tbody id="ordersBody"></tbody>
+      </table>
+    </div>
+
+    <div class="section" id="orderPanel">
+      <h2 data-i18n="orders_selected">الطلب المحدد</h2>
+      <p><code id="selectedId"></code> <span class="muted" id="selectedMeta"></span></p>
+
+      <h3 style="font-size:0.95rem" data-i18n="orders_splits">تقسيم الفاتورة</h3>
+      <form id="splitForm" class="form-row">
+        <label class="field"><span data-i18n="orders_split_label">الاسم</span><input name="label" required maxlength="60"></label>
+        <label class="field"><span data-i18n="amount">المبلغ</span><input name="amount" type="number" min="0.01" step="0.01" required style="width:110px"></label>
+        <button class="btn" type="submit" data-i18n="orders_add_split">إضافة قسم</button>
+      </form>
+      <table>
+        <thead><tr>
+          <th data-i18n="orders_split_label">الاسم</th><th data-i18n="amount">المبلغ</th>
+          <th data-i18n="status">الحالة</th><th></th>
+        </tr></thead>
+        <tbody id="splitsBody"></tbody>
+      </table>
+
+      <h3 style="font-size:0.95rem;margin-top:1rem" data-i18n="orders_refund">استرجاع</h3>
+      <form id="refundForm" class="form-row">
+        <label class="field"><span data-i18n="amount">المبلغ</span><input name="amount" type="number" min="0.01" step="0.01" required style="width:110px"></label>
+        <label class="field"><span data-i18n="reason">السبب</span><input name="reason" required maxlength="120"></label>
+        <button class="btn btn-danger" type="submit" data-i18n="orders_request_refund">طلب استرجاع</button>
+      </form>
+      <ul id="refundList" style="padding-inline-start:1.2rem;font-size:0.83rem"></ul>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="orders_pending_refunds">استرجاعات بانتظار الموافقة</h2>
+      <table>
+        <thead><tr>
+          <th data-i18n="orders_id">الطلب</th><th data-i18n="amount">المبلغ</th>
+          <th data-i18n="reason">السبب</th><th data-i18n="date">التاريخ</th><th></th>
+        </tr></thead>
+        <tbody id="pendingRefundsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/admin-common.js" defer></script>
+  <script src="/js/orders-admin.js" defer></script>
+</body>
+</html>

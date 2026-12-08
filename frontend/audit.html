@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title data-i18n="audit_title">سجل التدقيق — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
+    .max{max-width:1100px;margin:auto}
+    .section{background:#fff;padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .section h2{margin:0 0 0.8rem;font-size:1.05rem;padding-bottom:0.5rem;border-bottom:2px solid #e5e7eb}
+    .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
+    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.8rem;color:#374151}
+    .field input,.field select{padding:0.4rem;border:1px solid #d1d5db;border-radius:4px;font-family:inherit;font-size:0.9rem}
+    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:#111827;color:#fff;cursor:pointer;font-size:0.85rem;font-family:inherit}
+    .btn-secondary{background:#6b7280}
+    table{width:100%;border-collapse:collapse;font-size:0.82rem}
+    th,td{padding:0.45rem;border-bottom:1px solid #e5e7eb;text-align:start;vertical-align:top}
+    th{background:#f9fafb;font-weight:600}
+    code{font-size:0.75rem;background:#f3f4f6;padding:0.1rem 0.3rem;border-radius:3px;word-break:break-all}
+    .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
+    .alert.show{display:block}
+    .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+    .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badbcc}
+    .empty{padding:0.8rem;color:#6b7280;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+    <div id="msg" class="alert"></div>
+
+    <div class="section">
+      <h2 data-i18n="audit_heading">سجل التدقيق</h2>
+      <form id="filterForm" class="form-row">
+        <label class="field"><span data-i18n="audit_action">الإجراء</span><input name="action" placeholder="order.status" maxlength="80"></label>
+        <label class="field"><span data-i18n="audit_entity">الكيان</span><input name="entity_type" placeholder="order" maxlength="60"></label>
+        <label class="field"><span data-i18n="from">من</span><input name="from" type="date"></label>
+        <label class="field"><span data-i18n="to">إلى</span><input name="to" type="date"></label>
+        <label class="field"><span data-i18n="audit_limit">الحد</span><input name="limit" type="number" min="1" max="1000" value="100" style="width:90px"></label>
+        <button class="btn" type="submit" data-i18n="search">بحث</button>
+      </form>
+      <button class="btn btn-secondary" id="exportBtn" type="button" data-i18n="audit_export">تصدير CSV</button>
+      <table style="margin-top:0.8rem">
+        <thead><tr>
+          <th data-i18n="date">التاريخ</th><th data-i18n="audit_actor">المستخدم</th>
+          <th data-i18n="audit_action">الإجراء</th><th data-i18n="audit_entity">الكيان</th>
+          <th data-i18n="audit_details">التفاصيل</th>
+        </tr></thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/admin-common.js" defer></script>
+  <script src="/js/audit.js" defer></script>
+</body>
+</html>
