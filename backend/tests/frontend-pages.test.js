@@ -232,3 +232,260 @@ describe("A4 print page", () => {
     expect(window.alert).toHaveBeenCalledWith("Could not fetch the invoice");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Every control on every page must have a script listener.
+//
+// The CSP fix deleted the inline on*="" handlers. A control whose only handler
+// lived there keeps rendering but stops working (the KDS refresh button was
+// one), and neither the parse guard nor an API test can see it. So each page is
+// driven in jsdom, every addEventListener call is recorded, and any button or
+// select left unwired fails the build.
+
+const PAGE_FILES = fs
+  .readdirSync(path.join(ROOT, "frontend"))
+  .filter((name) => name.endsWith(".html"))
+  .sort();
+
+// A syntactically valid token: page guards read { sub, role, exp } from it.
+function signedToken(payload) {
+  const enc = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  return `${enc({ alg: "none", typ: "JWT" })}.${enc(payload)}.sig`;
+}
+
+async function loadPageForGuard(page) {
+  const window = makeWindow(read(`frontend/${page}`), `http://localhost/${page}`);
+  window.localStorage.setItem(
+    "access_token",
+    signedToken({ sub: "u1", role: "admin", exp: 4102444800 })
+  );
+  window.localStorage.setItem(
+    "user",
+    JSON.stringify({ id: "u1", role: "admin", branch_id: "b1" })
+  );
+
+  // Snapshot the controls in the served markup: those are the ones the CSP
+  // rewrite touched. Dynamically built controls are covered by delegation.
+  const controls = Array.from(window.document.querySelectorAll("button, select"));
+
+  const wired = new WeakSet();
+  const addListener = window.EventTarget.prototype.addEventListener;
+  window.EventTarget.prototype.addEventListener = function (...args) {
+    wired.add(this);
+    return addListener.apply(this, args);
+  };
+
+  const body = {
+    user: { id: "u1", role: "admin", restaurant: { id: "r1" } },
+    orders: [],
+    tables: [],
+    branches: [],
+    categories: [],
+    metrics: {},
+  };
+  window.fetch = () =>
+    Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  window.WebSocket = class {
+    constructor() {
+      this.onmessage = null;
+      this.onclose = null;
+    }
+  };
+  window.alert = jest.fn();
+  window.confirm = jest.fn(() => true);
+  window.open = jest.fn();
+
+  const scripts = Array.from(window.document.querySelectorAll("script[src]"))
+    .map((script) => script.getAttribute("src"))
+    .filter((src) => src.startsWith("/js/"));
+  for (const src of scripts) {
+    window.eval(read(`frontend${src}`));
+  }
+
+  window.document.dispatchEvent(new window.Event("DOMContentLoaded", { bubbles: true }));
+  await flush();
+  await flush();
+  return { window, controls, wired };
+}
+
+describe("page controls are wired", () => {
+  it("finds every page", () => {
+    expect(PAGE_FILES).toEqual(
+      expect.arrayContaining(["dashboard.html", "kds.html", "pos.html", "print-a4.html"])
+    );
+  });
+
+  it.each(PAGE_FILES)("%s", async (page) => {
+    const { controls, wired } = await loadPageForGuard(page);
+
+    const dead = controls
+      .filter((control) => {
+        if (wired.has(control)) return false;
+        // The i18n script toggles language through one delegated document
+        // listener instead of a listener per button.
+        if (control.hasAttribute("data-lang-toggle")) return false;
+        // Submit buttons are handled by their form's submit listener.
+        const form = control.closest("form");
+        return !(form && wired.has(form));
+      })
+      .map((control) => `${control.tagName.toLowerCase()}#${control.id || "(no id)"}`);
+
+    expect(dead).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POS: after the cashier takes the payment, the receipt action must print the
+// invoice of that sale. This is the browser half of the A4 fallback; the print
+// page itself is covered above, but the till's own path was not.
+
+describe("POS A4 print after payment", () => {
+  const invoice = {
+    invoice_number: "INV-1001",
+    issued_at: "2026-12-08T11:00:00Z",
+    seller: { name: "RMan", vat_number: "300000000000003" },
+    buyer: { name: "Consumer" },
+    items: [{ name: "Cola", qty: 1, unit_price: 10, line_total: 10, line_tax_amount: 1.3 }],
+    totals: { tax_exclusive: 8.7, tax_amount: 1.3, discount_total: 0, grand_total: 10 },
+  };
+
+  const ok = (data) =>
+    Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) });
+
+  async function loadPos() {
+    const window = makeWindow(read("frontend/pos.html"), "http://localhost/pos.html");
+    window.localStorage.setItem(
+      "user",
+      JSON.stringify({
+        id: "u1",
+        role: "cashier",
+        branch_id: "b1",
+        restaurant: { tax_mode: "inclusive", tax_rate: 0.15 },
+      })
+    );
+
+    let invoiceIssued = false;
+    const invoiceRequests = [];
+    window.fetch = jest.fn((url, init = {}) => {
+      const path = String(url);
+      const method = (init.method || "GET").toUpperCase();
+      if (path === "/api/tables") {
+        return ok({ tables: [{ id: "t1", table_number: 1, capacity: 4, status: "free" }] });
+      }
+      if (path === "/api/branches") {
+        return ok({ branches: [{ id: "b1", name: "Main", is_active: true }] });
+      }
+      if (path === "/api/menu") {
+        return ok({
+          categories: [{ name: "Drinks", items: [{ id: "m1", name: "Cola", price: 10 }] }],
+        });
+      }
+      if (path === "/api/auth/me") {
+        return ok({ user: { id: "u1", role: "cashier", branch_id: "b1" } });
+      }
+      if (path === "/api/sync/orders") return ok({ results: [] });
+      if (path === "/api/orders" && method === "POST") return ok({ order: { id: "o1" } });
+      if (path === "/api/orders/o1/payments") return ok({ ok: true });
+      if (path === "/api/tables/t1") return ok({ ok: true });
+      if (path === "/api/orders/o1/invoice/issue") {
+        invoiceIssued = true;
+        return ok({ ok: true });
+      }
+      if (path === "/api/orders/o1/invoice") {
+        invoiceRequests.push(method);
+        return invoiceIssued
+          ? ok({ invoice })
+          : { ok: false, status: 404, json: () => Promise.resolve({}) };
+      }
+      return ok({});
+    });
+    window.WebSocket = class {
+      constructor() {
+        this.onmessage = null;
+        this.onclose = null;
+      }
+    };
+
+    window.eval(read("frontend/js/offline-queue.js"));
+    window.eval(read("frontend/js/print-a4.js"));
+    window.eval(read("frontend/js/pos.js"));
+    await whenLoaded(window);
+    await flush();
+    await flush();
+    return { window, invoiceRequests };
+  }
+
+  // Table -> menu item -> pay, leaving the receipt action on screen.
+  async function sellOneCola(window) {
+    const doc = window.document;
+    const table = doc.querySelector("#tableList .table-btn");
+    expect(table).not.toBeNull();
+    click(window, table);
+    await flush();
+
+    const item = doc.querySelector("#menuList .menu-item");
+    expect(item).not.toBeNull();
+    click(window, item);
+    expect(doc.getElementById("payBtn").disabled).toBe(false);
+
+    click(window, doc.getElementById("payBtn"));
+    await flush();
+    await flush();
+    await flush();
+
+    expect(doc.getElementById("receiptActions").style.display).toBe("block");
+    expect(doc.getElementById("printA4Btn").disabled).toBe(false);
+  }
+
+  it("prints the invoice of the order that was just paid", async () => {
+    const { window, invoiceRequests } = await loadPos();
+    const doc = window.document;
+    await sellOneCola(window);
+
+    const printWindow = {
+      document: {
+        open: jest.fn(),
+        write: jest.fn(),
+        close: jest.fn(),
+        getElementById: jest.fn(() => null),
+      },
+      focus: jest.fn(),
+      print: jest.fn(),
+      close: jest.fn(),
+    };
+    window.open = jest.fn(() => printWindow);
+    // The shared writer is covered elsewhere; here the question is whether the
+    // till asks for the right invoice and hands it to the print window.
+    window.writeA4Document = jest.fn();
+
+    click(window, doc.getElementById("printA4Btn"));
+    await flush();
+    await flush();
+
+    expect(window.open).toHaveBeenCalledTimes(1);
+    expect(window.writeA4Document).toHaveBeenCalledWith(printWindow, invoice);
+    // 404 first, then the issue call, then the invoice is fetched again.
+    expect(invoiceRequests).toEqual(["GET", "GET"]);
+
+    const payment = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders/o1/payments" && init.method === "POST"
+    );
+    expect(payment).toBeDefined();
+    expect(JSON.parse(payment[1].body).amount).toBe(10);
+  });
+
+  it("tells the cashier when the print window is blocked", async () => {
+    const { window } = await loadPos();
+    const doc = window.document;
+    await sellOneCola(window);
+
+    window.open = jest.fn(() => null);
+    click(window, doc.getElementById("printA4Btn"));
+    await flush();
+
+    expect(window.open).toHaveBeenCalledTimes(1);
+    expect(doc.getElementById("posStatus").textContent).toBe(
+      "Could not open the print window — allow popups for this site."
+    );
+  });
+});
