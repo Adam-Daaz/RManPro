@@ -33,7 +33,7 @@ function authenticateToken(req, res, next) {
         return res.status(401).json({
           error: {
             code: "unauthenticated",
-            message: err.message,
+            message: "invalid or expired token",
           },
         });
       }
@@ -44,29 +44,6 @@ function authenticateToken(req, res, next) {
       next();
     }
   );
-}
-
-/**
- * Optional authentication: sets req.user if token present, otherwise undefined.
- * Useful for routes that work both authenticated and guest.
- */
-function optionalAuth(req, res, next) {
-  const authHeader = req.headers["authorization"];
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    req.user = undefined;
-    return next();
-  }
-
-  const token = authHeader.split(" ")[1];
-  jwt.verify(token, jwtSecret, (err, payload) => {
-    if (err) {
-      req.user = undefined;
-    } else {
-      req.user = payload;
-      req.restaurant_id = payload.restaurant_id;
-    }
-    next();
-  });
 }
 
 /**
@@ -95,31 +72,7 @@ function authorizeRoles(...allowedRoles) {
   };
 }
 
-/**
- * Restaurant ownership guard: only allow requests for the restaurant owned by this user.
- * Checks req.user.restaurant_id against the restaurant_id in the request (e.g. URL param).
- */
-function restaurantOwnership(req, res, next) {
-  // allow if req.user.role === 'admin' (admin owns all restaurants)
-  if (req.user.role === "admin") return next();
-
-  // otherwise, the restaurant_id must match (from URL param or body)
-  const requestRestaurantId =
-    req.params.restaurant_id || req.body.restaurant_id;
-  if (!requestRestaurantId || requestRestaurantId !== req.user.restaurant_id) {
-    return res.status(403).json({
-      error: {
-        code: "forbidden",
-        message: "restaurant access denied: you do not own this restaurant",
-      },
-    });
-  }
-  next();
-}
-
 module.exports = {
   authenticateToken,
-  optionalAuth,
   authorizeRoles,
-  restaurantOwnership,
 };

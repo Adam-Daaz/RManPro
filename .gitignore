@@ -10,3 +10,6 @@ dist/
 out/
 # Print agent output (file transport)
 print-out/
+
+# Local database dumps from scripts/backup.sh
+backups/

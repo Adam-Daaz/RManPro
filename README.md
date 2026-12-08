@@ -3,16 +3,16 @@
 API واحد (Express 5 + PostgreSQL) يخدم واجهات `frontend/` من نفس الأصل، ومنشور على VPS عبر **Coolify**.
 المرجع الكامل للتصميم: [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md).
 
-## الحالة (2026-12-01)
+## الحالة (2026-12-08)
 
-| يعمل | ناقص / غير منفّذ |
+| يعمل | ناقص / لم يُختبر |
 |---|---|
-| الإقلاع، `/health` (يفحص القاعدة)، الهجرات (31 جدولًا) | **الفواتير وZATCA**: الجداول مهاجرة (`invoice_sequences`، `invoice_submissions`) لكن لا controller ولا service لها — لا ترقيم فواتير ولا إرسال للهيئة |
-| الدخول (كلمة سر / PIN)، تدوير refresh token، كشف إعادة الاستخدام | **`print-agent`**: يسحب `print_jobs` كل 3 ثوانٍ، يبني ESC/POS فعلًا (`escpos.js`) ويرسله إلى الطابعة (`transport.js`: console/file/tcp)، ولا يعلّم المهمة `printed` إلا بعد قبول النقل للبايتات |
-| كل المسارات مركّبة خلف المصادقة (16 راوترًا)، الواجهات الثابتة، CSP | **WebSocket**: مبني (`ws/server.js` + بث من `orders`) لكنه غرفة واحدة `restaurant:<id>` في ذاكرة العملية (نسخة واحدة، بلا اختبار آلي)، وKDS يعود لـ polling كل 60 ثانية |
-| menu، inventory، tables، orders، payments/refunds، splits، discounts، modifiers، shifts، customers، delivery، staff، reports، dashboard | **تغطية الاختبارات**: لا اختبارات لمسارات customers، delivery، staff، reports، modifiers، shifts |
-| WebSocket لبث الطلبات إلى KDS، طابور offline مع إعادة إرسال idempotent | `tests/*.test.mjs` في الجذر لا تُشغّلها Jest ولا CI |
-| صورة Docker، CI (آخر تشغيل على `beam` أخضر)، سكربت أول admin | |
+| الإقلاع، `/health` (يفحص القاعدة)، الهجرات (46 جدولًا) | **ZATCA**: controller وservice واختبارات (فاتورة مرقّمة بلا فجوة، QR، retry worker) موجودة، لكن الإرسال الحقيقي إلى الهيئة لم يُشغَّل لعدم وجود CSID |
+| الدخول (كلمة سر / PIN / MFA)، تدوير refresh token، كشف إعادة الاستخدام | **`print-agent`**: يبني ESC/POS فعلًا (`escpos.js`) ويرسل عبر `transport.js` (console/file/tcp)، لكنه لم يُختبر على طابعة USB/Bluetooth حقيقية |
+| كل المسارات مركّبة خلف المصادقة، الواجهات الثابتة، CSP بلا سكربتات مضمّنة | **WebSocket**: غرفة واحدة `restaurant:<id>` في ذاكرة العملية (نسخة واحدة)؛ KDS يعود لـ polling كل 60 ثانية |
+| menu، inventory، tables، orders، payments/refunds، splits، discounts، modifiers، shifts، customers، delivery، staff، reports، dashboard، invoices | **استعادة قاعدة البيانات**: `deployment/restore-check.sh` جاهز، لكن تمرين استعادة كامل لم يُنفَّذ بعد |
+| WebSocket لبث الطلبات إلى KDS، طابور offline مع إعادة إرسال idempotent | |
+| 39 حزمة اختبار / 1058 اختبارًا خضراء، ESLint نظيف، CI، صورة Docker، سكربت أول admin | |
 
 الفحص السريع: `cd backend && npm test` (يحتاج PostgreSQL مهيأ بالـ seed).
 

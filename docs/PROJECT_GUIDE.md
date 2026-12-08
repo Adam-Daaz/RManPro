@@ -68,9 +68,9 @@ RMan/
 | `menu-admin.html` | إدارة المنيو — إضافة وتعديل الفئات والأصناف | المدير |
 | `api-docs.html` | Swagger UI التفاعلي | المطوّر |
 
-منطق كل واجهة في `frontend/js/<الاسم>.js` (login، pos، kds، dashboard، driver، menu-admin، api-docs) بالإضافة إلى `frontend/js/offline-queue.js` و`frontend/sw.js` للعمل بلا شبكة.
+منطق كل واجهة في `frontend/js/<الاسم>.js` (login، pos، kds، dashboard، driver، menu-admin، api-docs) بالإضافة إلى `frontend/js/offline-queue.js` و`frontend/js/sync-client.js` للعمل بلا شبكة ومزامنة الكتالوج.
 
-### 2.3 قاعدة البيانات (31 جدول)
+### 2.3 قاعدة البيانات (46 جدولًا)
 
 | الجدول | يخزّن |
 |--------|-------|
@@ -150,7 +150,7 @@ RMan/
 | WebSocket API | real-time بين POS والمطبخ على نفس الدومين (`wss://`) |
 | Service Worker + `localStorage` | عمل بلا شبكة + مزامنة ما بعدها (§16.11) — الطابور في `localStorage` بمفتاح `rman-offline-queue`، بلا IndexedDB |
 
-**قرار مهم:** الـ API يخدم `frontend/` كملفات ثابتة على نفس الأصل (`express.static`). النتيجة: **لا CORS**، الـ WebSocket على نفس الدومين، والـ Service Worker يعمل على scope الجذر — وهو شرط لعمل `sw.js` في §16.11.
+**قرار مهم:** الـ API يخدم `frontend/` كملفات ثابتة على نفس الأصل (`express.static`). النتيجة: **لا CORS**، والـ WebSocket على نفس الدومين.
 
 ### Infrastructure (Coolify على VPS)
 | التقنية | الوظيفة |
@@ -546,7 +546,7 @@ GET  /api/sync/catalog?since=  ← الكتالوج كاملًا، أو ما ت�
 
 > **غير موصى بها للحالة الحالية.** الخطة المعتمدة هي الطريقة C (Coolify): لا nginx ولا certbot ولا سكربتات نشر. استخدم A فقط لو كان السيرفر لا يستطيع تشغيل Coolify.
 
-الطريقة A تعتمد فقط على `deployment/docker-compose.yml` + `deployment/.env.example` الموجودَين في المستودع (لا يوجد `deploy.sh` ولا `backup.sh` ولا `deployment/nginx/` — احذفها من أي خطة قديمة)، والـ SSL مسؤولية nginx/certbot خارجيًا لا Traefik.
+الطريقة A تعتمد فقط على `docker-compose.yml` + `.env.example` في جذر المستودع (لا يوجد `deploy.sh` ولا `backup.sh` ولا `deployment/nginx/` — احذفها من أي خطة قديمة)، والـ SSL مسؤولية nginx/certbot خارجيًا لا Traefik.
 ---
 
 ### الطريقة B: تشغيل محلي للتطوير
@@ -559,7 +559,7 @@ cd backend/
 npm install
 
 # 3. اعمل .env من القالب الوحيد
-cp ../deployment/.env.example .env
+cp ../.env.example .env
 # عدّل DATABASE_URL ليشير لـ PostgreSQL المحلي
 
 # 4. شغّل قاعدة البيانات (خدمة postgres في compose)
@@ -610,7 +610,7 @@ git push -u origin main
 - المستودع اسمه **`RMan`**، وهو الوحيد الذي نعمل عليه — لا نلمس أي مستودع آخر.
 - مستودع **واحد** (monorepo): `backend/` + `frontend/` + `database/` + `deployment/` + `docs/`.
 - خاص (private) — فيه منطق الأسعار والصلاحيات.
-- يُرفع `deployment/Dockerfile` و`deployment/docker-compose.yml` (للتطوير المحلي/الطريقة A) و**`deployment/.env.example`** — القالب **الوحيد** للمتغيرات السبعة بلا قيم سرية. لا يُرفع `.env` أبدًا.
+- يُرفع `Dockerfile` و`docker-compose.yml` في **جذر المستودع** و**`.env.example`** — القالب **الوحيد** للمتغيرات السبعة بلا قيم سرية. لا يُرفع `.env` أبدًا.
 - `.dockerignore` يوضع في **جذر المستودع** (سياق البناء هو الجذر، لا `deployment/`): `node_modules`, `.git`, `.env`, `docs`, `print-agent`, `tests`. **لا تستثنِ `database/`** — `migrate.sh` وملفات SQL يجب أن تكون داخل الصورة. وأضف `.gitignore` و`README.md` قصير فيه خطوات النشر.
 - حماية `main`: لا دمج بدون PR وCI ناجح (الخطوة 10).
 
@@ -630,7 +630,7 @@ Project → + New Resource
 → Build Pack: Dockerfile
 → Branch: main
 → Base Directory: /
-→ Dockerfile Location: deployment/Dockerfile
+→ Dockerfile Location: /Dockerfile
 ```
 - **سياق البناء = جذر المستودع** (لأن Base Directory هو `/`): الـ Dockerfile ينسخ `backend/` و`frontend/` و`database/`، وليس ملفات `deployment/` فقط.
 - الصورة متعددة المراحل: مرحلة بناء (`npm ci --omit=dev` من `backend/package-lock.json`) ومرحلة تشغيل `node:24-alpine` بمستخدم غير جذري.
@@ -651,7 +651,7 @@ Coolify يشغّل `coolify-proxy` (Traefik) ويتولى الدومين وشه�
 - الإيصال الإلكتروني (اختياري): `RECEIPT_PROVIDER=console|webhook`, `RECEIPT_WEBHOOK_URL`, `RECEIPT_TIMEOUT_MS` (افتراضي 5000).
 - متغيرات اختيارية: `REFUND_CASHIER_LIMIT` (سقف مرتجع الكاشير، افتراضي 200)، `DISCOUNT_CASHIER_LIMIT` (سقف خصم الكاشير، افتراضي 100)، `CASH_PAYOUT_CASHIER_LIMIT` (سقف المصروف من الدرج للكاشير، افتراضي 200)، `API_RATE_LIMIT_MAX` (افتراضي 300/15د)، `LOGIN_RATE_LIMIT_MAX` (افتراضي 30/15د). لا تُغيّرها في الإنتاج بلا سبب.
 - `POSTGRES_PASSWORD` يعيش داخل مورد PostgreSQL نفسه ولا يُمرَّر للتطبيق منفصلًا.
-- `deployment/.env.example` يطابق هذه السبعة بالاسم فقط (بلا أسرار)، ويُستخدم محليًا وفي الطريقة A.
+- `.env.example` يطابق هذه السبعة بالاسم فقط (بلا أسرار)، ويُستخدم محليًا وفي الطريقة A.
 - لا متغيرات Redis إطلاقًا — Redis غير مستخدم (§3).
 
 **6) التخزين الدائم**
@@ -849,7 +849,7 @@ cd backend && npm test
 cd backend && npm run test:cov
 ```
 
-المصفوفة الأمنية في `tests/authorization-matrix.test.js`: كل مسار محمي × (بلا توكن + الأدوار الستة)، ومطعم ثانٍ يحاول قراءة وتعديل بيانات الأول (طلبات، مدفوعات، مرتجعات، طباعة، طاولات، أصناف)، وسقوف المرتجع وفصل المهام. و`tests/frontend-syntax.test.js` يمرّر كل سكربتات `frontend/js` و`frontend/sw.js` و`print-agent` على محلل JS، فأي خطأ صياغة في الواجهة يُفشل `npm test` قبل الإنتاج. الاختبارات تعمل على قاعدة فيها بيانات من تشغيلات سابقة لأن `global-setup.js` يفرّغ جداول الطلبات قبل الجلسة.
+المصفوفة الأمنية في `tests/authorization-matrix.test.js`: كل مسار محمي × (بلا توكن + الأدوار الستة)، ومطعم ثانٍ يحاول قراءة وتعديل بيانات الأول (طلبات، مدفوعات، مرتجعات، طباعة، طاولات، أصناف)، وسقوف المرتجع وفصل المهام. و`tests/frontend-syntax.test.js` يمرّر كل سكربتات `frontend/js` و`print-agent` على محلل JS ويفشل على أي `onclick` أو `<script>` مضمّن يحجبه CSP، فأي خطأ صياغة في الواجهة يُفشل `npm test` قبل الإنتاج. الاختبارات تعمل على قاعدة فيها بيانات من تشغيلات سابقة لأن `global-setup.js` يفرّغ جداول الطلبات قبل الجلسة.
 
 ---
 
@@ -925,7 +925,6 @@ RMan/
 ├── frontend/
 │   ├── login.html · pos.html · kds.html · dashboard.html
 │   ├── driver.html · menu-admin.html · api-docs.html
-│   ├── sw.js                       ← Service Worker (تخزين مؤقت للواجهات)
 │   └── js/
 │       ├── login.js · pos.js · kds.js · dashboard.js
 │       ├── driver.js · menu-admin.js · api-docs.js
@@ -936,7 +935,7 @@ RMan/
 │   ├── order-cycle.test.mjs
 │   └── splits-discounts.test.mjs
 │
-├── database/                       ← SQL بالترتيب (31 جدولًا)
+├── database/                       ← SQL بالترتيب (46 جدولًا)
 │   ├── 01_schema.sql
 │   ├── 02_auth_migration.sql
 │   ├── 03_staff_migration.sql
@@ -1035,7 +1034,7 @@ RMan/
 
 ## 16. التوسعات المعتمدة — تفاصيل التصميم
 
-هذا القسم يوثّق 12 توسعة اعتُمدت بعد مراجعة الدليل. هي **تصميم معتمد** وليست أفكارًا في §15، ولم يُكتب لها كود بعد: القسم هو العقد الذي يجب أن يتبعه التنفيذ، ومصدر الحقيقة لأي سؤال «كيف يجب أن يتصرف النظام؟». تضيف 15 جدولًا (المجموع 31 — §16.13)، ووحدات backend جديدة، وخدمة طباعة محلية (§13).
+هذا القسم يوثّق 12 توسعة اعتُمدت بعد مراجعة الدليل. هي **تصميم معتمد** وليست أفكارًا في §15، ولم يُكتب لها كود بعد: القسم هو العقد الذي يجب أن يتبعه التنفيذ، ومصدر الحقيقة لأي سؤال «كيف يجب أن يتصرف النظام؟». تضيف 15 جدولًا (المجموع 46 — §16.13)، ووحدات backend جديدة، وخدمة طباعة محلية (§13).
 
 ### 16.0 المبادئ الحاكمة
 
@@ -1286,7 +1285,7 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 
 ### 16.11 وضع OFFLINE والمزامنة
 
-**التخزين:** `frontend/sw.js` (Service Worker) + `frontend/js/offline-queue.js` (طابور في `localStorage`، لا IndexedDB).
+**التخزين:** `frontend/js/offline-queue.js` (طابور في `localStorage`، لا IndexedDB) + `frontend/js/sync-client.js` لمزامنة الكتالوج.
 
 **الطابور المنفَّذ الآن:** مدخل واحد لكل بيع بمفتاح `clientUuid` ثابت (إعادة الإدخال تحدّث المدخل ولا تكرّره)، ومزامنة واحدة في الوقت الواحد (نقرتا «اتصال» لا ترسلان مرتين)، وتراجع أسّي 5 ثوانٍ → 5 دقائق عند فشل الشبكة/5xx، وردّ 4xx دائم (غير 401/408/429) يوقف المدخل كـ`failed` مع `last_error` بدل تعطيل الطابور، وسقف 200 مدخل يُبلَّغ عنه للكاشير (`queue_full`) بدل إسقاط بيع بصمت. إعادة الإرسال آمنة لأن السيرفر يرد idempotent على `idempotency_key` نفسه.
 
@@ -1372,8 +1371,8 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 
 | الدفعة | الملفات | لماذا في هذا الموضع | شرط الانتقال للدفعة التالية |
 |--------|---------|---------------------|------------------------------|
-| 0 | `.gitignore`، `.dockerignore`، `README.md`، `deployment/Dockerfile`، `deployment/.env.example`، `backend/package.json`، `backend/package-lock.json` | بلاها لا صورة: `npm ci --omit=dev` يحتاج `package.json` + lockfile قبل أي كود | بناء الصورة محليًا ينجح (بلا تشغيل — نقطة الدخول تأتي في الدفعة 2) |
-| 1 | `database/01_schema.sql` … `12_printing.sql`، `setup.sh`، `migrate.sh` | المخطط أولًا: كل endpoint يفترض 31 جدولًا | `setup.sh` على قاعدة فارغة + `migrate.sh` مرتين بلا خطأ |
+| 0 | `.gitignore`، `.dockerignore`، `README.md`، `Dockerfile`، `.env.example`، `backend/package.json`، `backend/package-lock.json` | بلاها لا صورة: `npm ci --omit=dev` يحتاج `package.json` + lockfile قبل أي كود | بناء الصورة محليًا ينجح (بلا تشغيل — نقطة الدخول تأتي في الدفعة 2) |
+| 1 | `database/01_schema.sql` … `12_printing.sql`، `setup.sh`، `migrate.sh` | المخطط أولًا: كل endpoint يفترض 46 جدولًا | `setup.sh` على قاعدة فارغة + `migrate.sh` مرتين بلا خطأ |
 | 2 | `src/index.js`، `src/app.js`، `src/db/pool.js`، `src/docs/` | **الهيكل اليمشي**: خدمة واحدة تخدم `/health` و`express.static` | `/health` يرجع 200 مع حالة DB |
 | 3 | `middleware/auth.js`، `middleware/validate.js`، `controllers/auth.js`، `routes/auth.js`، `frontend/login.html` | أول مسار مستخدم حقيقي (JWT + PIN) | دخول `admin` ثم التوكن ثم فتح صفحة محمية |
 | 4 | `ws/server.js` (غرفة واحدة لكل مطعم) — **منفّذ** | إثبات أن Traefik يمرّر WebSocket قبل بناء أي real-time | اتصال `wss` من المتصفح + حدث تجريبي يصل |
@@ -1381,7 +1380,7 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 | 6 | `shifts`، `payments`، `refunds`، `order_status_log` + شاشة الوردية في `pos.html` | المال والوردية قبل أي تقارير | طلب مدفوع + تقرير فرق درج صحيح |
 | 7 | `services/tax.js` — **منفّذ** (ضريبة شاملة/غير شاملة على مستوى البند) · `services/zatca.js`، `controllers/invoices.js` — البنية والـmock منفّذان، الإرسال الحقيقي **لم يُختبر** بعد | الالتزام النظامي بعد صحة الحسابات | فاتورة مرقّمة بلا فجوة + QR صالح |
 | 8 | `modifiers`، `splits`، `discounts` + شاشاتها | تعقيد البيع فوق أساس ثابت | تعديل صنف وتقسيم فاتورة بلا كسر الإجمالي |
-| 9 | `controllers/print.js`، `print-agent/worker.js` (ESC/POS فعلي + `transport.js`)، `frontend/sw.js`، `frontend/js/offline-queue.js`، `frontend/js/kds.js` — **منفّذ** | الاعتماد التشغيلي أخيرًا | طباعة تذكرة على طابعة محددة + 10 طلبات offline تُزامن بلا تكرار |
+| 9 | `controllers/print.js`، `print-agent/worker.js` (ESC/POS فعلي + `transport.js`)، `frontend/js/offline-queue.js`، `frontend/js/kds.js` — **منفّذ** | الاعتماد التشغيلي أخيرًا | طباعة تذكرة على طابعة محددة + 10 طلبات offline تُزامن بلا تكرار |
 | 10 | `tests/`، `.github/workflows/ci.yml` | بوابة النشر | CI أخضر على PR |
 
 **صورة الدفعة 0 يجب أن تحقق (وإلا لا تُعتبر منتهية):**
@@ -1400,10 +1399,10 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 | 2 | DNS: سجل A لـ `api.restaurant.com` نحو IP السيرفر | `dig` يرجع IP الصحيح |
 | 3 | تثبيت Coolify ثم إنشاء مشروع `restaurant` وتوليد مفتاح SSH للتطبيق | واجهة Coolify تعمل على دومينها |
 | 4 | مورد **PostgreSQL 17** داخل المشروع، وأخذ **Internal URL** | المورد يعمل ونسخ احتياطي مجدول مفعّل |
-| 5 | إنشاء Application: Private Repo → Build Pack **Dockerfile** → `main` → Base `/` → Dockerfile `deployment/Dockerfile` → port 3000 → الدومين | Coolify يرى المستودع والفرع |
+| 5 | إنشاء Application: Private Repo → Build Pack **Dockerfile** → `main` → Base `/` → Dockerfile `/Dockerfile` → port 3000 → الدومين | Coolify يرى المستودع والفرع |
 | 6 | ضبط متغيرات البيئة السبعة (§7C — الخطوة 5) قبل أي نشر | لا متغير حرج ناقص، ولا متغير Redis |
 | 7 | **أول نشر**: ادفع الدفعات 0 و2 فقط (بلا ميزات) | `https://api.restaurant.com/health` يرجع 200 |
-| 8 | تفعيل `migrate.sh` كـ Pre-deployment Command، ثم نشر ثانٍ | 31 جدولًا موجودة، وإعادة النشر لا تُغيّر شيئًا |
+| 8 | تفعيل `migrate.sh` كـ Pre-deployment Command، ثم نشر ثانٍ | 46 جدولًا موجودة، وإعادة النشر لا تُغيّر شيئًا |
 | 9 | فحوص الأمان الأساسية: HTTPS، تحويل 80→443، دخول admin، `wss`، حجب 5 محاولات | كل بند يمر يدويًا مرة واحدة |
 | 10 | النسخ: Scheduled Backup يومي إلى R2 + **استعادة تجريبية** على قاعدة مؤقتة | استعادة ناجحة وموثّقة بالزمن |
 | 11 | البيانات الحقيقية: منيو وموظفون وطاولات، تغيير كل بيانات `05_seed` (لا seed في production)، افتتاح أول وردية | طلب حقيقي واحد من البداية للنهاية |

@@ -6,7 +6,7 @@
 #
 #   DATABASE_URL=postgres://user:pass@localhost:5432/restaurant ./setup.sh
 #
-# القاعدة نفسها تُنشأ من compose (deployment/docker-compose.yml) أو تثبيت محلي.
+# القاعدة نفسها تُنشأ من compose (docker-compose.yml في جذر المستودع) أو تثبيت محلي.
 # لا تُشغَّل على الإنتاج — هناك migrate.sh فقط (§17.2 — الخطوة 11).
 # ============================================================================
 set -eu

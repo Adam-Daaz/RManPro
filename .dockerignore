@@ -24,9 +24,6 @@ coverage
 *.log
 npm-debug.log*
 
-# Dev-only deployment assets (not used by the API image)
-deployment/nginx
-deployment/docker-compose.yml
-deployment/deploy.sh
-deployment/backup.sh
-deployment/postgres
+# Local dumps from scripts/backup.sh — never ship them in an image.
+backups
+artifacts

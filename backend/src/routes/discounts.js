@@ -86,11 +86,14 @@ router.delete(
   }
 );
 
-// POST /api/orders/:id/promotions/auto-apply (and aliases)
-for (const path of ["/orders/:id/promotions/auto-apply", "/orders/:id/promotions/apply", "/orders/:id/auto-discounts", "/orders/:id/apply-promotions"]) {
-  router.post(path, authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
+// POST /api/orders/:id/promotions/auto-apply
+router.post(
+  "/orders/:id/promotions/auto-apply",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
+  async (req, res) => {
     await autoApplyPromotions(req, res);
-  });
-}
+  }
+);
 
 module.exports = router;
