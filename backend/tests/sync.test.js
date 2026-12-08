@@ -303,3 +303,8 @@ describe("POST /api/sync/orders", () => {
     expect(res.body.error.code).toBe("validation_error");
   });
 });
+
+// Close the shared pool so Jest does not warn about an open handle.
+afterAll(async () => {
+  await pool.end();
+});

@@ -70,7 +70,7 @@ RMan/
 
 منطق كل واجهة في `frontend/js/<الاسم>.js` (login، pos، kds، dashboard، driver، menu-admin، api-docs) بالإضافة إلى `frontend/js/offline-queue.js` و`frontend/js/sync-client.js` للعمل بلا شبكة ومزامنة الكتالوج.
 
-### 2.3 قاعدة البيانات (46 جدولًا)
+### 2.3 قاعدة البيانات (45 جدولًا)
 
 | الجدول | يخزّن |
 |--------|-------|
@@ -533,7 +533,7 @@ GET  /api/sync/catalog?since=  ← الكتالوج كاملًا، أو ما ت�
 
 ### للتطوير المحلي
 - Node.js 24 LTS (نفس نسخة الصورة — لا تخلط 22/24 محليًا)
-- PostgreSQL 17 — `docker compose up -d postgres` من `deployment/` (أو تثبيت محلي مباشر)
+- PostgreSQL 17 — `docker compose up -d postgres` من جذر المستودع (أو تثبيت محلي مباشر)
 - npm 11+
 
 ---
@@ -563,7 +563,7 @@ cp ../.env.example .env
 # عدّل DATABASE_URL ليشير لـ PostgreSQL المحلي
 
 # 4. شغّل قاعدة البيانات (خدمة postgres في compose)
-cd ../deployment && docker compose up -d postgres && cd ../backend
+cd .. && docker compose up -d postgres && cd backend
 # بديل: PostgreSQL مثبّت محليًا — أنشئ قاعدة restaurant ودور restaurant_user
 
 # 5. شغّل الـ Schema والـ Seed
@@ -935,7 +935,7 @@ RMan/
 │   ├── order-cycle.test.mjs
 │   └── splits-discounts.test.mjs
 │
-├── database/                       ← SQL بالترتيب (46 جدولًا)
+├── database/                       ← SQL بالترتيب (45 جدولًا)
 │   ├── 01_schema.sql
 │   ├── 02_auth_migration.sql
 │   ├── 03_staff_migration.sql
@@ -1372,7 +1372,7 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 | الدفعة | الملفات | لماذا في هذا الموضع | شرط الانتقال للدفعة التالية |
 |--------|---------|---------------------|------------------------------|
 | 0 | `.gitignore`، `.dockerignore`، `README.md`، `Dockerfile`، `.env.example`، `backend/package.json`، `backend/package-lock.json` | بلاها لا صورة: `npm ci --omit=dev` يحتاج `package.json` + lockfile قبل أي كود | بناء الصورة محليًا ينجح (بلا تشغيل — نقطة الدخول تأتي في الدفعة 2) |
-| 1 | `database/01_schema.sql` … `12_printing.sql`، `setup.sh`، `migrate.sh` | المخطط أولًا: كل endpoint يفترض 46 جدولًا | `setup.sh` على قاعدة فارغة + `migrate.sh` مرتين بلا خطأ |
+| 1 | `database/01_schema.sql` … `12_printing.sql`، `setup.sh`، `migrate.sh` | المخطط أولًا: كل endpoint يفترض 45 جدولًا | `setup.sh` على قاعدة فارغة + `migrate.sh` مرتين بلا خطأ |
 | 2 | `src/index.js`، `src/app.js`، `src/db/pool.js`، `src/docs/` | **الهيكل اليمشي**: خدمة واحدة تخدم `/health` و`express.static` | `/health` يرجع 200 مع حالة DB |
 | 3 | `middleware/auth.js`، `middleware/validate.js`، `controllers/auth.js`، `routes/auth.js`، `frontend/login.html` | أول مسار مستخدم حقيقي (JWT + PIN) | دخول `admin` ثم التوكن ثم فتح صفحة محمية |
 | 4 | `ws/server.js` (غرفة واحدة لكل مطعم) — **منفّذ** | إثبات أن Traefik يمرّر WebSocket قبل بناء أي real-time | اتصال `wss` من المتصفح + حدث تجريبي يصل |
@@ -1402,7 +1402,7 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 | 5 | إنشاء Application: Private Repo → Build Pack **Dockerfile** → `main` → Base `/` → Dockerfile `/Dockerfile` → port 3000 → الدومين | Coolify يرى المستودع والفرع |
 | 6 | ضبط متغيرات البيئة السبعة (§7C — الخطوة 5) قبل أي نشر | لا متغير حرج ناقص، ولا متغير Redis |
 | 7 | **أول نشر**: ادفع الدفعات 0 و2 فقط (بلا ميزات) | `https://api.restaurant.com/health` يرجع 200 |
-| 8 | تفعيل `migrate.sh` كـ Pre-deployment Command، ثم نشر ثانٍ | 46 جدولًا موجودة، وإعادة النشر لا تُغيّر شيئًا |
+| 8 | تفعيل `migrate.sh` كـ Pre-deployment Command، ثم نشر ثانٍ | 45 جدولًا موجودة، وإعادة النشر لا تُغيّر شيئًا |
 | 9 | فحوص الأمان الأساسية: HTTPS، تحويل 80→443، دخول admin، `wss`، حجب 5 محاولات | كل بند يمر يدويًا مرة واحدة |
 | 10 | النسخ: Scheduled Backup يومي إلى R2 + **استعادة تجريبية** على قاعدة مؤقتة | استعادة ناجحة وموثّقة بالزمن |
 | 11 | البيانات الحقيقية: منيو وموظفون وطاولات، تغيير كل بيانات `05_seed` (لا seed في production)، افتتاح أول وردية | طلب حقيقي واحد من البداية للنهاية |

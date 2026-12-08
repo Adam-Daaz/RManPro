@@ -7,12 +7,12 @@ API واحد (Express 5 + PostgreSQL) يخدم واجهات `frontend/` من ن�
 
 | يعمل | ناقص / لم يُختبر |
 |---|---|
-| الإقلاع، `/health` (يفحص القاعدة)، الهجرات (46 جدولًا) | **ZATCA**: controller وservice واختبارات (فاتورة مرقّمة بلا فجوة، QR، retry worker) موجودة، لكن الإرسال الحقيقي إلى الهيئة لم يُشغَّل لعدم وجود CSID |
+| الإقلاع، `/health` (يفحص القاعدة)، الهجرات (45 جدولًا) | **ZATCA**: controller وservice واختبارات (فاتورة مرقّمة بلا فجوة، QR، retry worker) موجودة، لكن الإرسال الحقيقي إلى الهيئة لم يُشغَّل لعدم وجود CSID |
 | الدخول (كلمة سر / PIN / MFA)، تدوير refresh token، كشف إعادة الاستخدام | **`print-agent`**: يبني ESC/POS فعلًا (`escpos.js`) ويرسل عبر `transport.js` (console/file/tcp)، لكنه لم يُختبر على طابعة USB/Bluetooth حقيقية |
 | كل المسارات مركّبة خلف المصادقة، الواجهات الثابتة، CSP بلا سكربتات مضمّنة | **WebSocket**: غرفة واحدة `restaurant:<id>` في ذاكرة العملية (نسخة واحدة)؛ KDS يعود لـ polling كل 60 ثانية |
 | menu، inventory، tables، orders، payments/refunds، splits، discounts، modifiers، shifts، customers، delivery، staff، reports، dashboard، invoices | **استعادة قاعدة البيانات**: `deployment/restore-check.sh` جاهز، لكن تمرين استعادة كامل لم يُنفَّذ بعد |
 | WebSocket لبث الطلبات إلى KDS، طابور offline مع إعادة إرسال idempotent | |
-| 39 حزمة اختبار / 1058 اختبارًا خضراء، ESLint نظيف، CI، صورة Docker، سكربت أول admin | |
+| 40 حزمة اختبار / 1065 اختبارًا خضراء، ESLint نظيف، CI، صورة Docker، سكربت أول admin | |
 
 الفحص السريع: `cd backend && npm test` (يحتاج PostgreSQL مهيأ بالـ seed).
 
