@@ -423,22 +423,12 @@ async function printPaidInvoiceA4(orderId) {
   }
   try {
     const invoice = await window.fetchInvoice(orderId);
-    if (!invoice || !window.buildA4Html) {
+    if (!invoice || !window.writeA4Document) {
       win.close();
       showStatus(t("print_invoice_missing"), "error");
       return;
     }
-    win.document.open();
-    win.document.write(window.buildA4Html(invoice));
-    win.document.close();
-    win.focus();
-    setTimeout(function () {
-      try {
-        win.print();
-      } catch (err) {
-        /* the window stays open for a manual print */
-      }
-    }, 100);
+    window.writeA4Document(win, invoice);
   } catch (err) {
     win.close();
     showStatus(t("print_invoice_fail", { error: err.message }), "error");

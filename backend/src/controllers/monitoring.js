@@ -147,7 +147,8 @@ async function overview(req, res) {
       errors,
     });
   } catch (err) {
-    errorTracker.record(err, req);
+    // handleError already records and logs; recording here too double-counted
+    // every failure of this endpoint.
     handleError(res, err, req);
   }
 }

@@ -8,7 +8,8 @@ const optionalPort = z.preprocess(
   (value) =>
     value === null || value === undefined || value === "" ? undefined : Number(value),
   z
-    .number({ invalid_type_error: "port must be a number" })
+    // Zod 4 reads `error`; `invalid_type_error` was silently ignored here.
+    .number({ error: "port must be a number" })
     .int("port must be an integer")
     .min(1, "port must be between 1 and 65535")
     .max(65535, "port must be between 1 and 65535")

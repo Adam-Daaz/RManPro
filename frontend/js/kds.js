@@ -196,6 +196,11 @@ async function loadOrders() {
 // Initial load
 loadOrders();
 
+// The header refresh button lost its inline onclick with the CSP fix, so it is
+// wired here like every other control on the page.
+const refreshBtn = document.getElementById("refreshBtn");
+if (refreshBtn) refreshBtn.addEventListener("click", loadOrders);
+
 // Live updates over WebSocket (server pushes on order changes).
 function connectWs() {
   const token = localStorage.getItem("access_token");

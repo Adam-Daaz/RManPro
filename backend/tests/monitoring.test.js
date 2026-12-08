@@ -81,6 +81,28 @@ describe("monitoring overview", () => {
     await pool.query("DELETE FROM staff WHERE id = $1", [staff.rows[0].id]);
   });
 
+  it("records a failed overview once, through the shared error helper", async () => {
+    const { overview } = require("../src/controllers/monitoring");
+    errorTracker.clear();
+    const res = {
+      statusCode: null,
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json() {
+        return this;
+      },
+    };
+
+    // A malformed restaurant id makes the first query throw before any handler
+    // runs; only handleError may record it.
+    await overview({ restaurant_id: "not-a-uuid", log: { error() {} } }, res);
+
+    expect(res.statusCode).toBe(500);
+    expect(errorTracker.count()).toBe(1);
+  });
+
   it("tracks a recorded error", async () => {
     errorTracker.record(new Error("boom"), { method: "GET", originalUrl: "/x" });
     const res = await request(app).get("/api/monitoring/overview").set(auth());

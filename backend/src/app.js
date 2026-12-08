@@ -178,19 +178,10 @@ app.use((req, res) => {
   res.status(404).type("text/plain").send("Not found");
 });
 
-const errorTracker = require("./lib/error-tracker");
+const { handleError } = require("./lib/http-error");
 
-// Express 5 يمرّر أخطاء async هنا تلقائيًا.
-app.use((err, req, res, _next) => {
-  errorTracker.record(err, req);
-  req.log.error({ err }, "unhandled request error");
-  const status = Number(err.status || err.statusCode) || 500;
-  res.status(status).json({
-    error: {
-      code: status === 500 ? "internal_error" : "request_error",
-      message: status === 500 ? "internal server error" : err.message,
-    },
-  });
-});
+// Express 5 يمرّر أخطاء async هنا تلقائيًا. Controllers answer through the same
+// helper, so a thrown error and a caught one produce one shape (and one record).
+app.use((err, req, res, _next) => handleError(res, err, req));
 
 module.exports = app;
