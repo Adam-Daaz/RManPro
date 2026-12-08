@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const { pool } = require("../db/pool");
 const errorTracker = require("../lib/error-tracker");
 const { getPrintHealth } = require("../lib/print-health");
@@ -146,7 +148,7 @@ async function overview(req, res) {
     });
   } catch (err) {
     errorTracker.record(err, req);
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 

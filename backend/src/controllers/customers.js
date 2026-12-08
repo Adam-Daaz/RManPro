@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const { pool } = require("../db/pool");
 const { applyDiscountToLines } = require("../services/tax");
 const z = require("zod");
@@ -66,7 +68,7 @@ async function listCustomers(req, res) {
       pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
     });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -83,7 +85,7 @@ async function getCustomer(req, res) {
     }
     res.json({ customer: result.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -108,7 +110,7 @@ async function getCustomerOrders(req, res) {
     );
     res.json({ orders: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -130,7 +132,7 @@ async function createCustomer(req, res) {
     if (err.code === "23505") {
       return res.status(409).json({ error: { code: "conflict", message: "customer with this phone already exists" } });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -172,7 +174,7 @@ async function updateCustomer(req, res) {
     if (err.code === "23505") {
       return res.status(409).json({ error: { code: "conflict", message: "phone already in use" } });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -218,7 +220,7 @@ async function adjustLoyalty(req, res) {
     res.json({ customer: { id: upd.rows[0].id, loyalty_points: upd.rows[0].loyalty_points }, previous: current, reason: data.reason, order_id: data.order_id || null });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -299,7 +301,7 @@ async function redeemLoyalty(req, res) {
     res.json({ message: "loyalty redeemed", customer_id: id, order_id, points_redeemed: pts, amount: redeemAmount });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }

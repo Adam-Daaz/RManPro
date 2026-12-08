@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const { pool } = require("../db/pool");
 const ws = require("../ws/server");
 
@@ -34,7 +36,7 @@ async function listDeliveryOrders(req, res) {
     );
     res.json({ orders: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -55,7 +57,7 @@ async function getDeliveryOrder(req, res) {
     }
     res.json({ order: result.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -77,7 +79,7 @@ async function listDrivers(req, res) {
     }));
     res.json({ drivers });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -114,7 +116,7 @@ async function assignDriver(req, res) {
     });
     res.json({ order: result.rows[0], message: "driver assigned" });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -164,7 +166,7 @@ async function updateDeliveryStatus(req, res) {
     });
     res.json({ order: result.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -183,7 +185,7 @@ async function myDeliveryOrders(req, res) {
     );
     res.json({ orders: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 

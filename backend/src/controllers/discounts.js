@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const { pool } = require("../db/pool");
 const { applyDiscountToLines } = require("../services/tax");
 const { recordAudit } = require("../lib/audit");
@@ -52,7 +54,7 @@ async function createDiscount(req, res) {
 
     res.status(201).json({ discount: insertResult.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -362,7 +364,7 @@ async function applyDiscount(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -440,7 +442,7 @@ async function removeDiscount(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -507,7 +509,7 @@ async function updateDiscount(req, res) {
     }
     res.json({ discount: result.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -665,7 +667,7 @@ async function autoApplyPromotions(req, res) {
     res.json({ applied, count: applied.length });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }

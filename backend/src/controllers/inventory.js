@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 
@@ -280,7 +282,7 @@ async function recordInventoryTransaction(req, res) {
     res.status(201).json({ transaction: txResult.rows[0] });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -401,7 +403,7 @@ async function createInventoryUsage(req, res) {
     if (err.code === "23505") {
       return res.status(409).json({ error: { code: "conflict", message: "usage mapping already exists" } });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -580,7 +582,7 @@ async function createPurchaseOrder(req, res) {
     res.status(201).json({ purchase_order: { id: poId, status: po.rows[0].status, created_at: po.rows[0].created_at } });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -711,7 +713,7 @@ async function receivePurchaseOrder(req, res) {
     res.json({ message: "stock received", purchase_order_id: id.trim() });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -759,7 +761,7 @@ async function createInventoryItem(req, res) {
     if (err.code === "23505") {
       return res.status(409).json({ error: { code: "conflict", message: "sku already exists for this restaurant" } });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -795,7 +797,7 @@ async function listInventoryTransfers(req, res) {
     );
     res.json({ transfers: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -811,7 +813,7 @@ async function getInventoryTransfer(req, res) {
     if (result.rows.length === 0) return res.status(404).json({ error: { code: "not_found", message: "transfer not found" } });
     res.json({ transfer: result.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -972,7 +974,7 @@ async function createInventoryTransfer(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -1060,7 +1062,7 @@ async function receiveInventoryTransfer(req, res) {
     res.json({ message: "transfer received", transfer: { id: id.trim(), status: "completed" } });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -1091,7 +1093,7 @@ async function cancelInventoryTransfer(req, res) {
     );
     res.json({ message: "transfer cancelled", transfer: upd.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 

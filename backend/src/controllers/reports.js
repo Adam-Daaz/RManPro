@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const { pool } = require("../db/pool");
 
 // Optional branch filter shared by the report endpoints. A branch that does
@@ -101,7 +103,7 @@ async function kpis(req, res) {
       },
     });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -151,7 +153,7 @@ async function sales(req, res) {
     );
     res.json({ from: f, to: t, group: trunc, series: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -175,7 +177,7 @@ async function topItems(req, res) {
     );
     res.json({ items: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -205,7 +207,7 @@ async function paymentBreakdown(req, res) {
     );
     res.json({ breakdown: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -224,7 +226,7 @@ async function hourly(req, res) {
     );
     res.json({ date, hourly: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -242,7 +244,7 @@ async function orderTypes(req, res) {
     );
     res.json({ types: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -291,7 +293,7 @@ async function reconciliation(req, res) {
       })),
     });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -310,7 +312,7 @@ async function byBranch(req, res) {
     );
     res.json({ branches: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -427,7 +429,7 @@ async function exportReport(req, res) {
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
     res.send(toCsv(rows, columns));
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 

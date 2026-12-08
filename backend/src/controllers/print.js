@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const { pool } = require("../db/pool");
 const { getPrintHealth } = require("../lib/print-health");
 
@@ -61,7 +63,7 @@ async function createPrintJob(req, res) {
     res.status(201).json({ print_job: result.rows[0] });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -196,7 +198,7 @@ async function updatePrintJob(req, res) {
     res.json({ print_job: result.rows[0] });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -242,7 +244,7 @@ async function retryPrintJob(req, res) {
     res.json({ print_job: result.rows[0] });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }

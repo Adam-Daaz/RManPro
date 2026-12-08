@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 
@@ -107,7 +109,7 @@ async function createSplit(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -214,7 +216,7 @@ async function paySplit(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -260,7 +262,7 @@ async function cancelSplit(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }

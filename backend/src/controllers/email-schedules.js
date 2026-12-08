@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const { pool } = require("../db/pool");
 const { sendEmail } = require("../services/email");
 const reports = require("./reports");
@@ -113,7 +115,7 @@ async function listSchedules(req, res) {
     );
     res.json({ schedules: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -138,7 +140,7 @@ async function createSchedule(req, res) {
     );
     res.status(201).json({ schedule: result.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -174,7 +176,7 @@ async function updateSchedule(req, res) {
     );
     res.json({ schedule: result.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -190,7 +192,7 @@ async function deleteSchedule(req, res) {
     }
     res.json({ message: "deleted" });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -207,7 +209,7 @@ async function runNow(req, res) {
     const r = await runSchedule(result.rows[0]);
     res.json({ result: r });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 

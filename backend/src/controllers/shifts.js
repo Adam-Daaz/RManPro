@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const { pool } = require("../db/pool");
 const { recordAudit } = require("../lib/audit");
 
@@ -149,7 +151,7 @@ async function openShift(req, res) {
         error: { code: "conflict", message: "staff already has an open shift" },
       });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -229,7 +231,7 @@ async function closeShift(req, res) {
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
     return;
   } finally {
     client.release();
@@ -484,7 +486,7 @@ async function createCashMovement(req, res) {
         error: { code: "validation_error", message: "reason_code is not valid for this movement" },
       });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }

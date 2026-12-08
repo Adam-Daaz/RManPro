@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const { pool } = require("../db/pool");
 const { recordAudit } = require("../lib/audit");
 const z = require("zod");
@@ -139,7 +141,7 @@ async function createCategory(req, res) {
     if (err.code === "23505") {
       return res.status(409).json({ error: { code: "conflict", message: "category name already exists" } });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -204,7 +206,7 @@ async function updateCategory(req, res) {
     if (err.code === "23505") {
       return res.status(409).json({ error: { code: "conflict", message: "category name already exists" } });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -250,7 +252,7 @@ async function deleteCategory(req, res) {
     res.json({ message: "category deactivated" });
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -287,7 +289,7 @@ async function createMenuItem(req, res) {
     );
     res.status(201).json({ item: insert.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -367,7 +369,7 @@ async function updateMenuItem(req, res) {
     res.json({ item: after });
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -406,7 +408,7 @@ async function deleteMenuItem(req, res) {
     res.json({ message: "menu item deactivated" });
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -482,7 +484,7 @@ async function setItemAvailability(req, res) {
     res.json({ item: after });
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }

@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const { pool } = require("../db/pool");
 const bcrypt = require("bcryptjs");
 const z = require("zod");
@@ -52,7 +54,7 @@ async function listStaff(req, res) {
     );
     res.json({ staff: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -82,7 +84,7 @@ async function createStaff(req, res) {
     if (err.code === "23505") {
       return res.status(409).json({ error: { code: "conflict", message: "phone already in use" } });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -135,7 +137,7 @@ async function updateStaff(req, res) {
     if (err.code === "23505") {
       return res.status(409).json({ error: { code: "conflict", message: "phone already in use" } });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -152,7 +154,7 @@ async function deleteStaff(req, res) {
     }
     res.json({ message: "staff deactivated" });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -174,7 +176,7 @@ async function listSchedules(req, res) {
     );
     res.json({ schedules: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -201,7 +203,7 @@ async function createSchedule(req, res) {
     );
     res.status(201).json({ schedule: insert.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -217,7 +219,7 @@ async function deleteSchedule(req, res) {
     }
     res.json({ message: "schedule deleted" });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -246,7 +248,7 @@ async function checkIn(req, res) {
     if (err.code === "23505") {
       return res.status(409).json({ error: { code: "conflict", message: "open attendance already exists" } });
     }
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -267,7 +269,7 @@ async function checkOut(req, res) {
     }
     res.json({ attendance: result.rows[0] });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -288,7 +290,7 @@ async function getAttendance(req, res) {
     );
     res.json({ attendance: result.rows });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -312,7 +314,7 @@ async function getPayroll(req, res) {
     );
     res.json({ payroll: result.rows, month });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 

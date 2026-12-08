@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
@@ -392,9 +394,7 @@ async function createOrder(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({
-      error: { code: "internal_error", message: err.message },
-    });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -519,9 +519,7 @@ async function changeOrderStatus(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({
-      error: { code: "internal_error", message: err.message },
-    });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -665,9 +663,7 @@ async function payOrder(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({
-      error: { code: "internal_error", message: err.message },
-    });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -752,7 +748,7 @@ async function listOrders(req, res) {
       })),
     });
   } catch (err) {
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   }
 }
 
@@ -931,7 +927,7 @@ async function createPublicOrder(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }

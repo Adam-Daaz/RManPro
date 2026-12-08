@@ -1,5 +1,7 @@
 "use strict";
 
+const { handleError } = require("../lib/http-error");
+
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 const { deliverReceipt } = require("../services/receipts");
@@ -224,7 +226,7 @@ async function issueInvoice(req, res) {
     res.status(201).json({ invoice });
   } catch (err) {
     await client.query("ROLLBACK");
-    res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    handleError(res, err, req);
   } finally {
     client.release();
   }
@@ -589,7 +591,10 @@ async function generateCsrEndpoint(req, res) {
       warning: "Store the private key securely (secret store). It is returned only once.",
     });
   } catch (err) {
-    return res.status(500).json({ error: { code: "csr_generation_failed", message: err.message } });
+    req.log.error({ err }, "csr generation failed");
+    return res.status(500).json({
+      error: { code: "csr_generation_failed", message: "could not generate the CSR" },
+    });
   }
 }
 
@@ -675,7 +680,7 @@ async function createCreditNote(req, res) {
   } catch (err) {
     await client.query("ROLLBACK");
     client.release();
-    return res.status(500).json({ error: { code: "internal_error", message: err.message } });
+    return handleError(res, err, req);
   }
   client.release();
 
