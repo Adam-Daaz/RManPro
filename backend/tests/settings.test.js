@@ -106,4 +106,28 @@ describe("settings smtp", () => {
     expect(decryptSecret(row.rows[0].settings.smtp.password_encrypted)).toBe("super-secret");
     expect(row.rows[0].settings.smtp.host).toBe("smtp2.example.com");
   });
+
+  it("rejects a non-numeric or out-of-range port", async () => {
+    const res = await request(app)
+      .patch("/api/settings/smtp")
+      .set(adminAuth())
+      .send({ smtp: { host: "smtp.example.com", port: "not-a-port" } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+
+    const outOfRange = await request(app)
+      .patch("/api/settings/smtp")
+      .set(adminAuth())
+      .send({ smtp: { port: 70000 } });
+    expect(outOfRange.status).toBe(400);
+  });
+
+  it("rejects a from value that is not an email address", async () => {
+    const res = await request(app)
+      .patch("/api/settings/smtp")
+      .set(adminAuth())
+      .send({ smtp: { from: "not-an-address" } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+  });
 });

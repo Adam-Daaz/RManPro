@@ -14,7 +14,7 @@ const mfaController = require("../controllers/mfa");
  * Errors: 401 wrong password, 404 user not found, 403 locked out
  */
 async function login(req, res) {
-  const { phone, password } = req.body;
+  const { phone, password, restaurant_id } = req.body;
 
   if (!phone || !password) {
     return res.status(400).json({
@@ -25,18 +25,28 @@ async function login(req, res) {
     });
   }
 
-  // look up user by phone + restaurant context
-  // we search staff first (phone is unique per restaurant via uq_attendance_open_per_staff + phone)
-  // but admin/manager also have phone. We'll search both staff and restaurants.
-  // Actually, phone is the login method for cashier/waiter/chef/driver via staff.phone
-  // admin uses mobile+password; we'll look in staff table first, then fall back to checking
-  // if the phone matches a restaurant's contact (but restaurants don't have phone in our schema)
-  // Let's check staff table; if not found, return 401 (generic, no user enumeration)
-
+  // Phone is the login name and is unique inside a restaurant. While one
+  // restaurant exists the lookup is unique on its own; a second tenant makes it
+  // ambiguous, so the caller must then name the restaurant instead of logging
+  // into whichever row came back first.
   const staffResult = await pool.query(
-    "SELECT id, name, role, restaurant_id, branch_id, password_hash, pin_hash, phone, failed_login_attempts, locked_until, mfa_secret, mfa_enabled FROM staff WHERE phone = $1 AND is_active = TRUE",
-    [phone]
+    `SELECT id, name, role, restaurant_id, branch_id, password_hash, pin_hash, phone,
+            failed_login_attempts, locked_until, mfa_secret, mfa_enabled
+       FROM staff
+      WHERE phone = $1 AND is_active = TRUE
+        AND ($2::uuid IS NULL OR restaurant_id = $2)
+      LIMIT 2`,
+    [phone, restaurant_id || null]
   );
+
+  if (staffResult.rows.length > 1) {
+    return res.status(409).json({
+      error: {
+        code: "restaurant_required",
+        message: "this phone belongs to more than one restaurant; send restaurant_id",
+      },
+    });
+  }
 
   if (staffResult.rows.length === 0) {
     await pool.query(

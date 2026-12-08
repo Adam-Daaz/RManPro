@@ -15,18 +15,17 @@ function hashToken(token) {
 
 /**
  * Generate a refresh token pair and persist a row in refresh_tokens.
+ *
+ * `familyId` is passed back in during rotation so the whole chain shares one
+ * family; a login starts a new one. Other devices' sessions are left alone.
+ *
  * @param {string} userId - staff id
  * @param {string} restaurantId - restaurant id
+ * @param {string} [familyId] - existing family when rotating
  * @returns {{access_token: string, refresh_token: string}}
  */
-async function generateRefreshToken(userId, restaurantId) {
-  const familyId = crypto.randomUUID();
-
-  // wipe any existing active refresh tokens for this staff+restaurant
-  await pool.query(
-    `DELETE FROM refresh_tokens WHERE staff_id = $1 AND restaurant_id = $2 AND revoked_at IS NULL`,
-    [userId, restaurantId]
-  );
+async function generateRefreshToken(userId, restaurantId, familyId) {
+  const family = familyId || crypto.randomUUID();
 
   // Look up role from DB; a deactivated staff member must not renew a session.
   const userResult = await pool.query(
@@ -49,7 +48,10 @@ async function generateRefreshToken(userId, restaurantId) {
   const accessToken = jwt.sign(accessPayload, jwtSecret);
 
   const refreshPayload = {
-    family: familyId,
+    // A unique id keeps two rotations in the same second from producing the
+    // same token string (and therefore the same stored hash).
+    jti: crypto.randomUUID(),
+    family,
     sub: userId,
     restaurant_id: restaurantId,
     iat: nowSec,
@@ -62,7 +64,7 @@ async function generateRefreshToken(userId, restaurantId) {
   await pool.query(
     `INSERT INTO refresh_tokens (restaurant_id, staff_id, token_hash, family_id, expires_at)
      VALUES ($1, $2, $3, $4, $5)`,
-    [restaurantId, userId, tokenHash, familyId, expiresAt]
+    [restaurantId, userId, tokenHash, family, expiresAt]
   );
 
   return { access_token: accessToken, refresh_token: refreshToken };
@@ -115,8 +117,8 @@ async function parseRefreshToken(token) {
     [row.id]
   );
 
-  // issue new pair
-  return generateRefreshToken(payload.sub, payload.restaurant_id);
+  // issue new pair in the same family, so revoking the family works
+  return generateRefreshToken(payload.sub, payload.restaurant_id, payload.family);
 }
 
 /**

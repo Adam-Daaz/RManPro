@@ -4,6 +4,7 @@ const { handleError } = require("../lib/http-error");
 
 const { pool } = require("../db/pool");
 const { encryptSecret } = require("../services/mfa");
+const { smtpSettingsSchema } = require("../schemas/smtp-settings");
 
 async function getSmtpSettings(req, res) {
   try {
@@ -31,7 +32,20 @@ async function getSmtpSettings(req, res) {
 
 async function updateSmtpSettings(req, res) {
   const body = req.body || {};
-  const smtp = body.smtp && typeof body.smtp === "object" ? body.smtp : body;
+  const raw = body.smtp && typeof body.smtp === "object" ? body.smtp : body;
+
+  const parsed = smtpSettingsSchema.safeParse(raw);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: {
+        code: "validation_error",
+        message: "invalid smtp settings",
+        details: parsed.error.format(),
+      },
+    });
+  }
+  const smtp = parsed.data;
+
   try {
     const current = await pool.query(
       "SELECT settings FROM restaurants WHERE id = $1",
@@ -44,12 +58,12 @@ async function updateSmtpSettings(req, res) {
     const existing = settings.smtp || {};
 
     const next = {
-      host: smtp.host != null ? String(smtp.host).trim() : existing.host || null,
-      port: smtp.port != null ? Number(smtp.port) : existing.port || null,
-      secure: typeof smtp.secure === "boolean" ? smtp.secure : existing.secure || false,
-      user: smtp.user != null ? String(smtp.user).trim() : existing.user || null,
-      from: smtp.from != null ? String(smtp.from).trim() : existing.from || null,
-      enabled: typeof smtp.enabled === "boolean" ? smtp.enabled : existing.enabled || false,
+      host: smtp.host !== undefined ? smtp.host : existing.host || null,
+      port: smtp.port !== undefined ? smtp.port : existing.port || null,
+      secure: smtp.secure !== undefined ? smtp.secure : existing.secure || false,
+      user: smtp.user !== undefined ? smtp.user : existing.user || null,
+      from: smtp.from !== undefined ? smtp.from : existing.from || null,
+      enabled: smtp.enabled !== undefined ? smtp.enabled : existing.enabled || false,
     };
 
     // Only overwrite the password when a new one is supplied, so the setup page
