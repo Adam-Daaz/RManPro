@@ -14,7 +14,8 @@
     .field input,.field select{padding:0.4rem;border:1px solid #d1d5db;border-radius:4px;font-family:inherit;font-size:0.9rem}
     .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:#111827;color:#fff;cursor:pointer;font-size:0.85rem;font-family:inherit}
     .btn-secondary{background:#6b7280}
-    table{width:100%;border-collapse:collapse;font-size:0.82rem}
+    /* A wide table scrolls inside its own box, not the whole page (mobile). */
+    table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;width:100%;border-collapse:collapse;font-size:0.82rem}
     th,td{padding:0.45rem;border-bottom:1px solid #e5e7eb;text-align:start;vertical-align:top}
     th{background:#f9fafb;font-weight:600}
     code{font-size:0.75rem;background:#f3f4f6;padding:0.1rem 0.3rem;border-radius:3px;word-break:break-all}

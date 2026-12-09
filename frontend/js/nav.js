@@ -189,9 +189,24 @@
       skip.href = "#main-content";
       skip.textContent = t("skip");
       skip.setAttribute("data-i18n", "skip");
-      skip.style.cssText = "position:absolute;left:-9999px;top:0;padding:8px;background:#111;color:#fff;z-index:10000";
-      skip.addEventListener("focus", () => { skip.style.left = "0"; });
-      skip.addEventListener("blur", () => { skip.style.left = "-9999px"; });
+      // Kept 1px and clipped, not off-screen: a `left:-9999px` link made every
+      // page ~10000px wide (in RTL the negative side is the scrollable one), so
+      // phone users had to drag sideways to find the content.
+      const hideSkip = () => {
+        skip.style.width = "1px";
+        skip.style.height = "1px";
+        skip.style.clipPath = "inset(50%)";
+        skip.style.overflow = "hidden";
+      };
+      skip.style.cssText = "position:absolute;inset-block-start:0;inset-inline-start:0;padding:8px;background:#111;color:#fff;z-index:10000;white-space:nowrap";
+      hideSkip();
+      skip.addEventListener("focus", () => {
+        skip.style.width = "auto";
+        skip.style.height = "auto";
+        skip.style.clipPath = "none";
+        skip.style.overflow = "visible";
+      });
+      skip.addEventListener("blur", hideSkip);
       skip.addEventListener("click", (e) => {
         const target = document.getElementById("main-content");
         if (target) {
