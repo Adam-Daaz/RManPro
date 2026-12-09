@@ -8,6 +8,10 @@
  * silently signs tokens anyone can forge, or points the API at a database that
  * does not exist. Here the production process refuses to start instead, and
  * every caller reads the same value.
+ *
+ * Only DATABASE_URL and JWT_SECRET are required. JWT_REFRESH_SECRET is
+ * optional: without it, refresh tokens fall back to JWT_SECRET (with a
+ * warning), so a deployment that sets the two required values always boots.
  */
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -26,15 +30,29 @@ function read(name, devFallback) {
 
 const jwtSecret = read("JWT_SECRET", DEV_JWT_SECRET);
 
+// A separate refresh secret is stronger, but it must not stop a deployment:
+// the compose stack only hands the app JWT_SECRET. When JWT_REFRESH_SECRET is
+// absent, refresh tokens use the access secret and the boot log says so.
+const refreshOverride = process.env.JWT_REFRESH_SECRET;
+const jwtRefreshSecret =
+  typeof refreshOverride === "string" && refreshOverride.trim() !== ""
+    ? refreshOverride
+    : jwtSecret;
+
+if (isProduction && jwtRefreshSecret === jwtSecret) {
+  console.warn(
+    "JWT_REFRESH_SECRET is not set: refresh tokens use JWT_SECRET. " +
+      "Set JWT_REFRESH_SECRET to a different value to isolate the two token families."
+  );
+}
+
 const config = {
   isProduction,
   port: Number(process.env.PORT || 3000),
   host: process.env.HOST || "0.0.0.0",
   databaseUrl: read("DATABASE_URL", DEV_DATABASE_URL),
   jwtSecret,
-  // Refresh tokens must not be signed with the access-token secret: a leaked
-  // access secret would then also mint long-lived refresh tokens.
-  jwtRefreshSecret: read("JWT_REFRESH_SECRET", jwtSecret),
+  jwtRefreshSecret,
   pgPoolMax: Number(process.env.PG_POOL_MAX || 10),
 };
 
