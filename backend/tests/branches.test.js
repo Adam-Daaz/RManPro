@@ -194,8 +194,8 @@ describe("branches", () => {
   });
 
   it("rejects an unknown branch_id on order creation", async () => {
-    const t = await pool.query("SELECT id FROM tables ORDER BY id LIMIT 1");
-    const m = await pool.query("SELECT id FROM menu_items ORDER BY id LIMIT 1");
+    const t = await pool.query("SELECT id FROM tables WHERE id = 'e0000000-0000-0000-0000-000000000001'");
+    const m = await pool.query("SELECT id FROM menu_items WHERE id = 'c0000000-0000-0000-0000-000000000001'");
     const res = await request(app)
       .post("/api/orders")
       .set(auth())

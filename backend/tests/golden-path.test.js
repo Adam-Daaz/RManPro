@@ -55,10 +55,10 @@ beforeAll(async () => {
   cashierId = created.rows[0].id;
   cashierToken = await login(phone, "Admin@1234");
 
-  const t = await pool.query("SELECT id FROM tables ORDER BY id LIMIT 1");
+  const t = await pool.query("SELECT id FROM tables WHERE id = 'e0000000-0000-0000-0000-000000000001'");
   tableId = t.rows[0].id;
   const m = await pool.query(
-    "SELECT id, price FROM menu_items WHERE is_available = TRUE ORDER BY id LIMIT 1"
+    "SELECT id, price FROM menu_items WHERE id = 'c0000000-0000-0000-0000-000000000001'"
   );
   menuItemId = m.rows[0].id;
   itemPrice = Number(m.rows[0].price);

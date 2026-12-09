@@ -17,7 +17,7 @@ beforeAll(async () => {
   if (login.status !== 200) throw new Error("login failed");
   token = login.body.access_token;
 
-  const m = await pool.query("SELECT id FROM menu_items ORDER BY id LIMIT 1");
+  const m = await pool.query("SELECT id FROM menu_items WHERE id = 'c0000000-0000-0000-0000-000000000001'");
   menuItemId = m.rows[0].id;
   const mod = await pool.query("SELECT id FROM modifiers ORDER BY id LIMIT 1");
   modifierId = mod.rows[0].id;

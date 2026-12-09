@@ -19,9 +19,9 @@ beforeAll(async () => {
   if (login.status !== 200) throw new Error("login failed");
   token = login.body.access_token;
 
-  const table = await pool.query("SELECT id FROM tables ORDER BY id LIMIT 1");
+  const table = await pool.query("SELECT id FROM tables WHERE id = 'e0000000-0000-0000-0000-000000000001'");
   tableId = table.rows[0].id;
-  const item = await pool.query("SELECT id FROM menu_items ORDER BY id LIMIT 1");
+  const item = await pool.query("SELECT id FROM menu_items WHERE id = 'c0000000-0000-0000-0000-000000000001'");
   menuItemId = item.rows[0].id;
 
   const stamp = Date.now();

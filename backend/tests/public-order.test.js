@@ -8,19 +8,31 @@ const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
 
 let tableId;
 let menuItemId;
+let unavailableItemId;
 
 beforeAll(async () => {
   await pool.query("SELECT 1");
-  const t = await pool.query("SELECT id FROM tables ORDER BY id LIMIT 1");
+  const t = await pool.query("SELECT id FROM tables WHERE id = 'e0000000-0000-0000-0000-000000000001'");
   tableId = t.rows[0].id;
   const m = await pool.query(
     "SELECT id FROM menu_items WHERE restaurant_id = $1 AND is_available = TRUE AND is_active = TRUE LIMIT 1",
     [RESTAURANT]
   );
   menuItemId = m.rows[0].id;
+
+  // Own item for the sold-out test: turning the shared item off would break
+  // every other test file that creates an order at the same time.
+  const cat = await pool.query("SELECT id FROM categories WHERE restaurant_id = $1 ORDER BY id LIMIT 1", [RESTAURANT]);
+  const created = await pool.query(
+    `INSERT INTO menu_items (restaurant_id, category_id, name, price, is_available)
+     VALUES ($1, $2, $3, 10, FALSE) RETURNING id`,
+    [RESTAURANT, cat.rows[0].id, `صنف نفد للطلب العام ${Date.now()}`]
+  );
+  unavailableItemId = created.rows[0].id;
 });
 
 afterAll(async () => {
+  await pool.query("DELETE FROM menu_items WHERE id = $1", [unavailableItemId]);
   await pool.end();
 });
 
@@ -72,14 +84,12 @@ describe("public self-ordering", () => {
   });
 
   it("rejects an unavailable menu item", async () => {
-    await pool.query("UPDATE menu_items SET is_available = FALSE WHERE id = $1", [menuItemId]);
     const res = await request(app)
       .post("/api/orders/public")
       .send({
         restaurant_id: RESTAURANT,
-        items: [{ menu_item_id: menuItemId, quantity: 1, unit_price: 10 }],
+        items: [{ menu_item_id: unavailableItemId, quantity: 1, unit_price: 10 }],
       });
     expect(res.status).toBe(409);
-    await pool.query("UPDATE menu_items SET is_available = TRUE WHERE id = $1", [menuItemId]);
   });
 });
