@@ -142,9 +142,8 @@
     style.textContent = `
       /* Hard stop for sideways page scroll: the viewport itself never pans
          horizontally. Wide tables scroll inside their own box instead. */
-      html{max-width:100%;overflow-x:hidden}
-      @supports (overflow-x:clip){html{overflow-x:clip}}
-      body{max-width:100%}
+      html,body{max-width:100%;overflow-x:hidden}
+      @supports (overflow-x:clip){html,body{overflow-x:clip}}
       .rman-nav{background:#111827;color:#fff;padding:.6rem 1rem;border-radius:6px;
         margin-bottom:1rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;
         font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;font-size:.9rem}

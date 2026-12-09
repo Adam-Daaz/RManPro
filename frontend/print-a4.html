@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
+  <!-- Stop the phone viewport from panning sideways. Wide tables scroll in their own box. -->
+  <style id="rman-no-hscroll">html,body{max-width:100%;overflow-x:hidden}@supports (overflow-x:clip){html,body{overflow-x:clip}}</style>
   <meta charset="utf-8">
   <title data-i18n="print_a4_title">طباعة فاتورة A4 — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">

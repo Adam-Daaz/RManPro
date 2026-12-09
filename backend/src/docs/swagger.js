@@ -20,6 +20,12 @@ router.get(
   "/",
   swaggerUi.setup(undefined, {
     customSiteTitle: "RMan API",
+    // Keep the phone viewport from panning sideways on wide endpoint blocks.
+    customCss:
+      "html,body{max-width:100%;overflow-x:hidden}" +
+      "@supports (overflow-x:clip){html,body{overflow-x:clip}}" +
+      ".swagger-ui .wrapper{max-width:100%;padding:0 10px}" +
+      ".swagger-ui .opblock-body pre,.swagger-ui table{max-width:100%;overflow-x:auto}",
     swaggerOptions: {
       url: "/api/docs/openapi.yaml",
       displayRequestDuration: true,
