@@ -171,6 +171,12 @@ app.use(
     index: "login.html",
     extensions: ["html"],
     maxAge: isProduction ? "1h" : 0,
+    // HTML and JS decide how a page looks, so a deploy must show them at once:
+    // let the browser revalidate these files instead of keeping the 1h cache.
+    // CSS and images keep it.
+    setHeaders: (res, filePath) => {
+      if (/\.(html|js)$/.test(filePath)) res.setHeader("Cache-Control", "no-cache");
+    },
   })
 );
 
