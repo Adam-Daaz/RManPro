@@ -35,6 +35,8 @@
     .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badbcc}
     #orderList{max-height:300px;overflow-y:auto;margin:0.5rem 0}
   </style>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <div class="max" id="main-content" role="main" tabindex="-1">
@@ -102,7 +104,9 @@
           </select>
         </div>
       </div>
-      <button class="btn-primary" disabled id="payBtn" data-i18n="pay_btn">إكمال الدفع</button>
+      <div class="pay-bar">
+        <button class="btn-primary" disabled id="payBtn" data-i18n="pay_btn">إكمال الدفع</button>
+      </div>
     </div>
 
   <script src="/js/i18n.js" defer></script>

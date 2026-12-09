@@ -21,11 +21,11 @@ function render(entries) {
     ? entries
         .map(
           (entry) => `<tr>
-            <td>${escapeHtml(String(entry.created_at || "").slice(0, 16).replace("T", " "))}</td>
-            <td>${escapeHtml(entry.actor_name || entry.actor_role || "—")}</td>
-            <td><code>${escapeHtml(entry.action)}</code></td>
-            <td>${escapeHtml(entry.entity_type || "")}<br><code>${escapeHtml(entry.entity_id || "")}</code></td>
-            <td><code>${escapeHtml(entry.details ? JSON.stringify(entry.details) : "")}</code></td>
+            <td data-label="${escapeHtml(t("date"))}">${escapeHtml(String(entry.created_at || "").slice(0, 16).replace("T", " "))}</td>
+            <td data-label="${escapeHtml(t("audit_actor"))}">${escapeHtml(entry.actor_name || entry.actor_role || "—")}</td>
+            <td data-label="${escapeHtml(t("audit_action"))}"><code>${escapeHtml(entry.action)}</code></td>
+            <td data-label="${escapeHtml(t("audit_entity"))}">${escapeHtml(entry.entity_type || "")}<br><code>${escapeHtml(entry.entity_id || "")}</code></td>
+            <td data-label="${escapeHtml(t("audit_details"))}"><code>${escapeHtml(entry.details ? JSON.stringify(entry.details) : "")}</code></td>
           </tr>`
         )
         .join("")

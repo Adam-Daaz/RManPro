@@ -25,12 +25,22 @@
     :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
     @media(max-width:480px){.card{padding:1.5rem}}
   </style>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <div class="max">
-    <div class="card">
-      <div style="display:flex;justify-content:flex-end;margin-bottom:0.5rem">
-        <button type="button" id="langToggle" data-lang-toggle style="background:none;border:1px solid #d1d5db;border-radius:4px;padding:0.25rem 0.6rem;cursor:pointer;font-family:inherit;font-size:0.8rem" data-i18n="lang_toggle">English</button>
+    <div class="card login-card">
+      <div class="login-brand">
+        <span class="login-mark" aria-hidden="true">R</span>
+        <div>
+          <div class="login-name">RMan</div>
+          <p class="login-tag">نظام إدارة المطعم</p>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-bottom:0.5rem">
+        <button type="button" class="theme-btn" data-theme-toggle aria-label="الوضع النهاري">☀</button>
+        <button type="button" id="langToggle" data-lang-toggle style="background:none;border:1px solid var(--border-strong,#d1d5db);border-radius:999px;padding:0.25rem 0.7rem;cursor:pointer;font-family:inherit;font-size:0.8rem;color:inherit" data-i18n="lang_toggle">English</button>
       </div>
       <h2 data-i18n="login_heading">تسجيل الدخول</h2>
       <form id="loginForm">

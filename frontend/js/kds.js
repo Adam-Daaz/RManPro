@@ -115,7 +115,7 @@ async function loadOrders() {
       const active = selectedStation === s;
       const button = el("button", {
         text: s === "all" ? t("all_stations") : s,
-        style: `padding:0.35rem 0.7rem;border:1px solid #d1d5db;border-radius:4px;background:${active ? "#111827" : "#fff"};color:${active ? "#fff" : "#111"};cursor:pointer;font-size:0.85rem`,
+        className: `station-btn${active ? " active" : ""}`,
       });
       button.addEventListener("click", () => setStation(s));
       filter.append(button);

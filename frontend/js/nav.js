@@ -144,19 +144,23 @@
          horizontally. Wide tables scroll inside their own box instead. */
       html,body{max-width:100%;overflow-x:hidden}
       @supports (overflow-x:clip){html,body{overflow-x:clip}}
-      .rman-nav{background:#111827;color:#fff;padding:.6rem 1rem;border-radius:6px;
-        margin-bottom:1rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;
-        font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;font-size:.9rem}
-      .rman-nav a{color:#fff;text-decoration:none;opacity:.85}
-      .rman-nav a:hover,.rman-nav a.active{opacity:1;text-decoration:underline}
-      .rman-nav .rman-brand{font-weight:700;letter-spacing:.5px}
+      /* The look lives in /css/app.css. These rules only hold the layout in
+         case that file did not load. */
+      .rman-nav{background:var(--surface,#fff);color:var(--text,#1c1917);
+        padding:.5rem .75rem;border:1px solid var(--border,#e4e0d8);border-radius:14px;
+        margin-bottom:1rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
+        font-family:inherit;font-size:.9375rem}
+      .rman-nav a{color:inherit;text-decoration:none;padding:6px 12px;border-radius:999px}
+      .rman-nav a:hover{background:var(--surface-2,#f1efea)}
+      .rman-nav a.active{background:var(--accent,#b45309);color:var(--accent-on,#fff)}
+      .rman-nav .rman-brand{font-weight:800;letter-spacing:.02em;color:var(--accent-strong,#92400e)}
       .rman-nav .rman-nav-spacer{flex:1}
-      .rman-nav .rman-user{opacity:.95;display:inline-flex;align-items:center;gap:.35rem}
-      .rman-nav .rman-role{font-size:.7rem;background:#374151;padding:.1rem .45rem;border-radius:4px}
-      .rman-nav .rman-logout{background:#374151;color:#fff;border:none;border-radius:4px;
-        padding:.3rem .7rem;font-family:inherit;font-size:.8rem;cursor:pointer}
-      .rman-nav .rman-logout:hover{background:#4b5563}
-      a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+      .rman-nav .rman-user{color:var(--muted,#78716c);display:inline-flex;align-items:center;gap:.35rem;font-size:.8125rem}
+      .rman-nav .rman-role{font-size:.8125rem;background:var(--surface-2,#f1efea);border:1px solid var(--border,#e4e0d8);padding:1px 10px;border-radius:999px}
+      .rman-nav .rman-logout{background:var(--surface,#fff);color:inherit;border:1px solid var(--border-strong,#cfc9bd);border-radius:999px;
+        padding:.35rem .8rem;font-family:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;min-height:34px}
+      .rman-nav .rman-logout:hover{background:var(--surface-2,#f1efea)}
+      a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent,#b45309);outline-offset:2px}
     `;
     document.head.appendChild(style);
   }
@@ -258,6 +262,14 @@
     chip.textContent = roleLabel(role);
     userEl.appendChild(chip);
     root.appendChild(userEl);
+
+    // Theme switch: dark is the default, this button turns the light theme on.
+    const themeBtn = document.createElement("button");
+    themeBtn.type = "button";
+    themeBtn.className = "rman-logout rman-theme";
+    themeBtn.setAttribute("data-theme-toggle", "");
+    root.appendChild(themeBtn);
+    if (window.RManTheme) window.RManTheme.wire();
 
     const langBtn = document.createElement("button");
     langBtn.type = "button";

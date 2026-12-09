@@ -9,31 +9,34 @@
   <style>
     html { max-width: 100%; overflow-x: hidden; }
     @supports (overflow-x: clip) { html { overflow-x: clip; } }
-    body { font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; margin: 0; background: #f7f7f9; color: #222; }
-    header { background: #1f3864; color: #fff; padding: 1rem; text-align: center; position: relative; }
+    body { font-family: "Cairo", "IBM Plex Sans Arabic", system-ui, sans-serif; margin: 0; background: var(--bg, #f7f6f3); color: var(--text, #1c1917); }
+    header { background: var(--surface, #fff); color: var(--text, #1c1917); border-bottom: 3px solid var(--accent, #b45309); padding: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; }
+    header h1 { flex: 1 1 100%; margin: 0; font-size: 1.35rem; }
     main { max-width: 720px; margin: 0 auto; padding: 1rem; }
     .cat { margin: 1.2rem 0; }
-    .cat h2 { border-bottom: 2px solid #1f3864; padding-bottom: .3rem; }
-    .item { background: #fff; border-radius: 8px; padding: .8rem 1rem; margin: .5rem 0; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .cat h2 { border-bottom: 2px solid var(--accent, #b45309); padding-bottom: .3rem; }
+    .item { background: var(--surface, #fff); color: var(--text, #1c1917); border: 1px solid var(--border, #e4e0d8); border-radius: 12px; padding: .8rem 1rem; margin: .5rem 0; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.08)); }
     .item .meta { flex: 1; }
     .item .name { font-weight: 600; }
-    .item .price { color: #1f3864; font-weight: 700; }
-    button { cursor: pointer; border: none; border-radius: 6px; padding: .45rem .9rem; }
-    .add { background: #1f3864; color: #fff; }
-    .cart { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #ddd; padding: 1rem; }
+    .item .price { color: var(--accent-strong, #92400e); font-weight: 700; }
+    button { cursor: pointer; border: none; border-radius: 10px; padding: .45rem .9rem; font-family: inherit; }
+    .add { background: var(--accent, #b45309); color: var(--accent-on, #fff); }
+    .cart { position: sticky; bottom: 0; background: var(--surface, #fff); border-top: 1px solid var(--border, #ddd); padding: 1rem; }
     .cart-items { max-height: 140px; overflow: auto; font-size: .9rem; }
-    .submit { width: 100%; background: #2e7d32; color: #fff; padding: .7rem; font-size: 1rem; margin-top: .5rem; }
-    .submit:disabled { background: #d1d5db; color: #374151; }
-    .status { text-align: center; padding: 1rem; }
-    .confirm { background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 8px; padding: 1rem; text-align: center; }
-    :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+    .submit { width: 100%; background: var(--accent, #b45309); color: var(--accent-on, #fff); padding: .7rem; font-size: 1rem; margin-top: .5rem; }
+    .submit:disabled { background: var(--surface-2, #d1d5db); color: var(--muted, #374151); }
+    .status-message { text-align: center; padding: 1rem; color: var(--muted, #78716c); }
+    .confirm { background: var(--ok-soft, #e8f5e9); border: 1px solid var(--ok, #a5d6a7); border-radius: 12px; padding: 1rem; text-align: center; }
+    :focus-visible{outline:2px solid var(--accent, #2563eb);outline-offset:2px}
   </style>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
-  <header><h1 data-i18n="self_order_title">طلب ذاتي — Self Order</h1><div id="tableLabel"></div><button type="button" data-lang-toggle data-i18n="lang_toggle" style="position:absolute;top:1rem;inset-inline-end:1rem;background:none;border:1px solid #fff;color:#fff;border-radius:4px;padding:.25rem .6rem;cursor:pointer;font-family:inherit;font-size:.8rem">English</button></header>
+  <header><h1 data-i18n="self_order_title">طلب ذاتي — Self Order</h1><div id="tableLabel"></div><button type="button" class="theme-btn" data-theme-toggle aria-label="الوضع النهاري">☀</button><button type="button" data-lang-toggle data-i18n="lang_toggle" style="background:none;border:1px solid currentColor;color:inherit;border-radius:999px;padding:.25rem .7rem;cursor:pointer;font-family:inherit;font-size:.8rem">English</button></header>
   <main id="main-content" role="main" tabindex="-1">
     <div id="menu"></div>
-    <div id="status" class="status"></div>
+    <div id="status" class="status-message"></div>
     <div id="confirm"></div>
   </main>
   <div class="cart" id="cart" style="display:none;">

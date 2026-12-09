@@ -27,10 +27,10 @@ function renderItems() {
     body.innerHTML = items
       .map(
         (item) => `<tr>
-          <td>${escapeHtml(item.name)}</td>
-          <td class="${item.is_low ? "low" : ""}">${UI.money(item.current_stock)}</td>
-          <td>${UI.money(item.minimum_stock)}</td>
-          <td>${escapeHtml(branchName(item.branch_id))}</td>
+          <td data-label="${escapeHtml(t("name"))}">${escapeHtml(item.name)}</td>
+          <td data-label="${escapeHtml(t("inv_qty"))}" class="${item.is_low ? "low" : ""}">${UI.money(item.current_stock)}</td>
+          <td data-label="${escapeHtml(t("inv_min"))}">${UI.money(item.minimum_stock)}</td>
+          <td data-label="${escapeHtml(t("inv_branch"))}">${escapeHtml(branchName(item.branch_id))}</td>
           <td><span class="badge ${item.is_low ? "warn" : "ok"}">${escapeHtml(
             t(item.is_low ? "inv_low" : "inv_ok")
           )}</span></td>
@@ -53,11 +53,11 @@ function renderTransactions(rows) {
           const name = (items.find((i) => i.id === row.inventory_item_id) || {}).name || "—";
           const sign = Number(row.qty_change) > 0 ? "+" : "";
           return `<tr>
-            <td>${escapeHtml(name)}</td>
-            <td>${escapeHtml(row.type)}</td>
-            <td>${sign}${UI.money(row.qty_change)}</td>
-            <td>${UI.money(row.qty_after)}</td>
-            <td>${escapeHtml(String(row.created_at || "").slice(0, 16).replace("T", " "))}</td>
+            <td data-label="${escapeHtml(t("inv_item"))}">${escapeHtml(name)}</td>
+            <td data-label="${escapeHtml(t("inv_type"))}">${escapeHtml(row.type)}</td>
+            <td data-label="${escapeHtml(t("inv_qty_change"))}">${sign}${UI.money(row.qty_change)}</td>
+            <td data-label="${escapeHtml(t("inv_qty_after"))}">${UI.money(row.qty_after)}</td>
+            <td data-label="${escapeHtml(t("date"))}">${escapeHtml(String(row.created_at || "").slice(0, 16).replace("T", " "))}</td>
           </tr>`;
         })
         .join("")
@@ -71,10 +71,10 @@ function renderTransfers(rows) {
     ? rows
         .map(
           (row) => `<tr>
-            <td>${escapeHtml(branchName(row.from_branch_id))}</td>
-            <td>${escapeHtml(branchName(row.to_branch_id))}</td>
-            <td>${escapeHtml(row.status)}</td>
-            <td>${escapeHtml(String(row.created_at || "").slice(0, 16).replace("T", " "))}</td>
+            <td data-label="${escapeHtml(t("inv_from_branch"))}">${escapeHtml(branchName(row.from_branch_id))}</td>
+            <td data-label="${escapeHtml(t("inv_to_branch"))}">${escapeHtml(branchName(row.to_branch_id))}</td>
+            <td data-label="${escapeHtml(t("status"))}">${escapeHtml(row.status)}</td>
+            <td data-label="${escapeHtml(t("date"))}">${escapeHtml(String(row.created_at || "").slice(0, 16).replace("T", " "))}</td>
             <td>${
               ["completed", "received", "cancelled"].includes(row.status)
                 ? ""
@@ -93,10 +93,10 @@ function renderPurchaseOrders(rows) {
     ? rows
         .map(
           (row) => `<tr>
-            <td>${escapeHtml(row.supplier || "—")}</td>
-            <td>${escapeHtml(row.status)}</td>
-            <td>${UI.money(row.total_cost)}</td>
-            <td>${escapeHtml(String(row.created_at || "").slice(0, 16).replace("T", " "))}</td>
+            <td data-label="${escapeHtml(t("inv_supplier"))}">${escapeHtml(row.supplier || "—")}</td>
+            <td data-label="${escapeHtml(t("status"))}">${escapeHtml(row.status)}</td>
+            <td data-label="${escapeHtml(t("inv_total_cost"))}">${UI.money(row.total_cost)}</td>
+            <td data-label="${escapeHtml(t("date"))}">${escapeHtml(String(row.created_at || "").slice(0, 16).replace("T", " "))}</td>
             <td>${
               ["received", "cancelled"].includes(row.status)
                 ? ""

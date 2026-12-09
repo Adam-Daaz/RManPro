@@ -13,10 +13,10 @@ function renderCustomers() {
     ? customers
         .map(
           (customer) => `<tr>
-            <td>${escapeHtml(customer.name || "—")}</td>
-            <td>${escapeHtml(customer.phone || "—")}</td>
-            <td>${Number(customer.loyalty_points || 0)}</td>
-            <td>${UI.money(customer.total_spent)}</td>
+            <td data-label="${escapeHtml(t("name"))}">${escapeHtml(customer.name || "—")}</td>
+            <td data-label="${escapeHtml(t("phone"))}">${escapeHtml(customer.phone || "—")}</td>
+            <td data-label="${escapeHtml(t("customers_points"))}">${Number(customer.loyalty_points || 0)}</td>
+            <td data-label="${escapeHtml(t("customers_spent"))}">${UI.money(customer.total_spent)}</td>
             <td><button class="btn btn-sm btn-secondary" data-customer="${escapeHtml(customer.id)}">${escapeHtml(
               t("customers_detail_btn")
             )}</button></td>

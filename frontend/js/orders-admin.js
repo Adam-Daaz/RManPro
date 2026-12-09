@@ -14,11 +14,11 @@ function renderOrders() {
     ? rows
         .map(
           (order) => `<tr>
-            <td><code>${escapeHtml(String(order.id).slice(0, 8))}</code></td>
-            <td>${UI.money(order.grand_total)}</td>
-            <td><span class="badge">${escapeHtml(order.status)}</span></td>
-            <td><span class="badge ${escapeHtml(order.payment_status)}">${escapeHtml(order.payment_status)}</span></td>
-            <td>${escapeHtml(String(order.created_at || "").slice(0, 16).replace("T", " "))}</td>
+            <td data-label="${escapeHtml(t("orders_id"))}"><code>${escapeHtml(String(order.id).slice(0, 8))}</code></td>
+            <td data-label="${escapeHtml(t("grand_total"))}">${UI.money(order.grand_total)}</td>
+            <td data-label="${escapeHtml(t("status"))}"><span class="badge ${escapeHtml(order.status)}">${escapeHtml(order.status)}</span></td>
+            <td data-label="${escapeHtml(t("orders_payment"))}"><span class="badge ${escapeHtml(order.payment_status)}">${escapeHtml(order.payment_status)}</span></td>
+            <td data-label="${escapeHtml(t("date"))}">${escapeHtml(String(order.created_at || "").slice(0, 16).replace("T", " "))}</td>
             <td><button class="btn btn-sm btn-secondary" data-order="${escapeHtml(order.id)}">${escapeHtml(
               t("orders_select")
             )}</button></td>
@@ -42,9 +42,9 @@ function renderSplits(rows) {
     ? rows
         .map(
           (split) => `<tr>
-            <td>${escapeHtml(split.label || "—")}</td>
-            <td>${UI.money(split.amount_due)}</td>
-            <td>${escapeHtml(split.status)}</td>
+            <td data-label="${escapeHtml(t("orders_split_label"))}">${escapeHtml(split.label || "—")}</td>
+            <td data-label="${escapeHtml(t("amount"))}">${UI.money(split.amount_due)}</td>
+            <td data-label="${escapeHtml(t("status"))}">${escapeHtml(split.status)}</td>
             <td>${
               split.status === "open"
                 ? `<button class="btn btn-sm" data-pay-split="${escapeHtml(split.id)}">${escapeHtml(t("orders_pay_split"))}</button>
@@ -101,10 +101,10 @@ async function loadPendingRefunds() {
     ? rows
         .map(
           (refund) => `<tr>
-            <td><code>${escapeHtml(String(refund.order_id).slice(0, 8))}</code></td>
-            <td>${UI.money(refund.amount)}</td>
-            <td>${escapeHtml(refund.reason_code || "")}</td>
-            <td>${escapeHtml(String(refund.created_at || "").slice(0, 16).replace("T", " "))}</td>
+            <td data-label="${escapeHtml(t("orders_id"))}"><code>${escapeHtml(String(refund.order_id).slice(0, 8))}</code></td>
+            <td data-label="${escapeHtml(t("amount"))}">${UI.money(refund.amount)}</td>
+            <td data-label="${escapeHtml(t("reason"))}">${escapeHtml(refund.reason_code || "")}</td>
+            <td data-label="${escapeHtml(t("date"))}">${escapeHtml(String(refund.created_at || "").slice(0, 16).replace("T", " "))}</td>
             <td>
               <button class="btn btn-sm" data-approve="${escapeHtml(refund.id)}">${escapeHtml(t("orders_approve"))}</button>
               <button class="btn btn-sm btn-danger" data-reject="${escapeHtml(refund.id)}">${escapeHtml(
