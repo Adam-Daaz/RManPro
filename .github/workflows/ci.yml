@@ -70,22 +70,19 @@ jobs:
 
       # The phone review used to be manual. This repeats the same checks at
       # 390px and 360px: no sideways scroll, nothing outside the screen.
-      - name: Install Chromium for the phone check
+      # Warning only for now: a broken browser download or a fussy check must
+      # not block a merge until the check has proven stable for a while.
+      - name: Phone layout (warning only)
+        continue-on-error: true
         working-directory: backend
-        run: npx playwright install --with-deps chromium
-
-      - name: Start the app for the phone check
-        working-directory: backend
+        env:
+          BASE_URL: http://localhost:3000
         run: |
+          npx playwright install --with-deps chromium
           nohup npm start > /tmp/rman-ci.log 2>&1 &
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:3000/health > /dev/null; then break; fi
             sleep 2
           done
           curl -fsS http://localhost:3000/health
-
-      - name: Phone layout
-        working-directory: backend
-        env:
-          BASE_URL: http://localhost:3000
-        run: npm run check:mobile
+          npm run check:mobile

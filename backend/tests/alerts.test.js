@@ -129,6 +129,21 @@ describe("low-stock notification", () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
+  it("stays quiet when the low-stock switch is off", async () => {
+    await configureAlerts();
+    await request(app)
+      .patch("/api/settings/alerts")
+      .set(auth())
+      .send({ email: "owner@example.com", enabled: true, low_stock: false });
+
+    const result = await notifyLowStock(RESTAURANT, [
+      { id: "item-4", name: "خيار", unit: "kg", current_stock: 1, minimum_stock: 3 },
+    ]);
+    expect(result.sent).toBe(false);
+    expect(result.reason).toBe("low-stock alerts are off");
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
   it("stays quiet when no address is set", async () => {
     await request(app).patch("/api/settings/alerts").set(auth()).send({ email: "" });
     const result = await notifyLowStock(RESTAURANT, [

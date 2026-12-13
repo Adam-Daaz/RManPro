@@ -53,6 +53,11 @@ async function notifyLowStock(restaurantId, items) {
     if (alerts.enabled === false || !alerts.email) {
       return { sent: false, skipped: true, reason: "alerts not configured" };
     }
+    // The low-stock switch is independent: the owner may keep the address on
+    // file for other mail and still stop these emails.
+    if (alerts.low_stock === false) {
+      return { sent: false, skipped: true, reason: "low-stock alerts are off" };
+    }
     const smtp = settings.smtp || {};
     if (!smtp.host) return { sent: false, skipped: true, reason: "smtp not configured" };
 
