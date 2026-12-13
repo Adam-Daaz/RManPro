@@ -75,6 +75,55 @@ async function showDetail(id) {
     card.style.display = "block";
     window.RManModal.open({ title: customer.name || t("customers_detail"), body: card });
   }
+
+  const editBtn = document.getElementById("editCustomerBtn");
+  if (editBtn) {
+    editBtn.onclick = () => openEditCustomer(id);
+  }
+}
+
+async function openEditCustomer(id) {
+  const result = await UI.api("GET", `/api/customers/${id}`);
+  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  const c = result.data.customer || {};
+
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `
+    <form id="editCustomerForm" class="form-row" style="flex-direction:column;align-items:stretch;gap:0.6rem">
+      <label class="field"><span>${escapeHtml(t("name"))}</span><input name="name" value="${escapeHtml(c.name || "")}" maxlength="100"></label>
+      <label class="field"><span>${escapeHtml(t("phone"))}</span><input name="phone" value="${escapeHtml(c.phone || "")}" required maxlength="20"></label>
+      <label class="field"><span>${escapeHtml(t("email"))}</span><input name="email" type="email" value="${escapeHtml(c.email || "")}" maxlength="120"></label>
+      <label class="field"><span>${escapeHtml(t("customers_address"))}</span><input name="address" value="${escapeHtml(c.address || "")}" maxlength="200"></label>
+      <label class="field"><span>${escapeHtml(t("notes"))}</span><input name="notes" value="${escapeHtml(c.notes || "")}" maxlength="200"></label>
+      <div class="form-row">
+        <button class="btn" type="submit">${escapeHtml(t("save") || "حفظ")}</button>
+        <button type="button" class="btn btn-secondary" id="cancelEditCustomer">${escapeHtml(t("customers_cancel"))}</button>
+      </div>
+    </form>`;
+
+  window.RManModal.open({ title: t("customers_edit"), body: wrap });
+
+  const form = wrap.querySelector("#editCustomerForm");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    const payload = {
+      name: data.name,
+      email: data.email,
+      address: data.address,
+      notes: data.notes,
+    };
+    if (data.phone && data.phone.trim()) payload.phone = data.phone.trim();
+    const res = await UI.api("PATCH", `/api/customers/${id}`, payload);
+    if (!res.ok) return UI.showMsg("msg", res.error, true);
+    UI.showMsg("msg", t("customers_updated"));
+    await loadCustomers();
+    showDetail(id);
+  });
+
+  wrap.querySelector("#cancelEditCustomer").addEventListener("click", () => {
+    showDetail(id);
+  });
 }
 
 document.getElementById("searchForm").addEventListener("submit", (event) => {
