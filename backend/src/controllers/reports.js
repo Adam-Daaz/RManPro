@@ -489,4 +489,87 @@ async function exportReport(req, res) {
   }
 }
 
-module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, periodRange, toCsv };
+function median(arr) {
+  if (!arr.length) return 0;
+  const s = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+async function menuEngineering(req, res) {
+  const { from, to } = reportRange(req);
+  const branch = await resolveBranch(req, res);
+  if (!branch.valid) return;
+  try {
+    const result = await pool.query(
+      `SELECT mi.id, mi.name, mi.price,
+              COALESCE(v.ingredient_cost, mi.cost, 0) AS base_cost,
+              COALESCE(mi.waste_rate_pct, 0) AS waste_rate_pct,
+              COALESCE(mi.extra_labor, 0) + COALESCE(mi.extra_overhead, 0) AS extras,
+              SUM(oi.qty)::int AS qty_sold,
+              COALESCE(SUM(oi.line_total), 0) AS revenue
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.order_id
+         JOIN menu_items mi ON mi.id = oi.menu_item_id
+         LEFT JOIN v_menu_item_cost v ON v.menu_item_id = mi.id
+        WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+          AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+          AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+        GROUP BY mi.id, mi.name, mi.price, v.ingredient_cost, mi.cost, mi.waste_rate_pct, mi.extra_labor, mi.extra_overhead`,
+      [req.restaurant_id, from, to, branch.branchId]
+    );
+
+    const rows = result.rows.map((r) => {
+      const waste = Number(r.waste_rate_pct || 0);
+      const base = Number(r.base_cost || 0);
+      const extras = Number(r.extras || 0);
+      const foodCostPerUnit = base * (1 + waste / 100) + extras;
+      const qtySold = Number(r.qty_sold || 0);
+      const revenue = Number(r.revenue || 0);
+      const totalFoodCost = foodCostPerUnit * qtySold;
+      const marginPerUnit = Number(r.price || 0) - foodCostPerUnit;
+      const totalMargin = marginPerUnit * qtySold;
+      return {
+        id: r.id,
+        name: r.name,
+        price: Number(r.price || 0),
+        qty_sold: qtySold,
+        revenue,
+        food_cost_per_unit: Math.round(foodCostPerUnit * 100) / 100,
+        total_food_cost: Math.round(totalFoodCost * 100) / 100,
+        contribution_margin: Math.round(marginPerUnit * 100) / 100,
+        total_margin: Math.round(totalMargin * 100) / 100,
+      };
+    });
+
+    const medQty = median(rows.map((r) => r.qty_sold));
+    const medMargin = median(rows.map((r) => r.contribution_margin));
+
+    const classified = rows.map((r) => {
+      const highPop = r.qty_sold >= medQty;
+      const highMargin = r.contribution_margin >= medMargin;
+      let classification;
+      let recommendation;
+      if (highPop && highMargin) {
+        classification = "star";
+        recommendation = "keep";
+      } else if (highPop && !highMargin) {
+        classification = "plowhorse";
+        recommendation = "raise price or reduce cost";
+      } else if (!highPop && highMargin) {
+        classification = "puzzle";
+        recommendation = "promote";
+      } else {
+        classification = "dog";
+        recommendation = "remove or rework";
+      }
+      return { ...r, classification, recommendation };
+    });
+
+    res.json({ from, to, medians: { qty: medQty, margin: medMargin }, items: classified });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, periodRange, toCsv };
