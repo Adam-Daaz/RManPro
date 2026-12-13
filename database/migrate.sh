@@ -90,6 +90,7 @@ MIGRATIONS="
 42_ops_mail_log.sql
 43_yield_pct.sql
 44_unit_model.sql
+45_waste_rate.sql
 "
 
 psql_run() {

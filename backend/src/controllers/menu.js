@@ -18,6 +18,7 @@ const ITEM_FIELDS = [
   "price",
   "is_available",
   "sort_order",
+  "waste_rate_pct",
 ];
 const CATEGORY_FIELDS = ["name", "name_en", "station", "sort_order"];
 
@@ -61,6 +62,7 @@ const itemCreateSchema = z.object({
   price: z.number().nonnegative(),
   is_available: z.boolean().optional(),
   sort_order: z.number().int().optional(),
+  waste_rate_pct: z.number().min(0).max(100).optional(),
 });
 
 const itemUpdateSchema = z.object({
@@ -71,6 +73,7 @@ const itemUpdateSchema = z.object({
   price: z.number().nonnegative().optional(),
   is_available: z.boolean().optional(),
   sort_order: z.number().int().optional(),
+  waste_rate_pct: z.number().min(0).max(100).optional(),
 });
 
 const availabilitySchema = z.object({ is_available: z.boolean() });
@@ -89,7 +92,7 @@ async function listMenu(req, res) {
             -- A recipe whose ingredient prices are known wins. Otherwise the
             -- fixed cost on the item is used: a missing price is not a free plate.
             COALESCE(CASE WHEN v.ingredient_count > 0 AND v.ingredient_cost IS NOT NULL
-                          THEN v.ingredient_cost
+                          THEN v.ingredient_cost * (1 + COALESCE(m.waste_rate_pct, 0) / 100.0)
                           ELSE m.cost END, 0)::numeric(12, 2) AS computed_cost
        FROM categories c
        LEFT JOIN menu_items m
