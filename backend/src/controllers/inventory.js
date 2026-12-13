@@ -773,6 +773,27 @@ async function createInventoryItem(req, res) {
       return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
     }
   }
+  const allowedUnits = new Set(["kg", "g", "l", "ml", "pcs"]);
+  const normalizedUnit =
+    unit == null || unit === "" ? null : String(unit).trim();
+  if (normalizedUnit != null && !allowedUnits.has(normalizedUnit)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "unit must be one of: kg, g, l, ml, pcs" } });
+  }
+  if (typeof quantity === "number" && (quantity < 0 || !Number.isFinite(quantity))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "quantity must be a non-negative number" } });
+  }
+  if (typeof min_quantity === "number" && (min_quantity < 0 || !Number.isFinite(min_quantity))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "min_quantity must be a non-negative number" } });
+  }
+  if (unit_cost != null && (typeof unit_cost !== "number" || unit_cost < 0 || !Number.isFinite(unit_cost))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "unit_cost must be a non-negative number" } });
+  }
+  if (typeof reorder_point === "number" && (reorder_point < 0 || !Number.isFinite(reorder_point))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "reorder_point must be a non-negative number" } });
+  }
+  if (typeof reorder_qty === "number" && (reorder_qty < 0 || !Number.isFinite(reorder_qty))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "reorder_qty must be a non-negative number" } });
+  }
   try {
     const result = await pool.query(
       `INSERT INTO inventory_items (restaurant_id, name, sku, unit, quantity, min_quantity, unit_cost, supplier, branch_id, expiry_date, batch_no, reorder_point, reorder_qty)
@@ -782,7 +803,7 @@ async function createInventoryItem(req, res) {
         restaurantId,
         String(name).trim(),
         sku ? String(sku).trim() : null,
-        unit || "pcs",
+        normalizedUnit || "pcs",
         typeof quantity === "number" ? quantity : 0,
         typeof min_quantity === "number" ? min_quantity : 0,
         unit_cost != null ? unit_cost : null,

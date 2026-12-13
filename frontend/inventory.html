@@ -45,7 +45,7 @@
       <h2 data-i18n="inv_add_item">إضافة صنف مخزون</h2>
       <form id="itemForm" class="form-row">
         <label class="field"><span data-i18n="name">الاسم</span><input name="name" required maxlength="100"></label>
-        <label class="field"><span data-i18n="inv_unit">الوحدة</span><input name="unit" value="pcs" maxlength="20" style="width:90px"></label>
+        <label class="field"><span data-i18n="inv_unit">الوحدة</span><select name="unit" style="width:90px"><option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option><option value="l">l</option><option value="ml">ml</option></select></label>
         <label class="field"><span data-i18n="inv_qty">الكمية</span><input name="quantity" type="number" min="0" step="0.01" value="0" style="width:100px"></label>
         <label class="field"><span data-i18n="inv_min">الحد الأدنى</span><input name="min_quantity" type="number" min="0" step="0.01" value="0" style="width:100px"></label>
         <label class="field"><span data-i18n="inv_branch">الفرع</span><select name="branch_id" id="itemBranch"></select></label>
