@@ -411,6 +411,18 @@ describe("POS A4 print after payment", () => {
       if (path === "/api/sync/orders") return ok({ results: [] });
       if (path === "/api/shifts/current") return ok({ shift: { id: "s1" }, drawer: { expected_cash: 0 } });
       if (path === "/api/orders" && method === "POST") return ok({ order: { id: "o1" } });
+      if (path === "/api/orders/o9/items" && method === "POST") {
+        return ok({
+          order: {
+            id: "o9",
+            status: "pending",
+            subtotal: 23.48,
+            discount_total: 0,
+            tax_amount: 3.52,
+            grand_total: 27,
+          },
+        });
+      }
       if (path === "/api/orders/o1/payments") return ok({ ok: true });
       if (path === "/api/tables/t1") return ok({ ok: true });
       if (path === "/api/orders/o1/invoice/issue") {
@@ -521,16 +533,17 @@ describe("POS A4 print after payment", () => {
     await flush();
     await flush();
 
-    // The kitchen's ticket is on screen, and the menu is closed for edits.
-    expect(doc.getElementById("menuSection").style.display).toBe("none");
+    // The kitchen's ticket is on screen, and the menu stays open for more items.
+    expect(doc.getElementById("menuSection").style.display).toBe("block");
     expect(doc.getElementById("orderList").textContent).toContain("Cola");
     expect(doc.getElementById("grandTotal").textContent).toBe("18.00");
     expect(doc.getElementById("subtotal").textContent).toBe("15.65");
     expect(doc.getElementById("tax").textContent).toBe("2.35");
+    expect(doc.getElementById("orderTag").hidden).toBe(false);
     const payBtn = doc.getElementById("payBtn");
     expect(payBtn.disabled).toBe(false);
     expect(doc.getElementById("addOrderBtn").disabled).toBe(true);
-    expect(doc.getElementById("discountCode").disabled).toBe(true);
+    expect(doc.getElementById("discountCode").disabled).toBe(false);
 
     click(window, payBtn);
     await flush();
@@ -543,6 +556,57 @@ describe("POS A4 print after payment", () => {
     expect(payment).toBeDefined();
     expect(JSON.parse(payment[1].body).amount).toBe(18);
     // Paying an existing order must not create a second one.
+    const create = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders" && init.method === "POST"
+    );
+    expect(create).toBeUndefined();
+  });
+
+  it("adds new items to a loaded order and pays the server total", async () => {
+    const openOrder = {
+      id: "o9",
+      status: "pending",
+      payment_status: "unpaid",
+      table_id: "t1",
+      subtotal: 15.65,
+      discount_total: 0,
+      tax_amount: 2.35,
+      grand_total: 18,
+      items: [{ id: "l1", name: "Cola", quantity: 2, unit_price: 9, line_total: 18 }],
+    };
+    const { window } = await loadPos([openOrder]);
+    const doc = window.document;
+
+    click(window, doc.querySelector("#tableList .table-btn"));
+    await flush();
+    await flush();
+
+    // Add one more Cola from the menu to the loaded order.
+    click(window, doc.querySelector("#menuList .menu-item"));
+    const lines = doc.querySelectorAll("#orderList .menu-item");
+    expect(lines).toHaveLength(2);
+    expect(doc.getElementById("grandTotal").textContent).toBe("28.00");
+
+    click(window, doc.getElementById("payBtn"));
+    await flush();
+    await flush();
+    await flush();
+
+    const append = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders/o9/items" && init.method === "POST"
+    );
+    expect(append).toBeDefined();
+    const body = JSON.parse(append[1].body);
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0].menu_item_id).toBe("m1");
+    expect(body.items[0].quantity).toBe(1);
+
+    // The payment uses the re-stored total, not the till's local sum.
+    const payment = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders/o9/payments" && init.method === "POST"
+    );
+    expect(JSON.parse(payment[1].body).amount).toBe(27);
+    // No second order was created for the same table.
     const create = window.fetch.mock.calls.find(
       ([url, init]) => String(url) === "/api/orders" && init.method === "POST"
     );

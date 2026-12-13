@@ -3,6 +3,7 @@
 const express = require("express");
 const {
   createOrder,
+  addOrderItems,
   createPublicOrder,
   changeOrderStatus,
   getOrderStatusHistory,
@@ -51,6 +52,16 @@ router.post(
   validate(orderCreateSchema, "body"),
   async (req, res) => {
     await createOrder(req, res);
+  }
+);
+
+// ── POST /api/orders/:id/items - add lines before payment ──────────────────
+router.post(
+  "/:id/items",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter"),
+  async (req, res) => {
+    await addOrderItems(req, res);
   }
 );
 

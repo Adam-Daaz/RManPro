@@ -7,10 +7,12 @@ Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/S
 
 Marks: ✅ done · ⚠️ partly done · ⬜ not done.
 
-- ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20.
-- ⚠️ Partly done: 18 (table refresh, add-order and paying an open table order work; the cashier redesign is missing).
-- ⬜ Not done: no whole item. Item 18 has parts that are not done.
+- ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20.
+- ⚠️ Partly done: none.
+- ⬜ Not done: none.
 - Deferred: merge and Coolify deploy, ZATCA, real printer / SMTP test, clean-DB test.
+
+Every item in this plan is done.
 
 ## Phase 1 - Quick wins (low risk, high daily value)
 
@@ -185,9 +187,9 @@ Key constraints:
 - Risk: Medium (data migration for existing null branch_id orders).
 - Success: Every order has a branch_id; by-branch reports include all orders.
 
-### 18. POS rework (cashier-focused) — merged (was 18, 19, 20) — ⚠️ PARTLY DONE
+### 18. POS rework (cashier-focused) — merged (was 18, 19, 20) — ✅ DONE
 
-Status: table status refresh on selection is done. The "Add order" action is done: the cashier can send an order to the kitchen and take payment later. Selecting a table with an unpaid order loads that order into the till so it can be paid there. The cashier redesign is not done.
+Status: table status refreshes on selection. The cashier can send an order to the kitchen and take payment later. Selecting a table with an unpaid order loads that order into the till, where more items can be added and then paid. The till uses a two-column cashier layout: work area on one side, running bill on the other.
 
 - Goal: Rework the POS area around the cashier workflow: select table -> add items -> add order -> pay.
 - Includes (previously separate items, now sub-goals):

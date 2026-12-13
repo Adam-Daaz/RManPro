@@ -13,6 +13,9 @@ let pendingDiscountApplied = false;
 // An unpaid order opened from its table: its lines and totals come from the
 // server, so they are shown as-is and cannot be edited at the till.
 let loadedOrder = null;
+// Items the cashier adds on top of a loaded order. They are sent to the server
+// before payment, so the stored totals stay correct.
+let newItems = [];
 // The menu currently on screen, whether it came from the sync cache or from
 // /api/menu. Kept so a live availability push can update it without clearing
 // the till when the cache is empty.
@@ -333,9 +336,12 @@ function selectTable(table, btn) {
   document.getElementById("menuSection").style.display = "block";
   document.getElementById("orderSection").style.display = "none";
   orderItems = [];
+  newItems = [];
   loadedOrder = null;
   pendingOrderId = null;
   pendingDiscountApplied = false;
+  const tag = document.getElementById("orderTag");
+  if (tag) tag.hidden = true;
   const codeEl = document.getElementById("discountCode");
   if (codeEl) {
     codeEl.value = "";
@@ -429,19 +435,17 @@ function renderMenu(categories) {
 
 // Add item to order
 function addItemToOrder(item) {
-  if (loadedOrder) {
-    showStatus(t("pos_open_order_locked"));
-    return;
-  }
   if (item.is_available === false) {
     showStatus(t("pos_sold_out_add", { name: item.name }));
     return;
   }
-  const exists = orderItems.find((i) => i.id === item.id);
+  // An unpaid order is still editable: new lines go to the server at payment.
+  const cart = loadedOrder ? newItems : orderItems;
+  const exists = cart.find((i) => i.id === item.id);
   if (exists) {
     exists.quantity += 1;
   } else {
-    orderItems.push({ ...item, quantity: 1 });
+    cart.push({ ...item, quantity: 1 });
   }
   document.getElementById("orderSection").style.display = "block";
   renderOrder();
@@ -449,9 +453,14 @@ function addItemToOrder(item) {
 
 // Remove item
 function removeItem(id) {
-  orderItems = orderItems.filter((i) => i.id !== id);
-  if (orderItems.length === 0) {
-    document.getElementById("orderSection").style.display = "none";
+  if (loadedOrder) {
+    // Stored lines cannot be deleted; only the lines added in this session.
+    newItems = newItems.filter((i) => i.id !== id);
+  } else {
+    orderItems = orderItems.filter((i) => i.id !== id);
+    if (orderItems.length === 0) {
+      document.getElementById("orderSection").style.display = "none";
+    }
   }
   renderOrder();
 }
@@ -465,11 +474,17 @@ function renderOrder() {
   let taxTotal = 0;
 
   container.innerHTML = "";
-  orderItems.forEach((it) => {
+  // Stored lines first (read-only), then the lines added in this session.
+  const visibleItems = loadedOrder ? orderItems.concat(newItems) : orderItems;
+  visibleItems.forEach((it, index) => {
+    const isNew = loadedOrder ? index >= orderItems.length : true;
     const lineTotal = Number(it.quantity) * Number(it.price || 0);
     const lineTax = lineTaxFor(lineTotal);
-    subtotal += lineTax.net;
-    taxTotal += lineTax.tax;
+    // A loaded order's stored lines are already inside its stored totals.
+    if (!loadedOrder || isNew) {
+      subtotal += lineTax.net;
+      taxTotal += lineTax.tax;
+    }
 
     const div = document.createElement("div");
     div.className = "menu-item";
@@ -479,7 +494,7 @@ function renderOrder() {
       qty: it.quantity,
       total: lineTotal.toFixed(2),
     });
-    if (!loadedOrder) {
+    if (isNew) {
       const removeBtn = document.createElement("button");
       removeBtn.className = "btn-small";
       removeBtn.setAttribute("data-remove", it.id);
@@ -496,26 +511,27 @@ function renderOrder() {
   });
 
   // For an inclusive restaurant the guest pays the menu price, so the sum of
-  // net + VAT must land back on it, line by line. A loaded order uses the
-  // totals the server already stored instead of re-adding them here.
+  // net + VAT must land back on it, line by line. A loaded order starts from
+  // the totals the server stored, plus the lines added in this session.
   const num = (value) => Number(value) || 0;
+  const sub = loadedOrder ? num(loadedOrder.subtotal) + subtotal : roundMoney(subtotal);
+  const disc = loadedOrder ? num(loadedOrder.discount_total) : 0;
+  const tax = loadedOrder ? num(loadedOrder.tax_amount) + taxTotal : roundMoney(taxTotal);
   const grandTotal = loadedOrder
-    ? num(loadedOrder.grand_total)
+    ? num(loadedOrder.grand_total) + roundMoney(subtotal + taxTotal)
     : roundMoney(subtotal + taxTotal);
 
-  document.getElementById("subtotal").textContent = (
-    loadedOrder ? num(loadedOrder.subtotal) : roundMoney(subtotal)
-  ).toFixed(2);
-  document.getElementById("discount").textContent = (
-    loadedOrder ? num(loadedOrder.discount_total) : 0
-  ).toFixed(2);
-  document.getElementById("tax").textContent = (
-    loadedOrder ? num(loadedOrder.tax_amount) : roundMoney(taxTotal)
-  ).toFixed(2);
+  document.getElementById("subtotal").textContent = roundMoney(sub).toFixed(2);
+  document.getElementById("discount").textContent = disc.toFixed(2);
+  document.getElementById("tax").textContent = roundMoney(tax).toFixed(2);
   document.getElementById("grandTotal").textContent = grandTotal.toFixed(2);
 
+  // The side panel shows a placeholder until a table or an item is chosen.
+  const empty = document.getElementById("orderEmpty");
+  if (empty) empty.hidden = visibleItems.length > 0;
+
   const addOrderBtn = document.getElementById("addOrderBtn");
-  const ready = !currentTable || (orderItems.length === 0 && !loadedOrder);
+  const ready = !currentTable || visibleItems.length === 0;
   payBtn.disabled = ready;
   if (addOrderBtn) {
     // An order already with the kitchen is paid, not sent again.
@@ -561,11 +577,11 @@ async function loadOpenOrderForTable(tableId) {
     price: Number(item.unit_price),
   }));
 
-  // The menu is hidden: lines that are already cooking must not be changed.
-  document.getElementById("menuSection").style.display = "none";
+  // The menu stays open: the cashier may add lines to the unpaid order.
+  document.getElementById("menuSection").style.display = "block";
   document.getElementById("orderSection").style.display = "block";
-  const codeEl = document.getElementById("discountCode");
-  if (codeEl) codeEl.disabled = true;
+  const tag = document.getElementById("orderTag");
+  if (tag) tag.hidden = false;
   renderOrder();
   showStatus(
     t("pos_open_order_loaded", { total: Number(open.grand_total).toFixed(2) }),
@@ -576,8 +592,12 @@ async function loadOpenOrderForTable(tableId) {
 // Clear the lines but keep the table: the guest is still seated.
 function clearOrderItems() {
   orderItems = [];
+  newItems = [];
+  loadedOrder = null;
   const codeEl = document.getElementById("discountCode");
   if (codeEl) codeEl.value = "";
+  const tag = document.getElementById("orderTag");
+  if (tag) tag.hidden = true;
   document.getElementById("orderSection").style.display = "none";
   renderOrder();
 }
@@ -585,10 +605,13 @@ function clearOrderItems() {
 // Reset POS state after a completed/queued checkout.
 function resetOrderUI() {
   orderItems = [];
+  newItems = [];
   currentTable = null;
   pendingOrderId = null;
   pendingDiscountApplied = false;
   loadedOrder = null;
+  const tag = document.getElementById("orderTag");
+  if (tag) tag.hidden = true;
   const codeEl = document.getElementById("discountCode");
   if (codeEl) {
     codeEl.value = "";
@@ -646,8 +669,44 @@ function queueOfflineCheckout(idempotencyKey, grandTotal) {
   return result;
 }
 
+// Send the lines added on top of a loaded order, so the stored totals include
+// them before the payment starts.
+async function flushNewItems() {
+  if (!loadedOrder || newItems.length === 0) return true;
+  try {
+    const res = await fetch(`/api/orders/${loadedOrder.id}/items`, {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        items: newItems.map((it) => ({
+          menu_item_id: it.id,
+          quantity: it.quantity,
+          unit_price: Number(it.price || 0),
+        })),
+      }),
+    });
+    if (handleUnauthorized(res)) return false;
+    if (!res.ok) {
+      showStatus(t("pos_add_items_fail", { error: await parseError(res) }));
+      return false;
+    }
+    const data = await res.json();
+    if (!data?.order) {
+      showStatus(t("unexpected_response"));
+      return false;
+    }
+    loadedOrder = { ...loadedOrder, ...data.order };
+    newItems = [];
+    renderOrder();
+    return true;
+  } catch (err) {
+    showStatus(t("pos_add_items_fail", { error: err.message }));
+    return false;
+  }
+}
+
 async function payOrder() {
-  if (!currentTable || orderItems.length === 0) {
+  if (!currentTable || (orderItems.length === 0 && newItems.length === 0)) {
     showStatus(t("pos_select_first"));
     return;
   }
@@ -746,8 +805,14 @@ async function payOrder() {
     return;
   }
 
+  // The extra lines must be stored before the money is taken.
+  if (!(await flushNewItems())) {
+    payBtn.disabled = false;
+    return;
+  }
+
   // 2. Apply the discount code, if any, and pay the total the server computed.
-  let amount = grandTotal;
+  let amount = Number(document.getElementById("grandTotal").textContent) || grandTotal;
   if (discountCode && !pendingDiscountApplied) {
     try {
       const validateRes = await fetch(
@@ -918,6 +983,13 @@ document.getElementById("addOrderBtn").addEventListener("click", sendOrderToKitc
 // Changing how the guest pays is a fresh choice; drop any stale message.
 const _paymentMethod = document.getElementById("paymentMethod");
 if (_paymentMethod) _paymentMethod.addEventListener("change", clearStatus);
+
+const _refreshTables = document.getElementById("refreshTablesBtn");
+if (_refreshTables) {
+  _refreshTables.addEventListener("click", () => {
+    loadTables().catch((err) => showStatus(err.message));
+  });
+}
 
 const _printA4Btn = document.getElementById("printA4Btn");
 if (_printA4Btn) {

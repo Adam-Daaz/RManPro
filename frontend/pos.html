@@ -10,7 +10,7 @@
   <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
-    .max{max-width:960px;margin:auto}
+    .max{max-width:1280px;margin:auto}
     .navbar{background:var(--accent);color:var(--accent-on);padding:0.5rem 1rem;margin-bottom:1rem;border-radius:6px}
     .navbar a{color:var(--accent-on);margin-inline-start:1rem;text-decoration:none;font-size:0.9rem}
     .navbar a:hover{text-decoration:underline}
@@ -47,6 +47,29 @@
     #syncFailedList li{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;border-top:1px dashed var(--border);padding:.4rem 0;font-size:.8rem}
     #syncFailedList .reason{display:block;color:var(--muted);font-size:.72rem;overflow-wrap:anywhere;margin-top:.15rem}
     #syncFailedList button{font-size:.75rem;padding:.3rem .6rem;min-height:32px}
+
+    /* Cashier layout: the working area on one side, the running bill on the other. */
+    .pos-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:1rem;align-items:start}
+    .pos-side{position:sticky;top:1rem;display:flex;flex-direction:column;gap:1rem}
+    .pos-side .section{margin-bottom:0}
+    .pos-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.8rem}
+    .pos-heading h3{margin:0}
+    .pos-refresh{padding:.35rem .9rem;min-height:36px;width:auto}
+    .pos-tag{font-size:.75rem;font-weight:600;padding:.2rem .6rem;border-radius:999px;background:var(--info-soft);color:var(--info);border:1px solid var(--info)}
+    .pos-tag[hidden]{display:none}
+    .pos-empty p{margin:.2rem 0 0;font-size:.9rem;line-height:1.6}
+    .table-btn{font-size:.95rem;min-height:64px}
+    .menu-item{padding:.7rem .8rem;font-size:.95rem;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+    #orderList{max-height:42vh}
+    .order-summary .total-row{font-size:1.15rem;font-weight:700;padding-top:.5rem;border-top:1px solid var(--border);margin-top:.5rem}
+    .pay-bar{position:sticky;bottom:0;display:flex;gap:.5rem;background:var(--surface);padding-top:.7rem;margin-top:.3rem}
+    .pay-bar .btn-primary{flex:1;width:auto}
+    .pay-bar .btn-secondary{width:auto;padding:0 1rem;white-space:nowrap}
+    @media (max-width:900px){
+      .pos-grid{grid-template-columns:1fr}
+      .pos-side{position:static}
+      #orderList{max-height:none}
+    }
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
@@ -63,70 +86,89 @@
       <ul id="syncFailedList"></ul>
     </div>
 
-    <div class="section" id="branchSection">
-      <h3 data-i18n="branches_heading">الفروع</h3>
-      <select id="branchSelect" aria-label="الفرع" data-i18n-attr="aria-label:branches_heading" style="padding:0.5rem;border:1px solid var(--border);border-radius:4px;font-size:1rem">
-        <option value="" data-i18n="branch_select">اختر فرعاً</option>
-      </select>
-      <p id="branchHint" role="status" aria-live="polite" style="display:none;margin:0.5rem 0 0;font-size:0.8rem;color:var(--warn)"></p>
-    </div>
-
-    <div class="section">
-      <h3 data-i18n="tables_heading">اختر طاولة</h3>
-      <div class="table-list" id="tableList">
-        <!-- filled by JS -->
-      </div>
-    </div>
-
-    <div class="section" id="menuSection" style="display:none">
-      <h3 data-i18n="menu_heading">القائمة</h3>
-      <div id="menuList">
-        <!-- filled by JS -->
-      </div>
-    </div>
-
-    <div id="receiptActions" class="section" style="display:none">
-      <button class="btn-primary" id="printA4Btn" data-i18n="print_a4_btn" disabled>طباعة إيصال A4</button>
-    </div>
-
-    <div class="section" id="orderSection" style="display:none">
-      <h3 data-i18n="current_order">الطلب الحالي</h3>
-      <div id="orderList">
-        <!-- filled by JS -->
-      </div>
-      <div class="order-summary" id="orderSummary">
-        <div class="summary-row">
-          <span data-i18n="subtotal">المجموع الفرعي</span>
-          <span id="subtotal">0</span>
-        </div>
-        <div class="summary-row">
-          <span data-i18n="discount">الخصم</span>
-          <span id="discount">0</span>
-        </div>
-        <div class="summary-row">
-          <span data-i18n="tax">الضريبة</span>
-          <span id="tax">0</span>
-        </div>
-        <div class="summary-row">
-          <span data-i18n="grand_total">الإجمالي</span>
-          <span id="grandTotal">0</span>
-        </div>
-        <div class="summary-row">
-          <span data-i18n="discount_code">كود الخصم</span>
-          <input id="discountCode" autocomplete="off" placeholder="—" style="width:45%;padding:0.3rem;border:1px solid var(--border);border-radius:4px;text-align:end">
-        </div>
-        <div class="summary-row">
-          <label for="paymentMethod" data-i18n="payment_method">طريقة الدفع</label>
-          <select id="paymentMethod" style="width:45%;padding:0.3rem;border:1px solid var(--border);border-radius:4px">
-            <option value="cash" data-i18n="pay_cash">نقداً</option>
-            <option value="card" data-i18n="pay_card">بطاقة</option>
+    <div class="pos-grid">
+      <div class="pos-main">
+        <div class="section" id="branchSection">
+          <h3 data-i18n="branches_heading">الفروع</h3>
+          <select id="branchSelect" aria-label="الفرع" data-i18n-attr="aria-label:branches_heading" style="padding:0.5rem;border:1px solid var(--border);border-radius:4px;font-size:1rem">
+            <option value="" data-i18n="branch_select">اختر فرعاً</option>
           </select>
+          <p id="branchHint" role="status" aria-live="polite" style="display:none;margin:0.5rem 0 0;font-size:0.8rem;color:var(--warn)"></p>
+        </div>
+
+        <div class="section">
+          <div class="pos-heading">
+            <h3 data-i18n="tables_heading">اختر طاولة</h3>
+            <button type="button" class="btn-secondary pos-refresh" id="refreshTablesBtn" data-i18n="pos_refresh">تحديث</button>
+          </div>
+          <div class="table-list" id="tableList">
+            <!-- filled by JS -->
+          </div>
+        </div>
+
+        <div class="section" id="menuSection" style="display:none">
+          <h3 data-i18n="menu_heading">القائمة</h3>
+          <div id="menuList">
+            <!-- filled by JS -->
+          </div>
         </div>
       </div>
-      <div class="pay-bar">
-        <button class="btn-secondary" disabled id="addOrderBtn" data-i18n="pos_add_order">إرسال للمطبخ</button>
-        <button class="btn-primary" disabled id="payBtn" data-i18n="pay_btn">إكمال الدفع</button>
-      </div>
+
+      <aside class="pos-side" id="orderPanel">
+        <div class="section" id="orderSection" style="display:none">
+          <div class="pos-heading">
+            <h3 data-i18n="current_order">الطلب الحالي</h3>
+            <span class="pos-tag" id="orderTag" data-i18n="pos_open_order_tag" hidden>طلب محفوظ</span>
+          </div>
+          <div id="orderList">
+            <!-- filled by JS -->
+          </div>
+          <div class="order-summary" id="orderSummary">
+            <div class="summary-row">
+              <span data-i18n="subtotal">المجموع الفرعي</span>
+              <span id="subtotal">0</span>
+            </div>
+            <div class="summary-row">
+              <span data-i18n="discount">الخصم</span>
+              <span id="discount">0</span>
+            </div>
+            <div class="summary-row">
+              <span data-i18n="tax">الضريبة</span>
+              <span id="tax">0</span>
+            </div>
+            <div class="summary-row total-row">
+              <span data-i18n="grand_total">الإجمالي</span>
+              <span id="grandTotal">0</span>
+            </div>
+            <div class="summary-row">
+              <span data-i18n="discount_code">كود الخصم</span>
+              <input id="discountCode" autocomplete="off" placeholder="—" style="width:45%;padding:0.3rem;border:1px solid var(--border);border-radius:4px;text-align:end">
+            </div>
+            <div class="summary-row">
+              <label for="paymentMethod" data-i18n="payment_method">طريقة الدفع</label>
+              <select id="paymentMethod" style="width:45%;padding:0.3rem;border:1px solid var(--border);border-radius:4px">
+                <option value="cash" data-i18n="pay_cash">نقداً</option>
+                <option value="card" data-i18n="pay_card">بطاقة</option>
+              </select>
+            </div>
+          </div>
+          <div class="pay-bar">
+            <button class="btn-secondary" disabled id="addOrderBtn" data-i18n="pos_add_order">إرسال للمطبخ</button>
+            <button class="btn-primary" disabled id="payBtn" data-i18n="pay_btn">إكمال الدفع</button>
+          </div>
+        </div>
+
+        <div class="section pos-empty" id="orderEmpty">
+          <h3 data-i18n="current_order">الطلب الحالي</h3>
+          <p class="muted" data-i18n="pos_empty_hint">
+            اختر طاولة ثم أضف أصنافاً. إن كان للطاولة طلب غير مدفوع، يظهر هنا جاهزاً للدفع.
+          </p>
+        </div>
+
+        <div id="receiptActions" class="section" style="display:none">
+          <button class="btn-primary" id="printA4Btn" data-i18n="print_a4_btn" disabled>طباعة إيصال A4</button>
+        </div>
+      </aside>
     </div>
 
   <script src="/js/i18n.js" defer></script>

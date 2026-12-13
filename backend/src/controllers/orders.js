@@ -667,6 +667,129 @@ async function listOrders(req, res) {
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
 
 /**
+ * POST /api/orders/:id/items - add lines to an unpaid, still-pending order.
+ * Totals are recalculated by the database, so the stored order stays correct.
+ */
+async function addOrderItems(req, res) {
+  const orderId = req.params.id;
+  const items = req.body && req.body.items;
+  if (!UUID_RE.test(orderId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid order id" } });
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "items (non-empty array) are required" },
+    });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query(
+      `SELECT id, status, payment_status FROM orders
+        WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+      [orderId, req.restaurant_id]
+    );
+    if (found.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+    }
+    const order = found.rows[0];
+    // Once the kitchen confirmed the order, its stock is already deducted and
+    // a new line would not be. So only a pending order can take new items.
+    if (order.payment_status === "paid" || order.status !== "pending") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        error: {
+          code: "order_not_open",
+          message: "only a pending unpaid order can take new items",
+        },
+      });
+    }
+
+    const vat = await taxSettings(client, req.restaurant_id);
+    for (const it of items) {
+      const menuItemId = it && it.menu_item_id;
+      const quantity = Number(it && it.quantity);
+      if (!menuItemId || !UUID_RE.test(String(menuItemId)) || !Number.isFinite(quantity) || quantity <= 0) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: { code: "validation_error", message: "each item needs a menu_item_id and a positive quantity" },
+        });
+      }
+      const menuCheck = await client.query(
+        "SELECT name, price, is_available FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+        [menuItemId, req.restaurant_id]
+      );
+      if (menuCheck.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: { code: "validation_error", message: "invalid menu item for this restaurant" },
+        });
+      }
+      if (menuCheck.rows[0].is_available === false) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          error: {
+            code: "item_unavailable",
+            message: `${menuCheck.rows[0].name} is out of stock`,
+          },
+        });
+      }
+
+      // The server price is the truth; a stale till price cannot rewrite it.
+      const chargedPrice = Number(menuCheck.rows[0].price);
+      const lineGross = roundMoney(quantity * chargedPrice);
+      const lineTax = computeLineTax({
+        gross: lineGross,
+        taxRate: vat.taxRate,
+        taxMode: vat.taxMode,
+      });
+      await client.query(
+        `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name_snapshot, unit_price, qty, line_total, line_discount, line_tax_rate, line_tax_amount, modifier_delta)
+         VALUES ($7, $1, $2, $3, $4, $5, $6, 0, $8, $9, 0)`,
+        [
+          orderId,
+          menuItemId,
+          menuCheck.rows[0].name,
+          chargedPrice,
+          quantity,
+          // line_total is the net amount, like the lines written at creation.
+          lineTax.net,
+          req.restaurant_id,
+          lineTax.rate,
+          lineTax.tax,
+        ]
+      );
+    }
+
+    await recalculateOrderTotals(orderId, client);
+    const totals = await client.query(
+      "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1",
+      [orderId]
+    );
+    await client.query("COMMIT");
+
+    const t = totals.rows[0];
+    res.status(201).json({
+      order: {
+        id: orderId,
+        status: order.status,
+        subtotal: Number(t.subtotal),
+        discount_total: Number(t.discount_total),
+        tax_amount: Number(t.tax_amount),
+        grand_total: Number(t.grand_total),
+      },
+    });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    handleError(res, err, req);
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * POST /api/orders/public - customer-facing order creation (no auth),
  * used by QR self-ordering. Resolves the restaurant from the table or body.
  */
@@ -944,6 +1067,7 @@ async function accrueLoyaltyForOrder(restaurantId, orderId) {
 
 module.exports = {
   createOrder,
+  addOrderItems,
   createPublicOrder,
   changeOrderStatus,
   getOrderStatusHistory,

@@ -111,6 +111,53 @@ describe("orders", () => {
     expect(res.body.payment).toBeTruthy();
   });
 
+  it("adds items to a pending order and recalculates its totals", async () => {
+    const create = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        table_id: tableId,
+        items: [{ menu_item_id: menuItemId, quantity: 1, unit_price: 10 }],
+      });
+    expect(create.status).toBe(201);
+    const id = create.body.order.id;
+    const before = Number(create.body.order.grand_total);
+
+    const add = await request(app)
+      .post(`/api/orders/${id}/items`)
+      .set(auth())
+      .send({ items: [{ menu_item_id: menuItemId, quantity: 2 }] });
+    expect(add.status).toBe(201);
+    expect(Number(add.body.order.grand_total)).toBeGreaterThan(before);
+
+    const res = await request(app).get(`/api/orders?table_id=${tableId}`).set(auth());
+    const found = res.body.orders.find((order) => order.id === id);
+    expect(found.items).toHaveLength(2);
+    expect(Number(found.grand_total)).toBe(Number(add.body.order.grand_total));
+    // The stored totals must add up after the new line.
+    expect(
+      Number(found.subtotal) + Number(found.tax_amount) - Number(found.discount_total)
+    ).toBeCloseTo(Number(found.grand_total), 2);
+  });
+
+  it("rejects new items once the order is confirmed", async () => {
+    const create = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        table_id: tableId,
+        items: [{ menu_item_id: menuItemId, quantity: 1, unit_price: 10 }],
+      });
+    const id = create.body.order.id;
+    await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status: "confirmed" });
+
+    const add = await request(app)
+      .post(`/api/orders/${id}/items`)
+      .set(auth())
+      .send({ items: [{ menu_item_id: menuItemId, quantity: 1 }] });
+    expect(add.status).toBe(409);
+  });
+
   it("returns one table's orders with the totals the till needs", async () => {
     const create = await request(app)
       .post("/api/orders")
