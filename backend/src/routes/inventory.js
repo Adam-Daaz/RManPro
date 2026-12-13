@@ -25,6 +25,7 @@ const {
   receiveInventoryTransfer,
   cancelInventoryTransfer,
   runReorderCheck,
+  inventoryForecast,
 } = require("../controllers/inventory");
 
 const router = express.Router();
@@ -111,6 +112,10 @@ router.get("/reorder", authenticateToken, authorizeRoles("admin", "manager"), as
 
 router.post("/reorder/run", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await runReorderCheck(req, res);
+});
+
+router.get("/forecast", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await inventoryForecast(req, res);
 });
 
 // Purchase orders

@@ -204,6 +204,23 @@ function renderSuppliers(rows) {
     : `<tr><td colspan="5" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
 }
 
+function renderForecast(rows) {
+  const body = document.getElementById("forecastBody");
+  if (!body) return;
+  body.innerHTML = rows.length
+    ? rows
+        .map(
+          (row) => `<tr>
+            <td data-label="الصنف">${escapeHtml(row.name)}</td>
+            <td data-label="الرصيد">${UI.money(row.current_stock)}</td>
+            <td data-label="متوسط يومي">${UI.money(row.avg_daily_usage)}</td>
+            <td data-label="أيام متبقية">${row.days_remaining == null ? "—" : row.days_remaining}</td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="4" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
+}
+
 function renderInventoryPager() {
   const el = document.getElementById("itemsPager");
   if (!el) return;
@@ -260,7 +277,7 @@ async function loadTransactionsPage() {
 }
 
 async function loadAll() {
-  const [inventory, transactions, transfers, purchaseOrders, branchList, alerts, reorder, expiring, suppliers] =
+  const [inventory, transactions, transfers, purchaseOrders, branchList, alerts, reorder, expiring, suppliers, forecast] =
     await Promise.all([
       UI.api("GET", "/api/inventory?limit=1000"),
       UI.api("GET", `/api/inventory/transactions?limit=${TX_LIMIT}&offset=${txOffset}`),
@@ -271,6 +288,7 @@ async function loadAll() {
       UI.api("GET", "/api/inventory/reorder"),
       UI.api("GET", "/api/inventory/expiring?days=30"),
       UI.api("GET", "/api/inventory/supplier-performance"),
+      UI.api("GET", "/api/inventory/forecast"),
     ]);
   items = (inventory.ok && inventory.data.items) || [];
   invTotal = items.length;
@@ -294,6 +312,7 @@ async function loadAll() {
   renderTransfers((transfers.ok && transfers.data.transfers) || []);
   renderPurchaseOrders((purchaseOrders.ok && purchaseOrders.data.purchase_orders) || []);
   renderSuppliers((suppliers.ok && suppliers.data.suppliers) || []);
+  renderForecast((forecast.ok && forecast.data.items) || []);
   renderInsights(
     (alerts.ok && alerts.data.alerts) || [],
     (reorder.ok && reorder.data.items) || [],

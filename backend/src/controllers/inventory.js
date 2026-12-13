@@ -1371,6 +1371,49 @@ async function runReorderCheck(req, res) {
   }
 }
 
+/**
+ * GET /api/inventory/forecast - estimated days of stock per item
+ */
+async function inventoryForecast(req, res) {
+  const restaurantId = req.restaurant_id;
+  const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 1), 365);
+  try {
+    const result = await pool.query(
+      `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
+              COALESCE(u.avg_daily_usage, 0) AS avg_daily_usage
+         FROM inventory_items i
+         LEFT JOIN (
+           SELECT inventory_item_id,
+                  COALESCE(SUM(ABS(qty_change)), 0) / $2::numeric AS avg_daily_usage
+             FROM inventory_transactions
+            WHERE restaurant_id = $1
+              AND type = 'usage'
+              AND created_at >= now() - ($2 || ' days')::interval
+            GROUP BY inventory_item_id
+         ) u ON u.inventory_item_id = i.id
+        WHERE i.restaurant_id = $1 AND i.is_active = TRUE
+        ORDER BY i.name`,
+      [restaurantId, days]
+    );
+    const items = result.rows.map((r) => {
+      const usage = Number(r.avg_daily_usage);
+      const stock = Number(r.current_stock);
+      const daysRemaining = usage > 0 ? Math.round((stock / usage) * 10) / 10 : null;
+      return {
+        id: r.id,
+        name: r.name,
+        unit: r.unit,
+        current_stock: stock,
+        avg_daily_usage: usage,
+        days_remaining: daysRemaining,
+      };
+    });
+    res.json({ days, items });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 module.exports = {
   updateInventoryItem,
   listInventory,
@@ -1395,4 +1438,5 @@ module.exports = {
   supplierPerformance,
   runReorderCheck,
   createReorderDrafts,
+  inventoryForecast,
 };
