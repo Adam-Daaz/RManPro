@@ -653,6 +653,9 @@ td.empty,
 :root[data-page="kds"] .rman-nav a {
   color: var(--text);
 }
+:root[data-page="kds"] .rman-nav a.active {
+  color: var(--accent-on);
+}
 
 /* Theme switch button (nav, login, self-order, API docs) */
 .theme-btn {
