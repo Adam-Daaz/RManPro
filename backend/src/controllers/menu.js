@@ -19,6 +19,8 @@ const ITEM_FIELDS = [
   "is_available",
   "sort_order",
   "waste_rate_pct",
+  "extra_labor",
+  "extra_overhead",
 ];
 const CATEGORY_FIELDS = ["name", "name_en", "station", "sort_order"];
 
@@ -63,6 +65,8 @@ const itemCreateSchema = z.object({
   is_available: z.boolean().optional(),
   sort_order: z.number().int().optional(),
   waste_rate_pct: z.number().min(0).max(100).optional(),
+  extra_labor: z.number().nonnegative().optional(),
+  extra_overhead: z.number().nonnegative().optional(),
 });
 
 const itemUpdateSchema = z.object({
@@ -74,6 +78,8 @@ const itemUpdateSchema = z.object({
   is_available: z.boolean().optional(),
   sort_order: z.number().int().optional(),
   waste_rate_pct: z.number().min(0).max(100).optional(),
+  extra_labor: z.number().nonnegative().optional(),
+  extra_overhead: z.number().nonnegative().optional(),
 });
 
 const availabilitySchema = z.object({ is_available: z.boolean() });
@@ -89,11 +95,14 @@ async function listMenu(req, res) {
             c.station, c.sort_order AS category_sort,
             m.id AS item_id, m.name AS item_name, m.name_en AS item_name_en,
             m.price, m.is_available, m.sort_order AS item_sort,
+            m.waste_rate_pct, m.extra_labor, m.extra_overhead,
             -- A recipe whose ingredient prices are known wins. Otherwise the
             -- fixed cost on the item is used: a missing price is not a free plate.
             COALESCE(CASE WHEN v.ingredient_count > 0 AND v.ingredient_cost IS NOT NULL
-                          THEN v.ingredient_cost * (1 + COALESCE(m.waste_rate_pct, 0) / 100.0)
-                          ELSE m.cost END, 0)::numeric(12, 2) AS computed_cost
+                          THEN v.ingredient_cost * (1 + COALESCE(m.waste_rate_pct, 0) / 100.0) + COALESCE(m.extra_labor, 0) + COALESCE(m.extra_overhead, 0)
+                          ELSE m.cost END, 0)::numeric(12, 2) AS computed_cost,
+            COALESCE(v.food_cost, 0)::numeric(12, 2) AS food_cost,
+            COALESCE(v.pack_cost, 0)::numeric(12, 2) AS pack_cost
        FROM categories c
        LEFT JOIN menu_items m
          ON m.category_id = c.id
@@ -124,6 +133,11 @@ async function listMenu(req, res) {
         name_en: row.item_name_en,
         price: row.price,
         computed_cost: Number(row.computed_cost || 0),
+        food_cost: Number(row.food_cost || 0),
+        pack_cost: Number(row.pack_cost || 0),
+        waste_rate_pct: Number(row.waste_rate_pct || 0),
+        extra_labor: Number(row.extra_labor || 0),
+        extra_overhead: Number(row.extra_overhead || 0),
         is_available: row.is_available,
         sort_order: row.item_sort,
       });

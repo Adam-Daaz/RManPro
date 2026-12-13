@@ -91,6 +91,8 @@ MIGRATIONS="
 43_yield_pct.sql
 44_unit_model.sql
 45_waste_rate.sql
+46_cost_breakdown.sql
+47_view_cost_breakdown.sql
 "
 
 psql_run() {
