@@ -29,10 +29,23 @@
     });
   }
 
+  // The server copy follows the user to another device. A failed save is not
+  // worth a message: the local choice still applies on this device.
+  function saveRemote(theme) {
+    const token = localStorage.getItem("access_token");
+    if (!token) return;
+    fetch("/api/auth/theme", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ theme }),
+    }).catch(() => {});
+  }
+
   function toggle() {
     root.dataset.theme = isDark() ? "light" : "dark";
     localStorage.setItem(KEY, root.dataset.theme);
     paint();
+    saveRemote(root.dataset.theme);
   }
 
   // Safe to call more than once: a button is wired only once.

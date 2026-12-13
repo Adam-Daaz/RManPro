@@ -82,6 +82,9 @@ MIGRATIONS="
 34_mfa_devices.sql
 35_restaurant_settings.sql
 36_email_schedules.sql
+37_staff_theme.sql
+38_menu_item_cost.sql
+39_demo_seed.sql
 "
 
 psql_run() {
@@ -133,7 +136,7 @@ for file in $MIGRATIONS; do
         continue
     fi
 
-    if { [ "$file" = "05_seed.sql" ] || [ "$file" = "14_modifiers_seed.sql" ]; } && [ "$WITH_SEED" != "true" ]; then
+    if { [ "$file" = "05_seed.sql" ] || [ "$file" = "14_modifiers_seed.sql" ] || [ "$file" = "39_demo_seed.sql" ]; } && [ "$WITH_SEED" != "true" ]; then
         echo "    - $file (seed skipped; use --with-seed for development)"
         continue
     fi

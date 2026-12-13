@@ -6,6 +6,8 @@
   <meta charset="utf-8">
   <title data-i18n="login_title">تسجيل الدخول — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     html{max-width:100%;overflow-x:hidden}
     @supports (overflow-x:clip){html{overflow-x:clip}}
@@ -54,6 +56,9 @@
         </div>
         <button type="submit" class="btn" data-i18n="login_btn">دخول</button>
       </form>
+      <div id="demoShortcuts" hidden style="margin:0.8rem 0;text-align:center">
+        <p class="mt-small" style="font-size:0.8rem;margin:0 0 0.4rem" data-i18n="demo_quick">دخول سريع للتجربة:</p>
+      </div>
       <div id="msg" aria-live="polite"></div>
       <p class="mt-small" style="font-size:0.8rem;margin-top:1rem;text-align:center">
         <span data-i18n="demo_heading">بيانات تجريبية (تطوير محلي فقط — عندما RUN_SEED=true):</span><br>
@@ -66,5 +71,6 @@
 
   <script src="/js/i18n.js" defer></script>
   <script src="/js/login.js" defer></script>
+  <script src="/js/demo-login.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <style id="rman-no-hscroll">html,body{max-width:100%;overflow-x:hidden}@supports (overflow-x:clip){html,body{overflow-x:clip}}</style>
+  <meta charset="utf-8">
+  <title data-i18n="demo_title">وضع الديمو — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+
+    <div id="demoBanner" class="demo-banner" hidden data-i18n="demo_banner">
+      نسخة تجريبية — البيانات هنا للعرض فقط.
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="demo_wipe_heading">مسح بيانات الديمو</h2>
+      <p class="muted" data-i18n="demo_help">
+        اختر ما تريد مسحه. لا يمسح هذا حسابك ولا إعدادات المطعم ولا الفرع.
+      </p>
+
+      <div id="msg" class="alert"></div>
+
+      <form id="wipeForm">
+        <div class="wipe-options">
+          <label class="check-row"><input type="checkbox" name="scope" value="orders"> <span data-i18n="demo_orders">الطلبات والمدفوعات والفواتير</span></label>
+          <label class="check-row"><input type="checkbox" name="scope" value="menu"> <span data-i18n="demo_menu">الأطباق والفئات</span></label>
+          <label class="check-row"><input type="checkbox" name="scope" value="customers"> <span data-i18n="demo_customers">العملاء</span></label>
+          <label class="check-row"><input type="checkbox" name="scope" value="inventory"> <span data-i18n="demo_inventory">المخزون والوصفات</span></label>
+          <label class="check-row"><input type="checkbox" name="scope" value="shifts"> <span data-i18n="demo_shifts">الورديات وحركات النقد</span></label>
+          <label class="check-row"><input type="checkbox" name="scope" value="audit"> <span data-i18n="demo_audit">سجل التدقيق</span></label>
+          <label class="check-row"><input type="checkbox" name="reset_stock" id="resetStock"> <span data-i18n="demo_reset_stock">صفّر كميات المخزون</span></label>
+        </div>
+
+        <label class="field" style="margin-top:1rem">
+          <span data-i18n="demo_confirm">اكتب WIPE للتأكيد</span>
+          <input name="confirm" id="wipeConfirm" autocomplete="off" required maxlength="8">
+        </label>
+
+        <button class="btn btn-danger" type="submit" id="wipeBtn" data-i18n="demo_wipe">امسح المحدد</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/admin-common.js" defer></script>
+  <script src="/js/demo.js" defer></script>
+</body>
+</html>

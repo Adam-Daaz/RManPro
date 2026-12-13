@@ -30,7 +30,7 @@ async function login(req, res) {
   // ambiguous, so the caller must then name the restaurant instead of logging
   // into whichever row came back first.
   const staffResult = await pool.query(
-    `SELECT id, name, role, restaurant_id, branch_id, password_hash, pin_hash, phone,
+    `SELECT id, name, role, restaurant_id, branch_id, password_hash, pin_hash, phone, theme,
             failed_login_attempts, locked_until, mfa_secret, mfa_enabled
        FROM staff
       WHERE phone = $1 AND is_active = TRUE
@@ -197,7 +197,7 @@ async function login(req, res) {
  */
 async function me(req, res) {
   const result = await pool.query(
-    `SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.phone,
+    `SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.phone, s.theme,
             r.tax_mode, r.tax_rate
        FROM staff s
        JOIN restaurants r ON r.id = s.restaurant_id
@@ -267,5 +267,27 @@ async function logout(req, res) {
   res.status(204).send();
 }
 
+/**
+ * PATCH /api/auth/theme
+ * Body: { theme: "dark" | "light" }
+ * Stores the user's own preference, so it follows them to another device.
+ */
+async function updateTheme(req, res) {
+  const theme = req.body && req.body.theme;
+  if (theme !== "dark" && theme !== "light") {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "theme must be dark or light" },
+    });
+  }
+  const result = await pool.query(
+    "UPDATE staff SET theme = $1, updated_at = now() WHERE id = $2 AND is_active = TRUE RETURNING id, theme",
+    [theme, req.user.sub]
+  );
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "staff not found" } });
+  }
+  res.json({ theme: result.rows[0].theme });
+}
+
 module.exports = {
-  me, login, refresh, logout };
+  me, login, refresh, logout, updateTheme };

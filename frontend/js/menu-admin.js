@@ -100,6 +100,7 @@ function renderMenu() {
                 ${item.is_available ? "" : `<span class="unavailable">${escapeHtml(t("not_available"))}</span>`}
                 <select class="category-input" aria-label="${escapeHtml(t("aria_item_category"))}">${categoryChoices(category.id)}</select>
                 <input class="price-input" type="number" min="0" step="0.01" value="${Number(item.price).toFixed(2)}" aria-label="${escapeHtml(t("aria_item_price"))}">
+                <span class="muted" title="${escapeHtml(t("menu_cost_help"))}">${escapeHtml(t("menu_cost"))}: ${Number(item.computed_cost || 0).toFixed(2)}</span>
                 <button class="btn btn-sm" data-action="save-item" data-item-id="${escapeHtml(item.id)}">${escapeHtml(t("save"))}</button>
                 <button class="btn btn-sm btn-secondary" data-action="toggle-item" data-item-id="${escapeHtml(item.id)}" data-available="${item.is_available}">
                   ${escapeHtml(t(item.is_available ? "stop" : "activate"))}

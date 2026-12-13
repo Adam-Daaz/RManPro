@@ -36,6 +36,7 @@
     { href: "/driver.html", label: "السائق", i18nKey: "nav_driver", roles: ["admin", "manager", "driver"] },
     { href: "/menu-admin.html", label: "إدارة المنيو", i18nKey: "nav_menu", roles: ["admin", "manager"] },
     { href: "/inventory.html", label: "المخزون", i18nKey: "nav_inventory", roles: ["admin", "manager"] },
+    { href: "/recipes.html", label: "الوصفات", i18nKey: "nav_recipes", roles: ["admin", "manager"] },
     {
       href: "/customers.html",
       label: "العملاء",
@@ -51,6 +52,7 @@
     { href: "/audit.html", label: "سجل التدقيق", i18nKey: "nav_audit", roles: ["admin", "manager"] },
     { href: "/zatca.html", label: "ربط ZATCA", i18nKey: "nav_zatca", roles: ["admin", "manager"] },
     { href: "/smtp-setup.html", label: "إعدادات SMTP", i18nKey: "nav_smtp", roles: ["admin"] },
+    { href: "/demo.html", label: "وضع الديمو", i18nKey: "nav_demo", roles: ["admin"] },
   ];
 
   function roleHome(role) {
@@ -316,6 +318,12 @@
         goToLogin();
         return;
       }
+    }
+
+    // A saved per-user theme wins when this device has no local choice yet.
+    if (user.theme && !localStorage.getItem("rman-theme")) {
+      localStorage.setItem("rman-theme", user.theme === "light" ? "light" : "dark");
+      document.documentElement.dataset.theme = user.theme === "light" ? "light" : "dark";
     }
 
     if (root) {

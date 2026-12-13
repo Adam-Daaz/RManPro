@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <style id="rman-no-hscroll">html,body{max-width:100%;overflow-x:hidden}@supports (overflow-x:clip){html,body{overflow-x:clip}}</style>
+  <meta charset="utf-8">
+  <title data-i18n="recipes_title">الوصفات — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+    <div id="msg" class="alert"></div>
+
+    <div class="section">
+      <h2 data-i18n="recipes_heading">وصفة الصنف</h2>
+      <p class="muted" data-i18n="recipes_help">اربط كل صنف بالمكونات التي يستهلكها. عند تأكيد الطلب يُخصم المخزون تلقائيًا.</p>
+      <form id="usageForm" class="form-row">
+        <label class="field"><span data-i18n="recipes_item">الصنف</span>
+          <select name="menu_item_id" id="recipeItem" required></select>
+        </label>
+        <label class="field"><span data-i18n="recipes_ingredient">المكوّن</span>
+          <select name="inventory_item_id" id="recipeIngredient" required></select>
+        </label>
+        <label class="field"><span data-i18n="recipes_qty">الكمية لكل وحدة</span>
+          <input name="qty_per_unit" type="number" min="0.001" step="0.001" required style="width:130px">
+        </label>
+        <button class="btn" type="submit" data-i18n="recipes_add">إضافة مكوّن</button>
+      </form>
+      <p class="muted">
+        <span data-i18n="recipes_cost">التكلفة المحسوبة للصنف</span>:
+        <strong id="recipeCost">0.00</strong>
+      </p>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="recipes_lines">مكونات الصنف</h2>
+      <table>
+        <thead><tr>
+          <th data-i18n="recipes_ingredient">المكوّن</th>
+          <th data-i18n="recipes_qty">الكمية لكل وحدة</th>
+          <th data-i18n="inv_unit">الوحدة</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="usageBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/admin-common.js" defer></script>
+  <script src="/js/recipes.js" defer></script>
+</body>
+</html>

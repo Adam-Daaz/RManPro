@@ -48,6 +48,7 @@ if (isProduction && jwtRefreshSecret === jwtSecret) {
 
 const config = {
   isProduction,
+  demoMode: process.env.DEMO_MODE === "true",
   port: Number(process.env.PORT || 3000),
   host: process.env.HOST || "0.0.0.0",
   databaseUrl: read("DATABASE_URL", DEV_DATABASE_URL),

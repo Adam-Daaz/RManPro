@@ -39,9 +39,70 @@ function renderItems() {
       .join("");
   }
 
-  for (const id of ["adjustItem", "transferItem", "poItem"]) {
+  for (const id of ["adjustItem", "transferItem", "poItem", "wasteItem", "countItem"]) {
     UI.fillSelect(document.getElementById(id), itemChoices(), { placeholder: t("inv_choose_item") });
   }
+}
+
+function renderSimpleRows(bodyId, rows, cells, emptyText) {
+  const body = document.getElementById(bodyId);
+  if (!body) return;
+  body.innerHTML = rows.length
+    ? rows
+        .map(
+          (row) =>
+            `<tr>${cells(row)
+              .map(
+                (cell) => `<td data-label="${escapeHtml(cell.label)}">${cell.html}</td>`
+              )
+              .join("")}</tr>`
+        )
+        .join("")
+    : `<tr><td colspan="4" class="empty">${escapeHtml(emptyText)}</td></tr>`;
+}
+
+function renderInsights(alerts, reorder, expiring) {
+  renderSimpleRows(
+    "alertsBody",
+    alerts,
+    (row) => [
+      { label: t("name"), html: escapeHtml(row.name) },
+      { label: t("inv_qty"), html: UI.money(row.current_stock) },
+      { label: t("inv_min"), html: UI.money(row.minimum_stock) },
+    ],
+    t("inv_no_alerts")
+  );
+
+  renderSimpleRows(
+    "reorderBody",
+    reorder,
+    (row) => [
+      { label: t("name"), html: escapeHtml(row.name) },
+      { label: t("inv_qty"), html: UI.money(row.current_stock) },
+      { label: t("inv_reorder_point"), html: UI.money(row.reorder_point) },
+      { label: t("inv_supplier"), html: escapeHtml(row.supplier || "—") },
+    ],
+    t("inv_no_alerts")
+  );
+
+  renderSimpleRows(
+    "expiringBody",
+    expiring,
+    (row) => [
+      { label: t("name"), html: escapeHtml(row.name) },
+      { label: t("inv_qty"), html: UI.money(row.current_stock) },
+      { label: t("inv_expiry"), html: escapeHtml(String(row.expiry_date || "").slice(0, 10)) },
+      {
+        label: t("inv_days_left"),
+        html: escapeHtml(
+          Number(row.days_until_expiry) < 0
+            ? t("inv_expired")
+            : String(row.days_until_expiry)
+        ),
+      },
+    ],
+    t("inv_no_alerts")
+  );
 }
 
 function renderTransactions(rows) {
@@ -109,13 +170,17 @@ function renderPurchaseOrders(rows) {
 }
 
 async function loadAll() {
-  const [inventory, transactions, transfers, purchaseOrders, branchList] = await Promise.all([
-    UI.api("GET", "/api/inventory"),
-    UI.api("GET", "/api/inventory/transactions?limit=50"),
-    UI.api("GET", "/api/inventory/transfers"),
-    UI.api("GET", "/api/inventory/purchase-orders"),
-    UI.api("GET", "/api/branches"),
-  ]);
+  const [inventory, transactions, transfers, purchaseOrders, branchList, alerts, reorder, expiring] =
+    await Promise.all([
+      UI.api("GET", "/api/inventory"),
+      UI.api("GET", "/api/inventory/transactions?limit=50"),
+      UI.api("GET", "/api/inventory/transfers"),
+      UI.api("GET", "/api/inventory/purchase-orders"),
+      UI.api("GET", "/api/branches"),
+      UI.api("GET", "/api/inventory/alerts"),
+      UI.api("GET", "/api/inventory/reorder"),
+      UI.api("GET", "/api/inventory/expiring?days=30"),
+    ]);
   items = (inventory.ok && inventory.data.items) || [];
   branches = (branchList.ok && branchList.data.branches) || [];
 
@@ -129,6 +194,11 @@ async function loadAll() {
   renderTransactions((transactions.ok && transactions.data.transactions) || []);
   renderTransfers((transfers.ok && transfers.data.transfers) || []);
   renderPurchaseOrders((purchaseOrders.ok && purchaseOrders.data.purchase_orders) || []);
+  renderInsights(
+    (alerts.ok && alerts.data.alerts) || [],
+    (reorder.ok && reorder.data.items) || [],
+    (expiring.ok && expiring.data.items) || []
+  );
 }
 
 document.getElementById("itemForm").addEventListener("submit", async (event) => {
@@ -159,6 +229,49 @@ document.getElementById("adjustForm").addEventListener("submit", async (event) =
     type: data.type,
     qty_change: qty,
     note: data.note || undefined,
+  });
+  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  UI.showMsg("msg", t("inv_saved"));
+  event.target.reset();
+  loadAll();
+});
+
+document.getElementById("wasteForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(event.target).entries());
+  const qty = Number(data.quantity);
+  if (!data.inventory_item_id || !Number.isFinite(qty) || qty <= 0) {
+    return UI.showMsg("msg", t("inv_invalid_move"), true);
+  }
+  const result = await UI.api("POST", "/api/inventory/transactions", {
+    inventory_item_id: data.inventory_item_id,
+    type: "waste",
+    qty_change: -qty,
+    note: data.note || undefined,
+  });
+  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  UI.showMsg("msg", t("inv_saved"));
+  event.target.reset();
+  loadAll();
+});
+
+document.getElementById("countForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(event.target).entries());
+  const item = items.find((row) => row.id === data.inventory_item_id);
+  const counted = Number(data.counted);
+  if (!item || !Number.isFinite(counted) || counted < 0) {
+    return UI.showMsg("msg", t("inv_invalid_move"), true);
+  }
+  const delta = Number((counted - Number(item.current_stock)).toFixed(3));
+  if (delta === 0) {
+    return UI.showMsg("msg", t("inv_count_same"), true);
+  }
+  const result = await UI.api("POST", "/api/inventory/transactions", {
+    inventory_item_id: item.id,
+    type: "count",
+    qty_change: delta,
+    note: t("inv_count_note"),
   });
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   UI.showMsg("msg", t("inv_saved"));

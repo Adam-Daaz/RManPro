@@ -6,6 +6,8 @@
   <meta charset="utf-8">
   <title data-i18n="inv_title">إدارة المخزون — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
     .max{max-width:1100px;margin:auto}
@@ -80,6 +82,52 @@
         </tr></thead>
         <tbody id="itemsBody"></tbody>
       </table>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="inv_insights">تنبيهات المخزون</h2>
+      <h3 data-i18n="inv_alerts">نقص المخزون</h3>
+      <table>
+        <thead><tr>
+          <th data-i18n="name">الاسم</th><th data-i18n="inv_qty">الكمية</th>
+          <th data-i18n="inv_min">الحد الأدنى</th>
+        </tr></thead>
+        <tbody id="alertsBody"></tbody>
+      </table>
+
+      <h3 data-i18n="inv_reorder">إعادة الطلب</h3>
+      <table>
+        <thead><tr>
+          <th data-i18n="name">الاسم</th><th data-i18n="inv_qty">الكمية</th>
+          <th data-i18n="inv_reorder_point">حد إعادة الطلب</th><th data-i18n="inv_supplier">المورد</th>
+        </tr></thead>
+        <tbody id="reorderBody"></tbody>
+      </table>
+
+      <h3 data-i18n="inv_expiring">قرب الانتهاء</h3>
+      <table>
+        <thead><tr>
+          <th data-i18n="name">الاسم</th><th data-i18n="inv_qty">الكمية</th>
+          <th data-i18n="inv_expiry">تاريخ الانتهاء</th><th data-i18n="inv_days_left">الأيام المتبقية</th>
+        </tr></thead>
+        <tbody id="expiringBody"></tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="inv_waste_count">الهدر والجرد</h2>
+      <p class="muted" data-i18n="inv_waste_count_help">سجّل الهدر ليخصم من المخزون. أدخل الكمية الفعلية في الجرد ليُعدّل الرصيد.</p>
+      <form id="wasteForm" class="form-row">
+        <label class="field"><span data-i18n="inv_item">الصنف</span><select name="inventory_item_id" id="wasteItem" required></select></label>
+        <label class="field"><span data-i18n="inv_waste_qty">الكمية التالفة</span><input name="quantity" type="number" min="0.001" step="0.001" required style="width:120px"></label>
+        <label class="field"><span data-i18n="inv_note">ملاحظة</span><input name="note" maxlength="200"></label>
+        <button class="btn" type="submit" data-i18n="inv_record_waste">تسجيل هدر</button>
+      </form>
+      <form id="countForm" class="form-row">
+        <label class="field"><span data-i18n="inv_item">الصنف</span><select name="inventory_item_id" id="countItem" required></select></label>
+        <label class="field"><span data-i18n="inv_counted_qty">الكمية الفعلية</span><input name="counted" type="number" min="0" step="0.001" required style="width:120px"></label>
+        <button class="btn" type="submit" data-i18n="inv_record_count">حفظ الجرد</button>
+      </form>
     </div>
 
     <div class="section">

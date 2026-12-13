@@ -107,10 +107,13 @@ async function kpis(req, res) {
       [req.restaurant_id, from, to]
     );
     const profitResult = await pool.query(
-      `SELECT COALESCE(SUM(oi.qty * (mi.price - COALESCE(mi.cost,0))), 0) AS gross_profit
+      `SELECT COALESCE(SUM(oi.qty * (mi.price -
+                 CASE WHEN v.ingredient_count > 0 THEN v.ingredient_cost
+                      ELSE COALESCE(mi.cost, 0) END)), 0) AS gross_profit
          FROM order_items oi
          JOIN orders o ON o.id = oi.order_id
          JOIN menu_items mi ON mi.id = oi.menu_item_id
+         LEFT JOIN v_menu_item_cost v ON v.menu_item_id = mi.id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
           AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
           AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)`,

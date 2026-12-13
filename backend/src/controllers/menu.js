@@ -85,7 +85,11 @@ async function listMenu(req, res) {
     `SELECT c.id AS category_id, c.name AS category_name, c.name_en AS category_name_en,
             c.station, c.sort_order AS category_sort,
             m.id AS item_id, m.name AS item_name, m.name_en AS item_name_en,
-            m.price, m.is_available, m.sort_order AS item_sort
+            m.price, m.is_available, m.sort_order AS item_sort,
+            COALESCE((SELECT SUM(u.qty_per_unit * COALESCE(i.unit_cost, 0))
+                        FROM inventory_usage u
+                        JOIN inventory_items i ON i.id = u.inventory_item_id
+                       WHERE u.menu_item_id = m.id), 0)::numeric(12, 2) AS computed_cost
        FROM categories c
        LEFT JOIN menu_items m
          ON m.category_id = c.id
@@ -114,6 +118,7 @@ async function listMenu(req, res) {
         name: row.item_name,
         name_en: row.item_name_en,
         price: row.price,
+        computed_cost: Number(row.computed_cost || 0),
         is_available: row.is_available,
         sort_order: row.item_sort,
       });
