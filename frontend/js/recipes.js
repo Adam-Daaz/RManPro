@@ -130,6 +130,12 @@ document.getElementById("usageBody").addEventListener("click", async (event) => 
   loadAll();
 });
 
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && UI.currentUser()) {
+    loadAll();
+  }
+});
+
 if (!UI.currentUser()) {
   window.location.href = "/login.html";
 } else {
