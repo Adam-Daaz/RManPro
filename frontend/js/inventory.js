@@ -196,7 +196,7 @@ function renderSuppliers(rows) {
             <td data-label="المورد">${escapeHtml(row.supplier || "—")}</td>
             <td data-label="أوامر">${Number(row.po_count || 0)}</td>
             <td data-label="مستلمة">${Number(row.received_count || 0)}</td>
-            <td data-label="نسبة">${Number(row.on_time_pct || 0)}%</td>
+            <td data-label="نسبة">${Number(row.received_pct || 0)}%</td>
             <td data-label="التكلفة">${UI.money(row.total_cost)}</td>
           </tr>`
         )

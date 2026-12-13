@@ -1243,52 +1243,56 @@ async function updateInventoryItem(req, res) {
 async function supplierPerformance(req, res) {
   const restaurantId = req.restaurant_id;
   try {
-    const suppliersRes = await pool.query(
-      `SELECT po.supplier,
-              COUNT(DISTINCT po.id)::int AS po_count,
-              COUNT(DISTINCT po.id) FILTER (WHERE po.status = 'received')::int AS received_count,
-              COALESCE(SUM(poi.quantity * COALESCE(poi.unit_cost, 0)), 0) AS total_cost,
-              MIN(po.created_at) AS first_po_at,
-              MAX(po.created_at) AS last_po_at
-         FROM purchase_orders po
-         LEFT JOIN purchase_order_items poi ON poi.purchase_order_id = po.id
-        WHERE po.restaurant_id = $1 AND po.supplier IS NOT NULL
-        GROUP BY po.supplier
-        ORDER BY po.supplier`,
+    const result = await pool.query(
+      `SELECT s.supplier,
+              s.po_count,
+              s.received_count,
+              s.total_cost,
+              s.first_po_at,
+              s.last_po_at,
+              COALESCE((
+                SELECT json_agg(t ORDER BY t.date, t.item_name)
+                  FROM (
+                    SELECT po2.created_at::date AS date,
+                           i2.name AS item_name,
+                           AVG(poi2.unit_cost)::numeric AS avg_unit_cost,
+                           SUM(poi2.quantity) AS qty
+                      FROM purchase_orders po2
+                      JOIN purchase_order_items poi2 ON poi2.purchase_order_id = po2.id
+                      JOIN inventory_items i2 ON i2.id = poi2.inventory_item_id
+                     WHERE po2.restaurant_id = $1 AND po2.supplier = s.supplier
+                     GROUP BY po2.created_at::date, i2.name
+                  ) t
+              ), '[]'::json) AS price_trend
+         FROM (
+           SELECT po.supplier,
+                  COUNT(DISTINCT po.id)::int AS po_count,
+                  COUNT(DISTINCT po.id) FILTER (WHERE po.status = 'received')::int AS received_count,
+                  COALESCE(SUM(poi.quantity * COALESCE(poi.unit_cost, 0)), 0) AS total_cost,
+                  MIN(po.created_at) AS first_po_at,
+                  MAX(po.created_at) AS last_po_at
+             FROM purchase_orders po
+             LEFT JOIN purchase_order_items poi ON poi.purchase_order_id = po.id
+            WHERE po.restaurant_id = $1 AND po.supplier IS NOT NULL
+            GROUP BY po.supplier
+         ) s
+        ORDER BY s.supplier`,
       [restaurantId]
     );
-    const trendRes = await pool.query(
-      `SELECT po.supplier, po.created_at::date AS date,
-              i.name AS item_name,
-              AVG(poi.unit_cost)::numeric AS avg_unit_cost,
-              SUM(poi.quantity) AS qty
-         FROM purchase_orders po
-         JOIN purchase_order_items poi ON poi.purchase_order_id = po.id
-         JOIN inventory_items i ON i.id = poi.inventory_item_id
-        WHERE po.restaurant_id = $1 AND po.supplier IS NOT NULL
-        GROUP BY po.supplier, po.created_at::date, i.name
-        ORDER BY po.supplier, po.created_at::date`,
-      [restaurantId]
-    );
-    const trendsBySupplier = {};
-    for (const r of trendRes.rows) {
-      if (!trendsBySupplier[r.supplier]) trendsBySupplier[r.supplier] = [];
-      trendsBySupplier[r.supplier].push({
-        date: String(r.date).slice(0, 10),
-        item_name: r.item_name,
-        avg_unit_cost: r.avg_unit_cost != null ? Number(r.avg_unit_cost) : null,
-        qty: Number(r.qty),
-      });
-    }
-    const suppliers = suppliersRes.rows.map((s) => ({
+    const suppliers = result.rows.map((s) => ({
       supplier: s.supplier,
       po_count: s.po_count,
       received_count: s.received_count,
       total_cost: Number(s.total_cost),
       first_po_at: s.first_po_at,
       last_po_at: s.last_po_at,
-      on_time_pct: s.po_count > 0 ? Math.round((s.received_count / s.po_count) * 100) : 0,
-      price_trend: trendsBySupplier[s.supplier] || [],
+      received_pct: s.po_count > 0 ? Math.round((s.received_count / s.po_count) * 100) : 0,
+      price_trend: Array.isArray(s.price_trend) ? s.price_trend.map((t) => ({
+        date: String(t.date).slice(0, 10),
+        item_name: t.item_name,
+        avg_unit_cost: t.avg_unit_cost != null ? Number(t.avg_unit_cost) : null,
+        qty: Number(t.qty),
+      })) : [],
     }));
     res.json({ suppliers });
   } catch (err) {
