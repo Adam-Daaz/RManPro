@@ -80,9 +80,12 @@ function renderUsage() {
   const price = item ? Number(item.price || 0) : 0;
   UI.text("recipePrice", price ? UI.money(price) : "—");
   const profit = price - cost;
-  UI.text("recipeProfit", (price || cost) ? UI.money(profit) : "—");
+  // A negative number in an RTL page moves the minus sign to the wrong end.
+  // Isolate the value left-to-right so "-7.60" and "-253.3%" read correctly.
+  const ltr = (text) => "\u2066" + text + "\u2069";
+  UI.text("recipeProfit", (price || cost) ? ltr(UI.money(profit)) : "—");
   const margin = price > 0 ? (profit / price) * 100 : 0;
-  UI.text("recipeMargin", price > 0 ? margin.toFixed(1) + "%" : "—");
+  UI.text("recipeMargin", price > 0 ? ltr(margin.toFixed(1) + "%") : "—");
 
   const warn = document.getElementById("recipeCostWarn");
   if (warn) {
