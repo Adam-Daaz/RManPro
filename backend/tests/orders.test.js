@@ -110,4 +110,33 @@ describe("orders", () => {
     expect(res.status).toBe(200);
     expect(res.body.payment).toBeTruthy();
   });
+
+  it("returns one table's orders with the totals the till needs", async () => {
+    const create = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        table_id: tableId,
+        items: [{ menu_item_id: menuItemId, quantity: 2, unit_price: 10 }],
+      });
+    expect(create.status).toBe(201);
+    const id = create.body.order.id;
+
+    const res = await request(app).get(`/api/orders?table_id=${tableId}`).set(auth());
+    expect(res.status).toBe(200);
+    const found = res.body.orders.find((order) => order.id === id);
+    expect(found).toBeTruthy();
+    expect(found.payment_status).not.toBe("paid");
+    expect(found.items.length).toBeGreaterThanOrEqual(1);
+    // The till shows these stored totals instead of re-adding them.
+    expect(found).toHaveProperty("subtotal");
+    expect(found).toHaveProperty("discount_total");
+    expect(found).toHaveProperty("tax_amount");
+    expect(Number(found.grand_total)).toBeGreaterThan(0);
+  });
+
+  it("rejects a malformed table_id filter", async () => {
+    const res = await request(app).get("/api/orders?table_id=nope").set(auth());
+    expect(res.status).toBe(400);
+  });
 });

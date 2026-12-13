@@ -588,19 +588,29 @@ async function listOrders(req, res) {
       if (Number.isFinite(n) && n >= 0) offset = n;
     }
 
+    // The till asks for one table's orders to load an unpaid ticket.
+    const tableFilter = req.query.table_id ? String(req.query.table_id) : null;
+    if (tableFilter && !UUID_RE.test(tableFilter)) {
+      return res.status(400).json({
+        error: { code: "validation_error", message: "invalid table_id" },
+      });
+    }
+    const filterParams = tableFilter ? [tableFilter] : [];
+
     const countResult = await pool.query(
-      `SELECT COUNT(*)::int AS c FROM orders WHERE restaurant_id = $1`,
-      [restaurantId]
+      `SELECT COUNT(*)::int AS c FROM orders
+        WHERE restaurant_id = $1${tableFilter ? " AND table_id = $2" : ""}`,
+      [restaurantId, ...filterParams]
     );
     const total = countResult.rows[0].c;
 
     const ordersResult = await pool.query(
-      `SELECT id, status, payment_status, table_id, grand_total, created_at
+      `SELECT id, status, payment_status, table_id, subtotal, discount_total, tax_amount, grand_total, created_at
          FROM orders
-        WHERE restaurant_id = $1
+        WHERE restaurant_id = $1${tableFilter ? " AND table_id = $4" : ""}
         ORDER BY created_at DESC
         LIMIT $2 OFFSET $3`,
-      [restaurantId, limit, offset]
+      [restaurantId, limit, offset, ...filterParams]
     );
     const orders = ordersResult.rows;
     if (orders.length === 0) {
@@ -638,6 +648,9 @@ async function listOrders(req, res) {
         status: o.status,
         payment_status: o.payment_status,
         table_id: o.table_id,
+        subtotal: Number(o.subtotal),
+        discount_total: Number(o.discount_total),
+        tax_amount: Number(o.tax_amount),
         grand_total: Number(o.grand_total),
         created_at: o.created_at,
         items: itemsByOrder.get(o.id) || [],

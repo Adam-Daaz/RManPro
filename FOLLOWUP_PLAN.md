@@ -8,7 +8,7 @@ Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/S
 Marks: ✅ done · ⚠️ partly done · ⬜ not done.
 
 - ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20.
-- ⚠️ Partly done: 18 (table refresh and add-order work; the cashier redesign is missing).
+- ⚠️ Partly done: 18 (table refresh, add-order and paying an open table order work; the cashier redesign is missing).
 - ⬜ Not done: no whole item. Item 18 has parts that are not done.
 - Deferred: merge and Coolify deploy, ZATCA, real printer / SMTP test, clean-DB test.
 
@@ -187,7 +187,7 @@ Key constraints:
 
 ### 18. POS rework (cashier-focused) — merged (was 18, 19, 20) — ⚠️ PARTLY DONE
 
-Status: table status refresh on selection is done. The "Add order" action is done: the cashier can send an order to the kitchen and take payment later. The cashier redesign is not done.
+Status: table status refresh on selection is done. The "Add order" action is done: the cashier can send an order to the kitchen and take payment later. Selecting a table with an unpaid order loads that order into the till so it can be paid there. The cashier redesign is not done.
 
 - Goal: Rework the POS area around the cashier workflow: select table -> add items -> add order -> pay.
 - Includes (previously separate items, now sub-goals):

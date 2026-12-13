@@ -374,7 +374,7 @@ describe("POS A4 print after payment", () => {
   const ok = (data) =>
     Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) });
 
-  async function loadPos() {
+  async function loadPos(openOrders = []) {
     const window = makeWindow(read("frontend/pos.html"), "http://localhost/pos.html");
     window.localStorage.setItem(
       "user",
@@ -393,6 +393,9 @@ describe("POS A4 print after payment", () => {
       const method = (init.method || "GET").toUpperCase();
       if (path === "/api/tables") {
         return ok({ tables: [{ id: "t1", table_number: 1, capacity: 4, status: "free" }] });
+      }
+      if (path.startsWith("/api/orders?table_id=")) {
+        return ok({ orders: openOrders });
       }
       if (path === "/api/branches") {
         return ok({ branches: [{ id: "b1", name: "Main", is_active: true }] });
@@ -495,6 +498,55 @@ describe("POS A4 print after payment", () => {
     );
     expect(payment).toBeDefined();
     expect(JSON.parse(payment[1].body).amount).toBe(10);
+  });
+
+  it("loads a table's unpaid order and pays it without creating a new one", async () => {
+    const openOrder = {
+      id: "o9",
+      status: "pending",
+      payment_status: "unpaid",
+      table_id: "t1",
+      subtotal: 15.65,
+      discount_total: 0,
+      tax_amount: 2.35,
+      grand_total: 18,
+      items: [
+        { id: "l1", name: "Cola", quantity: 2, unit_price: 9, line_total: 18 },
+      ],
+    };
+    const { window } = await loadPos([openOrder]);
+    const doc = window.document;
+
+    click(window, doc.querySelector("#tableList .table-btn"));
+    await flush();
+    await flush();
+
+    // The kitchen's ticket is on screen, and the menu is closed for edits.
+    expect(doc.getElementById("menuSection").style.display).toBe("none");
+    expect(doc.getElementById("orderList").textContent).toContain("Cola");
+    expect(doc.getElementById("grandTotal").textContent).toBe("18.00");
+    expect(doc.getElementById("subtotal").textContent).toBe("15.65");
+    expect(doc.getElementById("tax").textContent).toBe("2.35");
+    const payBtn = doc.getElementById("payBtn");
+    expect(payBtn.disabled).toBe(false);
+    expect(doc.getElementById("addOrderBtn").disabled).toBe(true);
+    expect(doc.getElementById("discountCode").disabled).toBe(true);
+
+    click(window, payBtn);
+    await flush();
+    await flush();
+    await flush();
+
+    const payment = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders/o9/payments" && init.method === "POST"
+    );
+    expect(payment).toBeDefined();
+    expect(JSON.parse(payment[1].body).amount).toBe(18);
+    // Paying an existing order must not create a second one.
+    const create = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders" && init.method === "POST"
+    );
+    expect(create).toBeUndefined();
   });
 
   it("sends the order to the kitchen without taking payment", async () => {

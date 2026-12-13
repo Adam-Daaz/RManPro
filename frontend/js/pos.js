@@ -10,6 +10,9 @@ let lastPaidOrderId = null;
 // reuses it instead of creating a second (stray, unpaid) order.
 let pendingOrderId = null;
 let pendingDiscountApplied = false;
+// An unpaid order opened from its table: its lines and totals come from the
+// server, so they are shown as-is and cannot be edited at the till.
+let loadedOrder = null;
 // The menu currently on screen, whether it came from the sync cache or from
 // /api/menu. Kept so a live availability push can update it without clearing
 // the till when the cache is empty.
@@ -330,9 +333,18 @@ function selectTable(table, btn) {
   document.getElementById("menuSection").style.display = "block";
   document.getElementById("orderSection").style.display = "none";
   orderItems = [];
+  loadedOrder = null;
+  pendingOrderId = null;
+  pendingDiscountApplied = false;
+  const codeEl = document.getElementById("discountCode");
+  if (codeEl) {
+    codeEl.value = "";
+    codeEl.disabled = false;
+  }
   renderOrder();
   clearStatus();
   loadMenu();
+  loadOpenOrderForTable(table.id);
 }
 
 // Load menu items.
@@ -417,6 +429,10 @@ function renderMenu(categories) {
 
 // Add item to order
 function addItemToOrder(item) {
+  if (loadedOrder) {
+    showStatus(t("pos_open_order_locked"));
+    return;
+  }
   if (item.is_available === false) {
     showStatus(t("pos_sold_out_add", { name: item.name }));
     return;
@@ -463,11 +479,13 @@ function renderOrder() {
       qty: it.quantity,
       total: lineTotal.toFixed(2),
     });
-    const removeBtn = document.createElement("button");
-    removeBtn.className = "btn-small";
-    removeBtn.setAttribute("data-remove", it.id);
-    removeBtn.textContent = t("remove");
-    line.appendChild(removeBtn);
+    if (!loadedOrder) {
+      const removeBtn = document.createElement("button");
+      removeBtn.className = "btn-small";
+      removeBtn.setAttribute("data-remove", it.id);
+      removeBtn.textContent = t("remove");
+      line.appendChild(removeBtn);
+    }
     div.innerHTML = "";
     div.appendChild(line);
     container.appendChild(div);
@@ -478,18 +496,81 @@ function renderOrder() {
   });
 
   // For an inclusive restaurant the guest pays the menu price, so the sum of
-  // net + VAT must land back on it, line by line.
-  const grandTotal = roundMoney(subtotal + taxTotal);
+  // net + VAT must land back on it, line by line. A loaded order uses the
+  // totals the server already stored instead of re-adding them here.
+  const num = (value) => Number(value) || 0;
+  const grandTotal = loadedOrder
+    ? num(loadedOrder.grand_total)
+    : roundMoney(subtotal + taxTotal);
 
-  document.getElementById("subtotal").textContent = roundMoney(subtotal).toFixed(2);
-  document.getElementById("discount").textContent = "0.00";
-  document.getElementById("tax").textContent = roundMoney(taxTotal).toFixed(2);
+  document.getElementById("subtotal").textContent = (
+    loadedOrder ? num(loadedOrder.subtotal) : roundMoney(subtotal)
+  ).toFixed(2);
+  document.getElementById("discount").textContent = (
+    loadedOrder ? num(loadedOrder.discount_total) : 0
+  ).toFixed(2);
+  document.getElementById("tax").textContent = (
+    loadedOrder ? num(loadedOrder.tax_amount) : roundMoney(taxTotal)
+  ).toFixed(2);
   document.getElementById("grandTotal").textContent = grandTotal.toFixed(2);
 
   const addOrderBtn = document.getElementById("addOrderBtn");
-  const ready = orderItems.length === 0 || !currentTable;
+  const ready = !currentTable || (orderItems.length === 0 && !loadedOrder);
   payBtn.disabled = ready;
-  if (addOrderBtn) addOrderBtn.disabled = ready;
+  if (addOrderBtn) {
+    // An order already with the kitchen is paid, not sent again.
+    addOrderBtn.disabled = ready || !!loadedOrder;
+  }
+}
+
+// Open the table's latest unpaid order in the till so it can be paid here.
+async function loadOpenOrderForTable(tableId) {
+  let data;
+  try {
+    const res = await fetch(`/api/orders?table_id=${encodeURIComponent(tableId)}`, {
+      headers: authHeaders(),
+    });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) return;
+    data = await res.json();
+  } catch (err) {
+    return;
+  }
+  // The cashier may have moved to another table while the list was loading.
+  if (tableId !== currentTable) return;
+
+  const closed = ["paid", "cancelled", "refunded", "voided"];
+  const open = (data.orders || []).find(
+    (order) => order.payment_status !== "paid" && !closed.includes(order.status)
+  );
+  if (!open) return;
+
+  loadedOrder = {
+    id: open.id,
+    subtotal: open.subtotal,
+    discount_total: open.discount_total,
+    tax_amount: open.tax_amount,
+    grand_total: open.grand_total,
+  };
+  pendingOrderId = open.id;
+  pendingDiscountApplied = false;
+  orderItems = (open.items || []).map((item) => ({
+    id: item.id,
+    name: item.name,
+    quantity: Number(item.quantity),
+    price: Number(item.unit_price),
+  }));
+
+  // The menu is hidden: lines that are already cooking must not be changed.
+  document.getElementById("menuSection").style.display = "none";
+  document.getElementById("orderSection").style.display = "block";
+  const codeEl = document.getElementById("discountCode");
+  if (codeEl) codeEl.disabled = true;
+  renderOrder();
+  showStatus(
+    t("pos_open_order_loaded", { total: Number(open.grand_total).toFixed(2) }),
+    "success"
+  );
 }
 
 // Clear the lines but keep the table: the guest is still seated.
@@ -507,8 +588,12 @@ function resetOrderUI() {
   currentTable = null;
   pendingOrderId = null;
   pendingDiscountApplied = false;
+  loadedOrder = null;
   const codeEl = document.getElementById("discountCode");
-  if (codeEl) codeEl.value = "";
+  if (codeEl) {
+    codeEl.value = "";
+    codeEl.disabled = false;
+  }
   // The table buttons keep their "selected" class across a menu reload, so
   // clear it here or the next sale looks like it is still on that table.
   document.querySelectorAll(".table-btn.selected").forEach((btn) => {
