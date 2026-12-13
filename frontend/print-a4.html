@@ -14,6 +14,8 @@
     .section{background:var(--surface);padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
     .btn-primary{padding:.6rem 1rem;background:var(--accent);color:var(--accent-on);border:none;border-radius:4px;font-size:1rem;cursor:pointer}
     .muted{color:var(--muted);font-size:.85rem}
+    .print-msg{margin-top:.75rem;padding:.6rem .8rem;border:1px solid var(--danger);border-radius:4px;background:var(--danger-soft);color:var(--text);font-weight:600}
+    .print-msg[hidden]{display:none}
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
@@ -30,6 +32,7 @@
         </label>
         <button class="btn-primary" id="printBtn" data-i18n="print_a4_print">طباعة</button>
       </p>
+      <p id="printMsg" class="print-msg" role="alert" hidden></p>
     </div>
   </div>
   <script src="/js/i18n.js" defer></script>

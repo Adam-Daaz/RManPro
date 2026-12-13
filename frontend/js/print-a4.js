@@ -133,6 +133,31 @@ async function fetchInvoice(orderId) {
   return data.invoice;
 }
 
+// Show the reason on the print page when the popup or the invoice fails.
+// Returns false away from that page (for example inside POS).
+function showA4Message(message) {
+  const el = typeof document !== "undefined" ? document.getElementById("printMsg") : null;
+  if (!el) return false;
+  el.textContent = message;
+  el.hidden = false;
+  return true;
+}
+
+function clearA4Message() {
+  const el = typeof document !== "undefined" ? document.getElementById("printMsg") : null;
+  if (!el) return;
+  el.textContent = "";
+  el.hidden = true;
+}
+
+function tA4(key, fallback) {
+  if (window.RManI18n && typeof window.RManI18n.t === "function") {
+    const text = window.RManI18n.t(key);
+    if (text && text !== key) return text;
+  }
+  return fallback;
+}
+
 // Auto-print when the page is opened with ?order=<id> (and a valid token).
 function autoPrintFromQuery() {
   const params = new URLSearchParams(window.location.search);
@@ -140,10 +165,24 @@ function autoPrintFromQuery() {
   if (!orderId) return;
   fetchInvoice(orderId)
     .then(function (invoice) {
-      printInvoiceA4(invoice);
+      if (!printInvoiceA4(invoice)) {
+        showA4Message(
+          tA4(
+            "print_a4_popup_blocked",
+            "تعذر فتح نافذة الفاتورة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مرة أخرى."
+          )
+        );
+      }
     })
-    .catch(function () {
-      /* leave the page blank-ish; manual retry via the button */
+    .catch(function (err) {
+      // A missing token already redirects to the login page.
+      if (err && err.message === "unauthorized") return;
+      showA4Message(
+        tA4(
+          "print_a4_fetch_failed",
+          "تعذر جلب الفاتورة. تحقق من رقم الطلب ومن اتصالك ثم حاول مرة أخرى."
+        )
+      );
     });
 }
 
@@ -152,6 +191,8 @@ if (typeof window !== "undefined") {
   window.writeA4Document = writeA4Document;
   window.printInvoiceA4 = printInvoiceA4;
   window.fetchInvoice = fetchInvoice;
+  window.showA4Message = showA4Message;
+  window.clearA4Message = clearA4Message;
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", autoPrintFromQuery);
   } else {

@@ -239,7 +239,11 @@ describe("A4 print page", () => {
 
     click(window, window.document.getElementById("printBtn"));
     expect(window.open).toHaveBeenCalledTimes(1);
-    expect(window.alert).toHaveBeenCalledWith("Could not open the print window");
+    const msg = window.document.getElementById("printMsg");
+    expect(msg.hidden).toBe(false);
+    expect(msg.textContent).toBe(
+      "Could not open the invoice window. Allow popups for this site, then try again."
+    );
   });
 
   it("closes the window and reports a failed invoice fetch", async () => {
@@ -251,7 +255,11 @@ describe("A4 print page", () => {
     await flush();
 
     expect(printWindow.close).toHaveBeenCalled();
-    expect(window.alert).toHaveBeenCalledWith("Could not fetch the invoice");
+    const msg = window.document.getElementById("printMsg");
+    expect(msg.hidden).toBe(false);
+    expect(msg.textContent).toBe(
+      "Could not fetch the invoice. Check the order number and your connection, then try again."
+    );
   });
 });
 
