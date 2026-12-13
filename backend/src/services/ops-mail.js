@@ -10,7 +10,6 @@ const { pool } = require("../db/pool");
 const { sendEmail } = require("./email");
 
 const DEFAULT_OVERDUE_MINUTES = 20;
-const sentSummaryOn = new Map();
 
 function money(value) {
   const n = Number(value);
@@ -139,35 +138,48 @@ async function sendDailySummary(restaurantId, settings) {
 
 /**
  * Send the daily summary once per restaurant on the chosen hour.
- * Runs often; the day guard keeps it to one email.
+ * Runs often. A row in ops_mail_log is claimed before the send, so a restart
+ * or a second worker cannot mail the same day twice. A failed send releases
+ * the claim, so the next round can try again.
  */
 async function sendDailySummaries(now = new Date()) {
   const result = await pool.query("SELECT id, name, settings FROM restaurants");
   let sent = 0;
+  const day = now.toISOString().slice(0, 10);
   for (const restaurant of result.rows) {
     const settings = restaurant.settings || {};
     const alerts = alertConfig(settings);
     if (!alerts.daily_summary || !canMail(settings)) continue;
     const hour = alerts.summary_hour === undefined ? 22 : Number(alerts.summary_hour);
     if (Number.isNaN(hour) || now.getHours() !== hour) continue;
-    const dayKey = `${restaurant.id}:${now.toISOString().slice(0, 10)}`;
-    if (sentSummaryOn.get(dayKey)) continue;
+
+    const claim = await pool.query(
+      `INSERT INTO ops_mail_log (restaurant_id, kind, day)
+       VALUES ($1, 'daily_summary', $2)
+       ON CONFLICT DO NOTHING
+       RETURNING sent_at`,
+      [restaurant.id, day]
+    );
+    if (claim.rowCount === 0) continue;
+
+    let ok = false;
     try {
-      if (await sendDailySummary(restaurant.id, settings)) {
-        sentSummaryOn.set(dayKey, true);
-        sent += 1;
-      }
+      ok = await sendDailySummary(restaurant.id, settings);
     } catch (err) {
       if (typeof console !== "undefined") {
         console.warn(`daily summary failed: ${err.message}`);
       }
     }
+    if (ok) {
+      sent += 1;
+    } else {
+      await pool.query(
+        "DELETE FROM ops_mail_log WHERE restaurant_id = $1 AND kind = 'daily_summary' AND day = $2",
+        [restaurant.id, day]
+      );
+    }
   }
   return sent;
 }
 
-function resetDailySummaryMemory() {
-  sentSummaryOn.clear();
-}
-
-module.exports = { notifyOverdueOrders, sendDailySummaries, sendDailySummary, resetDailySummaryMemory };
+module.exports = { notifyOverdueOrders, sendDailySummaries, sendDailySummary };

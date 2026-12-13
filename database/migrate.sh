@@ -87,6 +87,7 @@ MIGRATIONS="
 39_demo_seed.sql
 40_menu_item_cost_unknown.sql
 41_ops_followups.sql
+42_ops_mail_log.sql
 "
 
 psql_run() {

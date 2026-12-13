@@ -19,11 +19,7 @@ jest.mock("../src/services/email", () => ({
 const app = require("../src/app");
 const { pool } = require("../src/db/pool");
 const { sendEmail } = require("../src/services/email");
-const {
-  notifyOverdueOrders,
-  sendDailySummaries,
-  resetDailySummaryMemory,
-} = require("../src/services/ops-mail");
+const { notifyOverdueOrders, sendDailySummaries } = require("../src/services/ops-mail");
 const { emailInvoice } = require("../src/services/invoice-mail");
 
 const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
@@ -84,10 +80,12 @@ afterAll(async () => {
   await pool.end();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   sendEmail.mockReset();
   sendEmail.mockResolvedValue({ ok: true });
-  resetDailySummaryMemory();
+  await pool.query("DELETE FROM ops_mail_log WHERE restaurant_id = $1 AND kind = 'daily_summary'", [
+    RESTAURANT,
+  ]);
 });
 
 describe("closing a shift with a difference", () => {
@@ -177,6 +175,32 @@ describe("daily summary", () => {
 
     await sendDailySummaries(at);
     expect(sendEmail).toHaveBeenCalledTimes(1);
+
+    const logged = await pool.query(
+      "SELECT day FROM ops_mail_log WHERE restaurant_id = $1 AND kind = 'daily_summary'",
+      [RESTAURANT]
+    );
+    expect(logged.rowCount).toBe(1);
+    expect(new Date(logged.rows[0].day).toISOString().slice(0, 10)).toBe(
+      at.toISOString().slice(0, 10)
+    );
+  });
+
+  it("leaves the day open when the send fails, so a retry is allowed", async () => {
+    await setAlerts({ daily_summary: true, summary_hour: 10 });
+    const at = new Date();
+    at.setHours(10, 5, 0, 0);
+
+    sendEmail.mockResolvedValueOnce({ ok: false });
+    await sendDailySummaries(at);
+    const afterFail = await pool.query(
+      "SELECT 1 FROM ops_mail_log WHERE restaurant_id = $1 AND kind = 'daily_summary'",
+      [RESTAURANT]
+    );
+    expect(afterFail.rowCount).toBe(0);
+
+    await sendDailySummaries(at);
+    expect(sendEmail).toHaveBeenCalledTimes(2);
   });
 
   it("does not send at another hour", async () => {
