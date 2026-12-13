@@ -83,6 +83,14 @@ async function showDetail(id) {
 }
 
 async function openEditCustomer(id) {
+  // Preserve the details card so it survives the modal body being cleared.
+  const existingCard = document.getElementById("detailCard");
+  if (existingCard) {
+    existingCard.style.display = "none";
+    const container = document.querySelector(".max") || document.body;
+    container.appendChild(existingCard);
+  }
+
   const result = await UI.api("GET", `/api/customers/${id}`);
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   const c = result.data.customer || {};
@@ -139,6 +147,7 @@ document.getElementById("customerForm").addEventListener("submit", async (event)
     name: data.name || undefined,
     phone: data.phone,
     email: data.email || undefined,
+    address: data.address || undefined,
     notes: data.notes || undefined,
   });
   if (!result.ok) return UI.showMsg("msg", result.error, true);
