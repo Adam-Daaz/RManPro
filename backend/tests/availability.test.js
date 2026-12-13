@@ -71,7 +71,11 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await pool.query("UPDATE menu_items SET is_available = TRUE WHERE id = $1", [itemId]);
+  // The category and item exist only for this contract. Leaving them active put
+  // "صنف نفد <number>" on the demo menu, so hide them instead of only flipping
+  // availability back on.
+  await pool.query("UPDATE menu_items SET is_active = FALSE, is_available = TRUE WHERE id = $1", [itemId]);
+  await pool.query("UPDATE categories SET is_active = FALSE WHERE id = $1", [categoryId]);
   await pool.end();
 });
 

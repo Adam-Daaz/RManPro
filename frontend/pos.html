@@ -36,6 +36,9 @@
     .alert-error{background:var(--danger-soft);color:var(--danger);border:1px solid color-mix(in srgb, var(--danger) 30%, transparent)}
     .alert-success{background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb, var(--ok) 30%, transparent)}
     #orderList{max-height:300px;overflow-y:auto;margin:0.5rem 0}
+    .sync-chip{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .75rem;margin-bottom:.75rem;border-radius:999px;font-size:.8rem;font-weight:600;border:1px solid var(--warn);background:var(--warn-soft);color:var(--text)}
+    .sync-chip.error{border-color:var(--danger);background:var(--danger-soft)}
+    .sync-chip[hidden]{display:none}
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
@@ -45,6 +48,7 @@
     <div id="appNav"></div>
 
     <div id="posStatus" class="alert" role="status" aria-live="polite" style="display:none;margin-bottom:1rem"></div>
+    <div id="syncChip" class="sync-chip" role="status" aria-live="polite" hidden></div>
 
     <div class="section" id="branchSection">
       <h3 data-i18n="branches_heading">الفروع</h3>

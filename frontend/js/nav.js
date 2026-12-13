@@ -35,6 +35,12 @@
   const NAV_LINKS = [
     { href: "/dashboard.html", label: "لوحة التحكم", i18nKey: "nav_dashboard", roles: ["admin", "manager"] },
     { href: "/pos.html", label: "نقاط البيع", i18nKey: "nav_pos", roles: ["admin", "manager", "cashier", "waiter"] },
+    {
+      href: "/shifts.html",
+      label: "الوردية والصندوق",
+      i18nKey: "nav_shifts",
+      roles: ["admin", "manager", "cashier"],
+    },
     { href: "/kds.html", label: "المطبخ", i18nKey: "nav_kds", roles: ["admin", "manager", "chef"] },
     { href: "/driver.html", label: "السائق", i18nKey: "nav_driver", roles: ["admin", "manager", "driver"] },
     { href: "/menu-admin.html", label: "إدارة المنيو", i18nKey: "nav_menu", roles: ["admin", "manager"] },

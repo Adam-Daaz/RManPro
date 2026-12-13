@@ -1,0 +1,355 @@
+"use strict";
+
+// Shift page: the drawer in front of the cashier, and the Z figures a manager
+// checks before the money leaves the till.
+//
+// All figures come from the API; the page never adds money itself. The only
+// sum here is the live difference, so the person counting sees the gap before
+// they confirm the close.
+
+const REASONS = {
+  paid_out: ["supplies", "maintenance", "transport", "staff_advance", "other"],
+  cash_drop: ["mid_shift", "safe_deposit"],
+};
+
+// Written out, not built from the code: the i18n check reads literal keys.
+const REASON_KEYS = {
+  supplies: "shift_reason_supplies",
+  maintenance: "shift_reason_maintenance",
+  transport: "shift_reason_transport",
+  staff_advance: "shift_reason_staff_advance",
+  other: "shift_reason_other",
+  mid_shift: "shift_reason_mid_shift",
+  safe_deposit: "shift_reason_safe_deposit",
+};
+
+let drawer = null;
+let currentShift = null;
+
+function t(key, vars) {
+  return window.RManI18n.t(key, vars);
+}
+
+function token() {
+  return localStorage.getItem("access_token");
+}
+
+function authHeaders(extra) {
+  return Object.assign({ Authorization: "Bearer " + token() }, extra || {});
+}
+
+function money(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(2) : "0.00";
+}
+
+function when(value) {
+  if (!value) return "—";
+  return String(value).slice(0, 16).replace("T", " ");
+}
+
+function showMsg(text, kind) {
+  const el = document.getElementById("msg");
+  if (!el) return;
+  el.textContent = text;
+  el.className = "msg show" + (kind ? " " + kind : "");
+  window.clearTimeout(showMsg.timer);
+  showMsg.timer = window.setTimeout(() => {
+    el.className = "msg";
+    el.textContent = "";
+  }, 6000);
+}
+
+async function api(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    headers: authHeaders(body ? { "Content-Type": "application/json" } : undefined),
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 401) {
+    localStorage.removeItem("access_token");
+    location.href = "/login.html";
+    throw new Error("unauthorized");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = (data.error && data.error.message) || "HTTP " + res.status;
+    throw new Error(message);
+  }
+  return data;
+}
+
+function stat(labelKey, value, cls) {
+  const box = document.createElement("div");
+  box.className = "stat";
+  const label = document.createElement("div");
+  label.className = "label";
+  label.textContent = t(labelKey);
+  const val = document.createElement("div");
+  val.className = "value" + (cls ? " " + cls : "");
+  val.textContent = value;
+  box.append(label, val);
+  return box;
+}
+
+function renderShift() {
+  const closedBox = document.getElementById("noShift");
+  const openBox = document.getElementById("openShift");
+  const hasShift = Boolean(currentShift);
+  closedBox.style.display = hasShift ? "none" : "block";
+  openBox.style.display = hasShift ? "block" : "none";
+  if (!hasShift) return;
+
+  const info = document.getElementById("shiftInfo");
+  info.innerHTML = "";
+  info.append(
+    stat("shift_staff", currentShift.staff_name || "—"),
+    stat("shift_opened_at", when(currentShift.opened_at)),
+    stat("shift_status", t("shift_status_open")),
+    stat("shift_opening_cash", money(currentShift.opening_cash))
+  );
+
+  const grid = document.getElementById("drawerGrid");
+  grid.innerHTML = "";
+  const d = drawer || {};
+  grid.append(
+    stat("shift_cash_sales", money(d.cash_sales)),
+    stat("shift_cash_refunds", money(d.cash_refunds)),
+    stat("shift_paid_out", money(d.paid_out)),
+    stat("shift_cash_drops", money(d.cash_drops)),
+    stat("shift_expected_cash", money(d.expected_cash))
+  );
+
+  renderDifference();
+}
+
+function renderDifference() {
+  const input = document.getElementById("countedCash");
+  const el = document.getElementById("closeDiff");
+  if (!input || !el) return;
+  const expected = Number((drawer && drawer.expected_cash) || 0);
+  const counted = Number(input.value);
+  if (!input.value || !Number.isFinite(counted)) {
+    el.textContent = "—";
+    el.className = "value";
+    return;
+  }
+  const diff = Number((counted - expected).toFixed(2));
+  el.textContent = money(diff);
+  el.className = "value " + (diff === 0 ? "diff-zero" : diff > 0 ? "diff-pos" : "diff-neg");
+}
+
+function renderReasons() {
+  const kindEl = document.getElementById("moveKind");
+  const reasonEl = document.getElementById("moveReason");
+  if (!kindEl || !reasonEl) return;
+  const kinds = REASONS[kindEl.value] || [];
+  reasonEl.innerHTML = "";
+  kinds.forEach((code) => {
+    const option = document.createElement("option");
+    option.value = code;
+    option.textContent = t(REASON_KEYS[code] || code);
+    reasonEl.appendChild(option);
+  });
+  // "Other" cannot be recorded without a note; put the cursor there.
+  reasonEl.addEventListener("change", () => {
+    if (reasonEl.value === "other") {
+      const notes = document.getElementById("moveNotes");
+      if (notes) notes.focus();
+    }
+  });
+}
+
+function renderMovements(movements) {
+  const list = document.getElementById("movementList");
+  const empty = document.getElementById("noMovements");
+  if (!list) return;
+  list.innerHTML = "";
+  const rows = Array.isArray(movements) ? movements : [];
+  if (empty) empty.style.display = rows.length ? "none" : "block";
+  rows.forEach((m) => {
+    const li = document.createElement("li");
+    const left = document.createElement("span");
+    left.textContent =
+      t(m.kind === "cash_drop" ? "shift_cash_drop_kind" : "shift_paid_out_kind") +
+      " · " +
+      t(REASON_KEYS[m.reason_code] || m.reason_code) +
+      (m.notes ? " — " + m.notes : "");
+    const right = document.createElement("span");
+    right.textContent = money(m.amount);
+    li.append(left, right);
+    list.appendChild(li);
+  });
+}
+
+async function loadHistory() {
+  const body = document.getElementById("historyBody");
+  const empty = document.getElementById("noHistory");
+  if (!body) return;
+  try {
+    const data = await api("GET", "/api/shifts");
+    const shifts = data.shifts || [];
+    body.innerHTML = "";
+    if (empty) empty.style.display = shifts.length ? "none" : "block";
+    shifts.slice(0, 30).forEach((s) => {
+      const tr = document.createElement("tr");
+      const columns = [
+        ["shift_staff", s.staff_name || "—"],
+        ["shift_opened_at", when(s.opened_at)],
+        ["shift_closed_at", when(s.closed_at)],
+        ["shift_opening_cash", money(s.opening_cash)],
+        [
+          "shift_counted_cash",
+          s.counted_cash === null || s.counted_cash === undefined ? "—" : money(s.counted_cash),
+        ],
+        [
+          "shift_difference",
+          s.difference === null || s.difference === undefined ? "—" : money(s.difference),
+        ],
+        [
+          "shift_status",
+          t(s.status === "open" ? "shift_status_open" : "shift_status_closed"),
+        ],
+      ];
+      columns.forEach(([labelKey, text]) => {
+        const td = document.createElement("td");
+        // Shown beside the value when the table stacks on a phone.
+        td.setAttribute("data-label", t(labelKey));
+        const bdi = document.createElement("bdi");
+        bdi.textContent = text;
+        td.appendChild(bdi);
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  } catch (err) {
+    if (err.message !== "unauthorized") showMsg(err.message, "error");
+  }
+}
+
+async function loadCurrent() {
+  const data = await api("GET", "/api/shifts/current");
+  currentShift = data.shift || null;
+  drawer = data.drawer || null;
+  renderShift();
+  renderMovements(data.cash_movements);
+}
+
+async function refresh() {
+  try {
+    await loadCurrent();
+    await loadHistory();
+  } catch (err) {
+    if (err.message !== "unauthorized") showMsg(err.message, "error");
+  }
+}
+
+function wire() {
+  const openBtn = document.getElementById("openBtn");
+  if (openBtn) {
+    openBtn.addEventListener("click", async () => {
+      const value = Number(document.getElementById("openingCash").value || 0);
+      if (!Number.isFinite(value) || value < 0) {
+        showMsg(t("shift_amount_invalid"), "error");
+        return;
+      }
+      openBtn.disabled = true;
+      try {
+        await api("POST", "/api/shifts/open", { opening_cash: value });
+        showMsg(t("shift_opened_ok"), "ok");
+        await refresh();
+      } catch (err) {
+        showMsg(err.message, "error");
+      } finally {
+        openBtn.disabled = false;
+      }
+    });
+  }
+
+  const kindEl = document.getElementById("moveKind");
+  if (kindEl) {
+    kindEl.addEventListener("change", renderReasons);
+    renderReasons();
+  }
+
+  const moveBtn = document.getElementById("moveBtn");
+  if (moveBtn) {
+    moveBtn.addEventListener("click", async () => {
+      if (!currentShift) return;
+      const kind = document.getElementById("moveKind").value;
+      const amount = Number(document.getElementById("moveAmount").value);
+      const reason = document.getElementById("moveReason").value;
+      const notes = document.getElementById("moveNotes").value.trim();
+      if (!Number.isFinite(amount) || amount <= 0) {
+        showMsg(t("shift_amount_invalid"), "error");
+        return;
+      }
+      if (reason === "other" && !notes) {
+        showMsg(t("shift_notes_required"), "error");
+        return;
+      }
+      moveBtn.disabled = true;
+      try {
+        const data = await api("POST", "/api/shifts/" + currentShift.id + "/cash-movements", {
+          kind,
+          amount,
+          reason_code: reason,
+          notes: notes || undefined,
+        });
+        drawer = data.drawer || drawer;
+        document.getElementById("moveAmount").value = "";
+        document.getElementById("moveNotes").value = "";
+        showMsg(t("shift_move_added"), "ok");
+        await refresh();
+      } catch (err) {
+        showMsg(err.message, "error");
+      } finally {
+        moveBtn.disabled = false;
+      }
+    });
+  }
+
+  const counted = document.getElementById("countedCash");
+  if (counted) counted.addEventListener("input", renderDifference);
+
+  const closeBtn = document.getElementById("closeBtn");
+  if (closeBtn) {
+    closeBtn.addEventListener("click", async () => {
+      if (!currentShift) return;
+      const counted = document.getElementById("countedCash").value;
+      if (counted === "" || Number(counted) < 0) {
+        showMsg(t("shift_amount_invalid"), "error");
+        return;
+      }
+      closeBtn.disabled = true;
+      try {
+        const data = await api("POST", "/api/shifts/" + currentShift.id + "/close", {
+          counted_cash: Number(counted),
+        });
+        const diff = Number((data.shift && data.shift.difference) || 0);
+        showMsg(t("shift_closed_ok", { diff: money(diff) }), "ok");
+        await refresh();
+      } catch (err) {
+        showMsg(err.message, "error");
+      } finally {
+        closeBtn.disabled = false;
+      }
+    });
+  }
+
+  if (window.RManI18n && window.RManI18n.onChange) {
+    window.RManI18n.onChange(() => {
+      renderShift();
+      renderReasons();
+      loadHistory();
+    });
+  }
+
+  refresh();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", wire);
+} else {
+  wire();
+}

@@ -16,6 +16,36 @@ let pendingDiscountApplied = false;
 let displayedMenuCategories = null;
 
 const offlineQueue = new OfflineQueue();
+
+// The queue is invisible unless the page says otherwise: a cashier must know
+// when a sale is still on the device and when one was rejected.
+function renderSyncChip() {
+  const chip = document.getElementById("syncChip");
+  if (!chip) return;
+  const pending = offlineQueue.getPending().length;
+  const failed = offlineQueue.getFailed().length;
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+
+  if (!pending && !failed && !offline) {
+    chip.hidden = true;
+    chip.textContent = "";
+    chip.classList.remove("error");
+    return;
+  }
+
+  const parts = [];
+  if (offline) parts.push(t("sync_chip_offline"));
+  if (pending) parts.push(t("sync_chip_pending", { count: pending }));
+  if (failed) parts.push(t("sync_chip_failed", { count: failed }));
+
+  chip.hidden = false;
+  chip.textContent = parts.join(" · ");
+  chip.classList.toggle("error", failed > 0 || offline);
+}
+
+window.setInterval(renderSyncChip, 15000);
+window.addEventListener("online", renderSyncChip);
+window.addEventListener("offline", renderSyncChip);
 // Number of active branches loaded for this restaurant; used to decide whether
 // the cashier must pick one before taking payment.
 let branchCount = 0;
@@ -457,6 +487,7 @@ function queueOfflineCheckout(idempotencyKey, grandTotal) {
   if (result && result.ok === false) {
     showStatus(t("queue_full"), "error");
   }
+  renderSyncChip();
   return result;
 }
 
@@ -768,7 +799,8 @@ async function processBatch(entries) {
 }
 
 offlineQueue.setBatchProcessor(processBatch);
-if (navigator.onLine) offlineQueue.sync();
+if (navigator.onLine) offlineQueue.sync().then(renderSyncChip, renderSyncChip);
+renderSyncChip();
 
 // Live availability: the kitchen flags an item once and every till drops it.
 function connectWs() {

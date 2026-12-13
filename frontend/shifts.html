@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <!-- Stop the phone viewport from panning sideways. Wide tables scroll in their own box. -->
+  <style id="rman-no-hscroll">html,body{max-width:100%;overflow-x:hidden}@supports (overflow-x:clip){html,body{overflow-x:clip}}</style>
+  <meta charset="utf-8">
+  <title data-i18n="shift_page_title">الوردية والصندوق — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    body{font-family:'Cairo','IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
+    .max{max-width:960px;margin:auto}
+    .section{background:var(--surface);padding:1rem;border:1px solid var(--border);border-radius:8px;margin-bottom:1rem}
+    .section h2{margin:0 0 .8rem;font-size:1.1rem;padding-bottom:.5rem;border-bottom:2px solid var(--border)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem}
+    .stat{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:.6rem}
+    .stat .label{font-size:.75rem;color:var(--muted)}
+    .stat .value{font-size:1.05rem;font-weight:700;font-variant-numeric:tabular-nums}
+    .form-row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-end;margin-top:.8rem}
+    .field{display:flex;flex-direction:column;gap:.2rem;font-size:.8rem;color:var(--muted)}
+    input,select{background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:4px;padding:.45rem;font-family:inherit;font-size:.95rem;min-height:38px}
+    .btn{padding:.5rem 1rem;border:none;border-radius:6px;cursor:pointer;font-family:inherit;font-size:.9rem;font-weight:600;min-height:40px}
+    .btn-primary{background:var(--accent);color:var(--accent-on)}
+    .btn-danger{background:var(--danger);color:#fff}
+    .btn-secondary{background:var(--surface-2);color:var(--text);border:1px solid var(--border-strong)}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .msg{margin-top:.7rem;padding:.6rem .8rem;border-radius:6px;border:1px solid var(--border);background:var(--surface-2);display:none}
+    .msg.show{display:block}
+    .msg.error{border-color:var(--danger);background:var(--danger-soft);color:var(--text)}
+    .msg.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--text)}
+    .diff-pos{color:var(--danger)}
+    .diff-zero{color:var(--ok)}
+    .diff-neg{color:var(--warn)}
+    .list{list-style:none;margin:.5rem 0 0;padding:0}
+    .list li{display:flex;justify-content:space-between;gap:.5rem;padding:.4rem 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+    .list li:last-child{border-bottom:0}
+    .muted{color:var(--muted);font-size:.85rem}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:.85rem}
+    th,td{padding:.45rem .4rem;border-bottom:1px solid var(--border);text-align:start;white-space:nowrap}
+    th{background:var(--surface-2);color:var(--muted);font-weight:600}
+    /* On a phone the table becomes one card per shift, with its own labels:
+       a bare column of numbers tells the cashier nothing. */
+    @media (max-width:640px){
+      table{display:block;min-width:0}
+      table thead{display:none}
+      #historyBody tr{display:block;border:1px solid var(--border);border-radius:8px;margin-bottom:.6rem;padding:.4rem .6rem;background:var(--surface-2)}
+      #historyBody td{display:flex;justify-content:space-between;gap:.75rem;border:0;padding:.25rem 0;white-space:normal;text-align:end}
+      #historyBody td::before{content:attr(data-label);color:var(--muted);font-size:.78rem;text-align:start}
+    }
+  </style>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+
+    <div class="section">
+      <h2 data-i18n="shift_current">الوردية الحالية</h2>
+
+      <div id="noShift">
+        <p class="muted" data-i18n="shift_none">لا توجد وردية مفتوحة. أدخل النقد الافتتاحي ثم افتح وردية.</p>
+        <div class="form-row">
+          <label class="field"><span data-i18n="shift_opening_cash">النقد الافتتاحي</span>
+            <input id="openingCash" type="number" min="0" step="0.01" inputmode="decimal" value="0">
+          </label>
+          <button class="btn btn-primary" id="openBtn" data-i18n="shift_open_btn">فتح وردية</button>
+        </div>
+      </div>
+
+      <div id="openShift" style="display:none">
+        <div id="shiftInfo" class="grid"></div>
+
+        <h3 style="margin:1rem 0 .3rem;font-size:1rem" data-i18n="shift_drawer">الصندوق الآن</h3>
+        <div id="drawerGrid" class="grid"></div>
+
+        <h3 style="margin:1rem 0 .3rem;font-size:1rem" data-i18n="shift_movements">حركات النقد</h3>
+        <ul class="list" id="movementList"></ul>
+        <p class="muted" id="noMovements" data-i18n="shift_no_movements">لا توجد حركات نقد في هذه الوردية.</p>
+
+        <h3 style="margin:1rem 0 .3rem;font-size:1rem" data-i18n="shift_add_movement">إضافة حركة نقد</h3>
+        <div class="form-row">
+          <label class="field"><span data-i18n="shift_kind">النوع</span>
+            <select id="moveKind">
+              <option value="paid_out" data-i18n="shift_paid_out_kind">مصروف من الصندوق</option>
+              <option value="cash_drop" data-i18n="shift_cash_drop_kind">سحب إلى الخزنة</option>
+            </select>
+          </label>
+          <label class="field"><span data-i18n="shift_amount">المبلغ</span>
+            <input id="moveAmount" type="number" min="0.01" step="0.01" inputmode="decimal">
+          </label>
+          <label class="field"><span data-i18n="shift_reason">السبب</span>
+            <select id="moveReason"></select>
+          </label>
+          <label class="field" style="flex:1;min-width:160px"><span data-i18n="shift_notes">ملاحظات</span>
+            <input id="moveNotes" type="text" maxlength="200">
+          </label>
+          <button class="btn btn-secondary" id="moveBtn" data-i18n="shift_add_move_btn">تسجيل الحركة</button>
+        </div>
+
+        <h3 style="margin:1rem 0 .3rem;font-size:1rem" data-i18n="shift_close_heading">إغلاق الوردية</h3>
+        <p class="muted" data-i18n="shift_close_hint">عدّ النقد في الصندوق وأدخل المبلغ. الفرق = المعدود − المتوقع.</p>
+        <div class="form-row">
+          <label class="field"><span data-i18n="shift_counted_cash">النقد المعدود</span>
+            <input id="countedCash" type="number" min="0" step="0.01" inputmode="decimal">
+          </label>
+          <div class="stat" style="min-width:150px">
+            <div class="label" data-i18n="shift_difference">الفرق</div>
+            <div class="value" id="closeDiff">0.00</div>
+          </div>
+          <button class="btn btn-danger" id="closeBtn" data-i18n="shift_close_btn">إغلاق الوردية</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="shift_history">آخر الورديات</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="shift_staff">الموظف</th>
+              <th data-i18n="shift_opened_at">الفتح</th>
+              <th data-i18n="shift_closed_at">الإغلاق</th>
+              <th data-i18n="shift_opening_cash">النقد الافتتاحي</th>
+              <th data-i18n="shift_counted_cash">النقد المعدود</th>
+              <th data-i18n="shift_difference">الفرق</th>
+              <th data-i18n="shift_status">الحالة</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="noHistory" data-i18n="shift_no_history" style="display:none">لا توجد ورديات بعد.</p>
+    </div>
+  </div>
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/shifts.js" defer></script>
+</body>
+</html>
