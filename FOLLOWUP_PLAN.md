@@ -3,16 +3,25 @@
 Plan for the follow-ups that can be done without a real server or hardware.
 Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/SMTP, clean-DB tests).
 
+## Status on `beam` (as of commit 4a3717b)
+
+Marks: ✅ done · ⚠️ partly done · ⬜ not done.
+
+- ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20.
+- ⚠️ Partly done: 18 (table refresh works; add-order and cashier redesign are missing).
+- ⬜ Not done: no whole item. Item 18 has parts that are not done.
+- Deferred: merge and Coolify deploy, ZATCA, real printer / SMTP test, clean-DB test.
+
 ## Phase 1 - Quick wins (low risk, high daily value)
 
-### 1. Recipe cost live refresh across open tabs
+### 1. Recipe cost live refresh across open tabs — ✅ DONE
 - Goal: When unit_cost changes in inventory, an already-open recipes tab updates without a manual refocus.
 - Approach: Use BroadcastChannel (or storage event) to notify other tabs; recipes.js re-runs its load on message.
 - Files: frontend/js/inventory.js, frontend/js/recipes.js.
 - Risk: Low. Fallback to visibilitychange if BroadcastChannel unsupported.
 - Success: Edit unit_cost in tab A; recipes in tab B updates within 2s.
 
-### 2. Pagination on large lists
+### 2. Pagination on large lists — ✅ DONE
 - Goal: Avoid loading all rows on inventory, orders, transactions.
 - Approach: Add limit/offset (or cursor) to list APIs; frontend renders page controls and "load more".
 - Files: backend routes/controllers for inventory, orders, transactions; frontend list views.
@@ -21,21 +30,21 @@ Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/S
 
 ## Phase 2 - Analytics (medium effort, high insight)
 
-### 3. Waste analytics by item and period
+### 3. Waste analytics by item and period — ✅ DONE
 - Goal: Surface waste records in reports by item and date range.
 - Approach: Add a waste filter (type + item + date range) to the existing transactions report; no new endpoint. Reuse the transactions aggregation; add UI filter + card.
 - Files: backend controllers/reports (filter), frontend reports view.
 - Risk: Low.
 - Success: Report shows waste cost per item for a chosen period via the transactions report filter.
 
-### 4. Supplier performance tracking
+### 4. Supplier performance tracking — ✅ DONE
 - Goal: Show on-time delivery and price trend per supplier.
 - Approach: Compute from PO history (received vs due dates, price per item over time).
 - Files: backend reports, frontend suppliers view.
 - Risk: Medium (data quality depends on PO completeness).
 - Success: Supplier detail shows on-time % and price trend.
 
-### 5. Customer segmentation / repeat-visit stats
+### 5. Customer segmentation / repeat-visit stats — ✅ DONE
 - Goal: Show lifetime value and visit count per customer.
 - Approach: Aggregate orders by customer; add segment labels (new/regular/VIP) by thresholds.
 - Files: backend customers/reports, frontend customers view.
@@ -44,21 +53,21 @@ Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/S
 
 ## Phase 3 - Operations (higher effort, operational value)
 
-### 6. Reorder automation / low-stock alerts to suppliers
+### 6. Reorder automation / low-stock alerts to suppliers — ✅ DONE
 - Goal: Trigger an action when stock hits reorder_point.
 - Approach: Background check (on inventory change or scheduled) creates draft PO or sends alert (email/SMS via existing channels).
 - Files: backend inventory controller, suppliers/PO controllers, notification helper.
 - Risk: Medium (avoid spam; idempotency).
 - Success: Low stock creates one draft PO per supplier; no duplicates.
 
-### 7. Inventory forecasting from sales velocity
+### 7. Inventory forecasting from sales velocity — ✅ DONE
 - Goal: Predict stockouts from recent usage.
 - Approach: Compute average daily consumption per item from order/recipe usage; estimate days-of-stock.
 - Files: backend reports/inventory, frontend inventory view.
 - Risk: Medium (needs reliable usage data).
 - Success: Inventory view shows estimated days remaining per item.
 
-### 8. Offline POS sync conflict resolution
+### 8. Offline POS sync conflict resolution — ✅ DONE
 - Goal: Handle conflicts when offline orders sync (duplicate orders, stale prices).
 - Approach: Add idempotency keys; detect price mismatch; queue conflicts for review.
 - Files: backend orders/sync, frontend POS sync.
@@ -67,14 +76,14 @@ Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/S
 
 ## Phase 4 - Compliance and ops (effort + external needs)
 
-### 9. Audit trail export for accountants
+### 9. Audit trail export for accountants — ✅ DONE
 - Goal: Export audit log as CSV for a date range (PDF deferred).
 - Approach: Filterable endpoint + CSV download; reuse existing audit table. PDF export is a later, separate item if needed.
 - Files: backend audit controller, frontend settings/audit view.
 - Risk: Low.
 - Success: User downloads CSV with all audit rows in range.
 
-### 10. Backup and restore procedure
+### 10. Backup and restore procedure — ✅ DONE
 - Goal: Documented, tested recovery path (runbook only; no product code).
 - Approach: Write a runbook with pg_dump + file backup steps and a restore checklist; verify restore on a spare DB. No UI or API changes.
 - Files: docs/ only.
@@ -119,28 +128,28 @@ Key constraints:
 
 ### Simplified Phase 5a - Costing accuracy (lower risk)
 
-#### 11. Unit model: purchase vs usage conversion + canonical units (merged)
+#### 11. Unit model: purchase vs usage conversion + canonical units (merged) — ✅ DONE
 - Goal: Buy in kg/liter, consume in g/ml, with one conversion factor; units normalized on save.
 - Approach: Add to inventory_items: purchase_unit (default = unit), conversion_factor (default 1). Keep unit as the usage/stock unit. Effective cost per usage unit = purchase price / conversion_factor. Block changing unit or factor while stock exists (already partially in code). Drop separate pack_size/pack_unit; fold into conversion_factor.
 - Files: database migration, backend inventory controller, frontend inventory, recipes unitCostFor.
 - Risk: Medium (schema + stock alignment + validation).
 - Success: Ingredient bought in kg shows cost per g; recipes use g quantities correctly.
 
-#### 12. Prep waste on raw materials (yield target)
+#### 12. Prep waste on raw materials (yield target) — ✅ DONE
 - Goal: Account for loss during prep of a raw material (e.g. trimming).
 - Approach: Add yield_pct (default 100) to inventory_items. Effective unit cost = unit_cost / (yield_pct/100). Display both raw and effective cost.
 - Files: database migration, backend inventory, frontend inventory + recipes.
 - Risk: Low.
 - Success: Ingredient with 80% yield raises effective unit cost by 25%.
 
-#### 13. Prep waste on recipes (waste rate)
+#### 13. Prep waste on recipes (waste rate) — ✅ DONE
 - Goal: Add a waste % to a recipe's food cost.
 - Approach: Add waste_rate_pct (default 0) to menu_items. cost = foodCost * (1 + waste/100). Apply in computed_cost calc in menu.js or a derived view (not in v_menu_item_cost, which stays ingredient-only).
 - Files: database migration, backend menu.js, frontend recipes.
 - Risk: Low.
 - Success: Recipe with 10% waste shows higher cost per portion.
 
-#### 14. Cost breakdown: food vs packaging lines + extra costs (merged)
+#### 14. Cost breakdown: food vs packaging lines + extra costs (merged) — ✅ DONE
 - Goal: Track food and packaging as separate cost groups, plus labor and overhead.
 - Approach: Add a group column ('food'/'pack') to inventory_usage (default 'food'). Add extra_labor and extra_overhead columns to menu_items (drop extra pack cost; packaging is an ingredient line). Show food cost, pack cost, labor, overhead separately in recipe view.
 - Files: database migration, backend menu.js + inventory, frontend recipes.
@@ -149,7 +158,7 @@ Key constraints:
 
 ### Phase 5b - Sub-recipes (higher risk, depends on 5a)
 
-#### 15. Sub-recipes (recipe as ingredient of another recipe)
+#### 15. Sub-recipes (recipe as ingredient of another recipe) — ✅ DONE
 - Goal: A preparation recipe can be an ingredient line in a sellable recipe.
 - Approach: Mark menu_items as preparation (is_preparation boolean, yield_unit, yield_qty). Add a recipe_sub_recipes table (parent_recipe_id, child_recipe_id, qty). Resolve cost recursively with cycle guard. Replace v_menu_item_cost with a recursive CTE or compute in backend.
 - Files: database migration, backend recipes/menu, frontend recipes.
@@ -158,7 +167,7 @@ Key constraints:
 
 ## Phase 6 - Customer loyalty (new)
 
-### 16. Automatic loyalty accrual on order completion
+### 16. Automatic loyalty accrual on order completion — ✅ DONE
 - Goal: Loyalty points are added to the customer automatically when an order is completed, regardless of how it becomes paid.
 - Current state: Accrual exists only inside `addPayment` (payments.js), best-effort, per payment amount. Orders marked `paid` via `PATCH /api/orders/:id/status` accrue nothing. Partial/duplicate accrual risk on retries.
 - Approach: Make accrual idempotent and trigger on order completion (status -> `paid` or `served`), plus keep payment-capture path. Add a guard (e.g. `loyalty_accrued_at` on orders or a `loyalty_transactions` table) so points are added exactly once per order. Use a configurable earn rate (points per currency unit) instead of hardcoded 1:1. Skip orders with no customer.
@@ -168,7 +177,7 @@ Key constraints:
 
 ## Phase 7 - POS (cashier) rework (new)
 
-### 17. Default main branch for order data
+### 17. Default main branch for order data — ✅ DONE
 - Goal: Ensure a default/main branch exists so order data is always attached to a branch, even when the cashier selects none.
 - Current state: Orders can be created with `branch_id = null`; reports by branch may miss them.
 - Approach: Create a default branch on restaurant setup if none exists; POS defaults `currentBranch` to it; make `branch_id` required on order creation (backfill existing nulls to the default branch).
@@ -176,7 +185,10 @@ Key constraints:
 - Risk: Medium (data migration for existing null branch_id orders).
 - Success: Every order has a branch_id; by-branch reports include all orders.
 
-### 18. POS rework (cashier-focused) — merged (was 18, 19, 20)
+### 18. POS rework (cashier-focused) — merged (was 18, 19, 20) — ⚠️ PARTLY DONE
+
+Status: table status refresh on selection is done. The "Add order" action is not done: the POS page has only the pay button. The cashier redesign is not done.
+
 - Goal: Rework the POS area around the cashier workflow: select table -> add items -> add order -> pay.
 - Includes (previously separate items, now sub-goals):
   - Table status refreshes on selection and after status/payment changes; selected table stays in sync with the server.
@@ -188,7 +200,7 @@ Key constraints:
 
 ## Phase 8 - Menu engineering (new)
 
-### 19. Menu engineering report (popularity vs profitability)
+### 19. Menu engineering report (popularity vs profitability) — ✅ DONE
 - Goal: Classify menu items into stars/plowhorses/puzzles/dogs based on sales volume and contribution margin, to guide pricing and menu changes.
 - Approach: Compute per-item sales count and revenue from order items over a period; compute food cost from the adjusted recipe cost (apply waste_rate_pct from item 13 on top of v_menu_item_cost), not the raw view; contribution margin = price - food cost. Classify by medians (or thresholds) of popularity and margin. Show quadrant matrix (scatter) + table with recommendations (raise price, promote, remove, rework).
 - Depends on: recipe costing (Phase 5) for accurate food cost; sales data from orders.
@@ -198,7 +210,7 @@ Key constraints:
 
 ## Phase 9 - Budgeting (new)
 
-### 20. Budgeting and variance tracking
+### 20. Budgeting and variance tracking — ✅ DONE
 - Goal: Set budgets (revenue, food cost, labor, overhead) by period and branch, and track actual vs budget with variance.
 - Approach: Add a budgets table (restaurant_id, branch_id, period, category, amount). Compute actuals from orders/reports/transactions. Show budget vs actual with variance and %; alert when over budget.
 - Depends on: reports (sales, costs), branches.
