@@ -19,7 +19,11 @@ jest.mock("../src/services/email", () => ({
 const app = require("../src/app");
 const { pool } = require("../src/db/pool");
 const { sendEmail } = require("../src/services/email");
-const { notifyOverdueOrders, sendDailySummaries } = require("../src/services/ops-mail");
+const {
+  notifyOverdueOrders,
+  sendDailySummaries,
+  notifyShiftClosed,
+} = require("../src/services/ops-mail");
 const { emailInvoice } = require("../src/services/invoice-mail");
 
 const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
@@ -115,6 +119,43 @@ describe("closing a shift with a difference", () => {
   });
 });
 
+describe("shift close email", () => {
+  it("mails the closing figures to the owner", async () => {
+    await setAlerts({ shift_summary: true });
+    const shift = await pool.query(
+      `INSERT INTO shifts (restaurant_id, staff_id, opened_at, opening_cash, expected_cash,
+                           counted_cash, difference_note, status, closed_at)
+       VALUES ($1, $2, now() - interval '3 hours', 100, 140, 130,
+               'نقص عند العد', 'closed', now())
+       RETURNING id, staff_id, opening_cash, expected_cash, counted_cash, difference, difference_note, closed_at`,
+      [RESTAURANT, staffId]
+    );
+    createdShiftIds.push(shift.rows[0].id);
+
+    const ok = await notifyShiftClosed(RESTAURANT, shift.rows[0]);
+    expect(ok).toBe(true);
+    const message = sendEmail.mock.calls[0][1];
+    expect(message.to).toBe("owner@example.com");
+    expect(message.subject).toContain("-10.00");
+    expect(message.text).toContain("نقص عند العد");
+    expect(message.text).toContain("140.00");
+  });
+
+  it("stays quiet when the owner turned it off", async () => {
+    await setAlerts({ shift_summary: false });
+    const ok = await notifyShiftClosed(RESTAURANT, {
+      id: "00000000-0000-0000-0000-000000000009",
+      staff_id: staffId,
+      opening_cash: 0,
+      expected_cash: 0,
+      counted_cash: 0,
+      difference: 0,
+    });
+    expect(ok).toBe(false);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
 describe("overdue kitchen orders", () => {
   it("emails the owner once and marks the order", async () => {
     await setAlerts({ overdue: true, overdue_minutes: 15 });
@@ -172,6 +213,8 @@ describe("daily summary", () => {
     await sendDailySummaries(at);
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(sendEmail.mock.calls[0][1].text).toContain("ملخص اليوم");
+    // The owner needs the direction, not one flat number.
+    expect(sendEmail.mock.calls[0][1].text).toContain("مقارنة آخر 7 أيام");
 
     await sendDailySummaries(at);
     expect(sendEmail).toHaveBeenCalledTimes(1);

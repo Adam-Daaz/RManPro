@@ -52,6 +52,69 @@ async function shiftVariances(restaurantId) {
   };
 }
 
+/**
+ * Invoices the authority refused, and invoices still pending with no retry
+ * left. Both need a person; the retry worker cannot clear them alone.
+ */
+async function invoiceHealth(restaurantId) {
+  const result = await pool.query(
+    `SELECT
+       COUNT(*) FILTER (WHERE status = 'rejected'
+         AND updated_at >= now() - interval '7 days')::int AS rejected,
+       COUNT(*) FILTER (WHERE status = 'pending' AND attempts >= 5
+         AND (next_retry_at IS NULL OR next_retry_at <= now()))::int AS stuck,
+       COUNT(*) FILTER (WHERE status = 'pending')::int AS pending
+     FROM invoice_submissions
+     WHERE restaurant_id = $1`,
+    [restaurantId]
+  );
+  const row = result.rows[0];
+  return {
+    rejected: row.rejected,
+    stuck: row.stuck,
+    pending: row.pending,
+    needs_attention: row.rejected > 0 || row.stuck > 0,
+  };
+}
+
+/**
+ * Owner mail health: is a channel configured, and did today's summary leave
+ * after its hour? A silently missing summary is the failure the owner cannot
+ * see anywhere else.
+ */
+async function mailHealth(restaurantId) {
+  const result = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [restaurantId]);
+  const settings = (result.rows[0] && result.rows[0].settings) || {};
+  const alerts = settings.alerts || {};
+  const smtp = settings.smtp || {};
+  const configured = Boolean(alerts.email) && Boolean(smtp.host) && alerts.enabled !== false;
+  const dailySummary = alerts.daily_summary === true;
+  const hour = alerts.summary_hour === undefined ? 22 : Number(alerts.summary_hour);
+
+  let summarySentToday = false;
+  if (configured && dailySummary) {
+    // Same day string the worker writes (UTC), and the same local hour it
+    // compares against.
+    const day = new Date().toISOString().slice(0, 10);
+    const sent = await pool.query(
+      "SELECT 1 FROM ops_mail_log WHERE restaurant_id = $1 AND kind = 'daily_summary' AND day = $2",
+      [restaurantId, day]
+    );
+    summarySentToday = sent.rowCount > 0;
+  }
+  const summaryPending =
+    configured && dailySummary && !summarySentToday && new Date().getHours() >= hour;
+
+  return {
+    configured,
+    daily_summary: dailySummary,
+    shift_summary: alerts.shift_summary !== false,
+    summary_hour: hour,
+    summary_sent_today: summarySentToday,
+    summary_pending: summaryPending,
+  };
+}
+
 async function lockoutSummary(restaurantId) {
   const locked = await pool.query(
     `SELECT COUNT(*)::int AS c
@@ -83,10 +146,12 @@ async function overview(req, res) {
   try {
     const restaurantId = req.restaurant_id;
 
-    const [print, variances, lockouts] = await Promise.all([
+    const [print, variances, lockouts, invoices, mail] = await Promise.all([
       printHealth(restaurantId),
       shiftVariances(restaurantId),
       lockoutSummary(restaurantId),
+      invoiceHealth(restaurantId),
+      mailHealth(restaurantId),
     ]);
 
     const errors = {
@@ -127,6 +192,30 @@ async function overview(req, res) {
         message: "موجة أقفال دخول",
       });
     }
+    if (invoices.rejected > 0) {
+      alerts.push({
+        kind: "invoice_rejected",
+        severity: "error",
+        count: invoices.rejected,
+        message: `${invoices.rejected} فاتورة رفضتها الهيئة`,
+      });
+    }
+    if (invoices.stuck > 0) {
+      alerts.push({
+        kind: "invoice_stuck",
+        severity: "warning",
+        count: invoices.stuck,
+        message: `${invoices.stuck} فاتورة بلا إعادة محاولة`,
+      });
+    }
+    if (mail.summary_pending) {
+      alerts.push({
+        kind: "daily_summary_pending",
+        severity: "warning",
+        count: 1,
+        message: "الملخص اليومي لم يُرسل اليوم بعد ساعته",
+      });
+    }
     if (errors.total > 0) {
       alerts.push({
         kind: "recent_errors",
@@ -144,6 +233,8 @@ async function overview(req, res) {
       shift_variances: variances.shifts,
       shift_variance_tolerance: variances.tolerance,
       lockouts,
+      invoices,
+      mail,
       errors,
     });
   } catch (err) {
@@ -157,4 +248,12 @@ async function listErrors(req, res) {
   res.json({ errors: errorTracker.recent(50, req.restaurant_id) });
 }
 
-module.exports = { overview, listErrors, printHealth, shiftVariances, lockoutSummary };
+module.exports = {
+  overview,
+  listErrors,
+  printHealth,
+  shiftVariances,
+  lockoutSummary,
+  invoiceHealth,
+  mailHealth,
+};

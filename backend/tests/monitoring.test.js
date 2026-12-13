@@ -41,6 +41,38 @@ describe("monitoring overview", () => {
     expect(res.body.lockouts).toBeDefined();
     expect(typeof res.body.lockouts.currently_locked).toBe("number");
     expect(res.body.errors).toBeDefined();
+    expect(res.body.invoices).toBeDefined();
+    expect(typeof res.body.invoices.rejected).toBe("number");
+    expect(res.body.mail).toBeDefined();
+    expect(typeof res.body.mail.configured).toBe("boolean");
+  });
+
+  it("flags a daily summary that is past its hour and not sent", async () => {
+    const saved = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [RESTAURANT]);
+    const original = saved.rows[0].settings || {};
+    const next = JSON.parse(JSON.stringify(original));
+    next.alerts = { ...(next.alerts || {}), email: "owner@example.com", daily_summary: true, summary_hour: 0 };
+    next.smtp = { ...(next.smtp || {}), host: "smtp.example.com" };
+    await pool.query("UPDATE restaurants SET settings = $1::jsonb WHERE id = $2", [
+      JSON.stringify(next),
+      RESTAURANT,
+    ]);
+    await pool.query(
+      "DELETE FROM ops_mail_log WHERE restaurant_id = $1 AND kind = 'daily_summary'",
+      [RESTAURANT]
+    );
+
+    try {
+      const res = await request(app).get("/api/monitoring/overview").set(auth());
+      expect(res.status).toBe(200);
+      expect(res.body.mail.summary_pending).toBe(true);
+      expect(res.body.alerts.some((a) => a.kind === "daily_summary_pending")).toBe(true);
+    } finally {
+      await pool.query("UPDATE restaurants SET settings = $1::jsonb WHERE id = $2", [
+        JSON.stringify(original),
+        RESTAURANT,
+      ]);
+    }
   });
 
   it("flags a failed print job", async () => {

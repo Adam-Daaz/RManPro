@@ -135,6 +135,7 @@ async function loadAlerts() {
     alertsForm.elements.overdue.value = a.overdue === false ? "false" : "true";
     alertsForm.elements.overdue_minutes.value = a.overdue_minutes || 20;
     alertsForm.elements.daily_summary.value = a.daily_summary ? "true" : "false";
+    alertsForm.elements.shift_summary.value = a.shift_summary === false ? "false" : "true";
     alertsForm.elements.summary_hour.value = a.summary_hour === undefined ? 22 : a.summary_hour;
   } catch (err) {
     /* the SMTP message above already reports a connection problem */
@@ -154,6 +155,7 @@ alertsForm.addEventListener("submit", async (event) => {
         overdue: alertsForm.elements.overdue.value === "true",
         overdue_minutes: Number(alertsForm.elements.overdue_minutes.value) || 20,
         daily_summary: alertsForm.elements.daily_summary.value === "true",
+        shift_summary: alertsForm.elements.shift_summary.value === "true",
         summary_hour: Number(alertsForm.elements.summary_hour.value) || 0,
       }),
     });

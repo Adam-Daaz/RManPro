@@ -106,6 +106,7 @@ async function getAlertSettings(req, res) {
         overdue: alerts.overdue !== false,
         overdue_minutes: Number(alerts.overdue_minutes) || 20,
         daily_summary: alerts.daily_summary === true,
+        shift_summary: alerts.shift_summary !== false,
         summary_hour: alerts.summary_hour === undefined ? 22 : Number(alerts.summary_hour),
       },
     });
@@ -142,6 +143,8 @@ async function updateAlertSettings(req, res) {
           : Number(existing.overdue_minutes) || 20,
       daily_summary:
         body.daily_summary !== undefined ? body.daily_summary : existing.daily_summary === true,
+      shift_summary:
+        body.shift_summary !== undefined ? body.shift_summary : existing.shift_summary !== false,
       summary_hour:
         body.summary_hour !== undefined
           ? body.summary_hour

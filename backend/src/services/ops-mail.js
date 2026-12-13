@@ -85,7 +85,7 @@ async function notifyOverdueOrders() {
 
 /** Compose and send today's summary for one restaurant. */
 async function sendDailySummary(restaurantId, settings) {
-  const [sales, methods, shifts, lowStock] = await Promise.all([
+  const [sales, methods, shifts, lowStock, week, topItem] = await Promise.all([
     pool.query(
       `SELECT count(*)::int AS orders, COALESCE(SUM(grand_total), 0) AS total
          FROM orders
@@ -112,11 +112,49 @@ async function sendDailySummary(restaurantId, settings) {
         WHERE restaurant_id = $1 AND is_active = TRUE AND quantity <= min_quantity`,
       [restaurantId]
     ),
+    // Last seven days next to the seven before them, so the owner sees the
+    // direction of the business, not one flat number.
+    pool.query(
+      `SELECT COALESCE(SUM(grand_total) FILTER (WHERE created_at >= now() - interval '7 days'), 0) AS this_week,
+              count(*) FILTER (WHERE created_at >= now() - interval '7 days')::int AS this_week_orders,
+              COALESCE(SUM(grand_total) FILTER (WHERE created_at < now() - interval '7 days'
+                             AND created_at >= now() - interval '14 days'), 0) AS last_week
+         FROM orders
+        WHERE restaurant_id = $1 AND status = 'paid'`,
+      [restaurantId]
+    ),
+    pool.query(
+      `SELECT mi.name, COALESCE(SUM(oi.qty), 0)::int AS qty
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.order_id
+         JOIN menu_items mi ON mi.id = oi.menu_item_id
+        WHERE o.restaurant_id = $1 AND o.status = 'paid'
+          AND o.created_at >= now() - interval '7 days'
+        GROUP BY mi.name
+        ORDER BY COALESCE(SUM(oi.line_total), 0) DESC
+        LIMIT 1`,
+      [restaurantId]
+    ),
   ]);
 
   const total = Number(sales.rows[0].total);
   const methodLines = methods.rows.map((row) => `- ${row.method}: ${money(row.total)}`);
   const shiftRow = shifts.rows[0];
+  const weekRow = week.rows[0];
+  const thisWeek = Number(weekRow.this_week);
+  const lastWeek = Number(weekRow.last_week);
+  const change =
+    lastWeek > 0
+      ? `${(((thisWeek - lastWeek) / lastWeek) * 100).toFixed(0)}%`
+      : "لا مقارنة (لا مبيعات في الأسبوع السابق)";
+  const best = topItem.rows[0];
+  const weekLines = [
+    "مقارنة آخر 7 أيام:",
+    `- المبيعات: ${money(thisWeek)} من ${weekRow.this_week_orders} طلب`,
+    `- الأسبوع السابق: ${money(lastWeek)}`,
+    `- التغير: ${change}`,
+    `- الأكثر مبيعاً: ${best ? `${best.name} (${best.qty})` : "لا مبيعات"}`,
+  ].join("\n");
   const text =
     "ملخص اليوم — RMan\n\n" +
     `الطلبات المدفوعة: ${sales.rows[0].orders}\n` +
@@ -126,7 +164,9 @@ async function sendDailySummary(restaurantId, settings) {
     "\n\n" +
     `الورديات المغلقة: ${shiftRow.shifts}\n` +
     `مجموع فروقات الصندوق: ${money(shiftRow.difference)}\n` +
-    `أصناف عند حد النقص: ${lowStock.rows[0].items}\n`;
+    `أصناف عند حد النقص: ${lowStock.rows[0].items}\n\n` +
+    weekLines +
+    "\n";
 
   const mail = await sendEmail(settings.smtp, {
     to: alertConfig(settings).email,
@@ -182,4 +222,54 @@ async function sendDailySummaries(now = new Date()) {
   return sent;
 }
 
-module.exports = { notifyOverdueOrders, sendDailySummaries, sendDailySummary };
+/**
+ * Email the owner the closing figures of one shift.
+ * Called after the close is committed, so a mail problem can never leave a
+ * drawer open in the books. Returns true when a mail left the server.
+ */
+async function notifyShiftClosed(restaurantId, shift) {
+  try {
+    const result = await pool.query("SELECT name, settings FROM restaurants WHERE id = $1", [
+      restaurantId,
+    ]);
+    const row = result.rows[0];
+    if (!row) return false;
+    const settings = row.settings || {};
+    const alerts = alertConfig(settings);
+    if (!canMail(settings)) return false;
+    if (alerts.shift_summary === false) return false;
+    if (!shift || !shift.id) return false;
+
+    const staff = await pool.query(
+      "SELECT name FROM staff WHERE id = $1 AND restaurant_id = $2",
+      [shift.staff_id, restaurantId]
+    );
+    const difference = Number(shift.difference || 0);
+    const text =
+      "إغلاق وردية — RMan\n\n" +
+      `الكاشير: ${(staff.rows[0] && staff.rows[0].name) || "-"}\n` +
+      `الافتتاحي: ${money(shift.opening_cash)}\n` +
+      `المتوقع: ${money(shift.expected_cash)}\n` +
+      `المعدود: ${money(shift.counted_cash)}\n` +
+      `الفرق: ${money(difference)}${difference === 0 ? "" : " (يحتاج مراجعة)"}\n` +
+      `ملاحظة الفرق: ${shift.difference_note || "لا يوجد"}\n` +
+      `وقت الإغلاق: ${new Date(shift.closed_at || Date.now()).toISOString()}\n`;
+
+    const mail = await sendEmail(settings.smtp, {
+      to: alerts.email,
+      subject:
+        difference === 0
+          ? `إغلاق وردية بلا فرق — ${row.name || "RMan"}`
+          : `إغلاق وردية بفرق ${money(difference)} — ${row.name || "RMan"}`,
+      text,
+    });
+    return Boolean(mail && mail.ok);
+  } catch (err) {
+    if (typeof console !== "undefined") {
+      console.warn(`shift close email failed: ${err.message}`);
+    }
+    return false;
+  }
+}
+
+module.exports = { notifyOverdueOrders, sendDailySummaries, sendDailySummary, notifyShiftClosed };

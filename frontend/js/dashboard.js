@@ -174,6 +174,48 @@ async function loadDashboard() {
   }
 }
 
+// ---- operations health ----
+
+// The endpoint already knows why each alert exists; this map only puts it in
+// the current page language instead of the server's Arabic message.
+const HEALTH_LABELS = {
+  print_jobs_failed: (a) => t("health_print_failed", { count: a.count }),
+  print_queue_stale: (a) => t("health_print_stale", { count: a.count }),
+  shift_variance: (a) => t("health_shift_variance", { count: a.count }),
+  login_lockout_wave: (a) => t("health_login_lockout", { count: a.count }),
+  recent_errors: (a) => t("health_recent_errors", { count: a.count }),
+  invoice_rejected: (a) => t("health_invoice_rejected", { count: a.count }),
+  invoice_stuck: (a) => t("health_invoice_stuck", { count: a.count }),
+  daily_summary_pending: () => t("health_summary_pending"),
+};
+
+async function loadOpsHealth() {
+  const container = document.getElementById("opsHealthList");
+  if (!container) return;
+  let data = null;
+  try {
+    const res = await fetch("/api/monitoring/overview", { headers: authHeaders() });
+    if (handleUnauthorized(res)) return;
+    if (res.ok) data = await res.json();
+  } catch (err) {
+    data = null;
+  }
+  if (!data) {
+    container.innerHTML = `<div class="empty-line">${escapeHtml(t("ops_health_unavailable"))}</div>`;
+    return;
+  }
+  const alerts = data.alerts || [];
+  container.innerHTML = alerts.length
+    ? alerts
+        .map((alert) => {
+          const label = HEALTH_LABELS[alert.kind];
+          const text = label ? label(alert) : alert.message;
+          return `<div class="low-stock-row" style="margin:0.3rem 0">${escapeHtml(text)}</div>`;
+        })
+        .join("")
+    : `<div class="empty-line">${escapeHtml(t("ops_health_ok"))}</div>`;
+}
+
 // ---- reports ----
 
 function setMetric(id, value) {
@@ -696,6 +738,8 @@ async function refreshPrintHealth() {
 }
 setInterval(refreshPrintHealth, 30000);
 refreshPrintHealth();
+loadOpsHealth();
+setInterval(loadOpsHealth, 60000);
 
 // Slow fallback poll in case the socket drops.
 setInterval(loadDashboard, 60000);
@@ -714,5 +758,6 @@ if (window.RManI18n && window.RManI18n.onChange) {
       loadBranches();
     }
     refreshPrintHealth();
+    loadOpsHealth();
   });
 }

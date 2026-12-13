@@ -18,6 +18,7 @@ const alertsSettingsSchema = z.object({
   overdue: z.boolean().optional(),
   overdue_minutes: z.coerce.number().int().min(5).max(180).optional(),
   daily_summary: z.boolean().optional(),
+  shift_summary: z.boolean().optional(),
   summary_hour: z.coerce.number().int().min(0).max(23).optional(),
 });
 

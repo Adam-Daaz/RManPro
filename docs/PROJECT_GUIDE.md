@@ -464,7 +464,8 @@ GET    /api/print/health                   ← failed/queued/printing وعمر �
 
 ### Monitoring (admin / manager)
 ```
-GET /api/monitoring/overview  ← طباعة فاشلة/متوقفة + ورديات بفرق يتجاوز الحد + موجة أقفال دخول + أخطاء حديثة
+GET /api/monitoring/overview  ← طباعة فاشلة/متوقفة + ورديات بفرق يتجاوز الحد + موجة أقفال دخول + فواتير مرفوضة/عالقة + ملخص يومي متأخر + أخطاء حديثة
+                              ← تعرضه بطاقة «صحة التشغيل» في dashboard.html
 GET /api/monitoring/errors    ← آخر 50 خطأ مُتبَّع في الذاكرة
 ```
 

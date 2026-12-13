@@ -4,6 +4,7 @@ const { handleError } = require("../lib/http-error");
 
 const { pool } = require("../db/pool");
 const { recordAudit } = require("../lib/audit");
+const { notifyShiftClosed } = require("../services/ops-mail");
 
 // A cashier may hand out this much from the drawer before a manager signs it off.
 // Anything unreadable falls back instead of silently disabling the cap.
@@ -289,6 +290,13 @@ async function closeShift(req, res) {
       req.log.warn({ err: err.message }, "could not enqueue shift report");
     }
   }
+
+  // Owner summary of the close. Best-effort: the close is already committed.
+  notifyShiftClosed(req.restaurant_id, closed).catch((err) => {
+    if (req.log && typeof req.log.warn === "function") {
+      req.log.warn({ err: err.message }, "could not email the shift close");
+    }
+  });
 
   res.json({ shift: closed });
 }
