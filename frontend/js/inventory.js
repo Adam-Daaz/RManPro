@@ -186,6 +186,24 @@ function renderPurchaseOrders(rows) {
     : `<tr><td colspan="5" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
 }
 
+function renderSuppliers(rows) {
+  const body = document.getElementById("suppliersBody");
+  if (!body) return;
+  body.innerHTML = rows.length
+    ? rows
+        .map(
+          (row) => `<tr>
+            <td data-label="المورد">${escapeHtml(row.supplier || "—")}</td>
+            <td data-label="أوامر">${Number(row.po_count || 0)}</td>
+            <td data-label="مستلمة">${Number(row.received_count || 0)}</td>
+            <td data-label="نسبة">${Number(row.on_time_pct || 0)}%</td>
+            <td data-label="التكلفة">${UI.money(row.total_cost)}</td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="5" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
+}
+
 function renderInventoryPager() {
   const el = document.getElementById("itemsPager");
   if (!el) return;
@@ -223,14 +241,33 @@ function renderTransactionsPager(total) {
 }
 
 async function loadTransactionsPage() {
-  const res = await UI.api("GET", `/api/inventory/transactions?limit=${TX_LIMIT}&offset=${txOffset}`);
+  const type = (document.getElementById("txTypeFilter") || {}).value || "";
+  const itemId = (document.getElementById("txItemFilter") || {}).value || "";
+  const from = (document.getElementById("txFrom") || {}).value || "";
+  const to = (document.getElementById("txTo") || {}).value || "";
+  const params = new URLSearchParams({ limit: TX_LIMIT, offset: txOffset });
+  if (type) params.set("type", type);
+  if (itemId) params.set("item_id", itemId);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  const res = await UI.api("GET", `/api/inventory/transactions?${params.toString()}`);
   if (!res.ok) return UI.showMsg("msg", res.error, true);
-  renderTransactions((res.data.transactions) || []);
+  const txs = res.data.transactions || [];
+  renderTransactions(txs);
   renderTransactionsPager(res.data.total || 0);
+  // waste cost card
+  let wasteCost = 0;
+  for (const t of txs) {
+    if (t.type === "waste") {
+      wasteCost += Math.abs(Number(t.qty_change || 0)) * Number(t.unit_cost || 0);
+    }
+  }
+  const el = document.getElementById("wasteCost");
+  if (el) el.textContent = wasteCost.toFixed(2);
 }
 
 async function loadAll() {
-  const [inventory, transactions, transfers, purchaseOrders, branchList, alerts, reorder, expiring] =
+  const [inventory, transactions, transfers, purchaseOrders, branchList, alerts, reorder, expiring, suppliers] =
     await Promise.all([
       UI.api("GET", "/api/inventory?limit=1000"),
       UI.api("GET", `/api/inventory/transactions?limit=${TX_LIMIT}&offset=${txOffset}`),
@@ -240,6 +277,7 @@ async function loadAll() {
       UI.api("GET", "/api/inventory/alerts"),
       UI.api("GET", "/api/inventory/reorder"),
       UI.api("GET", "/api/inventory/expiring?days=30"),
+      UI.api("GET", "/api/inventory/supplier-performance"),
     ]);
   items = (inventory.ok && inventory.data.items) || [];
   invTotal = items.length;
@@ -249,6 +287,10 @@ async function loadAll() {
   UI.fillSelect(document.getElementById("itemBranch"), branchChoices(), {
     placeholder: t("inv_no_branch"),
   });
+  const txItem = document.getElementById("txItemFilter");
+  if (txItem) {
+    UI.fillSelect(txItem, itemChoices(), { placeholder: "الكل" });
+  }
   UI.fillSelect(document.getElementById("fromBranch"), branchChoices(), { placeholder: t("inv_choose_branch") });
   UI.fillSelect(document.getElementById("toBranch"), branchChoices(), { placeholder: t("inv_choose_branch") });
 
@@ -258,6 +300,7 @@ async function loadAll() {
   renderTransactionsPager(transactions.ok ? (transactions.data.total || 0) : 0);
   renderTransfers((transfers.ok && transfers.data.transfers) || []);
   renderPurchaseOrders((purchaseOrders.ok && purchaseOrders.data.purchase_orders) || []);
+  renderSuppliers((suppliers.ok && suppliers.data.suppliers) || []);
   renderInsights(
     (alerts.ok && alerts.data.alerts) || [],
     (reorder.ok && reorder.data.items) || [],
@@ -434,6 +477,28 @@ document.getElementById("itemsBody").addEventListener("change", async (event) =>
   try { localStorage.setItem("rman-inv-unit-cost", String(Date.now())); } catch (e) {}
   loadAll();
 });
+
+const txApplyBtn = document.getElementById("txApply");
+if (txApplyBtn) {
+  txApplyBtn.addEventListener("click", () => {
+    txOffset = 0;
+    loadTransactionsPage();
+  });
+}
+const txTypeFilter = document.getElementById("txTypeFilter");
+if (txTypeFilter) {
+  txTypeFilter.addEventListener("change", () => {
+    txOffset = 0;
+    loadTransactionsPage();
+  });
+}
+const txItemFilter = document.getElementById("txItemFilter");
+if (txItemFilter) {
+  txItemFilter.addEventListener("change", () => {
+    txOffset = 0;
+    loadTransactionsPage();
+  });
+}
 
 if (!UI.currentUser()) {
   window.location.href = "/login.html";

@@ -134,6 +134,24 @@
 
     <div class="section">
       <h2 data-i18n="inv_transactions">سجل الحركات</h2>
+      <div class="form-row" style="margin-bottom:0.6rem">
+        <label class="field"><span>النوع</span>
+          <select id="txTypeFilter" style="width:130px">
+            <option value="">الكل</option>
+            <option value="purchase">purchase</option>
+            <option value="usage">usage</option>
+            <option value="waste">waste</option>
+            <option value="adjustment">adjustment</option>
+            <option value="count">count</option>
+            <option value="transfer">transfer</option>
+          </select>
+        </label>
+        <label class="field"><span>الصنف</span><select id="txItemFilter" style="width:160px"></select></label>
+        <label class="field"><span>من</span><input type="date" id="txFrom" style="width:140px"></label>
+        <label class="field"><span>إلى</span><input type="date" id="txTo" style="width:140px"></label>
+        <button class="btn btn-sm" id="txApply" type="button">تطبيق</button>
+      </div>
+      <div class="muted" style="margin-bottom:0.6rem">تكلفة الهدر: <strong id="wasteCost">0.00</strong></div>
       <table>
         <thead><tr>
           <th data-i18n="inv_item">الصنف</th><th data-i18n="inv_type">النوع</th>
@@ -178,6 +196,16 @@
           <th data-i18n="inv_total_cost">التكلفة</th><th data-i18n="date">التاريخ</th><th></th>
         </tr></thead>
         <tbody id="poBody"></tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h2>أداء الموردين</h2>
+      <table>
+        <thead><tr>
+          <th>المورد</th><th>أوامر</th><th>مستلمة</th><th>نسبة</th><th>التكلفة</th>
+        </tr></thead>
+        <tbody id="suppliersBody"></tbody>
       </table>
     </div>
   </div>
