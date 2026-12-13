@@ -24,6 +24,7 @@ const {
   createInventoryTransfer,
   receiveInventoryTransfer,
   cancelInventoryTransfer,
+  runReorderCheck,
 } = require("../controllers/inventory");
 
 const router = express.Router();
@@ -106,6 +107,10 @@ router.get("/expiring", authenticateToken, authorizeRoles("admin", "manager"), a
 // GET /api/inventory/reorder - items at or below reorder point
 router.get("/reorder", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await listReorderItems(req, res);
+});
+
+router.post("/reorder/run", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await runReorderCheck(req, res);
 });
 
 // Purchase orders

@@ -268,7 +268,7 @@ async function recordInventoryTransaction(req, res) {
     }
 
     const itemResult = await client.query(
-      "SELECT id, quantity, min_quantity, name, unit, branch_id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE FOR UPDATE",
+      "SELECT id, quantity, min_quantity, name, unit, branch_id, reorder_point, reorder_qty, supplier, unit_cost FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE FOR UPDATE",
       [inventory_item_id.trim(), restaurantId]
     );
     if (itemResult.rows.length === 0) {
@@ -349,6 +349,10 @@ async function recordInventoryTransaction(req, res) {
           minimum_stock: item.min_quantity,
         },
       ]).catch(() => {});
+    }
+    // Reorder automation: create a draft PO when stock hits reorder_point.
+    if (Number(item.reorder_point) > 0 && newQty <= Number(item.reorder_point)) {
+      createReorderDrafts(restaurantId).catch(() => {});
     }
 
     res.status(201).json({ transaction: txResult.rows[0] });
@@ -1300,6 +1304,73 @@ async function supplierPerformance(req, res) {
   }
 }
 
+/**
+ * Internal: create draft POs for low-stock items, grouped by supplier.
+ * Idempotent: skips suppliers that already have an open (draft/ordered) PO
+ * created within the last 24 hours.
+ */
+async function createReorderDrafts(restaurantId) {
+  const items = await pool.query(
+    `SELECT id, reorder_point, reorder_qty, supplier, branch_id, unit_cost
+       FROM inventory_items
+      WHERE restaurant_id = $1 AND is_active = TRUE
+        AND reorder_point > 0 AND quantity <= reorder_point`,
+    [restaurantId]
+  );
+  const groups = new Map();
+  for (const it of items.rows) {
+    const key = it.supplier || "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(it);
+  }
+  const created = [];
+  for (const [supplier, its] of groups) {
+    const sup = supplier || null;
+    const existing = await pool.query(
+      `SELECT id FROM purchase_orders
+        WHERE restaurant_id = $1 AND supplier IS NOT DISTINCT FROM $2
+          AND status IN ('draft','ordered')
+          AND created_at > now() - interval '24 hours'`,
+      [restaurantId, sup]
+    );
+    if (existing.rows.length > 0) continue;
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const po = await client.query(
+        `INSERT INTO purchase_orders (restaurant_id, supplier, status, notes, created_by, branch_id)
+         VALUES ($1, $2, 'draft', $3, NULL, $4) RETURNING id`,
+        [restaurantId, sup, "Auto reorder", its[0].branch_id]
+      );
+      const poId = po.rows[0].id;
+      for (const it of its) {
+        const qty = Number(it.reorder_qty) > 0 ? Number(it.reorder_qty) : Number(it.reorder_point);
+        await client.query(
+          `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost)
+           VALUES ($1, $2, $3, $4)`,
+          [poId, it.id, qty, it.unit_cost]
+        );
+      }
+      await client.query("COMMIT");
+      created.push({ id: poId, supplier: sup, item_count: its.length });
+    } catch (e) {
+      await client.query("ROLLBACK");
+    } finally {
+      client.release();
+    }
+  }
+  return created;
+}
+
+async function runReorderCheck(req, res) {
+  try {
+    const created = await createReorderDrafts(req.restaurant_id);
+    res.json({ created });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 module.exports = {
   updateInventoryItem,
   listInventory,
@@ -1322,4 +1393,6 @@ module.exports = {
   receiveInventoryTransfer,
   cancelInventoryTransfer,
   supplierPerformance,
+  runReorderCheck,
+  createReorderDrafts,
 };
