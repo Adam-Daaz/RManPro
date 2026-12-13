@@ -534,8 +534,6 @@ const DICT = {
     branch_add_fail: "فشل إضافة الفرع",
     branch_update_fail: "فشل تحديث الفرع",
     by_branch_line: "{orders} طلب — {revenue}",
-    print_alert: "تنبيه طباعة: {failed} مهمة فاشلة و{queued} في الانتظار",
-
     ops_health_heading: "صحة التشغيل",
     ops_health_ok: "لا مشاكل حالياً — كل الأنظمة تعمل",
     ops_health_unavailable: "تعذر قراءة حالة التشغيل",
@@ -1153,8 +1151,6 @@ const DICT = {
     branch_add_fail: "Could not add the branch",
     branch_update_fail: "Could not update the branch",
     by_branch_line: "{orders} order(s) — {revenue}",
-    print_alert: "Print alert: {failed} failed job(s) and {queued} queued",
-
     ops_health_heading: "Operations health",
     ops_health_ok: "No problems right now — all systems are working",
     ops_health_unavailable: "Could not read the operations health",
