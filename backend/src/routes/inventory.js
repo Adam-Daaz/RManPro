@@ -5,6 +5,7 @@ const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 const {
   listInventory,
   createInventoryItem,
+  updateInventoryItem,
   listLowStockAlerts,
   listInventoryTransactions,
   recordInventoryTransaction,
@@ -34,6 +35,11 @@ router.get("/", authenticateToken, authorizeRoles("admin", "manager"), async (re
 // POST /api/inventory - create an inventory item (optional branch_id)
 router.post("/", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await createInventoryItem(req, res);
+});
+
+// PATCH /api/inventory/:id - update an inventory item (unit_cost)
+router.patch("/:id", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await updateInventoryItem(req, res);
 });
 
 // Inventory transfers (plural + singular aliases)

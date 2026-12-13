@@ -1164,7 +1164,36 @@ async function cancelInventoryTransfer(req, res) {
   }
 }
 
+async function updateInventoryItem(req, res) {
+  const restaurantId = req.restaurant_id;
+  const id = String(req.params.id || "").trim();
+  if (!isUuid(id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  }
+  const { unit_cost } = req.body || {};
+  if (unit_cost != null && (typeof unit_cost !== "number" || unit_cost < 0 || !Number.isFinite(unit_cost))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid unit_cost" } });
+  }
+  try {
+    const existing = await pool.query(
+      "SELECT id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+      [id, restaurantId]
+    );
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
+    }
+    await pool.query("UPDATE inventory_items SET unit_cost = $1 WHERE id = $2", [
+      unit_cost != null ? unit_cost : null,
+      id,
+    ]);
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 module.exports = {
+  updateInventoryItem,
   listInventory,
   listLowStockAlerts,
   listInventoryTransactions,

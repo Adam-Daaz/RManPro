@@ -22,7 +22,7 @@ function renderItems() {
   const body = document.getElementById("itemsBody");
   if (!body) return;
   if (items.length === 0) {
-    body.innerHTML = `<tr><td colspan="5" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
   } else {
     body.innerHTML = items
       .map(
@@ -30,6 +30,9 @@ function renderItems() {
           <td data-label="${escapeHtml(t("name"))}">${escapeHtml(item.name)}</td>
           <td data-label="${escapeHtml(t("inv_qty"))}" class="${item.is_low ? "low" : ""}">${UI.money(item.current_stock)}</td>
           <td data-label="${escapeHtml(t("inv_min"))}">${UI.money(item.minimum_stock)}</td>
+          <td data-label="${escapeHtml(t("inv_unit_cost"))}">
+            <input type="number" min="0" step="0.01" value="${item.unit_cost != null ? item.unit_cost : ""}" data-unit-cost="${escapeHtml(item.id)}" style="width:90px">
+          </td>
           <td data-label="${escapeHtml(t("inv_branch"))}">${escapeHtml(branchName(item.branch_id))}</td>
           <td><span class="badge ${item.is_low ? "warn" : "ok"}">${escapeHtml(
             t(item.is_low ? "inv_low" : "inv_ok")
@@ -348,6 +351,20 @@ document.getElementById("poBody").addEventListener("click", async (event) => {
     }));
   if (lines.length === 0) return UI.showMsg("msg", t("inv_po_done"), true);
   const result = await UI.api("POST", `/api/inventory/purchase-orders/${id}/receive`, { items: lines });
+  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  UI.showMsg("msg", t("inv_saved"));
+  loadAll();
+});
+
+document.getElementById("itemsBody").addEventListener("change", async (event) => {
+  const input = event.target.closest("[data-unit-cost]");
+  if (!input) return;
+  const id = input.dataset.unitCost;
+  const value = input.value === "" ? null : Number(input.value);
+  if (value != null && (!Number.isFinite(value) || value < 0)) {
+    return UI.showMsg("msg", t("inv_invalid_move"), true);
+  }
+  const result = await UI.api("PATCH", `/api/inventory/${id}`, { unit_cost: value });
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   UI.showMsg("msg", t("inv_saved"));
   loadAll();
