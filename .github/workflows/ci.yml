@@ -55,3 +55,37 @@ jobs:
       - name: Test
         working-directory: backend
         run: npm test
+
+      # A backup nobody restored is not a backup. Dump the seeded database and
+      # restore it into a scratch database, then compare the money columns.
+      # pg_dump must match the server major version, so use the postgres:17 image.
+      - name: Restore drill
+        run: |
+          docker run --rm --network host -e PGPASSWORD=local_dev_password postgres:17 \
+            pg_dump --no-owner --no-privileges -Fp "$DATABASE_URL" > /tmp/rman-dump.sql
+          bash deployment/restore-check.sh \
+            --dump /tmp/rman-dump.sql \
+            --source-url "$DATABASE_URL" \
+            --workdir /tmp
+
+      # The phone review used to be manual. This repeats the same checks at
+      # 390px and 360px: no sideways scroll, nothing outside the screen.
+      - name: Install Chromium for the phone check
+        working-directory: backend
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the app for the phone check
+        working-directory: backend
+        run: |
+          nohup npm start > /tmp/rman-ci.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:3000/health
+
+      - name: Phone layout
+        working-directory: backend
+        env:
+          BASE_URL: http://localhost:3000
+        run: npm run check:mobile

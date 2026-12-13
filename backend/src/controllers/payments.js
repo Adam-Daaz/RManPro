@@ -6,6 +6,7 @@ const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 const { recordAudit } = require("../lib/audit");
 const { resolveShiftId } = require("../lib/current-shift");
+const { notifyLowStock } = require("../services/alerts");
 
 /**
  * POST /api/orders/:id/payments - Add a payment to an order
@@ -191,6 +192,11 @@ async function addPayment(req, res) {
     }
 
     await client.query("COMMIT");
+
+    // The sale is committed; a mail problem must not undo it.
+    if (lowStockAlerts.length) {
+      notifyLowStock(req.restaurant_id, lowStockAlerts).catch(() => {});
+    }
 
     const updatedOrder = await pool.query(
       "SELECT payment_status, grand_total FROM orders WHERE id = $1 AND restaurant_id = $2",

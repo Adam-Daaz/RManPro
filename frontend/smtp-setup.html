@@ -69,6 +69,33 @@
       </form>
       <p class="hint" data-i18n="smtp_footer">الإرسال المجدول (scheduled email) مُفعّل الآن عبر /api/settings/email-schedules. هذه الصفحة تضبط بيانات الاعتماد.</p>
     </div>
+
+    <div class="card">
+      <h2 data-i18n="alerts_heading">تنبيهات المالك</h2>
+      <p class="hint" data-i18n="alerts_desc">رسالة بريد عندما يصل صنف إلى حد النقص. تحتاج إعداد SMTP أعلاه.</p>
+      <div id="alertMsg" class="alert" role="status" aria-live="polite" style="display:none"></div>
+      <form id="alertsForm">
+        <label class="field"><span data-i18n="alerts_email">بريد المالك</span>
+          <input name="email" type="email" maxlength="320" placeholder="owner@example.com" autocomplete="email">
+        </label>
+        <label class="field"><span data-i18n="alerts_enabled">إرسال التنبيهات</span>
+          <select name="enabled">
+            <option value="true" data-i18n="active">مفعّل</option>
+            <option value="false" data-i18n="inactive">معطّل</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="alerts_low_stock">تنبيه نقص المخزون</span>
+          <select name="low_stock">
+            <option value="true" data-i18n="active">مفعّل</option>
+            <option value="false" data-i18n="inactive">معطّل</option>
+          </select>
+        </label>
+        <div class="form-row">
+          <button class="btn" type="submit" data-i18n="save">حفظ</button>
+          <button class="btn" type="button" id="alertTestBtn" data-i18n="alerts_test" style="background:var(--surface-2);color:var(--text)">إرسال رسالة تجربة</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script src="/js/i18n.js" defer></script>

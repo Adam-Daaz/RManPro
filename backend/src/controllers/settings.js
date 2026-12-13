@@ -5,6 +5,8 @@ const { handleError } = require("../lib/http-error");
 const { pool } = require("../db/pool");
 const { encryptSecret } = require("../services/mfa");
 const { smtpSettingsSchema } = require("../schemas/smtp-settings");
+const { alertsSettingsSchema } = require("../schemas/alerts-settings");
+const { sendTestAlert } = require("../services/alerts");
 
 async function getSmtpSettings(req, res) {
   try {
@@ -87,4 +89,72 @@ async function updateSmtpSettings(req, res) {
   }
 }
 
-module.exports = { getSmtpSettings, updateSmtpSettings };
+async function getAlertSettings(req, res) {
+  try {
+    const result = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [
+      req.restaurant_id,
+    ]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "restaurant not found" } });
+    }
+    const alerts = (result.rows[0].settings || {}).alerts || {};
+    res.json({
+      alerts: {
+        email: alerts.email || "",
+        enabled: alerts.enabled !== false,
+        low_stock: alerts.low_stock !== false,
+      },
+    });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function updateAlertSettings(req, res) {
+  const parsed = alertsSettingsSchema.safeParse(req.body || {});
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "invalid alert settings" },
+    });
+  }
+  const body = parsed.data;
+  try {
+    const current = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [
+      req.restaurant_id,
+    ]);
+    if (current.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "restaurant not found" } });
+    }
+    const settings = current.rows[0].settings || {};
+    const existing = settings.alerts || {};
+    settings.alerts = {
+      email: body.email !== undefined ? body.email : existing.email || "",
+      enabled: body.enabled !== undefined ? body.enabled : existing.enabled !== false,
+      low_stock: body.low_stock !== undefined ? body.low_stock : existing.low_stock !== false,
+    };
+    await pool.query(
+      "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
+      [JSON.stringify(settings), req.restaurant_id]
+    );
+    res.json({ alerts: settings.alerts });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function sendTestAlertEmail(req, res) {
+  try {
+    await sendTestAlert(req.restaurant_id);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: { code: "alert_test_failed", message: err.message } });
+  }
+}
+
+module.exports = {
+  getSmtpSettings,
+  updateSmtpSettings,
+  getAlertSettings,
+  updateAlertSettings,
+  sendTestAlertEmail,
+};

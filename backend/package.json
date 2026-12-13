@@ -13,6 +13,7 @@
     "test": "jest",
     "test:golden": "jest tests/golden-path.test.js",
     "test:cov": "jest --coverage",
+    "check:mobile": "node scripts/mobile-check.js",
     "lint": "eslint .",
     "create-admin": "node scripts/create-admin.js"
   },
@@ -40,6 +41,7 @@
     "globals": "^15.0.0",
     "jest": "^30.0.0",
     "jsdom": "^26.1.0",
+    "playwright": "^1.66.0",
     "supertest": "^7.0.0"
   }
 }

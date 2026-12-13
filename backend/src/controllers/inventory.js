@@ -4,6 +4,7 @@ const { handleError } = require("../lib/http-error");
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const { notifyLowStock } = require("../services/alerts");
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
 const TX_TYPES = new Set(["purchase", "usage", "waste", "adjustment", "refund_in", "count", "transfer"]);
@@ -222,7 +223,7 @@ async function recordInventoryTransaction(req, res) {
     }
 
     const itemResult = await client.query(
-      "SELECT id, quantity, branch_id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE FOR UPDATE",
+      "SELECT id, quantity, min_quantity, name, unit, branch_id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE FOR UPDATE",
       [inventory_item_id.trim(), restaurantId]
     );
     if (itemResult.rows.length === 0) {
@@ -290,6 +291,21 @@ async function recordInventoryTransaction(req, res) {
     );
 
     await client.query("COMMIT");
+
+    // Tell the owner when this movement pushed the item to its minimum.
+    const item = itemResult.rows[0];
+    if (newQty <= Number(item.min_quantity)) {
+      notifyLowStock(restaurantId, [
+        {
+          id: item.id,
+          name: item.name,
+          unit: item.unit,
+          current_stock: newQty,
+          minimum_stock: item.min_quantity,
+        },
+      ]).catch(() => {});
+    }
+
     res.status(201).json({ transaction: txResult.rows[0] });
   } catch (err) {
     await client.query("ROLLBACK");

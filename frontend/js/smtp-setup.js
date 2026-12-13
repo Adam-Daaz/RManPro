@@ -110,6 +110,77 @@ document.getElementById("testBtn").addEventListener("click", () => {
   showMsg("smtp_test_unavailable", true);
 });
 
+// ---------------------------------------------------------------------------
+// Owner alerts: who gets the low-stock email, and a way to prove it arrives.
+// ---------------------------------------------------------------------------
+const alertsForm = document.getElementById("alertsForm");
+const alertMsg = document.getElementById("alertMsg");
+
+function showAlertMsg(key, isError, rawText) {
+  alertMsg.textContent = rawText || t(key);
+  alertMsg.className = "alert " + (isError ? "alert-error" : "alert-success");
+  alertMsg.style.display = "block";
+}
+
+async function loadAlerts() {
+  try {
+    const res = await fetch("/api/settings/alerts", { headers: authHeaders() });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) return;
+    const data = await res.json();
+    const a = (data && data.alerts) || {};
+    alertsForm.elements.email.value = a.email || "";
+    alertsForm.elements.enabled.value = a.enabled === false ? "false" : "true";
+    alertsForm.elements.low_stock.value = a.low_stock === false ? "false" : "true";
+  } catch (err) {
+    /* the SMTP message above already reports a connection problem */
+  }
+}
+
+alertsForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const res = await fetch("/api/settings/alerts", {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        email: alertsForm.elements.email.value.trim(),
+        enabled: alertsForm.elements.enabled.value === "true",
+        low_stock: alertsForm.elements.low_stock.value === "true",
+      }),
+    });
+    if (handleUnauthorized(res)) return;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showAlertMsg("alerts_save_fail", true, data.error && data.error.message);
+      return;
+    }
+    showAlertMsg("alerts_saved", false);
+  } catch (err) {
+    showAlertMsg("alerts_save_fail", true);
+  }
+});
+
+document.getElementById("alertTestBtn").addEventListener("click", async () => {
+  try {
+    const res = await fetch("/api/settings/alerts/test", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    if (handleUnauthorized(res)) return;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showAlertMsg("alerts_test_fail", true, data.error && data.error.message);
+      return;
+    }
+    showAlertMsg("alerts_test_ok", false);
+  } catch (err) {
+    showAlertMsg("alerts_test_fail", true);
+  }
+});
+
+loadAlerts();
+
 // Guard: only admins may use this page.
 (function guard() {
   const token = localStorage.getItem("access_token");

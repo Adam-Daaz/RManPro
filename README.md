@@ -39,6 +39,14 @@ docker compose up --build                 # بلا بيانات تجريبية؛
    ```
 6. اترك عدد النسخ `1` (غرف WebSocket في ذاكرة العملية — لا تعمل مع أكثر من نسخة).
 
+## فحوص الجودة
+```bash
+cd backend
+npx playwright install chromium
+BASE_URL=http://localhost:3000 npm run check:mobile   # عرض الهاتف 390/360
+```
+يفحص أن كل صفحة لا تنزلق جانبياً وأن عناصرها تبقى داخل الشاشة. يعمل أيضاً في CI مع تمرين استعادة القاعدة (`deployment/restore-check.sh`).
+
 ## ملاحظات
 - لا تُرفع `.env` أبدًا. الأسرار لا قيم افتراضية لها في الإنتاج.
 - الرجوع لإصدار سابق: Redeploy من Coolify، أو `git revert` — لا `push --force` على `main`.
