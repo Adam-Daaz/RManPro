@@ -88,6 +88,7 @@ MIGRATIONS="
 40_menu_item_cost_unknown.sql
 41_ops_followups.sql
 42_ops_mail_log.sql
+43_yield_pct.sql
 "
 
 psql_run() {

@@ -99,7 +99,7 @@ async function listInventory(req, res) {
 
   const qParams = [...params];
   let q = `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
-            i.min_quantity AS minimum_stock, i.branch_id, i.unit_cost,
+            i.min_quantity AS minimum_stock, i.branch_id, i.unit_cost, i.yield_pct,
             (i.quantity <= i.min_quantity) AS is_low
        FROM inventory_items i
       ${where}
@@ -809,7 +809,7 @@ async function receivePurchaseOrder(req, res) {
 /* M14: create inventory item with optional branch scoping */
 async function createInventoryItem(req, res) {
   const restaurantId = req.restaurant_id;
-  const { name, sku, unit, quantity, min_quantity, unit_cost, supplier, branch_id, branch, expiry_date, batch_no, reorder_point, reorder_qty } = req.body || {};
+  const { name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, supplier, branch_id, branch, expiry_date, batch_no, reorder_point, reorder_qty } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: { code: "validation_error", message: "name is required" } });
   }
@@ -837,6 +837,9 @@ async function createInventoryItem(req, res) {
   if (unit_cost != null && (typeof unit_cost !== "number" || unit_cost < 0 || !Number.isFinite(unit_cost))) {
     return res.status(400).json({ error: { code: "validation_error", message: "unit_cost must be a non-negative number" } });
   }
+  if (yield_pct != null && (typeof yield_pct !== "number" || yield_pct <= 0 || yield_pct > 100 || !Number.isFinite(yield_pct))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "yield_pct must be between 1 and 100" } });
+  }
   if (typeof reorder_point === "number" && (reorder_point < 0 || !Number.isFinite(reorder_point))) {
     return res.status(400).json({ error: { code: "validation_error", message: "reorder_point must be a non-negative number" } });
   }
@@ -845,8 +848,8 @@ async function createInventoryItem(req, res) {
   }
   try {
     const result = await pool.query(
-      `INSERT INTO inventory_items (restaurant_id, name, sku, unit, quantity, min_quantity, unit_cost, supplier, branch_id, expiry_date, batch_no, reorder_point, reorder_qty)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+      `INSERT INTO inventory_items (restaurant_id, name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, supplier, branch_id, expiry_date, batch_no, reorder_point, reorder_qty)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
        RETURNING id, name, sku, unit, quantity AS current_stock, min_quantity AS minimum_stock, branch_id, created_at`,
       [
         restaurantId,
@@ -856,6 +859,7 @@ async function createInventoryItem(req, res) {
         typeof quantity === "number" ? quantity : 0,
         typeof min_quantity === "number" ? min_quantity : 0,
         unit_cost != null ? unit_cost : null,
+        typeof yield_pct === "number" ? yield_pct : 100,
         supplier ? String(supplier).trim() : null,
         branchId ? branchId.trim() : null,
         expiry_date || null,
@@ -1219,9 +1223,12 @@ async function updateInventoryItem(req, res) {
   if (!isUuid(id)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
   }
-  const { unit_cost } = req.body || {};
+  const { unit_cost, yield_pct } = req.body || {};
   if (unit_cost != null && (typeof unit_cost !== "number" || unit_cost < 0 || !Number.isFinite(unit_cost))) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid unit_cost" } });
+  }
+  if (yield_pct != null && (typeof yield_pct !== "number" || yield_pct <= 0 || yield_pct > 100 || !Number.isFinite(yield_pct))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "yield_pct must be between 1 and 100" } });
   }
   try {
     const existing = await pool.query(
@@ -1231,10 +1238,21 @@ async function updateInventoryItem(req, res) {
     if (existing.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
     }
-    await pool.query("UPDATE inventory_items SET unit_cost = $1 WHERE id = $2", [
-      unit_cost != null ? unit_cost : null,
-      id,
-    ]);
+    const sets = [];
+    const params = [];
+    if (unit_cost !== undefined) {
+      params.push(unit_cost != null ? unit_cost : null);
+      sets.push(`unit_cost = $${params.length}`);
+    }
+    if (yield_pct !== undefined) {
+      params.push(yield_pct != null ? yield_pct : 100);
+      sets.push(`yield_pct = $${params.length}`);
+    }
+    if (sets.length === 0) {
+      return res.json({ ok: true });
+    }
+    params.push(id);
+    await pool.query(`UPDATE inventory_items SET ${sets.join(", ")} WHERE id = $${params.length}`, params);
     res.json({ ok: true });
   } catch (err) {
     handleError(res, err, req);
