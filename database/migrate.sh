@@ -89,6 +89,7 @@ MIGRATIONS="
 41_ops_followups.sql
 42_ops_mail_log.sql
 43_yield_pct.sql
+44_unit_model.sql
 "
 
 psql_run() {

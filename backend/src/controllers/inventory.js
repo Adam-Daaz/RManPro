@@ -100,6 +100,7 @@ async function listInventory(req, res) {
   const qParams = [...params];
   let q = `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
             i.min_quantity AS minimum_stock, i.branch_id, i.unit_cost, i.yield_pct,
+            i.purchase_unit, i.conversion_factor,
             (i.quantity <= i.min_quantity) AS is_low
        FROM inventory_items i
       ${where}
@@ -809,7 +810,7 @@ async function receivePurchaseOrder(req, res) {
 /* M14: create inventory item with optional branch scoping */
 async function createInventoryItem(req, res) {
   const restaurantId = req.restaurant_id;
-  const { name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, supplier, branch_id, branch, expiry_date, batch_no, reorder_point, reorder_qty } = req.body || {};
+  const { name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, purchase_unit, conversion_factor, supplier, branch_id, branch, expiry_date, batch_no, reorder_point, reorder_qty } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: { code: "validation_error", message: "name is required" } });
   }
@@ -840,6 +841,15 @@ async function createInventoryItem(req, res) {
   if (yield_pct != null && (typeof yield_pct !== "number" || yield_pct <= 0 || yield_pct > 100 || !Number.isFinite(yield_pct))) {
     return res.status(400).json({ error: { code: "validation_error", message: "yield_pct must be between 1 and 100" } });
   }
+  const allowedPurchaseUnits = new Set(["kg", "g", "l", "ml", "pcs"]);
+  const normalizedPurchaseUnit =
+    purchase_unit == null || purchase_unit === "" ? null : String(purchase_unit).trim();
+  if (normalizedPurchaseUnit != null && !allowedPurchaseUnits.has(normalizedPurchaseUnit)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "purchase_unit must be one of: kg, g, l, ml, pcs" } });
+  }
+  if (conversion_factor != null && (typeof conversion_factor !== "number" || conversion_factor <= 0 || !Number.isFinite(conversion_factor))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "conversion_factor must be a positive number" } });
+  }
   if (typeof reorder_point === "number" && (reorder_point < 0 || !Number.isFinite(reorder_point))) {
     return res.status(400).json({ error: { code: "validation_error", message: "reorder_point must be a non-negative number" } });
   }
@@ -848,8 +858,8 @@ async function createInventoryItem(req, res) {
   }
   try {
     const result = await pool.query(
-      `INSERT INTO inventory_items (restaurant_id, name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, supplier, branch_id, expiry_date, batch_no, reorder_point, reorder_qty)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+      `INSERT INTO inventory_items (restaurant_id, name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, purchase_unit, conversion_factor, supplier, branch_id, expiry_date, batch_no, reorder_point, reorder_qty)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
        RETURNING id, name, sku, unit, quantity AS current_stock, min_quantity AS minimum_stock, branch_id, created_at`,
       [
         restaurantId,
@@ -860,6 +870,8 @@ async function createInventoryItem(req, res) {
         typeof min_quantity === "number" ? min_quantity : 0,
         unit_cost != null ? unit_cost : null,
         typeof yield_pct === "number" ? yield_pct : 100,
+        normalizedPurchaseUnit || (normalizedUnit || "pcs"),
+        typeof conversion_factor === "number" ? conversion_factor : 1,
         supplier ? String(supplier).trim() : null,
         branchId ? branchId.trim() : null,
         expiry_date || null,
@@ -1223,20 +1235,33 @@ async function updateInventoryItem(req, res) {
   if (!isUuid(id)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
   }
-  const { unit_cost, yield_pct } = req.body || {};
+  const { unit_cost, yield_pct, purchase_unit, conversion_factor } = req.body || {};
   if (unit_cost != null && (typeof unit_cost !== "number" || unit_cost < 0 || !Number.isFinite(unit_cost))) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid unit_cost" } });
   }
   if (yield_pct != null && (typeof yield_pct !== "number" || yield_pct <= 0 || yield_pct > 100 || !Number.isFinite(yield_pct))) {
     return res.status(400).json({ error: { code: "validation_error", message: "yield_pct must be between 1 and 100" } });
   }
+  const allowedUnits = new Set(["kg", "g", "l", "ml", "pcs"]);
+  const normalizedPurchaseUnit =
+    purchase_unit == null || purchase_unit === "" ? null : String(purchase_unit).trim();
+  if (normalizedPurchaseUnit != null && !allowedUnits.has(normalizedPurchaseUnit)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "purchase_unit must be one of: kg, g, l, ml, pcs" } });
+  }
+  if (conversion_factor != null && (typeof conversion_factor !== "number" || conversion_factor <= 0 || !Number.isFinite(conversion_factor))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "conversion_factor must be a positive number" } });
+  }
   try {
     const existing = await pool.query(
-      "SELECT id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+      "SELECT id, quantity FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
       [id, restaurantId]
     );
     if (existing.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
+    }
+    const stock = Number(existing.rows[0].quantity);
+    if (stock > 0 && (purchase_unit !== undefined || conversion_factor !== undefined)) {
+      return res.status(409).json({ error: { code: "conflict", message: "cannot change purchase_unit or conversion_factor while stock exists" } });
     }
     const sets = [];
     const params = [];
@@ -1247,6 +1272,14 @@ async function updateInventoryItem(req, res) {
     if (yield_pct !== undefined) {
       params.push(yield_pct != null ? yield_pct : 100);
       sets.push(`yield_pct = $${params.length}`);
+    }
+    if (purchase_unit !== undefined) {
+      params.push(normalizedPurchaseUnit);
+      sets.push(`purchase_unit = $${params.length}`);
+    }
+    if (conversion_factor !== undefined) {
+      params.push(conversion_factor != null ? conversion_factor : 1);
+      sets.push(`conversion_factor = $${params.length}`);
     }
     if (sets.length === 0) {
       return res.json({ ok: true });
