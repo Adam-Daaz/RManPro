@@ -92,11 +92,27 @@ async function insertOrderWithItems(
     }
   }
 
+  // Default to the restaurant's default branch when none is supplied.
+  let resolvedBranchId = branch_id;
+  if (!resolvedBranchId) {
+    const def = await client.query(
+      "SELECT id FROM branches WHERE restaurant_id = $1 AND is_default = TRUE LIMIT 1",
+      [restaurantId]
+    );
+    resolvedBranchId = def.rows[0] ? def.rows[0].id : null;
+    if (!resolvedBranchId) {
+      const any = await client.query(
+        "SELECT id FROM branches WHERE restaurant_id = $1 ORDER BY created_at ASC LIMIT 1",
+        [restaurantId]
+      );
+      resolvedBranchId = any.rows[0] ? any.rows[0].id : null;
+    }
+  }
   // Branch must belong to this restaurant, even on the offline replay path.
-  if (branch_id) {
+  if (resolvedBranchId) {
     const branchCheck = await client.query(
       "SELECT 1 FROM branches WHERE id = $1 AND restaurant_id = $2",
-      [branch_id, restaurantId]
+      [resolvedBranchId, restaurantId]
     );
     if (branchCheck.rows.length === 0) {
       throw orderError(400, "validation_error", "invalid branch for this restaurant");
@@ -124,7 +140,7 @@ async function insertOrderWithItems(
       delivery_address || null,
       delivery_fee || 0,
       client_uuid || null,
-      branch_id || null,
+      resolvedBranchId,
       vat.taxMode,
       vat.taxRate,
     ]

@@ -96,6 +96,7 @@ MIGRATIONS="
 48_loyalty_accrual.sql
 49_budgets.sql
 50_budgets_null_branch_unique.sql
+51_default_branch.sql
 "
 
 psql_run() {

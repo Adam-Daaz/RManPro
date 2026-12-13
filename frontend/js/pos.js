@@ -279,8 +279,13 @@ async function loadBranches() {
   }
   if (preferred && active.some((b) => b.id === preferred)) {
     select.value = preferred;
-  } else if (active.length === 1) {
-    select.value = active[0].id;
+  } else {
+    const def = active.find((b) => b.is_default);
+    if (def) {
+      select.value = def.id;
+    } else if (active.length === 1) {
+      select.value = active[0].id;
+    }
   }
   currentBranch = select.value || null;
 

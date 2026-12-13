@@ -7,7 +7,7 @@ async function listBranches(req, res) {
   // other staff pages only see branches they can actually sell from.
   const isManagement = req.user && (req.user.role === "admin" || req.user.role === "manager");
   const result = await pool.query(
-    `SELECT id, name, is_active, settings, created_at
+    `SELECT id, name, is_active, is_default, settings, created_at
        FROM branches
       WHERE restaurant_id = $1${isManagement ? "" : " AND is_active = TRUE"}
       ORDER BY created_at`,
