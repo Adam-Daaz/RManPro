@@ -54,7 +54,7 @@
       const res = await fetch(apiUrl("/api/menu/public"));
       if (!res.ok) throw new Error("failed to load menu");
       const data = await res.json();
-      tableLabelId = data.table_id ? data.table_id.slice(0, 8) : "";
+      tableLabelId = data.table_number ? String(data.table_number) : "";
       renderTableLabel();
       displayedCategories = data.categories || [];
       renderMenu(displayedCategories);

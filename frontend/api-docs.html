@@ -14,9 +14,9 @@
     .navbar a{margin-inline-start:1rem;text-decoration:none;font-size:0.9rem}
     .section{padding:1.5rem}
     .section h2{margin-top:0;margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border,#e4e0d8);font-size:1.3rem}
-    .endpoint{background:var(--surface-2,#f1efea);border:1px solid var(--border,#e4e0d8);border-radius:10px;padding:0.75rem;margin:0.5rem 0;border-inline-start:4px solid var(--accent,#b45309)}
-    .endpoint .method{font-weight:700;color:var(--accent-strong,#92400e);font-size:0.9rem}
-    .endpoint .path{color:var(--muted,#78716c);font-size:0.85rem;margin-inline-start:1rem;word-break:break-all}
+    .endpoint{display:flex;align-items:baseline;gap:0.5rem;flex-wrap:wrap;direction:ltr;background:var(--surface-2,#f1efea);border:1px solid var(--border,#e4e0d8);border-radius:10px;padding:0.75rem;margin:0.5rem 0;border-inline-start:4px solid var(--accent,#b45309)}
+    .endpoint .method{font-weight:700;color:var(--accent-strong,#92400e);font-size:0.9rem;direction:ltr;unicode-bidi:isolate}
+    .endpoint .path{color:var(--muted,#78716c);font-size:0.85rem;word-break:break-all;direction:ltr;unicode-bidi:isolate}
     .endpoint .desc{color:var(--text,#1c1917);margin-top:0.2rem;font-size:0.85rem}
     .group{margin-top:2rem;padding-top:1rem;border-top:1px solid var(--border,#e4e0d8)}
     .group h3{margin-top:0;margin-bottom:0.5rem;font-size:1.1rem;color:var(--text,#1c1917)}

@@ -52,7 +52,8 @@ function renderEndpoints() {
   Object.keys(endpoints).forEach((group) => {
     html += `<div class="group"><h3>${group}</h3>`;
     endpoints[group].forEach((endpoint) => {
-      html += `<div class="endpoint"><span class="method">/${endpoint.split("/")[1]}</span><span class="path">${endpoint}</span></div>`;
+      const [method, path] = endpoint.split(" ");
+      html += `<div class="endpoint"><span class="method">${method}</span><span class="path">${path}</span></div>`;
     });
     html += `</div>`;
   });

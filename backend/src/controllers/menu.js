@@ -509,16 +509,18 @@ async function publicMenu(req, res) {
   const tableId = req.query.table_id || req.query.table;
   const restaurantParam = req.query.restaurant_id || req.query.restaurant;
   let restaurantId = restaurantParam;
+  let tableNumber = null;
 
   if (tableId) {
     if (!UUID_RE.test(tableId)) {
       return res.status(400).json({ error: { code: "validation_error", message: "invalid table_id" } });
     }
-    const t = await pool.query("SELECT restaurant_id FROM tables WHERE id = $1", [tableId]);
+    const t = await pool.query("SELECT restaurant_id, table_number FROM tables WHERE id = $1", [tableId]);
     if (t.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "table not found" } });
     }
     restaurantId = t.rows[0].restaurant_id;
+    tableNumber = t.rows[0].table_number;
   }
 
   if (!restaurantId || !UUID_RE.test(restaurantId)) {
@@ -569,7 +571,12 @@ async function publicMenu(req, res) {
 
   // Drop categories with no available items to keep the customer view clean.
   const categories = Object.values(grouped).filter((c) => c.items.length > 0);
-  res.json({ restaurant_id: restaurantId, table_id: tableId || null, categories });
+  res.json({
+    restaurant_id: restaurantId,
+    table_id: tableId || null,
+    table_number: tableNumber,
+    categories,
+  });
 }
 
 module.exports = {
