@@ -484,6 +484,10 @@ async function changeOrderStatus(req, res) {
 
     await client.query("COMMIT");
 
+    if (status === "paid" || status === "served") {
+      accrueLoyaltyForOrder(restaurantId, id).catch(() => {});
+    }
+
     // Broadcast status changes (including KDS recall) so kitchen screens refresh.
     // All broadcasts happen AFTER commit so clients never see a phantom order.
     try {
@@ -860,6 +864,55 @@ async function emailOrderInvoice(req, res) {
   }
 }
 
+/**
+ * Idempotent loyalty accrual for a completed order.
+ * Adds points (floor(grand_total * earn_rate)) and spend to the customer once.
+ * Skips orders with no customer or already accrued.
+ */
+async function accrueLoyaltyForOrder(restaurantId, orderId) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const orderRes = await client.query(
+      `SELECT customer_id, grand_total, loyalty_accrued_at
+         FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+      [orderId, restaurantId]
+    );
+    if (orderRes.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return;
+    }
+    const order = orderRes.rows[0];
+    if (!order.customer_id || order.loyalty_accrued_at) {
+      await client.query("ROLLBACK");
+      return;
+    }
+    const rateRes = await client.query(
+      "SELECT COALESCE(loyalty_earn_rate, 1) AS rate FROM restaurants WHERE id = $1",
+      [restaurantId]
+    );
+    const rate = Number(rateRes.rows[0]?.rate || 1);
+    const grandTotal = Number(order.grand_total || 0);
+    const points = Math.floor(grandTotal * rate);
+    await client.query(
+      `UPDATE customers
+          SET loyalty_points = loyalty_points + $1,
+              total_spent = COALESCE(total_spent, 0) + $2
+        WHERE id = $3 AND restaurant_id = $4`,
+      [points, grandTotal, order.customer_id, restaurantId]
+    );
+    await client.query(
+      "UPDATE orders SET loyalty_accrued_at = now() WHERE id = $1 AND restaurant_id = $2",
+      [orderId, restaurantId]
+    );
+    await client.query("COMMIT");
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   createOrder,
   createPublicOrder,
@@ -872,4 +925,5 @@ module.exports = {
   orderError,
   emailOrderInvoice,
   publicOrderStatus,
+  accrueLoyaltyForOrder,
 };

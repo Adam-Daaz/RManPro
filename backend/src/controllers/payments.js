@@ -171,27 +171,17 @@ async function addPayment(req, res) {
       }
     }
 
-    // Loyalty accrual: points for the captured amount.
+    await client.query("COMMIT");
+
+    // Idempotent loyalty accrual on payment capture (only when fully paid).
     try {
-      const custRes = await client.query(
-        "SELECT customer_id FROM orders WHERE id = $1 AND restaurant_id = $2",
-        [orderId, restaurantId]
-      );
-      const custId = custRes.rows[0]?.customer_id;
-      if (custId) {
-        await client.query(
-          `UPDATE customers
-              SET loyalty_points = loyalty_points + $1,
-                  total_spent = COALESCE(total_spent,0) + $2
-            WHERE id = $3 AND restaurant_id = $4`,
-          [Math.floor(Number(amount)), Number(amount), custId, restaurantId]
-        );
+      if (Number(amount) >= remaining - 0.005) {
+        const { accrueLoyaltyForOrder } = require("./orders");
+        accrueLoyaltyForOrder(req.restaurant_id, orderId).catch(() => {});
       }
     } catch (e) {
-      // Loyalty accrual is best-effort; do not fail the payment.
+      // best-effort
     }
-
-    await client.query("COMMIT");
 
     // The sale is committed; a mail problem must not undo it.
     if (lowStockAlerts.length) {

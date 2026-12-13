@@ -93,6 +93,7 @@ MIGRATIONS="
 45_waste_rate.sql
 46_cost_breakdown.sql
 47_view_cost_breakdown.sql
+48_loyalty_accrual.sql
 "
 
 psql_run() {
