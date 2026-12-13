@@ -28,27 +28,57 @@ function selectedItem() {
   return flatItems().find((item) => item.id === select.value) || null;
 }
 
+function unitCostFor(row) {
+  if (row.unit_cost != null && row.unit_cost !== "") return Number(row.unit_cost);
+  const inv = inventory.find((i) => i.id === row.inventory_item_id);
+  return inv && inv.unit_cost != null ? Number(inv.unit_cost) : 0;
+}
+
 function renderUsage() {
   const body = document.getElementById("usageBody");
   if (!body) return;
   const item = selectedItem();
   const rows = item ? usage.filter((row) => row.menu_item_id === item.id) : [];
 
+  let missingCost = false;
   body.innerHTML = rows.length
     ? rows
-        .map(
-          (row) => `<tr>
+        .map((row) => {
+          const uc = unitCostFor(row);
+          const inv = inventory.find((i) => i.id === row.inventory_item_id);
+          const hasCost = (row.unit_cost != null && row.unit_cost !== "") || (inv && inv.unit_cost != null && inv.unit_cost !== "");
+          if (!hasCost) missingCost = true;
+          const lineCost = Number(row.qty_per_unit || 0) * uc;
+          return `<tr>
             <td data-label="${escapeHtml(t("recipes_ingredient"))}">${escapeHtml(row.inventory_item_name)}</td>
             <td data-label="${escapeHtml(t("recipes_qty"))}">${UI.money(row.qty_per_unit)}</td>
             <td data-label="${escapeHtml(t("inv_unit"))}">${escapeHtml(row.unit)}</td>
+            <td data-label="${escapeHtml(t("recipes_unit_cost"))}">${uc ? UI.money(uc) : "—"}</td>
+            <td data-label="${escapeHtml(t("recipes_line_cost"))}">${uc ? UI.money(lineCost) : "—"}</td>
             <td><button class="btn btn-sm btn-danger" data-delete-usage="${escapeHtml(row.id)}">${escapeHtml(t("delete"))}</button></td>
-          </tr>`
-        )
+          </tr>`;
+        })
         .join("")
-    : `<tr><td colspan="4" class="empty">${escapeHtml(t("recipes_empty"))}</td></tr>`;
+    : `<tr><td colspan="6" class="empty">${escapeHtml(t("recipes_empty"))}</td></tr>`;
 
   const cost = item ? Number(item.computed_cost || 0) : 0;
   UI.text("recipeCost", UI.money(cost));
+  const price = item ? Number(item.price || 0) : 0;
+  UI.text("recipePrice", price ? UI.money(price) : "—");
+  const profit = price - cost;
+  UI.text("recipeProfit", (price || cost) ? UI.money(profit) : "—");
+  const margin = price > 0 ? (profit / price) * 100 : 0;
+  UI.text("recipeMargin", price > 0 ? margin.toFixed(1) + "%" : "—");
+
+  const warn = document.getElementById("recipeCostWarn");
+  if (warn) {
+    if (missingCost && rows.length) {
+      warn.textContent = t("recipes_missing_cost");
+      warn.style.display = "block";
+    } else {
+      warn.style.display = "none";
+    }
+  }
 }
 
 async function loadAll() {

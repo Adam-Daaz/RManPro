@@ -78,7 +78,7 @@ async function listInventory(req, res) {
   }
   const result = await pool.query(
     `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
-            i.min_quantity AS minimum_stock, i.branch_id,
+            i.min_quantity AS minimum_stock, i.branch_id, i.unit_cost,
             (i.quantity <= i.min_quantity) AS is_low
        FROM inventory_items i
       ${where}
@@ -349,7 +349,7 @@ async function listInventoryUsage(req, res) {
   const result = await pool.query(
     `SELECT u.id, u.restaurant_id, u.menu_item_id, m.name AS menu_item_name,
             u.modifier_id, u.inventory_item_id, i.name AS inventory_item_name,
-            i.unit, u.qty_per_unit, u.created_at
+            i.unit, i.unit_cost, u.qty_per_unit, u.created_at
        FROM inventory_usage u
        LEFT JOIN menu_items m ON m.id = u.menu_item_id
        JOIN inventory_items i ON i.id = u.inventory_item_id

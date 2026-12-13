@@ -30,10 +30,13 @@
         </label>
         <button class="btn" type="submit" data-i18n="recipes_add">إضافة مكوّن</button>
       </form>
-      <p class="muted">
-        <span data-i18n="recipes_cost">التكلفة المحسوبة للصنف</span>:
-        <strong id="recipeCost">0.00</strong>
-      </p>
+      <div class="kpis" style="margin:0.6rem 0">
+        <div class="kpi"><span data-i18n="recipes_cost">التكلفة المحسوبة للصنف</span><strong id="recipeCost">0.00</strong></div>
+        <div class="kpi"><span data-i18n="recipes_price">سعر البيع</span><strong id="recipePrice">—</strong></div>
+        <div class="kpi"><span data-i18n="recipes_profit">الربح الإجمالي</span><strong id="recipeProfit">—</strong></div>
+        <div class="kpi"><span data-i18n="recipes_margin">هامش الربح</span><strong id="recipeMargin">—</strong></div>
+      </div>
+      <p class="muted" id="recipeCostWarn" style="display:none;color:var(--warn)"></p>
     </div>
 
     <div class="section">
@@ -43,6 +46,8 @@
           <th data-i18n="recipes_ingredient">المكوّن</th>
           <th data-i18n="recipes_qty">الكمية لكل وحدة</th>
           <th data-i18n="inv_unit">الوحدة</th>
+          <th data-i18n="recipes_unit_cost">سعر الوحدة</th>
+          <th data-i18n="recipes_line_cost">تكلفة المكوّن</th>
           <th></th>
         </tr></thead>
         <tbody id="usageBody"></tbody>
