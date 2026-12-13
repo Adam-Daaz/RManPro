@@ -109,7 +109,7 @@ function renderMenu() {
               </div>`
             )
             .join("")
-        : `<div class="empty" style="border-top:1px solid #f3f4f6">${escapeHtml(t("no_items_in_category"))}</div>`;
+        : `<div class="empty" style="border-top:1px solid var(--border)">${escapeHtml(t("no_items_in_category"))}</div>`;
 
       return `<div class="category">
         <div class="category-header">

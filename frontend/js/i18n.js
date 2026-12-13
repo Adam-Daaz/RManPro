@@ -12,7 +12,7 @@ const LANG_KEY = "rman-lang";
 
 const DICT = {
   ar: {
-    brand: "RMan",
+    brand: "RMan Beam",
     nav_dashboard: "لوحة التحكم",
     nav_pos: "نقاط البيع",
     nav_kds: "المطبخ",
@@ -515,7 +515,7 @@ const DICT = {
     api_docs_desc: "خدمة Swagger UI متاحة على",
   },
   en: {
-    brand: "RMan",
+    brand: "RMan Beam",
     nav_dashboard: "Dashboard",
     nav_pos: "POS",
     nav_kds: "Kitchen",

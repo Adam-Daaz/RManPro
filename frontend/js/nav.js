@@ -12,6 +12,9 @@
  * before the page's own script. The guard works even without the #appNav node.
  */
 (function () {
+  // Bump this with every release. The nav shows it next to the project name.
+  const APP_VERSION = "0.777";
+
   const ROLE_LABELS = {
     admin: "مدير النظام",
     manager: "مدير",
@@ -156,6 +159,7 @@
       .rman-nav a:hover{background:var(--surface-2,#f1efea)}
       .rman-nav a.active{background:var(--accent,#b45309);color:var(--accent-on,#fff)}
       .rman-nav .rman-brand{font-weight:800;letter-spacing:.02em;color:var(--accent-strong,#92400e)}
+      .rman-nav .rman-version{font-size:.6875rem;font-weight:600;color:var(--muted,#78716c);margin-inline-start:.35rem;letter-spacing:0}
       .rman-nav .rman-nav-spacer{flex:1}
       .rman-nav .rman-user{color:var(--muted,#78716c);display:inline-flex;align-items:center;gap:.35rem;font-size:.8125rem}
       .rman-nav .rman-role{font-size:.8125rem;background:var(--surface-2,#f1efea);border:1px solid var(--border,#e4e0d8);padding:1px 10px;border-radius:999px}
@@ -240,6 +244,13 @@
     brand.textContent = t("brand");
     brand.setAttribute("data-i18n", "brand");
     root.appendChild(brand);
+
+    // Version stays a sibling, so changing the language does not erase it.
+    const version = document.createElement("span");
+    version.className = "rman-version";
+    version.textContent = `v${APP_VERSION}`;
+    version.title = `RMan Beam v${APP_VERSION}`;
+    root.appendChild(version);
 
     links.forEach((link) => {
       const a = document.createElement("a");

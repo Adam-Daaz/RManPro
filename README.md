@@ -22,7 +22,7 @@ RUN_SEED=true docker compose up --build   # http://localhost:3000 — admin: 050
 docker compose up --build                 # بلا بيانات تجريبية؛ أنشئ أول مدير بـ create-admin
 ```
 
-`05_seed.sql` لا يُطبَّق إلا عند `RUN_SEED=true` أو `1`، والافتراضي هو عدم إدخال أي بيانات تجريبية.
+`05_seed.sql` و`39_demo_seed.sql` يُطبَّقان افتراضيًا. للإنتاج الحقيقي عطّلهما بـ `RUN_SEED=false` ثم أنشئ أول مدير بـ `create-admin`.
 
 ## النشر على Coolify (Build Pack = Dockerfile)
 1. **قاعدة البيانات:** Resources → New → PostgreSQL 17 (مورد منفصل؛ فعّل النسخ الاحتياطي).
@@ -31,7 +31,7 @@ docker compose up --build                 # بلا بيانات تجريبية؛
 3. **المتغيرات** (Environment Variables):
    - `DATABASE_URL` = **Postgres URL (internal)** من مورد القاعدة.
    - `JWT_SECRET` = ناتج `openssl rand -hex 32` (التشغيل يفشل بدونه عمدًا).
-   - **لا** تضبط `RUN_SEED`؛ الافتراضي (بلا قيمة) لا يُدخل بيانات تجريبية في الإنتاج.
+   - `RUN_SEED=false` على قاعدة إنتاج حقيقية؛ اتركه فارغًا لنسخة ديمو ببيانات جاهزة.
 4. فعّل **Auto Deploy**: أي push على `main` يعيد النشر تلقائيًا. الهجرات تعمل عند كل تشغيل للحاوية.
 5. **أول مدير** (مرة واحدة، من Application → Terminal):
    ```bash
