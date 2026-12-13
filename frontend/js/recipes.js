@@ -61,7 +61,7 @@ function renderUsage() {
             : (row.unit_cost != null && row.unit_cost !== "") || (inv && inv.unit_cost != null && inv.unit_cost !== "");
           if (!hasCost) missingCost = true;
           const lineCost = Number(row.qty_per_unit || 0) * uc;
-          const name = isSub ? `↳ ${row.sub_menu_item_name || ""}` : row.inventory_item_name;
+          const name = isSub ? `${t("recipes_sub_row")}: ${row.sub_menu_item_name || ""}` : row.inventory_item_name;
           const unitLabel = isSub ? t("recipes_portion") : row.unit;
           return `<tr>
             <td data-label="${escapeHtml(t("recipes_ingredient"))}">${escapeHtml(name)}</td>
@@ -132,6 +132,8 @@ document.getElementById("usageForm").addEventListener("submit", async (event) =>
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   UI.showMsg("msg", t("recipes_saved"));
   event.target.reset();
+  // Keep the dish the user just edited; reset() would jump to the first item.
+  document.getElementById("recipeItem").value = data.menu_item_id;
   loadAll();
 });
 
