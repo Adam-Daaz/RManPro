@@ -39,6 +39,14 @@
     .sync-chip{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .75rem;margin-bottom:.75rem;border-radius:999px;font-size:.8rem;font-weight:600;border:1px solid var(--warn);background:var(--warn-soft);color:var(--text)}
     .sync-chip.error{border-color:var(--danger);background:var(--danger-soft)}
     .sync-chip[hidden]{display:none}
+    .sync-panel{background:var(--surface);border:1px solid var(--danger);border-radius:8px;padding:.75rem;margin-bottom:1rem}
+    .sync-panel[hidden]{display:none}
+    .sync-panel h3{margin:0 0 .3rem;font-size:.95rem;color:var(--text)}
+    .sync-note{margin:0 0 .5rem;font-size:.78rem;color:var(--muted)}
+    #syncFailedList{list-style:none;margin:0;padding:0}
+    #syncFailedList li{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;border-top:1px dashed var(--border);padding:.4rem 0;font-size:.8rem}
+    #syncFailedList .reason{color:var(--muted);font-size:.72rem;overflow-wrap:anywhere}
+    #syncFailedList button{font-size:.75rem;padding:.3rem .6rem;min-height:32px}
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
@@ -49,6 +57,11 @@
 
     <div id="posStatus" class="alert" role="status" aria-live="polite" style="display:none;margin-bottom:1rem"></div>
     <div id="syncChip" class="sync-chip" role="status" aria-live="polite" hidden></div>
+    <div id="syncPanel" class="sync-panel" hidden>
+      <h3 data-i18n="sync_failed_heading">مبيعات مرفوضة</h3>
+      <p class="sync-note" data-i18n="sync_failed_hint">راجع كل مبيعة، ثم أعد المحاولة أو احذفها بعد تسجيلها يدوياً.</p>
+      <ul id="syncFailedList"></ul>
+    </div>
 
     <div class="section" id="branchSection">
       <h3 data-i18n="branches_heading">الفروع</h3>

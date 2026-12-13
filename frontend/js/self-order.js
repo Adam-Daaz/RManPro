@@ -32,13 +32,57 @@
     tableLabel.textContent = tableLabelId ? t("table_label", { id: tableLabelId }) : "";
   }
 
+  // Written out, not built from the status name: the i18n check reads keys.
+  const STATUS_KEYS = {
+    pending: "order_status_pending",
+    confirmed: "order_status_confirmed",
+    preparing: "order_status_preparing",
+    ready: "order_status_ready",
+    served: "order_status_served",
+    paid: "order_status_paid",
+    cancelled: "order_status_cancelled",
+  };
+
   function renderConfirmation() {
     if (!confirmedOrder) return;
+    const statusKey = STATUS_KEYS[confirmedOrder.status] || null;
     confirmEl.innerHTML =
       '<div class="confirm"><h2>' + t("order_received") + '</h2>' +
       '<p>' + t("order_number", { id: confirmedOrder.id.slice(0, 8) }) + '</p>' +
       '<p>' + t("order_total", { total: Number(confirmedOrder.grand_total).toFixed(2) }) + '</p>' +
+      (statusKey
+        ? '<p class="order-status">' + t("order_status_line", { status: t(statusKey) }) + '</p>'
+        : '') +
       '<p>' + t("preparing_soon") + '</p></div>';
+  }
+
+  // The guest keeps the page open, so the status line follows the kitchen.
+  let statusTimer = null;
+  function stopStatusPolling() {
+    if (statusTimer) clearInterval(statusTimer);
+    statusTimer = null;
+  }
+
+  async function refreshStatus() {
+    if (!confirmedOrder) return;
+    try {
+      const res = await fetch("/api/orders/public/" + confirmedOrder.id);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.order) return;
+      confirmedOrder.status = data.order.status;
+      confirmedOrder.payment_status = data.order.payment_status;
+      renderConfirmation();
+      if (["served", "paid", "cancelled"].includes(data.order.status)) stopStatusPolling();
+    } catch (e) {
+      /* the next tick tries again */
+    }
+  }
+
+  function startStatusPolling() {
+    stopStatusPolling();
+    statusTimer = setInterval(refreshStatus, 15000);
+    refreshStatus();
   }
 
   function apiUrl(path) {
@@ -183,6 +227,7 @@
       Object.keys(cart).forEach((k) => delete cart[k]);
       confirmedOrder = data.order;
       renderConfirmation();
+      startStatusPolling();
       confirmEl.scrollIntoView({ block: "center" });
       statusEl.textContent = "";
     } catch (e) {

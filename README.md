@@ -16,6 +16,15 @@ API واحد (Express 5 + PostgreSQL) يخدم واجهات `frontend/` من ن�
 
 الفحص السريع: `cd backend && npm test` (يحتاج PostgreSQL مهيأ بالـ seed).
 
+للاختبارات قاعدة مستقلة حتى لا تُمسح بيانات الديمو:
+```bash
+createdb -U restaurant_user restaurant_test   # مرة واحدة
+DATABASE_URL=postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test \
+  bash database/migrate.sh --with-seed
+TEST_DATABASE_URL=postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test \
+  npm test
+```
+
 ## التشغيل المحلي
 ```bash
 RUN_SEED=true docker compose up --build   # http://localhost:3000 — admin: 0501111111 / Admin@1234 (بيانات تجريبية)

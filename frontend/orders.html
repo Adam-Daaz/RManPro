@@ -74,6 +74,13 @@
       <h2 data-i18n="orders_selected">الطلب المحدد</h2>
       <p><code id="selectedId"></code> <span class="muted" id="selectedMeta"></span></p>
 
+      <div class="form-row">
+        <label class="field"><span data-i18n="orders_email_to">بريد الزبون</span>
+          <input id="invoiceEmail" type="email" maxlength="320" placeholder="guest@example.com" autocomplete="email">
+        </label>
+        <button class="btn btn-secondary" type="button" id="emailInvoiceBtn" data-i18n="orders_email_invoice">إرسال الفاتورة بالبريد</button>
+      </div>
+
       <h3 style="font-size:0.95rem" data-i18n="orders_splits">تقسيم الفاتورة</h3>
       <form id="splitForm" class="form-row">
         <label class="field"><span data-i18n="orders_split_label">الاسم</span><input name="label" required maxlength="60"></label>

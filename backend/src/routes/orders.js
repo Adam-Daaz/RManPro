@@ -7,6 +7,8 @@ const {
   changeOrderStatus,
   getOrderStatusHistory,
   listOrders,
+  emailOrderInvoice,
+  publicOrderStatus,
 } = require("../controllers/orders");
 const { issueInvoice, getInvoice, createCreditNote } = require("../controllers/invoices");
 const { validate } = require("../middleware/validate");
@@ -23,6 +25,11 @@ const router = express.Router();
 // ── POST /api/orders/public - customer self-order (no auth) ─────────────────
 router.post("/public", async (req, res) => {
   await createPublicOrder(req, res);
+});
+
+// ── GET /api/orders/public/:id - guest status page (no auth) ────────────────
+router.get("/public/:id", async (req, res) => {
+  await publicOrderStatus(req, res);
 });
 
 // ── GET /api/orders ──────────────────────────────────────────────────────────
@@ -86,6 +93,16 @@ router.post(
   authorizeRoles("admin", "manager", "cashier"),
   async (req, res) => {
     await issueInvoice(req, res);
+  }
+);
+
+// ── POST /api/orders/:id/invoice/email - send the invoice to the customer ───
+router.post(
+  "/:id/invoice/email",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
+  async (req, res) => {
+    await emailOrderInvoice(req, res);
   }
 );
 

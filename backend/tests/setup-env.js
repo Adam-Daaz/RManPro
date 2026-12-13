@@ -4,6 +4,11 @@
 // environment; make sure `npm test` always declares it.
 process.env.NODE_ENV = process.env.NODE_ENV || "test";
 
+// Tests truncate orders and write menu rows. Point them at a throwaway database
+// so a local demo keeps its data.
+if (process.env.TEST_DATABASE_URL) {
+  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+}
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant";
 }
@@ -11,6 +16,17 @@ if (!process.env.JWT_SECRET) {
   process.env.JWT_SECRET = "rman-dev-jwt-secret-change-in-production";
 }
 process.env.LOG_LEVEL = process.env.LOG_LEVEL || "silent";
+
+// A shared database is still possible by accident; say it once, loudly.
+if (!process.env.TEST_DATABASE_URL && process.env.NODE_ENV === "test") {
+  const name = (process.env.DATABASE_URL.split("/").pop() || "").split("?")[0];
+  if (!name.endsWith("_test") && process.env.ALLOW_SHARED_TEST_DB !== "1") {
+    console.warn(
+      `warning: tests are using the shared database "${name}". ` +
+        "Set TEST_DATABASE_URL to a dedicated database to keep demo data."
+    );
+  }
+}
 
 // The authorization matrix calls every route with every role in one run, which
 // is far above the production burst ceilings. The limiters read these on boot.

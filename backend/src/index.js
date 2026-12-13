@@ -55,6 +55,20 @@ server.listen(PORT, HOST, () => {
     interval.unref();
   }
 
+  // Overdue kitchen orders and the daily summary email. Both are best-effort.
+  // Disable with OPS_MAIL_WORKER=false.
+  if (process.env.OPS_MAIL_WORKER !== "false") {
+    const { notifyOverdueOrders, sendDailySummaries } = require("./services/ops-mail");
+    const overdue = setInterval(() => {
+      notifyOverdueOrders().catch((err) => console.error(`overdue mail worker: ${err.message}`));
+    }, Number(process.env.OVERDUE_MAIL_INTERVAL_MS) || 60000);
+    overdue.unref();
+    const summary = setInterval(() => {
+      sendDailySummaries().catch((err) => console.error(`daily summary worker: ${err.message}`));
+    }, Number(process.env.DAILY_SUMMARY_INTERVAL_MS) || 300000);
+    summary.unref();
+  }
+
   // Background ZATCA retry worker (item 2). Disable with ZATCA_RETRY_WORKER=false.
   if (process.env.ZATCA_RETRY_WORKER !== "false") {
     const { processDueSubmissions } = require("./controllers/invoices");

@@ -41,6 +41,12 @@
       i18nKey: "nav_shifts",
       roles: ["admin", "manager", "cashier"],
     },
+    {
+      href: "/tables-qr.html",
+      label: "رموز الطاولات",
+      i18nKey: "nav_tables_qr",
+      roles: ["admin", "manager"],
+    },
     { href: "/kds.html", label: "المطبخ", i18nKey: "nav_kds", roles: ["admin", "manager", "chef"] },
     { href: "/driver.html", label: "السائق", i18nKey: "nav_driver", roles: ["admin", "manager", "driver"] },
     { href: "/menu-admin.html", label: "إدارة المنيو", i18nKey: "nav_menu", roles: ["admin", "manager"] },

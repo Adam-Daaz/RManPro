@@ -160,7 +160,8 @@ async function openShift(req, res) {
  */
 async function closeShift(req, res) {
   const { id } = req.params;
-  const { counted_cash } = req.body;
+  const { counted_cash, difference_note } = req.body;
+  const note = difference_note ? String(difference_note).trim().slice(0, 500) : "";
 
   if (counted_cash === undefined || counted_cash === null || Number(counted_cash) < 0) {
     return res.status(400).json({
@@ -193,6 +194,7 @@ async function closeShift(req, res) {
     result = await client.query(
       `UPDATE shifts
           SET counted_cash = $1,
+              difference_note = $4,
               closed_at = now(),
               status = 'closed',
               expected_cash = opening_cash
@@ -205,10 +207,21 @@ async function closeShift(req, res) {
                 - COALESCE((SELECT SUM(amount) FROM cash_movements
                              WHERE shift_id = shifts.id), 0)
         WHERE id = $2 AND restaurant_id = $3 AND status = 'open'
-        RETURNING id, staff_id, opened_at, closed_at, opening_cash, expected_cash, counted_cash, difference, status`,
-      [Number(counted_cash), id, req.restaurant_id]
+        RETURNING id, staff_id, opened_at, closed_at, opening_cash, expected_cash, counted_cash, difference, difference_note, status`,
+      [Number(counted_cash), id, req.restaurant_id, note || null]
     );
     if (result.rows.length > 0) {
+      // A difference with no reason cannot be reviewed later. The window is
+      // still open at this point, so the close is refused cleanly.
+      if (Number(result.rows[0].difference) !== 0 && !note) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: {
+            code: "difference_note_required",
+            message: "a cash difference needs a note",
+          },
+        });
+      }
       const drawer = await drawerState(result.rows[0].id, client);
       await recordAudit(client, {
         restaurant_id: req.restaurant_id,
@@ -218,6 +231,7 @@ async function closeShift(req, res) {
         entity_id: result.rows[0].id,
         details: {
           opening_cash: Number(result.rows[0].opening_cash),
+          difference_note: note || null,
           cash_sales: drawer ? drawer.cash_sales : 0,
           cash_refunds: drawer ? drawer.cash_refunds : 0,
           paid_out: drawer ? drawer.paid_out : 0,
@@ -289,7 +303,8 @@ async function listShifts(req, res) {
   const params = [restaurantId];
   let paramCount = 1;
   let query = `SELECT s.id, s.staff_id, st.name AS staff_name, st.role AS staff_role,
-       s.opened_at, s.closed_at, s.opening_cash, s.counted_cash, s.difference, s.status
+       s.opened_at, s.closed_at, s.opening_cash, s.counted_cash, s.difference,
+       s.difference_note, s.status
        FROM shifts s
        LEFT JOIN staff st ON s.staff_id = st.id
       WHERE s.restaurant_id = $1`;
@@ -356,7 +371,7 @@ async function differenceReport(req, res) {
   const result = await pool.query(
     `SELECT s.id, s.opened_at, s.closed_at,
        s.opening_cash, s.counted_cash,
-       s.difference,
+       s.difference, s.difference_note,
        s.status
        FROM shifts s
       WHERE s.restaurant_id = $1

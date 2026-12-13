@@ -5,6 +5,7 @@ const { handleError } = require("../lib/http-error");
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
+const { emailInvoice } = require("../services/invoice-mail");
 
 // Helper: recalculate order totals via the DB-side recalc_order_total() function,
 // which is the single source of truth for subtotal/tax_amount/grand_total.
@@ -789,6 +790,54 @@ async function createPublicOrder(req, res) {
   }
 }
 
+/**
+ * GET /api/orders/public/:id — the guest's own order status after self-order.
+ * The UUID is the only key the guest has; it is not listed anywhere.
+ */
+async function publicOrderStatus(req, res) {
+  const id = req.params.id;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid order id" } });
+  }
+  try {
+    const result = await pool.query(
+      `SELECT id, status, payment_status, order_type, created_at
+         FROM orders WHERE id = $1`,
+      [id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+    }
+    res.json({ order: result.rows[0] });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+/**
+ * POST /api/orders/:id/invoice/email — send the invoice to a customer address.
+ * The invoice must already be issued; the A4 page issues it on demand.
+ */
+async function emailOrderInvoice(req, res) {
+  const { to } = req.body || {};
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(to).trim())) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "a valid email address is required" },
+    });
+  }
+  const origin =
+    req.headers.origin || `${req.protocol}://${req.get("host")}`;
+  try {
+    const result = await emailInvoice(req.restaurant_id, req.params.id, String(to).trim(), origin);
+    res.json(result);
+  } catch (err) {
+    const known = ["smtp not configured", "invoice not issued yet", "order not found"];
+    const status = known.includes(err.message) ? 400 : 500;
+    if (status === 500) return handleError(res, err, req);
+    res.status(status).json({ error: { code: "invoice_email_failed", message: err.message } });
+  }
+}
+
 module.exports = {
   createOrder,
   createPublicOrder,
@@ -799,4 +848,6 @@ module.exports = {
   insertOrderWithItems,
   resolveCustomer,
   orderError,
+  emailOrderInvoice,
+  publicOrderStatus,
 };

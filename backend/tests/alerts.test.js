@@ -66,6 +66,10 @@ describe("owner alert settings", () => {
       email: "owner@example.com",
       enabled: true,
       low_stock: true,
+      overdue: true,
+      overdue_minutes: 20,
+      daily_summary: false,
+      summary_hour: 22,
     });
   });
 

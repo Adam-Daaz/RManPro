@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <!-- Stop the phone viewport from panning sideways. Wide tables scroll in their own box. -->
+  <style id="rman-no-hscroll">html,body{max-width:100%;overflow-x:hidden}@supports (overflow-x:clip){html,body{overflow-x:clip}}</style>
+  <meta charset="utf-8">
+  <title data-i18n="tables_qr_title">رموز الطاولات — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    body{font-family:'Cairo','IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
+    .max{max-width:960px;margin:auto}
+    .section{background:var(--surface);padding:1rem;border:1px solid var(--border);border-radius:8px;margin-bottom:1rem}
+    .section h2{margin:0 0 .5rem;font-size:1.1rem}
+    .muted{color:var(--muted);font-size:.85rem}
+    .btn{padding:.5rem 1rem;border:none;border-radius:6px;background:var(--accent);color:var(--accent-on);cursor:pointer;font-family:inherit;font-size:.9rem;font-weight:600;min-height:40px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.75rem;margin-top:1rem}
+    .card{background:#fff;color:#111;border:1px solid var(--border);border-radius:8px;padding:.75rem;text-align:center;break-inside:avoid}
+    .card h3{margin:0 0 .4rem;font-size:1rem}
+    .card img{width:100%;max-width:220px;height:auto;display:block;margin:0 auto}
+    .card .url{font-size:.7rem;color:#555;word-break:break-all;direction:ltr;margin-top:.35rem}
+    .alert{padding:.6rem .8rem;border-radius:6px;border:1px solid var(--danger);background:var(--danger-soft);color:var(--text);margin:.6rem 0}
+    @media print{
+      body{background:#fff;padding:0}
+      .rman-nav,.no-print,.muted{display:none!important}
+      .section{border:0;padding:0;margin:0}
+      .grid{grid-template-columns:1fr 1fr;gap:8mm}
+      .card{border:1px dashed #999;padding:4mm}
+      @page{size:A4;margin:10mm}
+    }
+  </style>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+    <div class="section">
+      <h2 data-i18n="tables_qr_heading">رموز الطاولات للطلب الذاتي</h2>
+      <p class="muted" data-i18n="tables_qr_hint">اطبع بطاقة لكل طاولة. الزبون يمسح الرمز فيفتح المنيو ويطلب من هاتفه.</p>
+      <button class="btn no-print" id="printQrBtn" data-i18n="tables_qr_print">طباعة الرموز</button>
+      <div id="qrMsg" class="alert" hidden role="status" aria-live="polite"></div>
+      <div class="grid" id="qrGrid"></div>
+    </div>
+  </div>
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/tables-qr.js" defer></script>
+</body>
+</html>

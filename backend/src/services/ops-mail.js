@@ -1,0 +1,173 @@
+"use strict";
+
+// Two owner emails that need no manual action:
+//   * a kitchen order that sits too long;
+//   * one summary at the end of the day.
+// Both are best-effort. The workers log a failure and try again on the next
+// round; nothing here may touch an order or a payment.
+
+const { pool } = require("../db/pool");
+const { sendEmail } = require("./email");
+
+const DEFAULT_OVERDUE_MINUTES = 20;
+const sentSummaryOn = new Map();
+
+function money(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(2) : "0.00";
+}
+
+function alertConfig(settings) {
+  return (settings && settings.alerts) || {};
+}
+
+function canMail(settings) {
+  const alerts = alertConfig(settings);
+  return Boolean(alerts.email) && alerts.enabled !== false && Boolean((settings.smtp || {}).host);
+}
+
+/**
+ * Email the owner about orders stuck in the kitchen.
+ * Returns the number of orders reported.
+ */
+async function notifyOverdueOrders() {
+  const result = await pool.query(
+    `SELECT o.id, o.restaurant_id, o.created_at, o.order_type, o.grand_total,
+            r.name AS restaurant_name, r.settings
+       FROM orders o
+       JOIN restaurants r ON r.id = o.restaurant_id
+      WHERE o.status IN ('pending', 'confirmed', 'preparing')
+        AND o.overdue_notified_at IS NULL
+        AND o.created_at < now() - interval '5 minutes'
+      ORDER BY o.created_at ASC
+      LIMIT 200`
+  );
+
+  const now = Date.now();
+  const groups = new Map();
+  for (const order of result.rows) {
+    const settings = order.settings || {};
+    if (!canMail(settings)) continue;
+    const alerts = alertConfig(settings);
+    if (alerts.overdue === false) continue;
+    const limit = Number(alerts.overdue_minutes) || DEFAULT_OVERDUE_MINUTES;
+    const ageMinutes = Math.floor((now - new Date(order.created_at).getTime()) / 60000);
+    if (ageMinutes < limit) continue;
+    if (!groups.has(order.restaurant_id)) {
+      groups.set(order.restaurant_id, { settings, name: order.restaurant_name, orders: [] });
+    }
+    groups.get(order.restaurant_id).orders.push({ ...order, ageMinutes });
+  }
+
+  let sent = 0;
+  for (const group of groups.values()) {
+    const lines = group.orders.map(
+      (order) =>
+        `- ${String(order.id).slice(0, 8)} · ${order.order_type} · ${money(order.grand_total)} · ` +
+        `منتظر ${order.ageMinutes} دقيقة`
+    );
+    const mail = await sendEmail(group.settings.smtp, {
+      to: alertConfig(group.settings).email,
+      subject: `طلبات متأخرة في المطبخ (${group.orders.length}) — ${group.name || "RMan"}`,
+      text:
+        "طلبات ما زالت في المطبخ بعد المدة المحددة:\n\n" +
+        lines.join("\n") +
+        "\n\nافتح شاشة المطبخ للمتابعة.\n",
+    });
+    if (mail && mail.ok) {
+      sent += group.orders.length;
+      await pool.query("UPDATE orders SET overdue_notified_at = now() WHERE id = ANY($1::uuid[])", [
+        group.orders.map((order) => order.id),
+      ]);
+    }
+  }
+  return sent;
+}
+
+/** Compose and send today's summary for one restaurant. */
+async function sendDailySummary(restaurantId, settings) {
+  const [sales, methods, shifts, lowStock] = await Promise.all([
+    pool.query(
+      `SELECT count(*)::int AS orders, COALESCE(SUM(grand_total), 0) AS total
+         FROM orders
+        WHERE restaurant_id = $1 AND status = 'paid'
+          AND created_at >= date_trunc('day', now())`,
+      [restaurantId]
+    ),
+    pool.query(
+      `SELECT p.method, COALESCE(SUM(p.amount), 0) AS total
+         FROM payments p
+        WHERE p.restaurant_id = $1 AND p.created_at >= date_trunc('day', now())
+        GROUP BY p.method ORDER BY p.method`,
+      [restaurantId]
+    ),
+    pool.query(
+      `SELECT count(*)::int AS shifts, COALESCE(SUM(difference), 0) AS difference
+         FROM shifts
+        WHERE restaurant_id = $1 AND closed_at >= date_trunc('day', now())`,
+      [restaurantId]
+    ),
+    pool.query(
+      `SELECT count(*)::int AS items
+         FROM inventory_items
+        WHERE restaurant_id = $1 AND is_active = TRUE AND quantity <= min_quantity`,
+      [restaurantId]
+    ),
+  ]);
+
+  const total = Number(sales.rows[0].total);
+  const methodLines = methods.rows.map((row) => `- ${row.method}: ${money(row.total)}`);
+  const shiftRow = shifts.rows[0];
+  const text =
+    "ملخص اليوم — RMan\n\n" +
+    `الطلبات المدفوعة: ${sales.rows[0].orders}\n` +
+    `إجمالي المبيعات: ${money(total)}\n\n` +
+    "طرق الدفع:\n" +
+    (methodLines.length ? methodLines.join("\n") : "- لا مدفوعات بعد") +
+    "\n\n" +
+    `الورديات المغلقة: ${shiftRow.shifts}\n` +
+    `مجموع فروقات الصندوق: ${money(shiftRow.difference)}\n` +
+    `أصناف عند حد النقص: ${lowStock.rows[0].items}\n`;
+
+  const mail = await sendEmail(settings.smtp, {
+    to: alertConfig(settings).email,
+    subject: `ملخص يوم ${new Date().toISOString().slice(0, 10)} — RMan`,
+    text,
+  });
+  return Boolean(mail && mail.ok);
+}
+
+/**
+ * Send the daily summary once per restaurant on the chosen hour.
+ * Runs often; the day guard keeps it to one email.
+ */
+async function sendDailySummaries(now = new Date()) {
+  const result = await pool.query("SELECT id, name, settings FROM restaurants");
+  let sent = 0;
+  for (const restaurant of result.rows) {
+    const settings = restaurant.settings || {};
+    const alerts = alertConfig(settings);
+    if (!alerts.daily_summary || !canMail(settings)) continue;
+    const hour = alerts.summary_hour === undefined ? 22 : Number(alerts.summary_hour);
+    if (Number.isNaN(hour) || now.getHours() !== hour) continue;
+    const dayKey = `${restaurant.id}:${now.toISOString().slice(0, 10)}`;
+    if (sentSummaryOn.get(dayKey)) continue;
+    try {
+      if (await sendDailySummary(restaurant.id, settings)) {
+        sentSummaryOn.set(dayKey, true);
+        sent += 1;
+      }
+    } catch (err) {
+      if (typeof console !== "undefined") {
+        console.warn(`daily summary failed: ${err.message}`);
+      }
+    }
+  }
+  return sent;
+}
+
+function resetDailySummaryMemory() {
+  sentSummaryOn.clear();
+}
+
+module.exports = { notifyOverdueOrders, sendDailySummaries, sendDailySummary, resetDailySummaryMemory };

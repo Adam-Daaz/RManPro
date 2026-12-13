@@ -17,6 +17,19 @@ async function loadStatus() {
   }
 }
 
+// One click picks everything; the typed confirmation still stands between the
+// click and the wipe.
+document.getElementById("resetAllBtn").addEventListener("click", () => {
+  document.querySelectorAll('#wipeForm input[name="scope"]').forEach((input) => {
+    input.checked = true;
+  });
+  document.getElementById("resetStock").checked = true;
+  const hint = document.getElementById("resetAllHint");
+  if (hint) hint.style.display = "block";
+  const confirmInput = document.getElementById("wipeConfirm");
+  if (confirmInput) confirmInput.focus();
+});
+
 document.getElementById("wipeForm").addEventListener("submit", async (event) => {
   event.preventDefault();
 

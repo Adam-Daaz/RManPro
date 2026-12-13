@@ -41,6 +41,55 @@ function renderSyncChip() {
   chip.hidden = false;
   chip.textContent = parts.join(" · ");
   chip.classList.toggle("error", failed > 0 || offline);
+  renderFailedSales(offlineQueue.getFailed());
+}
+
+// The chip only counts the rejected sales. This list lets the cashier see the
+// reason and clear each one, so the queue cannot sit full for days.
+function renderFailedSales(failed) {
+  const panel = document.getElementById("syncPanel");
+  const list = document.getElementById("syncFailedList");
+  if (!panel || !list) return;
+
+  list.innerHTML = "";
+  panel.hidden = failed.length === 0;
+  failed.forEach((entry) => {
+    const li = document.createElement("li");
+
+    const info = document.createElement("span");
+    const total = entry.payload && entry.payload.grandTotal;
+    info.textContent = (entry.timestamp || "").slice(0, 16).replace("T", " ") +
+      (total !== undefined ? " · " + Number(total).toFixed(2) : "");
+    const reason = document.createElement("span");
+    reason.className = "reason";
+    reason.textContent = entry.last_error || "";
+    info.appendChild(reason);
+
+    const actions = document.createElement("span");
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "btn-secondary";
+    retry.textContent = t("sync_retry");
+    retry.addEventListener("click", () => {
+      entry.next_attempt_at = 0;
+      offlineQueue.save();
+      offlineQueue.sync().then(renderSyncChip, renderSyncChip);
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn-danger";
+    remove.textContent = t("sync_remove");
+    remove.addEventListener("click", () => {
+      if (!confirm(t("sync_remove_confirm"))) return;
+      offlineQueue.queue = offlineQueue.queue.filter((q) => q.id !== entry.id);
+      offlineQueue.save();
+      renderSyncChip();
+    });
+    actions.append(retry, remove);
+
+    li.append(info, actions);
+    list.appendChild(li);
+  });
 }
 
 window.setInterval(renderSyncChip, 15000);
@@ -502,6 +551,24 @@ async function payOrder() {
     return;
   }
 
+  // Every sale belongs to a shift, or the cash report cannot reconcile it.
+  // Offline sales are exempt: the page cannot ask the server, and the sale is
+  // more important than the bookkeeping.
+  if (navigator.onLine) {
+    try {
+      const shiftRes = await fetch("/api/shifts/current", { headers: authHeaders() });
+      if (shiftRes.ok) {
+        const shiftData = await shiftRes.json();
+        if (!shiftData.shift) {
+          showStatus(t("pos_no_shift_open"), "error");
+          return;
+        }
+      }
+    } catch (err) {
+      /* a network blip must not stop a sale */
+    }
+  }
+
   const payBtn = document.getElementById("payBtn");
   payBtn.disabled = true;
   clearStatus();
@@ -785,14 +852,14 @@ async function processBatch(entries) {
     showStatus(
       (conflictMessages.length === 1
         ? conflictMessages[0]
-        : `${conflictMessages.length} طلبات مرفوضة أثناء المزامنة: ${conflictMessages.join("؛ ")}`),
+        : t("sync_conflicts", {
+            count: conflictMessages.length,
+            reasons: conflictMessages.join("؛ "),
+          })),
       "error"
     );
   } else if (mismatchCount.n > 0) {
-    showStatus(
-      `تمت المزامنة، لكن ${mismatchCount.n} بندًا بسعر مختلف عن الخادم (استُخدم سعر الخادم).`,
-      "error"
-    );
+    showStatus(t("sync_price_mismatch", { count: mismatchCount.n }), "error");
   }
 
   return outcomes;

@@ -137,6 +137,10 @@ function renderDifference() {
   const diff = Number((counted - expected).toFixed(2));
   el.textContent = money(diff);
   el.className = "value " + (diff === 0 ? "diff-zero" : diff > 0 ? "diff-pos" : "diff-neg");
+
+  // A difference must be explained, so the note appears with it.
+  const field = document.getElementById("differenceNoteField");
+  if (field) field.style.display = diff === 0 ? "none" : "flex";
 }
 
 function renderReasons() {
@@ -205,19 +209,21 @@ async function loadHistory() {
         [
           "shift_difference",
           s.difference === null || s.difference === undefined ? "—" : money(s.difference),
+          s.difference_note || null,
         ],
         [
           "shift_status",
           t(s.status === "open" ? "shift_status_open" : "shift_status_closed"),
         ],
       ];
-      columns.forEach(([labelKey, text]) => {
+      columns.forEach(([labelKey, text, note]) => {
         const td = document.createElement("td");
         // Shown beside the value when the table stacks on a phone.
         td.setAttribute("data-label", t(labelKey));
         const bdi = document.createElement("bdi");
         bdi.textContent = text;
         td.appendChild(bdi);
+        if (note) td.title = note;
         tr.appendChild(td);
       });
       body.appendChild(tr);
@@ -321,10 +327,18 @@ function wire() {
         showMsg(t("shift_amount_invalid"), "error");
         return;
       }
+      const expected = Number((drawer && drawer.expected_cash) || 0);
+      const note = document.getElementById("differenceNote").value.trim();
+      if (Number(counted) !== Number(expected.toFixed(2)) && !note) {
+        showMsg(t("shift_difference_note_required"), "error");
+        document.getElementById("differenceNote").focus();
+        return;
+      }
       closeBtn.disabled = true;
       try {
         const data = await api("POST", "/api/shifts/" + currentShift.id + "/close", {
           counted_cash: Number(counted),
+          difference_note: note || undefined,
         });
         const diff = Number((data.shift && data.shift.difference) || 0);
         showMsg(t("shift_closed_ok", { diff: money(diff) }), "ok");

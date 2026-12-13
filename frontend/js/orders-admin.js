@@ -170,6 +170,28 @@ document.getElementById("splitsBody").addEventListener("click", async (event) =>
   }
 });
 
+// Send the invoice to the guest. The invoice is issued on demand first, the
+// same way the A4 page does it.
+document.getElementById("emailInvoiceBtn").addEventListener("click", async () => {
+  if (!selectedId) return UI.showMsg("msg", t("orders_pick_first"), true);
+  const email = (document.getElementById("invoiceEmail").value || "").trim();
+  if (!email) return UI.showMsg("msg", t("orders_email_required"), true);
+
+  const button = document.getElementById("emailInvoiceBtn");
+  button.disabled = true;
+  try {
+    let result = await UI.api("POST", `/api/orders/${selectedId}/invoice/email`, { to: email });
+    if (!result.ok && /not issued/i.test(result.error || "")) {
+      await UI.api("POST", `/api/orders/${selectedId}/invoice/issue`);
+      result = await UI.api("POST", `/api/orders/${selectedId}/invoice/email`, { to: email });
+    }
+    if (!result.ok) return UI.showMsg("msg", result.error, true);
+    UI.showMsg("msg", t("orders_invoice_sent"));
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById("refundForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!selectedId) return UI.showMsg("msg", t("orders_pick_first"), true);

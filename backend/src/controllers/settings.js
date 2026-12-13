@@ -103,6 +103,10 @@ async function getAlertSettings(req, res) {
         email: alerts.email || "",
         enabled: alerts.enabled !== false,
         low_stock: alerts.low_stock !== false,
+        overdue: alerts.overdue !== false,
+        overdue_minutes: Number(alerts.overdue_minutes) || 20,
+        daily_summary: alerts.daily_summary === true,
+        summary_hour: alerts.summary_hour === undefined ? 22 : Number(alerts.summary_hour),
       },
     });
   } catch (err) {
@@ -131,6 +135,19 @@ async function updateAlertSettings(req, res) {
       email: body.email !== undefined ? body.email : existing.email || "",
       enabled: body.enabled !== undefined ? body.enabled : existing.enabled !== false,
       low_stock: body.low_stock !== undefined ? body.low_stock : existing.low_stock !== false,
+      overdue: body.overdue !== undefined ? body.overdue : existing.overdue !== false,
+      overdue_minutes:
+        body.overdue_minutes !== undefined
+          ? body.overdue_minutes
+          : Number(existing.overdue_minutes) || 20,
+      daily_summary:
+        body.daily_summary !== undefined ? body.daily_summary : existing.daily_summary === true,
+      summary_hour:
+        body.summary_hour !== undefined
+          ? body.summary_hour
+          : existing.summary_hour === undefined
+            ? 22
+            : Number(existing.summary_hour),
     };
     await pool.query(
       "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",

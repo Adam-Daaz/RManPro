@@ -90,6 +90,24 @@
             <option value="false" data-i18n="inactive">معطّل</option>
           </select>
         </label>
+        <label class="field"><span data-i18n="alerts_overdue">تنبيه الطلب المتأخر في المطبخ</span>
+          <select name="overdue">
+            <option value="true" data-i18n="active">مفعّل</option>
+            <option value="false" data-i18n="inactive">معطّل</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="alerts_overdue_minutes">الحد بالدقائق</span>
+          <input name="overdue_minutes" type="number" min="5" max="180" step="5" value="20" inputmode="numeric">
+        </label>
+        <label class="field"><span data-i18n="alerts_daily_summary">ملخص يومي بالبريد</span>
+          <select name="daily_summary">
+            <option value="false" data-i18n="inactive">معطّل</option>
+            <option value="true" data-i18n="active">مفعّل</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="alerts_summary_hour">ساعة الإرسال (٠–٢٣)</span>
+          <input name="summary_hour" type="number" min="0" max="23" step="1" value="22" inputmode="numeric">
+        </label>
         <div class="form-row">
           <button class="btn" type="submit" data-i18n="save">حفظ</button>
           <button class="btn" type="button" id="alertTestBtn" data-i18n="alerts_test" style="background:var(--surface-2);color:var(--text)">إرسال رسالة تجربة</button>

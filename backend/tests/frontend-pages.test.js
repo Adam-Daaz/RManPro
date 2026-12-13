@@ -406,6 +406,7 @@ describe("POS A4 print after payment", () => {
         return ok({ user: { id: "u1", role: "cashier", branch_id: "b1" } });
       }
       if (path === "/api/sync/orders") return ok({ results: [] });
+      if (path === "/api/shifts/current") return ok({ shift: { id: "s1" }, drawer: { expected_cash: 0 } });
       if (path === "/api/orders" && method === "POST") return ok({ order: { id: "o1" } });
       if (path === "/api/orders/o1/payments") return ok({ ok: true });
       if (path === "/api/tables/t1") return ok({ ok: true });
