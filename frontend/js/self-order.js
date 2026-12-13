@@ -93,6 +93,26 @@
     renderCart();
   }
 
+  // Change the quantity in place. Zero removes the line, so a guest can fix
+  // their order before sending it instead of calling a waiter.
+  function changeQty(itemId, delta) {
+    const entry = cart[itemId];
+    if (!entry) return;
+    entry.qty += delta;
+    if (entry.qty <= 0) delete cart[itemId];
+    renderCart();
+  }
+
+  function makeQtyButton(label, text, onClick) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cart-qty-btn";
+    btn.setAttribute("aria-label", label);
+    btn.textContent = text;
+    btn.addEventListener("click", onClick);
+    return btn;
+  }
+
   function renderCart() {
     const ids = Object.keys(cart);
     if (ids.length === 0) { cartEl.style.display = "none"; return; }
@@ -103,13 +123,38 @@
       const c = cart[id];
       const line = c.item.price * c.qty;
       total += line;
-      const div = document.createElement("div");
-      div.textContent = t("cart_line", {
-        name: localizedName(c.item),
-        qty: c.qty,
-        total: line.toFixed(2),
-      });
-      cartItemsEl.appendChild(div);
+
+      const row = document.createElement("div");
+      row.className = "cart-line";
+
+      const name = document.createElement("span");
+      name.className = "cart-name";
+      name.textContent = localizedName(c.item);
+      row.appendChild(name);
+
+      const controls = document.createElement("span");
+      controls.className = "cart-controls";
+      controls.appendChild(
+        makeQtyButton(t("cart_decrease"), "−", () => changeQty(id, -1))
+      );
+      const qty = document.createElement("b");
+      qty.className = "cart-qty";
+      qty.textContent = String(c.qty);
+      controls.appendChild(qty);
+      controls.appendChild(
+        makeQtyButton(t("cart_increase"), "+", () => changeQty(id, 1))
+      );
+      controls.appendChild(
+        makeQtyButton(t("cart_remove"), "×", () => changeQty(id, -c.qty))
+      );
+      row.appendChild(controls);
+
+      const price = document.createElement("span");
+      price.className = "cart-line-total";
+      price.textContent = line.toFixed(2);
+      row.appendChild(price);
+
+      cartItemsEl.appendChild(row);
     });
     cartTotalEl.textContent = total.toFixed(2);
   }

@@ -166,6 +166,16 @@
       .rman-nav .rman-logout{background:var(--surface,#fff);color:inherit;border:1px solid var(--border-strong,#cfc9bd);border-radius:999px;
         padding:.35rem .8rem;font-family:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;min-height:34px}
       .rman-nav .rman-logout:hover{background:var(--surface-2,#f1efea)}
+      .rman-nav .rman-menu-toggle{display:none;align-items:center;gap:.35rem;background:var(--surface,#fff);
+        color:inherit;border:1px solid var(--border-strong,#cfc9bd);border-radius:999px;
+        padding:.35rem .8rem;font-family:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;min-height:34px}
+      .rman-nav-links{display:contents}
+      @media (max-width:720px){
+        .rman-nav .rman-menu-toggle{display:inline-flex;margin-inline-start:auto}
+        .rman-nav .rman-nav-links{display:none;flex-basis:100%;flex-wrap:wrap;gap:2px;padding-top:.35rem}
+        .rman-nav.is-open .rman-nav-links{display:flex}
+        .rman-nav .rman-nav-spacer{display:none}
+      }
       a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent,#b45309);outline-offset:2px}
     `;
     document.head.appendChild(style);
@@ -252,14 +262,38 @@
     version.title = `RMan Beam v${APP_VERSION}`;
     root.appendChild(version);
 
+    // Below 720px the links fold into a menu button. The links stay in the
+    // document, so the page guard and every test still see them.
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "rman-menu-toggle";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", t("main_nav_toggle"));
+    toggle.setAttribute("data-i18n-attr", "aria-label:main_nav_toggle");
+    const toggleIcon = document.createElement("span");
+    toggleIcon.setAttribute("aria-hidden", "true");
+    toggleIcon.textContent = "☰";
+    const toggleText = document.createElement("span");
+    toggleText.setAttribute("data-i18n", "main_nav_toggle");
+    toggleText.textContent = t("main_nav_toggle");
+    toggle.append(toggleIcon, toggleText);
+    toggle.addEventListener("click", () => {
+      const open = root.classList.toggle("is-open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    root.appendChild(toggle);
+
+    const linksBox = document.createElement("span");
+    linksBox.className = "rman-nav-links";
     links.forEach((link) => {
       const a = document.createElement("a");
       a.href = link.href;
       a.textContent = t(link.i18nKey || link.label);
       if (link.i18nKey) a.setAttribute("data-i18n", link.i18nKey);
       if (pageKey(link.href) === currentKey) a.classList.add("active");
-      root.appendChild(a);
+      linksBox.appendChild(a);
     });
+    root.appendChild(linksBox);
 
     const spacer = document.createElement("span");
     spacer.className = "rman-nav-spacer";

@@ -14,7 +14,8 @@ function money(value) {
   return Number.isFinite(n) ? n.toFixed(2) : "0.00";
 }
 
-function buildA4Html(invoice) {
+function buildA4Html(invoice, options) {
+  const includePrintButton = !options || options.printButton !== false;
   const items = Array.isArray(invoice.items) ? invoice.items : [];
   const totals = invoice.totals || {};
   const rows = items
@@ -66,7 +67,7 @@ function buildA4Html(invoice) {
     "</div>" +
     (invoice.qr_payload ? "<div class=\"note\">QR: " + escapeHtml(invoice.qr_payload) + "</div>" : "") +
     "<div class=\"note\">طُبعت من المتصفح (A4) — ليست تذكرة ESC/POS حرارية.</div>" +
-    "<button class=\"no-print\" id=\"printBtn\">طباعة</button>" +
+    (includePrintButton ? "<button class=\"no-print\" id=\"printBtn\">طباعة</button>" : "") +
     "</div></body></html>"
   );
 }
@@ -158,6 +159,39 @@ function tA4(key, fallback) {
   return fallback;
 }
 
+// Draw the invoice inside the print page itself, in its own frame. No popup is
+// needed, so a browser that blocks popups still shows the invoice on the phone.
+// The frame also keeps the dark theme away from the white paper sheet.
+function renderA4Preview(invoice) {
+  const wrap = document.getElementById("previewWrap");
+  const frame = document.getElementById("invoicePreview");
+  if (!wrap || !frame) return false;
+
+  frame.srcdoc = buildA4Html(invoice, { printButton: false });
+  wrap.hidden = false;
+  return true;
+}
+
+// Print only the invoice frame. window.print() is the fallback when the frame
+// is not ready yet.
+function printA4Preview() {
+  const frame = document.getElementById("invoicePreview");
+  try {
+    if (frame && frame.contentWindow) {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+      return;
+    }
+  } catch (err) {
+    /* fall back below */
+  }
+  try {
+    window.print();
+  } catch (err) {
+    /* the print button and the browser menu stay available */
+  }
+}
+
 // Auto-print when the page is opened with ?order=<id> (and a valid token).
 function autoPrintFromQuery() {
   const params = new URLSearchParams(window.location.search);
@@ -165,13 +199,8 @@ function autoPrintFromQuery() {
   if (!orderId) return;
   fetchInvoice(orderId)
     .then(function (invoice) {
-      if (!printInvoiceA4(invoice)) {
-        showA4Message(
-          tA4(
-            "print_a4_popup_blocked",
-            "تعذر فتح نافذة الفاتورة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مرة أخرى."
-          )
-        );
+      if (renderA4Preview(invoice)) {
+        printA4Preview();
       }
     })
     .catch(function (err) {
@@ -191,6 +220,8 @@ if (typeof window !== "undefined") {
   window.writeA4Document = writeA4Document;
   window.printInvoiceA4 = printInvoiceA4;
   window.fetchInvoice = fetchInvoice;
+  window.renderA4Preview = renderA4Preview;
+  window.printA4Preview = printA4Preview;
   window.showA4Message = showA4Message;
   window.clearA4Message = clearA4Message;
   if (document.readyState === "loading") {

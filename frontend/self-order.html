@@ -24,8 +24,15 @@
     button { cursor: pointer; border: none; border-radius: 10px; padding: .45rem .9rem; font-family: inherit; }
     .add { background: var(--accent, #b45309); color: var(--accent-on, #fff); }
     .cart { position: sticky; bottom: 0; background: var(--surface, #fff); border-top: 1px solid var(--border, #ddd); padding: 1rem; }
-    .cart-items { max-height: 140px; overflow: auto; font-size: .9rem; }
-    .submit { width: 100%; background: var(--accent, #b45309); color: var(--accent-on, #fff); padding: .7rem; font-size: 1rem; margin-top: .5rem; }
+    .cart-items { max-height: 190px; overflow: auto; font-size: .9rem; }
+    .cart-line { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; border-bottom: 1px dashed var(--border, #ddd); }
+    .cart-line:last-child { border-bottom: 0; }
+    .cart-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .cart-controls { display: inline-flex; align-items: center; gap: .25rem; }
+    .cart-qty-btn { background: var(--surface-2, #f1efea); color: var(--text, #1c1917); border: 1px solid var(--border, #ddd); min-width: 34px; min-height: 34px; padding: 0; font-size: 1rem; }
+    .cart-qty { min-width: 1.2rem; text-align: center; }
+    .cart-line-total { min-width: 3.5rem; text-align: end; font-weight: 600; }
+    .submit { width: 100%; background: var(--accent, #b45309); color: var(--accent-on, #fff); padding: .7rem; font-size: 1rem; margin-top: .5rem; min-height: 44px; }
     .submit:disabled { background: var(--surface-2, #d1d5db); color: var(--muted, #374151); }
     .status-message { text-align: center; padding: 1rem; color: var(--muted, #78716c); }
     .confirm { background: var(--ok-soft, #e8f5e9); border: 1px solid var(--ok, #a5d6a7); border-radius: 12px; padding: 1rem; text-align: center; }

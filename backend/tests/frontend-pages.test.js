@@ -185,22 +185,16 @@ describe("A4 print page", () => {
       "http://localhost/print-a4.html"
     );
     window.alert = jest.fn();
-    const printWindow = {
-      document: {
-        open: jest.fn(),
-        write: jest.fn(),
-        close: jest.fn(),
-        getElementById: jest.fn(() => null),
-      },
-      focus: jest.fn(),
-      print: jest.fn(),
-      close: jest.fn(),
-    };
-    window.open = jest.fn(() => printWindow);
+    window.print = jest.fn();
+    window.open = jest.fn();
     window.eval(read("frontend/js/print-a4.js"));
     window.eval(read("frontend/js/print-a4-page.js"));
     await whenLoaded(window);
-    return { window, printWindow };
+    // Printing the invoice frame must not reach the real print dialog.
+    const framePrint = jest.fn();
+    const frame = window.document.getElementById("invoicePreview");
+    frame.contentWindow.print = framePrint;
+    return { window, framePrint };
   }
 
   it("does nothing until an order number is entered", async () => {
@@ -209,57 +203,55 @@ describe("A4 print page", () => {
     expect(window.open).not.toHaveBeenCalled();
   });
 
-  it("fetches the order's invoice and writes it into the opened window", async () => {
-    const { window, printWindow } = await loadPage();
+  it("shows the invoice inside the page and prints it without a popup", async () => {
+    const { window, framePrint } = await loadPage();
     window.fetchInvoice = jest.fn(() => Promise.resolve(invoice));
     window.document.getElementById("orderId").value = "77";
 
     click(window, window.document.getElementById("printBtn"));
     await flush();
 
-    expect(window.open).toHaveBeenCalledTimes(1);
     expect(window.fetchInvoice).toHaveBeenCalledWith("77");
-    expect(printWindow.document.write).toHaveBeenCalledTimes(1);
+    expect(window.open).not.toHaveBeenCalled();
+    expect(window.document.getElementById("previewWrap").hidden).toBe(false);
 
-    const html = printWindow.document.write.mock.calls[0][0];
+    const html = window.document.getElementById("invoicePreview").getAttribute("srcdoc");
     expect(html).toContain("INV-77");
     // Item names are staff input and must be escaped, not injected.
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).not.toContain("<script>alert(1)</script>");
 
-    // writeA4Document hands the page to the print dialog on a short delay.
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(printWindow.print).toHaveBeenCalled();
+    expect(framePrint).toHaveBeenCalled();
   });
 
-  it("tells the user when the popup was blocked", async () => {
+  it("still shows the invoice when the browser blocks popups", async () => {
     const { window } = await loadPage();
     window.open = jest.fn(() => null);
+    window.fetchInvoice = jest.fn(() => Promise.resolve(invoice));
     window.document.getElementById("orderId").value = "77";
 
     click(window, window.document.getElementById("printBtn"));
-    expect(window.open).toHaveBeenCalledTimes(1);
-    const msg = window.document.getElementById("printMsg");
-    expect(msg.hidden).toBe(false);
-    expect(msg.textContent).toBe(
-      "Could not open the invoice window. Allow popups for this site, then try again."
-    );
+    await flush();
+
+    expect(window.document.getElementById("previewWrap").hidden).toBe(false);
+    expect(window.document.getElementById("invoicePreview").getAttribute("srcdoc")).toContain("INV-77");
+    expect(window.document.getElementById("printMsg").hidden).toBe(true);
   });
 
-  it("closes the window and reports a failed invoice fetch", async () => {
-    const { window, printWindow } = await loadPage();
+  it("reports a failed invoice fetch", async () => {
+    const { window } = await loadPage();
     window.fetchInvoice = jest.fn(() => Promise.reject(new Error("nope")));
     window.document.getElementById("orderId").value = "77";
 
     click(window, window.document.getElementById("printBtn"));
     await flush();
 
-    expect(printWindow.close).toHaveBeenCalled();
     const msg = window.document.getElementById("printMsg");
     expect(msg.hidden).toBe(false);
     expect(msg.textContent).toBe(
       "Could not fetch the invoice. Check the order number and your connection, then try again."
     );
+    expect(window.document.getElementById("previewWrap").hidden).toBe(true);
   });
 });
 

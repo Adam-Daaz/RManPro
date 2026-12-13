@@ -16,6 +16,20 @@
     .muted{color:var(--muted);font-size:.85rem}
     .print-msg{margin-top:.75rem;padding:.6rem .8rem;border:1px solid var(--danger);border-radius:4px;background:var(--danger-soft);color:var(--text);font-weight:600}
     .print-msg[hidden]{display:none}
+    .preview-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem}
+    .preview-head h3{margin:0}
+    /* The invoice is paper: white sheet, black text, in both themes. */
+    #invoicePreview{display:block;width:100%;height:70vh;min-height:420px;background:#fff;border:1px solid var(--border);border-radius:4px}
+    @media print{
+      body{background:#fff;padding:0}
+      .max{margin:0}
+      body>*{display:none!important}
+      body>.max{display:block!important}
+      .rman-nav,#printForm,.print-msg,.preview-head{display:none!important}
+      #previewWrap{display:block!important;border:0;box-shadow:none;background:#fff;padding:0;margin:0}
+      #invoicePreview{height:99vh;border:0}
+      @page{size:A4;margin:0}
+    }
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
@@ -23,7 +37,7 @@
 <body>
   <div class="max">
     <div id="appNav"></div>
-    <div class="section">
+    <div class="section" id="printForm">
       <h3 data-i18n="print_a4_heading">طباعة فاتورة (A4)</h3>
       <p class="muted" data-i18n="print_a4_desc">بديل للمتصفح عندما لا يوجد وكيل طباعة حراري (ESC/POS). ليست تذكرة حرارية.</p>
       <p>
@@ -33,6 +47,13 @@
         <button class="btn-primary" id="printBtn" data-i18n="print_a4_print">طباعة</button>
       </p>
       <p id="printMsg" class="print-msg" role="alert" hidden></p>
+    </div>
+    <div class="section" id="previewWrap" hidden>
+      <div class="preview-head">
+        <h3 data-i18n="print_a4_preview">معاينة الفاتورة</h3>
+        <button class="btn-primary" id="printPreviewBtn" data-i18n="print_a4_print">طباعة</button>
+      </div>
+      <iframe id="invoicePreview" title="invoice" data-i18n-attr="title:print_a4_preview"></iframe>
     </div>
   </div>
   <script src="/js/i18n.js" defer></script>

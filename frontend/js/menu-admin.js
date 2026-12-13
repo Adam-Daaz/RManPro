@@ -97,6 +97,7 @@ function renderMenu() {
             .map(
               (item) => `<div class="item-row">
                 <input class="name-input" type="text" maxlength="100" value="${escapeHtml(item.name)}" aria-label="${escapeHtml(t("aria_item_name"))}">
+                <input class="name-en-input" type="text" maxlength="100" value="${escapeHtml(item.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("aria_name_en"))}">
                 ${item.is_available ? "" : `<span class="unavailable">${escapeHtml(t("not_available"))}</span>`}
                 <select class="category-input" aria-label="${escapeHtml(t("aria_item_category"))}">${categoryChoices(category.id)}</select>
                 <input class="price-input" type="number" min="0" step="0.01" value="${Number(item.price).toFixed(2)}" aria-label="${escapeHtml(t("aria_item_price"))}">
@@ -190,6 +191,7 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
   if (action === "save-item") {
     const row = button.closest(".item-row");
     const name = row.querySelector(".name-input").value.trim();
+    const nameEn = row.querySelector(".name-en-input").value.trim();
     const categoryId = row.querySelector(".category-input").value;
     const price = Number(row.querySelector(".price-input").value);
     if (!name) {
@@ -200,7 +202,14 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
       showMsg(t("enter_valid_price"), true);
       return;
     }
-    if (await api("PATCH", `/api/menu/items/${itemId}`, { name, category_id: categoryId, price })) {
+    if (
+      await api("PATCH", `/api/menu/items/${itemId}`, {
+        name,
+        name_en: nameEn,
+        category_id: categoryId,
+        price,
+      })
+    ) {
       showMsg(t("item_updated"));
       loadMenu();
     }

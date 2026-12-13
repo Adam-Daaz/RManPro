@@ -644,6 +644,48 @@ td.empty,
   color: var(--text);
 }
 
+/* Phone: the page links live behind one button instead of three rows. */
+.rman-nav .rman-menu-toggle {
+  display: none;
+  align-items: center;
+  gap: var(--step-2);
+  min-height: 34px;
+  padding: 0 var(--step-3);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.rman-nav .rman-menu-toggle:hover {
+  background: var(--surface-2);
+}
+.rman-nav-links {
+  display: contents;
+}
+@media (max-width: 720px) {
+  .rman-nav .rman-menu-toggle {
+    display: inline-flex;
+    margin-inline-start: auto;
+  }
+  .rman-nav .rman-nav-links {
+    display: none;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding-top: var(--step-2);
+  }
+  .rman-nav.is-open .rman-nav-links {
+    display: flex;
+  }
+  .rman-nav .rman-nav-spacer {
+    display: none;
+  }
+}
+
 /* On the dark kitchen screen the bar follows the surface, not white. */
 :root[data-page="kds"] .rman-nav {
   background: var(--surface);
