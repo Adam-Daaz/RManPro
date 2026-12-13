@@ -76,16 +76,40 @@ async function listInventory(req, res) {
     params.push(branchId.trim());
     where += ` AND i.branch_id = $${params.length}`;
   }
-  const result = await pool.query(
-    `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
+
+  // Pagination (optional). Omit limit for all rows (backward compat).
+  const limitRaw = req.query.limit;
+  const offsetRaw = req.query.offset;
+  let limit = null;
+  let offset = 0;
+  if (limitRaw != null && limitRaw !== "") {
+    const n = parseInt(limitRaw, 10);
+    if (Number.isFinite(n) && n > 0) limit = Math.min(n, 500);
+  }
+  if (offsetRaw != null && offsetRaw !== "") {
+    const n = parseInt(offsetRaw, 10);
+    if (Number.isFinite(n) && n >= 0) offset = n;
+  }
+
+  const countResult = await pool.query(
+    `SELECT COUNT(*)::int AS c FROM inventory_items i ${where}`,
+    params
+  );
+  const total = countResult.rows[0].c;
+
+  const qParams = [...params];
+  let q = `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
             i.min_quantity AS minimum_stock, i.branch_id, i.unit_cost,
             (i.quantity <= i.min_quantity) AS is_low
        FROM inventory_items i
       ${where}
-      ORDER BY i.name`,
-    params
-  );
-  res.json({ items: result.rows });
+      ORDER BY i.name`;
+  if (limit != null) {
+    qParams.push(limit, offset);
+    q += ` LIMIT $${qParams.length - 1} OFFSET $${qParams.length}`;
+  }
+  const result = await pool.query(q, qParams);
+  res.json({ items: result.rows, total, limit: limit == null ? total : limit, offset });
 }
 
 /**
@@ -124,6 +148,8 @@ async function listInventoryTransactions(req, res) {
   const { item_id, type, order_id } = req.query;
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
   const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+  const from = req.query.from;
+  const to = req.query.to;
 
   const params = [restaurantId];
   let where = "WHERE t.restaurant_id = $1";
@@ -148,6 +174,23 @@ async function listInventoryTransactions(req, res) {
     params.push(order_id.trim());
     where += ` AND t.order_id = $${params.length}`;
   }
+  if (from) {
+    params.push(String(from).trim());
+    where += ` AND t.created_at::date >= $${params.length}::date`;
+  }
+  if (to) {
+    params.push(String(to).trim());
+    where += ` AND t.created_at::date <= $${params.length}::date`;
+  }
+
+  const countResult = await pool.query(
+    `SELECT COUNT(*)::int AS c
+       FROM inventory_transactions t
+       JOIN inventory_items i ON i.id = t.inventory_item_id
+      ${where}`,
+    params
+  );
+  const total = countResult.rows[0].c;
 
   params.push(limit, offset);
   const result = await pool.query(
@@ -162,7 +205,7 @@ async function listInventoryTransactions(req, res) {
     params
   );
 
-  res.json({ transactions: result.rows, limit, offset });
+  res.json({ transactions: result.rows, total, limit, offset });
 }
 
 /**
@@ -1192,6 +1235,65 @@ async function updateInventoryItem(req, res) {
   }
 }
 
+/**
+ * GET /api/inventory/supplier-performance - aggregate PO history per supplier
+ */
+async function supplierPerformance(req, res) {
+  const restaurantId = req.restaurant_id;
+  try {
+    const suppliersRes = await pool.query(
+      `SELECT po.supplier,
+              COUNT(DISTINCT po.id)::int AS po_count,
+              COUNT(DISTINCT po.id) FILTER (WHERE po.status = 'received')::int AS received_count,
+              COALESCE(SUM(poi.quantity * COALESCE(poi.unit_cost, 0)), 0) AS total_cost,
+              MIN(po.created_at) AS first_po_at,
+              MAX(po.created_at) AS last_po_at
+         FROM purchase_orders po
+         LEFT JOIN purchase_order_items poi ON poi.purchase_order_id = po.id
+        WHERE po.restaurant_id = $1 AND po.supplier IS NOT NULL
+        GROUP BY po.supplier
+        ORDER BY po.supplier`,
+      [restaurantId]
+    );
+    const trendRes = await pool.query(
+      `SELECT po.supplier, po.created_at::date AS date,
+              i.name AS item_name,
+              AVG(poi.unit_cost)::numeric AS avg_unit_cost,
+              SUM(poi.quantity) AS qty
+         FROM purchase_orders po
+         JOIN purchase_order_items poi ON poi.purchase_order_id = po.id
+         JOIN inventory_items i ON i.id = poi.inventory_item_id
+        WHERE po.restaurant_id = $1 AND po.supplier IS NOT NULL
+        GROUP BY po.supplier, po.created_at::date, i.name
+        ORDER BY po.supplier, po.created_at::date`,
+      [restaurantId]
+    );
+    const trendsBySupplier = {};
+    for (const r of trendRes.rows) {
+      if (!trendsBySupplier[r.supplier]) trendsBySupplier[r.supplier] = [];
+      trendsBySupplier[r.supplier].push({
+        date: String(r.date).slice(0, 10),
+        item_name: r.item_name,
+        avg_unit_cost: r.avg_unit_cost != null ? Number(r.avg_unit_cost) : null,
+        qty: Number(r.qty),
+      });
+    }
+    const suppliers = suppliersRes.rows.map((s) => ({
+      supplier: s.supplier,
+      po_count: s.po_count,
+      received_count: s.received_count,
+      total_cost: Number(s.total_cost),
+      first_po_at: s.first_po_at,
+      last_po_at: s.last_po_at,
+      on_time_pct: s.po_count > 0 ? Math.round((s.received_count / s.po_count) * 100) : 0,
+      price_trend: trendsBySupplier[s.supplier] || [],
+    }));
+    res.json({ suppliers });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 module.exports = {
   updateInventoryItem,
   listInventory,
@@ -1213,4 +1315,5 @@ module.exports = {
   createInventoryTransfer,
   receiveInventoryTransfer,
   cancelInventoryTransfer,
+  supplierPerformance,
 };

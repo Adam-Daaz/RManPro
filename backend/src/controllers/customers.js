@@ -63,8 +63,20 @@ async function listCustomers(req, res) {
       params
     );
 
+    const segmentOf = (c) => {
+      const visits = Number(c.orders_count || 0);
+      const spent = Number(c.total_spent || 0);
+      if (visits >= 10 || spent >= 1000) return "vip";
+      if (visits >= 3) return "regular";
+      return "new";
+    };
+    const customers = result.rows.map((c) => ({
+      ...c,
+      visits: Number(c.orders_count || 0),
+      segment: segmentOf(c),
+    }));
     res.json({
-      customers: result.rows,
+      customers,
       pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
     });
   } catch (err) {
@@ -83,7 +95,11 @@ async function getCustomer(req, res) {
     if (result.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "customer not found" } });
     }
-    res.json({ customer: result.rows[0] });
+    const c = result.rows[0];
+    const visits = Number(c.orders_count || 0);
+    const spent = Number(c.total_spent || 0);
+    const segment = (visits >= 10 || spent >= 1000) ? "vip" : (visits >= 3 ? "regular" : "new");
+    res.json({ customer: { ...c, visits, segment } });
   } catch (err) {
     handleError(res, err, req);
   }

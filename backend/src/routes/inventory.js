@@ -19,6 +19,7 @@ const {
   getPurchaseOrder,
   receivePurchaseOrder,
   listInventoryTransfers,
+  supplierPerformance,
   getInventoryTransfer,
   createInventoryTransfer,
   receiveInventoryTransfer,
@@ -119,6 +120,11 @@ router.get("/purchase-orders/:id", authenticateToken, authorizeRoles("admin", "m
 });
 router.post("/purchase-orders/:id/receive", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await receivePurchaseOrder(req, res);
+});
+
+// GET /api/inventory/supplier-performance
+router.get("/supplier-performance", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
+  await supplierPerformance(req, res);
 });
 
 module.exports = router;

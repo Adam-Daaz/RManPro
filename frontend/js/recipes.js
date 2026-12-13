@@ -136,6 +136,23 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+// Live refresh across tabs when unit_cost changes in inventory.
+try {
+  if (typeof BroadcastChannel !== "undefined") {
+    const bc = new BroadcastChannel("rman-inventory");
+    bc.onmessage = (e) => {
+      if (e && e.data && e.data.type === "unit_cost_changed" && UI.currentUser()) {
+        loadAll();
+      }
+    };
+  }
+} catch (e) {}
+
+// Fallback for browsers without BroadcastChannel: storage event.
+window.addEventListener("storage", (e) => {
+  if (e.key === "rman-inv-unit-cost" && UI.currentUser()) loadAll();
+});
+
 if (!UI.currentUser()) {
   window.location.href = "/login.html";
 } else {

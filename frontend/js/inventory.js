@@ -4,6 +4,19 @@ const UI = window.AdminUI;
 
 let items = [];
 let branches = [];
+let invOffset = 0;
+const INV_LIMIT = 50;
+let invTotal = 0;
+
+// Cross-tab notification: other tabs (e.g. recipes) refresh when unit_cost changes.
+let invBroadcast = null;
+try {
+  if (typeof BroadcastChannel !== "undefined") {
+    invBroadcast = new BroadcastChannel("rman-inventory");
+  }
+} catch (e) {
+  invBroadcast = null;
+}
 
 const branchName = (id) => {
   const branch = branches.find((b) => b.id === id);
@@ -21,10 +34,11 @@ function branchChoices() {
 function renderItems() {
   const body = document.getElementById("itemsBody");
   if (!body) return;
-  if (items.length === 0) {
+  const pageItems = items.slice(invOffset, invOffset + INV_LIMIT);
+  if (pageItems.length === 0) {
     body.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
   } else {
-    body.innerHTML = items
+    body.innerHTML = pageItems
       .map(
         (item) => `<tr>
           <td data-label="${escapeHtml(t("name"))}">${escapeHtml(item.name)}</td>
@@ -172,11 +186,54 @@ function renderPurchaseOrders(rows) {
     : `<tr><td colspan="5" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
 }
 
+function renderInventoryPager() {
+  const el = document.getElementById("itemsPager");
+  if (!el) return;
+  const totalPages = Math.max(1, Math.ceil(invTotal / INV_LIMIT));
+  const currentPage = Math.floor(invOffset / INV_LIMIT) + 1;
+  el.innerHTML = `
+    <button class="btn btn-sm btn-secondary" id="invPrev" ${currentPage <= 1 ? "disabled" : ""}>Prev</button>
+    <span class="muted">Page ${currentPage} / ${totalPages} (${invTotal} items)</span>
+    <button class="btn btn-sm btn-secondary" id="invNext" ${currentPage >= totalPages ? "disabled" : ""}>Next</button>
+  `;
+  const prev = document.getElementById("invPrev");
+  const next = document.getElementById("invNext");
+  if (prev) prev.onclick = () => { if (invOffset > 0) { invOffset = Math.max(0, invOffset - INV_LIMIT); renderItems(); renderInventoryPager(); } };
+  if (next) next.onclick = () => { if (invOffset + INV_LIMIT < invTotal) { invOffset += INV_LIMIT; renderItems(); renderInventoryPager(); } };
+}
+
+let txOffset = 0;
+const TX_LIMIT = 50;
+let txTotal = 0;
+function renderTransactionsPager(total) {
+  txTotal = total || txTotal;
+  const el = document.getElementById("txPager");
+  if (!el) return;
+  const totalPages = Math.max(1, Math.ceil(txTotal / TX_LIMIT));
+  const currentPage = Math.floor(txOffset / TX_LIMIT) + 1;
+  el.innerHTML = `
+    <button class="btn btn-sm btn-secondary" id="txPrev" ${currentPage <= 1 ? "disabled" : ""}>Prev</button>
+    <span class="muted">Page ${currentPage} / ${totalPages} (${txTotal} tx)</span>
+    <button class="btn btn-sm btn-secondary" id="txNext" ${currentPage >= totalPages ? "disabled" : ""}>Next</button>
+  `;
+  const prev = document.getElementById("txPrev");
+  const next = document.getElementById("txNext");
+  if (prev) prev.onclick = () => { if (txOffset > 0) { txOffset = Math.max(0, txOffset - TX_LIMIT); loadTransactionsPage(); } };
+  if (next) next.onclick = () => { if (txOffset + TX_LIMIT < txTotal) { txOffset += TX_LIMIT; loadTransactionsPage(); } };
+}
+
+async function loadTransactionsPage() {
+  const res = await UI.api("GET", `/api/inventory/transactions?limit=${TX_LIMIT}&offset=${txOffset}`);
+  if (!res.ok) return UI.showMsg("msg", res.error, true);
+  renderTransactions((res.data.transactions) || []);
+  renderTransactionsPager(res.data.total || 0);
+}
+
 async function loadAll() {
   const [inventory, transactions, transfers, purchaseOrders, branchList, alerts, reorder, expiring] =
     await Promise.all([
-      UI.api("GET", "/api/inventory"),
-      UI.api("GET", "/api/inventory/transactions?limit=50"),
+      UI.api("GET", "/api/inventory?limit=1000"),
+      UI.api("GET", `/api/inventory/transactions?limit=${TX_LIMIT}&offset=${txOffset}`),
       UI.api("GET", "/api/inventory/transfers"),
       UI.api("GET", "/api/inventory/purchase-orders"),
       UI.api("GET", "/api/branches"),
@@ -185,6 +242,8 @@ async function loadAll() {
       UI.api("GET", "/api/inventory/expiring?days=30"),
     ]);
   items = (inventory.ok && inventory.data.items) || [];
+  invTotal = items.length;
+  if (invOffset >= items.length) invOffset = 0;
   branches = (branchList.ok && branchList.data.branches) || [];
 
   UI.fillSelect(document.getElementById("itemBranch"), branchChoices(), {
@@ -194,7 +253,9 @@ async function loadAll() {
   UI.fillSelect(document.getElementById("toBranch"), branchChoices(), { placeholder: t("inv_choose_branch") });
 
   renderItems();
+  renderInventoryPager();
   renderTransactions((transactions.ok && transactions.data.transactions) || []);
+  renderTransactionsPager(transactions.ok ? (transactions.data.total || 0) : 0);
   renderTransfers((transfers.ok && transfers.data.transfers) || []);
   renderPurchaseOrders((purchaseOrders.ok && purchaseOrders.data.purchase_orders) || []);
   renderInsights(
@@ -367,6 +428,10 @@ document.getElementById("itemsBody").addEventListener("change", async (event) =>
   const result = await UI.api("PATCH", `/api/inventory/${id}`, { unit_cost: value });
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   UI.showMsg("msg", t("inv_saved"));
+  if (invBroadcast) {
+    try { invBroadcast.postMessage({ type: "unit_cost_changed", id }); } catch (e) {}
+  }
+  try { localStorage.setItem("rman-inv-unit-cost", String(Date.now())); } catch (e) {}
   loadAll();
 });
 

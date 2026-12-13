@@ -17,6 +17,7 @@ function renderCustomers() {
             <td data-label="${escapeHtml(t("phone"))}">${escapeHtml(customer.phone || "—")}</td>
             <td data-label="${escapeHtml(t("customers_points"))}">${Number(customer.loyalty_points || 0)}</td>
             <td data-label="${escapeHtml(t("customers_spent"))}">${UI.money(customer.total_spent)}</td>
+            <td data-label="Segment">${escapeHtml(customer.segment || "new")} (${Number(customer.visits || customer.orders_count || 0)})</td>
             <td><button class="btn btn-sm btn-secondary" data-customer="${escapeHtml(customer.id)}">${escapeHtml(
               t("customers_detail_btn")
             )}</button></td>
@@ -76,10 +77,7 @@ async function showDetail(id) {
     window.RManModal.open({ title: customer.name || t("customers_detail"), body: card });
   }
 
-  const editBtn = document.getElementById("editCustomerBtn");
-  if (editBtn) {
-    editBtn.onclick = () => openEditCustomer(id);
-  }
+  // editCustomerBtn is wired once at load (see below); selectedId is kept in sync.
 }
 
 async function openEditCustomer(id) {
@@ -180,6 +178,13 @@ document.getElementById("loyaltyForm").addEventListener("submit", async (event) 
   loadCustomers();
   showDetail(selectedId);
 });
+
+const editCustomerBtn = document.getElementById("editCustomerBtn");
+if (editCustomerBtn) {
+  editCustomerBtn.addEventListener("click", () => {
+    if (selectedId) openEditCustomer(selectedId);
+  });
+}
 
 if (!UI.currentUser()) {
   window.location.href = "/login.html";

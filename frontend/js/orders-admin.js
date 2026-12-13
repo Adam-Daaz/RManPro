@@ -5,6 +5,9 @@ const UI = window.AdminUI;
 let orders = [];
 let selectedId = null;
 let statusFilter = "";
+let ordersOffset = 0;
+const ORDERS_LIMIT = 50;
+let ordersTotal = 0;
 
 function renderOrders() {
   const body = document.getElementById("ordersBody");
@@ -29,10 +32,38 @@ function renderOrders() {
 }
 
 async function loadOrders() {
-  const result = await UI.api("GET", "/api/orders");
+  const result = await UI.api("GET", `/api/orders?limit=${ORDERS_LIMIT}&offset=${ordersOffset}`);
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   orders = result.data.orders || [];
+  ordersTotal = result.data.total != null ? result.data.total : orders.length;
   renderOrders();
+  renderOrdersPager();
+}
+
+function renderOrdersPager() {
+  let el = document.getElementById("ordersPager");
+  if (!el) {
+    const table = document.querySelector("#ordersBody");
+    if (table && table.parentElement) {
+      el = document.createElement("div");
+      el.id = "ordersPager";
+      el.className = "form-row";
+      el.style.marginTop = "0.5rem";
+      table.parentElement.parentElement.appendChild(el);
+    }
+  }
+  if (!el) return;
+  const totalPages = Math.max(1, Math.ceil(ordersTotal / ORDERS_LIMIT));
+  const currentPage = Math.floor(ordersOffset / ORDERS_LIMIT) + 1;
+  el.innerHTML = `
+    <button class="btn btn-sm btn-secondary" id="ordPrev" ${currentPage <= 1 ? "disabled" : ""}>Prev</button>
+    <span class="muted">Page ${currentPage} / ${totalPages} (${ordersTotal} orders)</span>
+    <button class="btn btn-sm btn-secondary" id="ordNext" ${currentPage >= totalPages ? "disabled" : ""}>Next</button>
+  `;
+  const prev = document.getElementById("ordPrev");
+  const next = document.getElementById("ordNext");
+  if (prev) prev.onclick = () => { if (ordersOffset > 0) { ordersOffset = Math.max(0, ordersOffset - ORDERS_LIMIT); loadOrders(); } };
+  if (next) next.onclick = () => { if (ordersOffset + ORDERS_LIMIT < ordersTotal) { ordersOffset += ORDERS_LIMIT; loadOrders(); } };
 }
 
 function renderSplits(rows) {

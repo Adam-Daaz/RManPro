@@ -555,13 +555,32 @@ async function getOrderStatusHistory(req, res) {
 async function listOrders(req, res) {
   const restaurantId = req.restaurant_id;
   try {
+    const limitRaw = req.query.limit;
+    const offsetRaw = req.query.offset;
+    let limit = 50;
+    let offset = 0;
+    if (limitRaw != null && limitRaw !== "") {
+      const n = parseInt(limitRaw, 10);
+      if (Number.isFinite(n) && n > 0) limit = Math.min(n, 200);
+    }
+    if (offsetRaw != null && offsetRaw !== "") {
+      const n = parseInt(offsetRaw, 10);
+      if (Number.isFinite(n) && n >= 0) offset = n;
+    }
+
+    const countResult = await pool.query(
+      `SELECT COUNT(*)::int AS c FROM orders WHERE restaurant_id = $1`,
+      [restaurantId]
+    );
+    const total = countResult.rows[0].c;
+
     const ordersResult = await pool.query(
       `SELECT id, status, payment_status, table_id, grand_total, created_at
          FROM orders
         WHERE restaurant_id = $1
         ORDER BY created_at DESC
-        LIMIT 50`,
-      [restaurantId]
+        LIMIT $2 OFFSET $3`,
+      [restaurantId, limit, offset]
     );
     const orders = ordersResult.rows;
     if (orders.length === 0) {
@@ -603,6 +622,9 @@ async function listOrders(req, res) {
         created_at: o.created_at,
         items: itemsByOrder.get(o.id) || [],
       })),
+      total,
+      limit,
+      offset,
     });
   } catch (err) {
     handleError(res, err, req);
