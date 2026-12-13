@@ -106,7 +106,7 @@ async function loadDashboard() {
     alertsContainer.innerHTML = alerts
       .map(
         (a) =>
-          `<div style="padding:0.5rem;margin:0.2rem 0;border-radius:4;background:#fee2e2;border:1px solid #fecaca">
+          `<div class="low-stock-row">
             ${escapeHtml(
               t("low_stock_line", {
                 name: a.name,
@@ -124,12 +124,12 @@ async function loadDashboard() {
   const shifts = data.shifts || [];
   const shiftsContainer = document.getElementById("shiftsList");
   if (shifts.length === 0) {
-    shiftsContainer.innerHTML = `<div style="padding:1rem;color:#6b7280">${escapeHtml(t("no_shifts"))}</div>`;
+    shiftsContainer.innerHTML = `<div class="empty-line">${escapeHtml(t("no_shifts"))}</div>`;
   } else {
     shiftsContainer.innerHTML = shifts
       .map(
         (s) =>
-          `<div style="padding:0.5rem;border-bottom:1px solid #e5e7eb;margin:0.2rem 0">
+          `<div style="padding:0.5rem;border-bottom:1px solid var(--border);margin:0.2rem 0">
             <strong>${escapeHtml(
               t("shift_line", { id: s.id, name: s.staff_name, role: roleLabel(s.staff_role) || "" })
             )}</strong>
@@ -151,12 +151,12 @@ async function loadDashboard() {
   const orders = recentData.recent_orders || [];
   const ordersContainer = document.getElementById("recentOrdersList");
   if (orders.length === 0) {
-    ordersContainer.innerHTML = `<div style="padding:1rem;color:#6b7280">${escapeHtml(t("no_orders"))}</div>`;
+    ordersContainer.innerHTML = `<div class="empty-line">${escapeHtml(t("no_orders"))}</div>`;
   } else {
     ordersContainer.innerHTML = orders
       .map(
         (o) =>
-          `<div style="padding:0.5rem;border-bottom:1px solid #e5e7eb;margin:0.2rem 0">
+          `<div style="padding:0.5rem;border-bottom:1px solid var(--border);margin:0.2rem 0">
             ${escapeHtml(
               t("order_line", {
                 id: o.id,
