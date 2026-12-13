@@ -29,14 +29,26 @@ async function upsertBudget(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid category" } });
   }
   try {
-    const r = await pool.query(
-      `INSERT INTO budgets (restaurant_id, branch_id, period, category, amount)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (restaurant_id, branch_id, period, category)
-       DO UPDATE SET amount = EXCLUDED.amount, updated_at = now()
-       RETURNING id, branch_id, period, category, amount`,
-      [restaurantId, branch_id || null, period, category, amount]
+    const existing = await pool.query(
+      `SELECT id FROM budgets WHERE restaurant_id = $1 AND period = $2 AND category = $3
+         AND branch_id IS NOT DISTINCT FROM $4`,
+      [restaurantId, period, category, branch_id || null]
     );
+    let r;
+    if (existing.rows.length > 0) {
+      r = await pool.query(
+        `UPDATE budgets SET amount = $1, updated_at = now()
+           WHERE id = $2 RETURNING id, branch_id, period, category, amount`,
+        [amount, existing.rows[0].id]
+      );
+    } else {
+      r = await pool.query(
+        `INSERT INTO budgets (restaurant_id, branch_id, period, category, amount)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, branch_id, period, category, amount`,
+        [restaurantId, branch_id || null, period, category, amount]
+      );
+    }
     res.json({ budget: r.rows[0] });
   } catch (err) { handleError(res, err, req); }
 }
