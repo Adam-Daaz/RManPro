@@ -86,15 +86,17 @@ async function listMenu(req, res) {
             c.station, c.sort_order AS category_sort,
             m.id AS item_id, m.name AS item_name, m.name_en AS item_name_en,
             m.price, m.is_available, m.sort_order AS item_sort,
-            COALESCE((SELECT SUM(u.qty_per_unit * COALESCE(i.unit_cost, 0))
-                        FROM inventory_usage u
-                        JOIN inventory_items i ON i.id = u.inventory_item_id
-                       WHERE u.menu_item_id = m.id), 0)::numeric(12, 2) AS computed_cost
+            -- A recipe whose ingredient prices are known wins. Otherwise the
+            -- fixed cost on the item is used: a missing price is not a free plate.
+            COALESCE(CASE WHEN v.ingredient_count > 0 AND v.ingredient_cost IS NOT NULL
+                          THEN v.ingredient_cost
+                          ELSE m.cost END, 0)::numeric(12, 2) AS computed_cost
        FROM categories c
        LEFT JOIN menu_items m
          ON m.category_id = c.id
         AND m.restaurant_id = c.restaurant_id
         AND m.is_active = TRUE
+       LEFT JOIN v_menu_item_cost v ON v.menu_item_id = m.id
       WHERE c.restaurant_id = $1 AND c.is_active = TRUE
       ORDER BY c.sort_order, c.id, m.sort_order, m.id`,
     [restaurantId]

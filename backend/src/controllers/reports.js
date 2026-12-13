@@ -108,7 +108,8 @@ async function kpis(req, res) {
     );
     const profitResult = await pool.query(
       `SELECT COALESCE(SUM(oi.qty * (mi.price -
-                 CASE WHEN v.ingredient_count > 0 THEN v.ingredient_cost
+                 CASE WHEN v.ingredient_count > 0 AND v.ingredient_cost IS NOT NULL
+                      THEN v.ingredient_cost
                       ELSE COALESCE(mi.cost, 0) END)), 0) AS gross_profit
          FROM order_items oi
          JOIN orders o ON o.id = oi.order_id

@@ -85,6 +85,7 @@ MIGRATIONS="
 37_staff_theme.sql
 38_menu_item_cost.sql
 39_demo_seed.sql
+40_menu_item_cost_unknown.sql
 "
 
 psql_run() {
