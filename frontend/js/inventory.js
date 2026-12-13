@@ -255,15 +255,8 @@ async function loadTransactionsPage() {
   const txs = res.data.transactions || [];
   renderTransactions(txs);
   renderTransactionsPager(res.data.total || 0);
-  // waste cost card
-  let wasteCost = 0;
-  for (const t of txs) {
-    if (t.type === "waste") {
-      wasteCost += Math.abs(Number(t.qty_change || 0)) * Number(t.unit_cost || 0);
-    }
-  }
   const el = document.getElementById("wasteCost");
-  if (el) el.textContent = wasteCost.toFixed(2);
+  if (el) el.textContent = Number(res.data.waste_cost || 0).toFixed(2);
 }
 
 async function loadAll() {

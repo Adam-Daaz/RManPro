@@ -183,14 +183,16 @@ async function listInventoryTransactions(req, res) {
     where += ` AND t.created_at::date <= $${params.length}::date`;
   }
 
-  const countResult = await pool.query(
-    `SELECT COUNT(*)::int AS c
+  const aggResult = await pool.query(
+    `SELECT COUNT(*)::int AS c,
+            COALESCE(SUM(CASE WHEN t.type = 'waste' THEN ABS(t.qty_change) * COALESCE(t.unit_cost, 0) ELSE 0 END), 0) AS waste_cost
        FROM inventory_transactions t
        JOIN inventory_items i ON i.id = t.inventory_item_id
       ${where}`,
     params
   );
-  const total = countResult.rows[0].c;
+  const total = aggResult.rows[0].c;
+  const wasteCost = Number(aggResult.rows[0].waste_cost);
 
   params.push(limit, offset);
   const result = await pool.query(
@@ -205,7 +207,7 @@ async function listInventoryTransactions(req, res) {
     params
   );
 
-  res.json({ transactions: result.rows, total, limit, offset });
+  res.json({ transactions: result.rows, total, limit, offset, waste_cost: wasteCost });
 }
 
 /**
