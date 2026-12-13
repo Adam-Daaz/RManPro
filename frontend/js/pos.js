@@ -201,6 +201,10 @@ async function loadTables() {
   tables.forEach((table) => {
     const btn = document.createElement("button");
     btn.className = `table-btn ${table.status}`;
+    btn.dataset.tableId = table.id;
+    // Keep the cashier on the same table after a reload (a sent order or a
+    // payment both refresh this list).
+    if (table.id === currentTable) btn.classList.add("selected");
     btn.textContent = t("table_option", { number: table.table_number, capacity: table.capacity });
     btn.addEventListener("click", () => selectTable(table, btn));
     container.appendChild(btn);
@@ -482,7 +486,19 @@ function renderOrder() {
   document.getElementById("tax").textContent = roundMoney(taxTotal).toFixed(2);
   document.getElementById("grandTotal").textContent = grandTotal.toFixed(2);
 
-  payBtn.disabled = orderItems.length === 0 || !currentTable;
+  const addOrderBtn = document.getElementById("addOrderBtn");
+  const ready = orderItems.length === 0 || !currentTable;
+  payBtn.disabled = ready;
+  if (addOrderBtn) addOrderBtn.disabled = ready;
+}
+
+// Clear the lines but keep the table: the guest is still seated.
+function clearOrderItems() {
+  orderItems = [];
+  const codeEl = document.getElementById("discountCode");
+  if (codeEl) codeEl.value = "";
+  document.getElementById("orderSection").style.display = "none";
+  renderOrder();
 }
 
 // Reset POS state after a completed/queued checkout.
@@ -739,6 +755,80 @@ async function payOrder() {
 }
 
 document.getElementById("payBtn").addEventListener("click", payOrder);
+
+// Send the order to the kitchen now and take payment later.
+async function sendOrderToKitchen() {
+  if (!currentTable || orderItems.length === 0) {
+    showStatus(t("pos_select_first"));
+    return;
+  }
+  if (branchCount > 0 && !currentBranch) {
+    showStatus(t("pos_branch_first"));
+    document.getElementById("branchSelect").focus();
+    return;
+  }
+  if (!navigator.onLine) {
+    showStatus(t("pos_add_order_offline"));
+    return;
+  }
+  // A failed payment already left an unpaid order on the server. Sending the
+  // same lines again would cook them twice and leave two orders open.
+  if (pendingOrderId) {
+    showStatus(t("pos_add_order_pending"));
+    return;
+  }
+
+  const addBtn = document.getElementById("addOrderBtn");
+  const payBtn = document.getElementById("payBtn");
+  addBtn.disabled = true;
+  payBtn.disabled = true;
+  clearStatus();
+
+  const idempotencyKey = "ao-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+  try {
+    const res = await fetch("/api/orders", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        table_id: currentTable,
+        branch_id: currentBranch,
+        items: orderItems.map((it) => ({
+          menu_item_id: it.id,
+          quantity: it.quantity,
+          unit_price: Number(it.price || 0),
+        })),
+        idempotency_key: idempotencyKey,
+      }),
+    });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) {
+      showStatus(t("pos_add_order_fail", { error: await parseError(res) }));
+      addBtn.disabled = false;
+      payBtn.disabled = false;
+      return;
+    }
+    const data = await res.json();
+    if (!data?.order?.id) {
+      showStatus(t("unexpected_response"));
+      addBtn.disabled = false;
+      payBtn.disabled = false;
+      return;
+    }
+
+    clearOrderItems();
+    lastPaidOrderId = null;
+    hideReceiptActions();
+    showStatus(t("pos_add_order_ok"), "success");
+    // The table is now occupied; refresh the board without losing it.
+    await loadTables();
+  } catch (err) {
+    showStatus(t("pos_add_order_fail", { error: err.message }));
+    addBtn.disabled = false;
+    payBtn.disabled = false;
+  }
+}
+
+document.getElementById("addOrderBtn").addEventListener("click", sendOrderToKitchen);
 
 // Changing how the guest pays is a fresh choice; drop any stale message.
 const _paymentMethod = document.getElementById("paymentMethod");

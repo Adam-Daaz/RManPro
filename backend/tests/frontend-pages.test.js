@@ -497,6 +497,38 @@ describe("POS A4 print after payment", () => {
     expect(JSON.parse(payment[1].body).amount).toBe(10);
   });
 
+  it("sends the order to the kitchen without taking payment", async () => {
+    const { window } = await loadPos();
+    const doc = window.document;
+
+    click(window, doc.querySelector("#tableList .table-btn"));
+    await flush();
+    click(window, doc.querySelector("#menuList .menu-item"));
+
+    const addBtn = doc.getElementById("addOrderBtn");
+    expect(addBtn.disabled).toBe(false);
+    click(window, addBtn);
+    await flush();
+    await flush();
+
+    const create = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders" && init.method === "POST"
+    );
+    expect(create).toBeDefined();
+    const body = JSON.parse(create[1].body);
+    expect(body.table_id).toBe("t1");
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0].menu_item_id).toBe("m1");
+
+    // The kitchen has the order, but no money was taken.
+    const payment = window.fetch.mock.calls.find(([url]) => String(url).includes("/payments"));
+    expect(payment).toBeUndefined();
+
+    expect(doc.getElementById("posStatus").textContent).toBe("Order sent to the kitchen.");
+    expect(doc.getElementById("orderSection").style.display).toBe("none");
+    expect(addBtn.disabled).toBe(true);
+  });
+
   it("tells the cashier when the print window is blocked", async () => {
     const { window } = await loadPos();
     const doc = window.document;
