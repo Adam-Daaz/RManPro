@@ -83,13 +83,14 @@ function statusLabel(status) {
     ? window.RManI18n.statusLabel(status)
     : status;
 }
+// Colors come from the theme so the screen stays readable in dark mode.
 const statusColors = {
-  pending: "#6b7280",
-  confirmed: "#4b5563",
-  preparing: "#b45309",
-  ready: "#047857",
-  served: "#6d28d9",
-  paid: "#4f46e5",
+  pending: "var(--muted)",
+  confirmed: "var(--text)",
+  preparing: "var(--warn)",
+  ready: "var(--ok)",
+  served: "var(--info)",
+  paid: "var(--accent-strong)",
 };
 
 async function loadOrders() {
@@ -151,7 +152,7 @@ async function loadOrders() {
     section.append(
       el("h3", {
         text: statusLabel(status),
-        style: `color:${statusColors[status] || "#111"};margin:0.5rem 0`,
+        style: `color:${statusColors[status] || "var(--text)"};margin:0.5rem 0`,
       })
     );
 
@@ -160,7 +161,7 @@ async function loadOrders() {
       const age = ageMinutes(order);
       const card = el("div", {
         className: `order-card ${status}${overdue ? " sla-overdue" : ""}`,
-        style: `border-color: ${overdue ? "#dc2626" : statusColors[status] || "#e5e7eb"};${overdue ? "box-shadow:0 0 0 2px #fecaca" : ""}`,
+        style: `border-color: ${overdue ? "var(--danger)" : statusColors[status] || "var(--border)"};${overdue ? "box-shadow:0 0 0 2px color-mix(in srgb, var(--danger) 35%, transparent)" : ""}`,
       });
 
       card.append(
@@ -169,7 +170,7 @@ async function loadOrders() {
           el("span", { className: "order-status", text: statusLabel(status) }),
           el("span", {
             text: `${age}m`,
-            style: `margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "#b91c1c" : "#6b7280"}`,
+            style: `margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "var(--danger)" : "var(--muted)"}`,
           }),
         ])
       );
@@ -194,7 +195,7 @@ async function loadOrders() {
       if (next) {
         const nextBtn = el("button", {
           text: t(next.labelKey),
-          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:#047857;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
+          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
         });
         nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds"));
         card.append(nextBtn);
@@ -203,7 +204,7 @@ async function loadOrders() {
       if (status === "ready" || status === "served") {
         const recallBtn = el("button", {
           text: t("recall"),
-          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:#dc2626;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
+          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
         });
         recallBtn.addEventListener("click", () => recallOrder(order.id));
         card.append(recallBtn);

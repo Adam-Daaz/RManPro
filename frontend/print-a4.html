@@ -9,11 +9,11 @@
   <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
-    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
     .max{max-width:960px;margin:auto}
-    .section{background:#fff;padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
-    .btn-primary{padding:.6rem 1rem;background:#111827;color:#fff;border:none;border-radius:4px;font-size:1rem;cursor:pointer}
-    .muted{color:#6b7280;font-size:.85rem}
+    .section{background:var(--surface);padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .btn-primary{padding:.6rem 1rem;background:var(--accent);color:var(--accent-on);border:none;border-radius:4px;font-size:1rem;cursor:pointer}
+    .muted{color:var(--muted);font-size:.85rem}
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
@@ -26,7 +26,7 @@
       <p class="muted" data-i18n="print_a4_desc">بديل للمتصفح عندما لا يوجد وكيل طباعة حراري (ESC/POS). ليست تذكرة حرارية.</p>
       <p>
         <label><span data-i18n="print_a4_order_label">رقم الطلب</span>:
-          <input id="orderId" type="text" style="padding:.4rem;border:1px solid #d1d5db;border-radius:4px">
+          <input id="orderId" type="text" style="padding:.4rem;border:1px solid var(--border);border-radius:4px">
         </label>
         <button class="btn-primary" id="printBtn" data-i18n="print_a4_print">طباعة</button>
       </p>

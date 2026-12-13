@@ -9,20 +9,20 @@
   <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
-    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
     .max{max-width:640px;margin:auto}
-    .card{background:#fff;padding:1.5rem;border-radius:8px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
-    .card h2{margin-top:0;margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:2px solid #e5e7eb;font-size:1.2rem}
+    .card{background:var(--surface);padding:1.5rem;border-radius:8px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .card h2{margin-top:0;margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:2px solid var(--border);font-size:1.2rem}
     .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.85rem;margin-bottom:0.8rem}
-    .field input,.field select{padding:0.5rem;border:1px solid #d1d5db;border-radius:4px;font-family:inherit;font-size:0.9rem}
+    .field input,.field select{padding:0.5rem;border:1px solid var(--border);border-radius:4px;font-family:inherit;font-size:0.9rem}
     .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end}
-    .btn{padding:0.5rem 1rem;border:none;border-radius:4px;background:#111827;color:#fff;cursor:pointer;font-size:0.9rem;font-family:inherit}
-    .btn:hover{background:#374151}
+    .btn{padding:0.5rem 1rem;border:none;border-radius:4px;background:var(--accent);color:var(--accent-on);cursor:pointer;font-size:0.9rem;font-family:inherit}
+    .btn:hover{background:var(--accent-strong)}
     .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0}
-    .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
-    .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badbcc}
-    .hint{font-size:0.8rem;color:#6b7280;margin-top:0.2rem}
-    :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+    .alert-error{background:var(--danger-soft);color:var(--danger);border:1px solid color-mix(in srgb, var(--danger) 30%, transparent)}
+    .alert-success{background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb, var(--ok) 30%, transparent)}
+    .hint{font-size:0.8rem;color:var(--muted);margin-top:0.2rem}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
@@ -64,7 +64,7 @@
         </label>
         <div class="form-row">
           <button class="btn" type="submit" data-i18n="save">حفظ</button>
-          <button class="btn" type="button" id="testBtn" data-i18n="smtp_test" style="background:#6b7280">اختبار اتصال</button>
+          <button class="btn" type="button" id="testBtn" data-i18n="smtp_test" style="background:var(--surface-2);color:var(--text)">اختبار اتصال</button>
         </div>
       </form>
       <p class="hint" data-i18n="smtp_footer">الإرسال المجدول (scheduled email) مُفعّل الآن عبر /api/settings/email-schedules. هذه الصفحة تضبط بيانات الاعتماد.</p>

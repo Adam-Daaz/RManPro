@@ -11,20 +11,20 @@
   <style>
     html{max-width:100%;overflow-x:hidden}
     @supports (overflow-x:clip){html{overflow-x:clip}}
-    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:2rem;background:#f5f7f9;color:#111}
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:2rem;background:var(--bg);color:var(--text)}
     .max{max-width:380px;margin:auto}
-    .card{background:#fff;padding:2.5rem;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1)}
+    .card{background:var(--surface);padding:2.5rem;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1)}
     h2{text-align:center;margin-bottom:1.5rem;font-size:1.5rem}
     .form-group{margin-bottom:1rem}
     .form-group label{display:block;margin-bottom:0.4rem;font-size:0.9rem}
-    .form-group input{width:100%;padding:0.6rem;border:1px solid #d1d5db;border-radius:4px;font-size:1rem}
-    .btn{width:100%;padding:0.7rem;margin-top:1rem;background:#111827;color:#fff;border:none;border-radius:4px;font-size:1rem;cursor:pointer}
+    .form-group input{width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:4px;font-size:1rem}
+    .btn{width:100%;padding:0.7rem;margin-top:1rem;background:var(--accent);color:var(--accent-on);border:none;border-radius:4px;font-size:1rem;cursor:pointer}
     .btn:disabled{background:#6b7280;cursor:not-allowed}
-    .error{background:#fee2e2;color:#991b1b;padding:0.7rem;border-radius:4px;margin-bottom:1rem;border:1px solid #fecaca}
-    .success{background:#d1e7dd;color:#0f5132;padding:0.7rem;border-radius:4px;margin-bottom:1rem;border:1px solid #badbcc}
-    a{color:#1d4ed8;text-decoration:none;margin-inline-start:0.5rem}
+    .error{background:var(--danger-soft);color:var(--danger);padding:0.7rem;border-radius:4px;margin-bottom:1rem;border:1px solid color-mix(in srgb, var(--danger) 30%, transparent)}
+    .success{background:var(--ok-soft);color:var(--ok);padding:0.7rem;border-radius:4px;margin-bottom:1rem;border:1px solid color-mix(in srgb, var(--ok) 30%, transparent)}
+    a{color:var(--accent-strong);text-decoration:none;margin-inline-start:0.5rem}
     a:hover{text-decoration:underline}
-    :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     .app-version{font-size:0.6em;font-weight:600;color:var(--muted);margin-inline-start:0.25rem;letter-spacing:0}
     @media(max-width:480px){.card{padding:1.5rem}}
   </style>
@@ -43,7 +43,7 @@
       </div>
       <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-bottom:0.5rem">
         <button type="button" class="theme-btn" data-theme-toggle aria-label="الوضع النهاري">☀</button>
-        <button type="button" id="langToggle" data-lang-toggle style="background:none;border:1px solid var(--border-strong,#d1d5db);border-radius:999px;padding:0.25rem 0.7rem;cursor:pointer;font-family:inherit;font-size:0.8rem;color:inherit" data-i18n="lang_toggle">English</button>
+        <button type="button" id="langToggle" data-lang-toggle style="background:none;border:1px solid var(--border-strong,var(--border));border-radius:999px;padding:0.25rem 0.7rem;cursor:pointer;font-family:inherit;font-size:0.8rem;color:inherit" data-i18n="lang_toggle">English</button>
       </div>
       <h2 data-i18n="login_heading">تسجيل الدخول</h2>
       <form id="loginForm">

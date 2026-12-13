@@ -9,26 +9,26 @@
   <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
-    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:#f5f7f9;color:#111}
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
     .max{max-width:960px;margin:auto}
-    .section{background:#fff;padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
-    .section h2{margin:0 0 0.8rem;font-size:1.05rem;padding-bottom:0.5rem;border-bottom:2px solid #e5e7eb}
+    .section{background:var(--surface);padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .section h2{margin:0 0 0.8rem;font-size:1.05rem;padding-bottom:0.5rem;border-bottom:2px solid var(--border)}
     .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
-    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.8rem;color:#374151;flex:1;min-width:180px}
-    .field input,.field textarea{padding:0.4rem;border:1px solid #d1d5db;border-radius:4px;font-family:inherit;font-size:0.85rem;width:100%;box-sizing:border-box}
+    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.8rem;color:var(--muted);flex:1;min-width:180px}
+    .field input,.field textarea{padding:0.4rem;border:1px solid var(--border);border-radius:4px;font-family:inherit;font-size:0.85rem;width:100%;box-sizing:border-box}
     textarea{min-height:90px;font-family:monospace;font-size:0.75rem}
-    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:#111827;color:#fff;cursor:pointer;font-size:0.85rem;font-family:inherit}
-    .btn-secondary{background:#6b7280}
+    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:var(--accent);color:var(--accent-on);cursor:pointer;font-size:0.85rem;font-family:inherit}
+    .btn-secondary{background:var(--surface-2);color:var(--text)}
     .status-grid{display:flex;gap:1rem;flex-wrap:wrap}
-    .status{flex:1;min-width:150px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:0.6rem}
-    .status span{display:block;font-size:0.75rem;color:#6b7280}
+    .status{flex:1;min-width:150px;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:0.6rem}
+    .status span{display:block;font-size:0.75rem;color:var(--muted)}
     .status strong{font-size:1rem}
-    .warn{background:#fef3c7;border:1px solid #fcd34d;color:#92400e;padding:0.6rem;border-radius:4px;font-size:0.85rem}
+    .warn{background:var(--warn-soft);border:1px solid var(--warn);color:var(--warn);padding:0.6rem;border-radius:4px;font-size:0.85rem}
     .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
     .alert.show{display:block}
-    .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
-    .alert-success{background:#d1e7dd;color:#0f5132;border:1px solid #badbcc}
-    pre{background:#f3f4f6;padding:0.6rem;border-radius:4px;overflow:auto;font-size:0.7rem;max-height:220px}
+    .alert-error{background:var(--danger-soft);color:var(--danger);border:1px solid color-mix(in srgb, var(--danger) 30%, transparent)}
+    .alert-success{background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb, var(--ok) 30%, transparent)}
+    pre{background:var(--surface-2);padding:0.6rem;border-radius:4px;overflow:auto;font-size:0.7rem;max-height:220px}
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">

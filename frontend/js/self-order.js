@@ -77,7 +77,7 @@
         row.className = "item";
         row.innerHTML =
           '<div class="meta"><div class="name">' + escapeHtml(localizedName(it)) + '</div>' +
-          (it.description ? '<div style="font-size:.85rem;color:#666;">' + escapeHtml(it.description) + '</div>' : '') +
+          (it.description ? '<div style="font-size:.85rem;color:var(--muted);">' + escapeHtml(it.description) + '</div>' : '') +
           '</div><div class="price">' + Number(it.price).toFixed(2) + '</div>' +
           '<button class="add" data-id="' + it.id + '">+</button>';
         row.querySelector(".add").addEventListener("click", () => addToCart(it));
