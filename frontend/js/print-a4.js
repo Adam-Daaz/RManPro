@@ -35,7 +35,7 @@ function buildA4Html(invoice) {
     "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">" +
     "<title>" + escapeHtml(invoice.invoice_number || "Receipt") + "</title>" +
     "<style>" +
-    "body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:2rem;color:#111}" +
+    "body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:2rem;color:#111;overflow-wrap:break-word}" +
     ".sheet{max-width:210mm;margin:auto}" +
     "h1{font-size:1.4rem;margin:0 0 .5rem}" +
     ".meta{display:grid;grid-template-columns:1fr 1fr;gap:.25rem .75rem;font-size:.9rem;margin-bottom:1rem}" +
@@ -46,13 +46,13 @@ function buildA4Html(invoice) {
     ".totals{margin-top:1rem;margin-inline-start:auto;width:60%;font-size:.95rem}" +
     ".totals div{display:flex;justify-content:space-between;padding:.2rem 0}" +
     ".totals .grand{font-weight:700;border-top:1px solid #111;padding-top:.4rem}" +
-    ".note{margin-top:1.5rem;font-size:.75rem;color:#555}" +
+    ".note{margin-top:1.5rem;font-size:.75rem;color:#555;word-break:break-all}" +
     "@media print{body{padding:0}.no-print{display:none}}" +
     "</style></head><body><div class=\"sheet\">" +
     "<h1>" + escapeHtml(invoice.seller && invoice.seller.name || "") + "</h1>" +
     "<div class=\"meta\">" +
     "<dt>رقم الفاتورة</dt><dd>" + escapeHtml(invoice.invoice_number || "") + "</dd>" +
-    "<dt>التاريخ</dt><dd>" + escapeHtml(invoice.issued_at || "") + "</dd>" +
+    "<dt>التاريخ</dt><dd><bdi>" + escapeHtml(String(invoice.issued_at || "").slice(0, 16).replace("T", " ")) + "</bdi></dd>" +
     "<dt>الرقم الضريبي</dt><dd>" + escapeHtml((invoice.seller && invoice.seller.vat_number) || "") + "</dd>" +
     "<dt>العميل</dt><dd>" + escapeHtml((invoice.buyer && invoice.buyer.name) || "Consumer") + "</dd>" +
     "</div>" +

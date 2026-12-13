@@ -138,6 +138,7 @@
       Object.keys(cart).forEach((k) => delete cart[k]);
       confirmedOrder = data.order;
       renderConfirmation();
+      confirmEl.scrollIntoView({ block: "center" });
       statusEl.textContent = "";
     } catch (e) {
       statusEl.textContent = t("order_send_fail", { error: e.message });
