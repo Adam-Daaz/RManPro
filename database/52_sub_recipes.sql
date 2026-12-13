@@ -92,9 +92,7 @@ SELECT m.id AS menu_item_id,
 CREATE OR REPLACE FUNCTION deduct_inventory_on_confirm() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 DECLARE
-    -- Not `r`: that name is the recursive CTE alias, and PostgreSQL then reads
-    -- the CTE reference as this unassigned RECORD.
-    rec RECORD;
+    r RECORD;
 BEGIN
     FOR r IN
         WITH RECURSIVE req AS (
@@ -113,14 +111,14 @@ BEGIN
             SELECT u.menu_item_id,
                    u.inventory_item_id,
                    u.sub_menu_item_id,
-                   req.qty * u.qty_per_unit,
-                   req.path || u.menu_item_id
-              FROM req
+                   r.qty * u.qty_per_unit,
+                   r.path || u.menu_item_id
+              FROM req r
               JOIN inventory_usage u
-                ON u.menu_item_id = req.sub_menu_item_id
+                ON u.menu_item_id = r.sub_menu_item_id
                AND u.restaurant_id = NEW.restaurant_id
-             WHERE req.sub_menu_item_id IS NOT NULL
-               AND NOT (u.menu_item_id = ANY(req.path))
+             WHERE r.sub_menu_item_id IS NOT NULL
+               AND NOT (u.menu_item_id = ANY(r.path))
         )
         SELECT inventory_item_id, SUM(qty) AS used
           FROM req
@@ -128,15 +126,15 @@ BEGIN
          GROUP BY inventory_item_id
     LOOP
         UPDATE inventory_items
-           SET quantity = quantity - rec.used
-         WHERE id = rec.inventory_item_id;
+           SET quantity = quantity - r.used
+         WHERE id = r.inventory_item_id;
 
         INSERT INTO inventory_transactions
             (restaurant_id, inventory_item_id, type, qty_change, qty_after, order_id, staff_id)
-        SELECT NEW.restaurant_id, rec.inventory_item_id, 'usage', -rec.used,
+        SELECT NEW.restaurant_id, r.inventory_item_id, 'usage', -r.used,
                ii.quantity, NEW.id, NEW.created_by
           FROM inventory_items ii
-         WHERE ii.id = rec.inventory_item_id;
+         WHERE ii.id = r.inventory_item_id;
     END LOOP;
 
     RETURN NULL;
