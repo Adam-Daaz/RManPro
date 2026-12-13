@@ -84,13 +84,16 @@ async function loadSelected() {
 function selectOrder(id) {
   selectedId = id;
   const order = orders.find((row) => row.id === id);
-  document.getElementById("orderPanel").style.display = "block";
+  const panel = document.getElementById("orderPanel");
+  if (panel) panel.style.display = "block";
   UI.text("selectedId", id);
   UI.text(
     "selectedMeta",
     order ? `${UI.money(order.grand_total)} — ${order.status} — ${order.payment_status}` : ""
   );
   loadSelected();
+  const panel2 = document.getElementById("orderPanel");
+  if (panel2) window.RManModal.open({ title: t("orders_selected"), body: panel2 });
 }
 
 async function loadPendingRefunds() {

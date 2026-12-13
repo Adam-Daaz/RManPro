@@ -48,7 +48,6 @@ async function showDetail(id) {
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   const { customer, insights, recent_orders: recent } = result.data;
 
-  document.getElementById("detailCard").style.display = "block";
   UI.text("detailName", customer.name || "—");
   UI.text("detailPhone", customer.phone || "");
   UI.text(
@@ -70,6 +69,12 @@ async function showDetail(id) {
         )}</li>`
     )
     .join("");
+
+  const card = document.getElementById("detailCard");
+  if (card) {
+    card.style.display = "block";
+    window.RManModal.open({ title: customer.name || t("customers_detail"), body: card });
+  }
 }
 
 document.getElementById("searchForm").addEventListener("submit", (event) => {

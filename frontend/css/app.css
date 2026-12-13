@@ -1019,6 +1019,79 @@ td.empty,
   color: var(--muted);
 }
 
+/* ── Modal dialog (shared) ───────────────────────────────────────────────── */
+.rman-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  z-index: 1000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s var(--ease);
+}
+.rman-modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.rman-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.96);
+  width: min(640px, 92vw);
+  max-height: 86vh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  z-index: 1001;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s var(--ease), transform 0.15s var(--ease);
+  padding: var(--step-4);
+}
+.rman-modal.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+.rman-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--step-3);
+  margin-bottom: var(--step-3);
+  padding-bottom: var(--step-2);
+  border-bottom: 1px solid var(--border);
+}
+.rman-modal-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+.rman-modal-close {
+  min-height: 34px;
+  min-width: 34px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.rman-modal-close:hover {
+  background: var(--surface);
+}
+.rman-modal-body .section {
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
 /* ── Print: drop shadows and chrome ─────────────────────────────────────── */
 @media print {
   /* Paper is always light, even when the screen is dark. */
