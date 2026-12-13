@@ -97,6 +97,7 @@ MIGRATIONS="
 49_budgets.sql
 50_budgets_null_branch_unique.sql
 51_default_branch.sql
+52_sub_recipes.sql
 "
 
 psql_run() {

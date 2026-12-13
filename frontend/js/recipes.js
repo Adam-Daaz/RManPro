@@ -18,8 +18,16 @@ function fillSelects() {
     flatItems().map((item) => ({ value: item.id, label: item.name }))
   );
   UI.fillSelect(
+    document.getElementById("recipeSubItem"),
+    [{ value: "", label: "—" }].concat(
+      flatItems().map((item) => ({ value: item.id, label: item.name }))
+    )
+  );
+  UI.fillSelect(
     document.getElementById("recipeIngredient"),
-    inventory.map((item) => ({ value: item.id, label: `${item.name} (${item.unit})` }))
+    [{ value: "", label: "—" }].concat(
+      inventory.map((item) => ({ value: item.id, label: `${item.name} (${item.unit})` }))
+    )
   );
 }
 
@@ -44,15 +52,21 @@ function renderUsage() {
   body.innerHTML = rows.length
     ? rows
         .map((row) => {
-          const uc = unitCostFor(row);
+          const isSub = Boolean(row.sub_menu_item_id);
+          const sub = isSub ? flatItems().find((i) => i.id === row.sub_menu_item_id) : null;
+          const uc = isSub ? Number(sub && sub.computed_cost ? sub.computed_cost : 0) : unitCostFor(row);
           const inv = inventory.find((i) => i.id === row.inventory_item_id);
-          const hasCost = (row.unit_cost != null && row.unit_cost !== "") || (inv && inv.unit_cost != null && inv.unit_cost !== "");
+          const hasCost = isSub
+            ? Boolean(sub && Number(sub.computed_cost) > 0)
+            : (row.unit_cost != null && row.unit_cost !== "") || (inv && inv.unit_cost != null && inv.unit_cost !== "");
           if (!hasCost) missingCost = true;
           const lineCost = Number(row.qty_per_unit || 0) * uc;
+          const name = isSub ? `↳ ${row.sub_menu_item_name || ""}` : row.inventory_item_name;
+          const unitLabel = isSub ? t("recipes_portion") : row.unit;
           return `<tr>
-            <td data-label="${escapeHtml(t("recipes_ingredient"))}">${escapeHtml(row.inventory_item_name)}</td>
+            <td data-label="${escapeHtml(t("recipes_ingredient"))}">${escapeHtml(name)}</td>
             <td data-label="${escapeHtml(t("recipes_qty"))}">${UI.money(row.qty_per_unit)}</td>
-            <td data-label="${escapeHtml(t("inv_unit"))}">${escapeHtml(row.unit)}</td>
+            <td data-label="${escapeHtml(t("inv_unit"))}">${escapeHtml(unitLabel)}</td>
             <td data-label="${escapeHtml(t("recipes_unit_cost"))}">${uc ? UI.money(uc) : "—"}</td>
             <td data-label="${escapeHtml(t("recipes_line_cost"))}">${uc ? UI.money(lineCost) : "—"}</td>
             <td><button class="btn btn-sm btn-danger" data-delete-usage="${escapeHtml(row.id)}">${escapeHtml(t("delete"))}</button></td>
@@ -102,18 +116,19 @@ document.getElementById("recipeItem").addEventListener("change", renderUsage);
 document.getElementById("usageForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(event.target).entries());
-  if (!data.menu_item_id || !data.inventory_item_id) {
+  const subId = data.sub_menu_item_id || "";
+  const invId = data.inventory_item_id || "";
+  if (!data.menu_item_id || (!invId && !subId) || (invId && subId)) {
     return UI.showMsg("msg", t("recipes_choose"), true);
   }
   const qty = Number(data.qty_per_unit);
   if (!Number.isFinite(qty) || qty <= 0) {
     return UI.showMsg("msg", t("recipes_qty_invalid"), true);
   }
-  const result = await UI.api("POST", "/api/inventory/usage", {
-    menu_item_id: data.menu_item_id,
-    inventory_item_id: data.inventory_item_id,
-    qty_per_unit: qty,
-  });
+  const payload = { menu_item_id: data.menu_item_id, qty_per_unit: qty };
+  if (subId) payload.sub_menu_item_id = subId;
+  else payload.inventory_item_id = invId;
+  const result = await UI.api("POST", "/api/inventory/usage", payload);
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   UI.showMsg("msg", t("recipes_saved"));
   event.target.reset();

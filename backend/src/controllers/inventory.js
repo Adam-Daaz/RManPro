@@ -399,10 +399,13 @@ async function listInventoryUsage(req, res) {
   const result = await pool.query(
     `SELECT u.id, u.restaurant_id, u.menu_item_id, m.name AS menu_item_name,
             u.modifier_id, u.inventory_item_id, i.name AS inventory_item_name,
-            i.unit, i.unit_cost, u.qty_per_unit, u.created_at
+            i.unit, i.unit_cost, u.qty_per_unit,
+            u.sub_menu_item_id, s.name AS sub_menu_item_name,
+            u.group_type, u.created_at
        FROM inventory_usage u
        LEFT JOIN menu_items m ON m.id = u.menu_item_id
-       JOIN inventory_items i ON i.id = u.inventory_item_id
+       LEFT JOIN menu_items s ON s.id = u.sub_menu_item_id
+       LEFT JOIN inventory_items i ON i.id = u.inventory_item_id
       ${where}
       ORDER BY u.created_at DESC`,
     params
@@ -416,31 +419,40 @@ async function listInventoryUsage(req, res) {
  */
 async function createInventoryUsage(req, res) {
   const restaurantId = req.restaurant_id;
-  const { menu_item_id, modifier_id, inventory_item_id, qty_per_unit } = req.body || {};
+  const { menu_item_id, modifier_id, inventory_item_id, sub_menu_item_id, qty_per_unit } = req.body || {};
+  const groupType = req.body && req.body.group_type === "pack" ? "pack" : "food";
 
-  if (!inventory_item_id || !isUuid(inventory_item_id)) {
-    return res.status(400).json({ error: { code: "validation_error", message: "invalid inventory_item_id" } });
-  }
   if (menu_item_id && !isUuid(menu_item_id)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid menu_item_id" } });
   }
   if (modifier_id && !isUuid(modifier_id)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid modifier_id" } });
   }
+  if (inventory_item_id && !isUuid(inventory_item_id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid inventory_item_id" } });
+  }
+  if (sub_menu_item_id && !isUuid(sub_menu_item_id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid sub_menu_item_id" } });
+  }
   if (!menu_item_id && !modifier_id) {
     return res.status(400).json({ error: { code: "validation_error", message: "menu_item_id or modifier_id is required" } });
+  }
+  if (Boolean(inventory_item_id) === Boolean(sub_menu_item_id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "exactly one of inventory_item_id or sub_menu_item_id is required" } });
   }
   if (typeof qty_per_unit !== "number" || !Number.isFinite(qty_per_unit) || qty_per_unit <= 0) {
     return res.status(400).json({ error: { code: "validation_error", message: "qty_per_unit must be a positive number" } });
   }
 
   // verify inventory item ownership
-  const itemCheck = await pool.query(
-    "SELECT id FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
-    [inventory_item_id.trim(), restaurantId]
-  );
-  if (itemCheck.rows.length === 0) {
-    return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
+  if (inventory_item_id) {
+    const itemCheck = await pool.query(
+      "SELECT id FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+      [inventory_item_id.trim(), restaurantId]
+    );
+    if (itemCheck.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
+    }
   }
 
   if (menu_item_id) {
@@ -462,17 +474,56 @@ async function createInventoryUsage(req, res) {
     }
   }
 
+  if (sub_menu_item_id) {
+    if (!menu_item_id) {
+      return res.status(400).json({ error: { code: "validation_error", message: "sub-recipes are only allowed on menu items" } });
+    }
+    const subId = sub_menu_item_id.trim();
+    const parentId = menu_item_id.trim();
+    if (subId === parentId) {
+      return res.status(400).json({ error: { code: "validation_error", message: "a recipe cannot contain itself" } });
+    }
+    const subCheck = await pool.query(
+      "SELECT id FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+      [subId, restaurantId]
+    );
+    if (subCheck.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "sub-recipe not found" } });
+    }
+    // Cycle guard: adding parent -> sub is safe only when sub cannot already
+    // reach parent through its own sub-recipe lines.
+    const cycle = await pool.query(
+      `WITH RECURSIVE down AS (
+         SELECT sub_menu_item_id AS node, ARRAY[menu_item_id] AS path
+           FROM inventory_usage
+          WHERE menu_item_id = $1 AND restaurant_id = $3 AND sub_menu_item_id IS NOT NULL
+         UNION ALL
+         SELECT u.sub_menu_item_id, d.path || u.menu_item_id
+           FROM down d
+           JOIN inventory_usage u ON u.menu_item_id = d.node AND u.restaurant_id = $3
+          WHERE u.sub_menu_item_id IS NOT NULL AND NOT (u.menu_item_id = ANY(d.path))
+       )
+       SELECT 1 FROM down WHERE node = $2 LIMIT 1`,
+      [subId, parentId, restaurantId]
+    );
+    if (cycle.rows.length > 0) {
+      return res.status(409).json({ error: { code: "conflict", message: "sub-recipe would create a cycle" } });
+    }
+  }
+
   try {
     const result = await pool.query(
-      `INSERT INTO inventory_usage (restaurant_id, menu_item_id, modifier_id, inventory_item_id, qty_per_unit)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, restaurant_id, menu_item_id, modifier_id, inventory_item_id, qty_per_unit, created_at`,
+      `INSERT INTO inventory_usage (restaurant_id, menu_item_id, modifier_id, inventory_item_id, sub_menu_item_id, qty_per_unit, group_type)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, restaurant_id, menu_item_id, modifier_id, inventory_item_id, sub_menu_item_id, qty_per_unit, group_type, created_at`,
       [
         restaurantId,
         menu_item_id ? menu_item_id.trim() : null,
         modifier_id ? modifier_id.trim() : null,
-        inventory_item_id.trim(),
+        inventory_item_id ? inventory_item_id.trim() : null,
+        sub_menu_item_id ? sub_menu_item_id.trim() : null,
         qty_per_unit,
+        groupType,
       ]
     );
     res.status(201).json({ usage: result.rows[0] });

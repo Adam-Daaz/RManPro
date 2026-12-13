@@ -23,13 +23,17 @@
           <select name="menu_item_id" id="recipeItem" required></select>
         </label>
         <label class="field"><span data-i18n="recipes_ingredient">المكوّن</span>
-          <select name="inventory_item_id" id="recipeIngredient" required></select>
+          <select name="inventory_item_id" id="recipeIngredient"></select>
+        </label>
+        <label class="field"><span data-i18n="recipes_sub">وصفة فرعية (اختياري)</span>
+          <select name="sub_menu_item_id" id="recipeSubItem"></select>
         </label>
         <label class="field"><span data-i18n="recipes_qty">الكمية لكل وحدة</span>
           <input name="qty_per_unit" type="number" min="0.001" step="0.001" required style="width:130px">
         </label>
         <button class="btn" type="submit" data-i18n="recipes_add">إضافة مكوّن</button>
       </form>
+      <p class="muted" data-i18n="recipes_sub_hint">اختر مكوّنًا من المخزون أو وصفة فرعية</p>
       <div class="kpis" style="margin:0.6rem 0">
         <div class="kpi"><span data-i18n="recipes_cost">التكلفة المحسوبة للصنف</span><strong id="recipeCost">0.00</strong></div>
         <div class="kpi"><span data-i18n="recipes_price">سعر البيع</span><strong id="recipePrice">—</strong></div>

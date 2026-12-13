@@ -100,16 +100,36 @@ async function addPayment(req, res) {
     // Aggregate required quantity per inventory item in one query (matches the
     // DB-side trigger on order confirmation).
     const requiredRes = await client.query(
-      `SELECT u.inventory_item_id,
-              SUM(u.qty_per_unit * oi.qty) AS qty
-         FROM order_items oi
-         JOIN inventory_usage u
-           ON u.menu_item_id = oi.menu_item_id
-          AND u.restaurant_id = $1
-        WHERE oi.order_id = $2
-          AND oi.menu_item_id IS NOT NULL
-          AND oi.status <> 'cancelled'
-        GROUP BY u.inventory_item_id`,
+      `WITH RECURSIVE req AS (
+         SELECT oi.menu_item_id AS node,
+                u.inventory_item_id,
+                u.sub_menu_item_id,
+                u.qty_per_unit * oi.qty AS qty,
+                ARRAY[oi.menu_item_id] AS path
+           FROM order_items oi
+           JOIN inventory_usage u
+             ON u.menu_item_id = oi.menu_item_id
+            AND u.restaurant_id = $1
+          WHERE oi.order_id = $2
+            AND oi.menu_item_id IS NOT NULL
+            AND oi.status <> 'cancelled'
+         UNION ALL
+         SELECT u.menu_item_id,
+                u.inventory_item_id,
+                u.sub_menu_item_id,
+                r.qty * u.qty_per_unit,
+                r.path || u.menu_item_id
+           FROM req r
+           JOIN inventory_usage u
+             ON u.menu_item_id = r.sub_menu_item_id
+            AND u.restaurant_id = $1
+          WHERE r.sub_menu_item_id IS NOT NULL
+            AND NOT (u.menu_item_id = ANY(r.path))
+       )
+       SELECT inventory_item_id, SUM(qty) AS qty
+         FROM req
+        WHERE inventory_item_id IS NOT NULL
+        GROUP BY inventory_item_id`,
       [restaurantId, orderId]
     );
 
