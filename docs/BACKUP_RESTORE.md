@@ -112,6 +112,17 @@ point production at it. Drop it after verification:
 dropdb -h <host> -p <port> -U <user> restaurant_restore_test
 ```
 
+## Last restore test
+
+- Date: 2026-12-14
+- Source: local development database `restaurant` (PostgreSQL 16).
+- Steps: `pg_dump --format=custom`, `createdb restaurant_restore_test`,
+  `pg_restore --no-owner --no-privileges`, then compare row counts.
+- Result: restore finished with no errors. Row counts matched the source:
+  orders 0, inventory items 22, staff 146, menu items 177, admin account 1,
+  schema migrations 54.
+- The spare database was dropped after the check.
+
 ## Notes
 
 - Do not store backups in the same volume as the live database.

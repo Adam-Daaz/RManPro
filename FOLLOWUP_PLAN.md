@@ -8,11 +8,13 @@ Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/S
 Marks: ✅ done · ⚠️ partly done · ⬜ not done.
 
 - ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20.
-- ⚠️ Partly done: 10.
+- ⚠️ Partly done: none.
 - ⬜ Not done: none.
 - Deferred: merge and Coolify deploy, ZATCA, real printer / SMTP test, clean-DB test.
 
 A mark is ✅ only when the code matches the item's own success line below.
+
+Version rule: the app version starts at `0.777.60`, and each push adds one to the last number (`0.777.61`, `0.777.62`, ...).
 
 ## Phase 1 - Quick wins (low risk, high daily value)
 
@@ -85,9 +87,9 @@ A mark is ✅ only when the code matches the item's own success line below.
 - Risk: Low.
 - Success: User downloads CSV with all audit rows in range.
 
-### 10. Backup and restore procedure — ⚠️ PARTLY DONE
+### 10. Backup and restore procedure — ✅ DONE
 
-Missing: the runbook exists, but no restore was run on a spare database to prove it works.
+Done: the runbook exists, and a restore was run on a spare database on 2026-12-14 with matching row counts (see `docs/BACKUP_RESTORE.md`).
 - Goal: Documented, tested recovery path (runbook only; no product code).
 - Approach: Write a runbook with pg_dump + file backup steps and a restore checklist; verify restore on a spare DB. No UI or API changes.
 - Files: docs/ only.
