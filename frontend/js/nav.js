@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.75";
+  const APP_VERSION = "0.777.76";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.76",
+      ar: "إصلاح إنشاء طلبات التيك أواي والتوصيل: كان الخادم يرفض الطلب بلا طاولة.",
+      en: "Takeaway and delivery orders can be created again: the server no longer rejects an order with no table.",
+    },
     {
       version: "0.777.75",
       ar: "أزرار نوع الطلب 44 بكسل، وخط النص الصغير أكبر قليلاً على شاشة اللمس.",

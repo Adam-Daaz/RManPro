@@ -890,7 +890,9 @@ async function payOrder() {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
-        table_id: orderType === "dine_in" ? currentTable : null,
+        // Takeaway and delivery have no table: leave the key out instead of
+        // sending null, so the request stays valid for every order type.
+        table_id: orderType === "dine_in" ? currentTable : undefined,
         order_type: orderType,
         delivery_address:
           orderType === "delivery"
@@ -1071,7 +1073,9 @@ async function sendOrderToKitchen() {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
-        table_id: orderType === "dine_in" ? currentTable : null,
+        // Takeaway and delivery have no table: leave the key out instead of
+        // sending null, so the request stays valid for every order type.
+        table_id: orderType === "dine_in" ? currentTable : undefined,
         order_type: orderType,
         delivery_address:
           orderType === "delivery"

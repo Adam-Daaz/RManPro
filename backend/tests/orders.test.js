@@ -42,6 +42,34 @@ describe("orders", () => {
     expect(res.body.order.status).toBe("pending");
   });
 
+  it("creates a takeaway order with a null table", async () => {
+    // The till sends table_id: null for takeaway. That must not read as
+    // invalid input.
+    const res = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        table_id: null,
+        order_type: "takeaway",
+        items: [{ menu_item_id: menuItemId, quantity: 1, unit_price: 10 }],
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.order.status).toBe("pending");
+  });
+
+  it("creates a delivery order with an address", async () => {
+    const res = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        table_id: null,
+        order_type: "delivery",
+        delivery_address: "Test street 5",
+        items: [{ menu_item_id: menuItemId, quantity: 1, unit_price: 10 }],
+      });
+    expect(res.status).toBe(201);
+  });
+
   it("rejects empty items", async () => {
     const res = await request(app)
       .post("/api/orders")
