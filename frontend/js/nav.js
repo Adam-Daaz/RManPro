@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.72";
+  const APP_VERSION = "0.777.73";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.73",
+      ar: "تواريخ الأخطاء تظهر باتجاه ثابت: «قبل 12 دقيقة» ثم التاريخ والوقت.",
+      en: "Error times read in a fixed direction: the relative time, then the exact date.",
+    },
     {
       version: "0.777.72",
       ar: "وقت «آخر تحديث» في لوحة التحكم صار 24 ساعة وبنفس تنسيق بقية الشاشات.",

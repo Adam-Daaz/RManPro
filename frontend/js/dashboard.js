@@ -274,9 +274,13 @@ function groupErrors(rows) {
   return [...groups.values()].sort((a, b) => String(b.last).localeCompare(String(a.last)));
 }
 
-function whenText(value) {
-  if (window.RManUI) return `${window.RManUI.relativeTime(value)} · ${window.RManUI.formatDateTime(value)}`;
-  return new Date(value).toLocaleString();
+// Dates are Latin digits inside an Arabic sentence, so pin their direction.
+function whenHtml(value) {
+  const exact = window.RManUI
+    ? window.RManUI.formatDateTime(value)
+    : new Date(value).toLocaleString();
+  const relative = window.RManUI ? window.RManUI.relativeTime(value) : "";
+  return `${escapeHtml(relative)} · <span dir="ltr">${escapeHtml(exact)}</span>`;
 }
 
 function renderErrorRow(row) {
@@ -290,7 +294,7 @@ function renderErrorRow(row) {
       <strong>${escapeHtml(key)}</strong>
       <span class="muted">${escapeHtml(String(row.status || ""))}</span>
     </div>
-    <div class="health-meta">${escapeHtml(whenText(row.last || row.at))}${times}</div>
+    <div class="health-meta">${whenHtml(row.last || row.at)}${times}</div>
     <div class="health-error-msg">${escapeHtml(row.message || "")}</div>
   </div>`;
 }
@@ -302,16 +306,13 @@ function renderHandledRow(row) {
       <strong>${escapeHtml(key)}</strong>
       <span class="muted">${escapeHtml(String(row.status || ""))}</span>
     </div>
-    <div class="health-meta">${escapeHtml(whenText(row.at))}</div>
+    <div class="health-meta">${whenHtml(row.at)}</div>
     <div class="health-error-msg">${escapeHtml(row.message || "")}</div>
-    <div class="health-meta">${escapeHtml(
-      t("health_handled_by", {
-        when: window.RManUI
-          ? window.RManUI.formatDateTime(row.resolved_at)
-          : new Date(row.resolved_at).toLocaleString(),
-        name: row.resolved_by_name || "—",
-      })
-    )}</div>
+    <div class="health-meta">${escapeHtml(t("health_handled_label"))} <span dir="ltr">${escapeHtml(
+      window.RManUI
+        ? window.RManUI.formatDateTime(row.resolved_at)
+        : new Date(row.resolved_at).toLocaleString()
+    )}</span> — ${escapeHtml(row.resolved_by_name || "—")}</div>
   </div>`;
 }
 
