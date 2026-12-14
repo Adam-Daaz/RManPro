@@ -2,6 +2,8 @@
 
 let currentTable = null;
 let currentBranch = null;
+// dine_in needs a table; takeaway and delivery do not.
+let orderType = "dine_in";
 let orderItems = [];
 // Order id of the most recent completed sale, kept so the A4 print button
 // can issue and print its invoice after the till has been reset.
@@ -324,8 +326,79 @@ if (document.getElementById("branchSelect")) {
   });
 }
 
+// A delivery order needs an address; a dine-in order needs a table.
+function orderTargetReady() {
+  if (orderType === "dine_in") return Boolean(currentTable);
+  if (orderType === "delivery") {
+    const address = document.getElementById("deliveryAddress");
+    return Boolean(address && address.value.trim());
+  }
+  return true;
+}
+
+function updateOrderTypeUI() {
+  document.querySelectorAll("[data-order-type]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.orderType === orderType);
+  });
+  const tables = document.getElementById("tablesSection");
+  const addressField = document.getElementById("deliveryAddressField");
+  const menu = document.getElementById("menuSection");
+  if (tables) tables.style.display = orderType === "dine_in" ? "" : "none";
+  if (addressField) addressField.style.display = orderType === "delivery" ? "" : "none";
+  if (orderType === "dine_in") {
+    if (!currentTable) menu.style.display = "none";
+  } else {
+    // No table to pick: the menu opens straight away.
+    loadMenu();
+  }
+  renderOrder();
+}
+
+// Clear the ticket when the cashier changes the order type.
+function clearTicketForTypeChange() {
+  orderItems = [];
+  newItems = [];
+  loadedOrder = null;
+  pendingOrderId = null;
+  pendingDiscountApplied = false;
+  currentTable = null;
+  const codeEl = document.getElementById("discountCode");
+  if (codeEl) {
+    codeEl.value = "";
+    codeEl.disabled = false;
+  }
+  const tag = document.getElementById("orderTag");
+  if (tag) tag.hidden = true;
+  document.querySelectorAll(".table-btn.selected").forEach((btn) => btn.classList.remove("selected"));
+  hideReceiptActions();
+  document.getElementById("orderSection").style.display = "none";
+  renderOrder();
+}
+
+function setOrderType(next) {
+  if (next === orderType) return;
+  if (orderItems.length > 0 || newItems.length > 0) {
+    if (!confirm(t("pos_type_switch_warn"))) return;
+  }
+  orderType = next;
+  clearTicketForTypeChange();
+  updateOrderTypeUI();
+}
+
+document.querySelectorAll("[data-order-type]").forEach((btn) => {
+  btn.addEventListener("click", () => setOrderType(btn.dataset.orderType));
+});
+
+const _deliveryAddress = document.getElementById("deliveryAddress");
+if (_deliveryAddress) _deliveryAddress.addEventListener("input", renderOrder);
+
 // Select table
 function selectTable(table, btn) {
+  // A table always means a dine-in order.
+  if (orderType !== "dine_in") {
+    orderType = "dine_in";
+    updateOrderTypeUI();
+  }
   lastPaidOrderId = null;
   hideReceiptActions();
   currentTable = table.id;
@@ -531,7 +604,7 @@ function renderOrder() {
   if (empty) empty.hidden = visibleItems.length > 0;
 
   const addOrderBtn = document.getElementById("addOrderBtn");
-  const ready = !currentTable || visibleItems.length === 0;
+  const ready = !orderTargetReady() || visibleItems.length === 0;
   payBtn.disabled = ready;
   if (addOrderBtn) {
     // An order already with the kitchen is paid, not sent again.
@@ -541,6 +614,7 @@ function renderOrder() {
 
 // Open the table's latest unpaid order in the till so it can be paid here.
 async function loadOpenOrderForTable(tableId) {
+  if (orderType !== "dine_in") return;
   let data;
   try {
     const res = await fetch(`/api/orders?table_id=${encodeURIComponent(tableId)}`, {
@@ -622,7 +696,11 @@ function resetOrderUI() {
   document.querySelectorAll(".table-btn.selected").forEach((btn) => {
     btn.classList.remove("selected");
   });
-  document.getElementById("menuSection").style.display = "none";
+  const deliveryField = document.getElementById("deliveryAddress");
+  if (deliveryField) deliveryField.value = "";
+  // A takeaway or delivery cashier keeps taking orders, so keep the menu open.
+  document.getElementById("menuSection").style.display =
+    orderType === "dine_in" ? "none" : "block";
   document.getElementById("orderSection").style.display = "none";
   renderOrder();
 }
@@ -657,6 +735,11 @@ function queueOfflineCheckout(idempotencyKey, grandTotal) {
   const result = offlineQueue.enqueueCheckout({
     clientUuid: idempotencyKey,
     currentTable,
+    orderType,
+    delivery_address:
+      orderType === "delivery"
+        ? (document.getElementById("deliveryAddress")?.value || "").trim()
+        : null,
     branch_id: currentBranch,
     orderItems: orderItems.map((it) => ({ ...it })),
     grandTotal,
@@ -706,8 +789,14 @@ async function flushNewItems() {
 }
 
 async function payOrder() {
-  if (!currentTable || (orderItems.length === 0 && newItems.length === 0)) {
+  if (orderItems.length === 0 && newItems.length === 0) {
     showStatus(t("pos_select_first"));
+    return;
+  }
+  if (!orderTargetReady()) {
+    showStatus(
+      t(orderType === "delivery" ? "pos_delivery_address_required" : "pos_select_first")
+    );
     return;
   }
   if (branchCount > 0 && !currentBranch) {
@@ -770,7 +859,12 @@ async function payOrder() {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
-        table_id: currentTable,
+        table_id: orderType === "dine_in" ? currentTable : null,
+        order_type: orderType,
+        delivery_address:
+          orderType === "delivery"
+            ? document.getElementById("deliveryAddress").value.trim()
+            : undefined,
         branch_id: currentBranch,
         items: orderItems.map((it) => ({
           menu_item_id: it.id,
@@ -908,8 +1002,14 @@ document.getElementById("payBtn").addEventListener("click", payOrder);
 
 // Send the order to the kitchen now and take payment later.
 async function sendOrderToKitchen() {
-  if (!currentTable || orderItems.length === 0) {
+  if (orderItems.length === 0) {
     showStatus(t("pos_select_first"));
+    return;
+  }
+  if (!orderTargetReady()) {
+    showStatus(
+      t(orderType === "delivery" ? "pos_delivery_address_required" : "pos_select_first")
+    );
     return;
   }
   if (branchCount > 0 && !currentBranch) {
@@ -940,7 +1040,12 @@ async function sendOrderToKitchen() {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
-        table_id: currentTable,
+        table_id: orderType === "dine_in" ? currentTable : null,
+        order_type: orderType,
+        delivery_address:
+          orderType === "delivery"
+            ? document.getElementById("deliveryAddress").value.trim()
+            : undefined,
         branch_id: currentBranch,
         items: orderItems.map((it) => ({
           menu_item_id: it.id,
@@ -1003,11 +1108,13 @@ if (_printA4Btn) {
 // warning instead of a silently different total.
 function toSyncOrder(payload) {
   const tableId = payload.currentTable || null;
+  const type = payload.orderType || (tableId ? "dine_in" : "takeaway");
   return {
     client_uuid: payload.clientUuid,
     table_id: tableId,
     branch_id: payload.branch_id || null,
-    order_type: tableId ? "dine_in" : "takeaway",
+    order_type: type,
+    delivery_address: payload.delivery_address || undefined,
     items: (payload.orderItems || []).map((it) => ({
       menu_item_id: it.id,
       quantity: it.quantity,

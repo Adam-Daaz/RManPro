@@ -58,6 +58,10 @@
     .pos-tag{font-size:.75rem;font-weight:600;padding:.2rem .6rem;border-radius:999px;background:var(--info-soft);color:var(--info);border:1px solid var(--info)}
     .pos-tag[hidden]{display:none}
     .pos-empty p{margin:.2rem 0 0;font-size:.9rem;line-height:1.6}
+    .type-switch{display:flex;gap:.4rem;flex-wrap:wrap}
+    .type-btn{padding:.55rem 1.1rem;border:2px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:.95rem;cursor:pointer}
+    .type-btn:hover{background:var(--surface-2)}
+    .type-btn.active{background:var(--accent);border-color:var(--accent);color:var(--accent-on);font-weight:600}
     .table-btn{font-size:.95rem;min-height:64px}
     .menu-item{padding:.7rem .8rem;font-size:.95rem;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
     #orderList{max-height:42vh}
@@ -96,7 +100,20 @@
           <p id="branchHint" role="status" aria-live="polite" style="display:none;margin:0.5rem 0 0;font-size:0.8rem;color:var(--warn)"></p>
         </div>
 
-        <div class="section">
+        <div class="section" id="orderTypeSection">
+          <h3 data-i18n="pos_order_type">نوع الطلب</h3>
+          <div class="type-switch" role="group" aria-label="نوع الطلب" data-i18n-attr="aria-label:pos_order_type">
+            <button type="button" class="type-btn active" data-order-type="dine_in" data-i18n="pos_type_dine">محلي</button>
+            <button type="button" class="type-btn" data-order-type="takeaway" data-i18n="pos_type_takeaway">تيك أواي</button>
+            <button type="button" class="type-btn" data-order-type="delivery" data-i18n="pos_type_delivery">توصيل</button>
+          </div>
+          <label class="field" id="deliveryAddressField" style="display:none;margin-top:0.6rem">
+            <span data-i18n="pos_delivery_address">عنوان التوصيل</span>
+            <input id="deliveryAddress" maxlength="200" autocomplete="off">
+          </label>
+        </div>
+
+        <div class="section" id="tablesSection">
           <div class="pos-heading">
             <h3 data-i18n="tables_heading">اختر طاولة</h3>
             <button type="button" class="btn-secondary pos-refresh" id="refreshTablesBtn" data-i18n="pos_refresh">تحديث</button>

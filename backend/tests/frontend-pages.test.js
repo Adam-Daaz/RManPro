@@ -645,6 +645,73 @@ describe("POS A4 print after payment", () => {
     expect(addBtn.disabled).toBe(true);
   });
 
+  it("takes a takeaway order without a table", async () => {
+    const { window } = await loadPos();
+    const doc = window.document;
+
+    click(window, doc.querySelector('[data-order-type="takeaway"]'));
+    await flush();
+    await flush();
+
+    // No table: the menu opens and the payment is allowed.
+    expect(doc.getElementById("menuSection").style.display).toBe("block");
+    click(window, doc.querySelector("#menuList .menu-item"));
+    expect(doc.getElementById("payBtn").disabled).toBe(false);
+
+    click(window, doc.getElementById("payBtn"));
+    await flush();
+    await flush();
+    await flush();
+
+    const create = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders" && init.method === "POST"
+    );
+    expect(create).toBeDefined();
+    const body = JSON.parse(create[1].body);
+    expect(body.order_type).toBe("takeaway");
+    expect(body.table_id).toBeNull();
+    expect(body.items).toHaveLength(1);
+
+    const payment = window.fetch.mock.calls.find(([url]) => String(url).includes("/payments"));
+    expect(payment).toBeDefined();
+  });
+
+  it("asks for the delivery address before taking payment", async () => {
+    const { window } = await loadPos();
+    const doc = window.document;
+
+    click(window, doc.querySelector('[data-order-type="delivery"]'));
+    await flush();
+    await flush();
+    click(window, doc.querySelector("#menuList .menu-item"));
+
+    click(window, doc.getElementById("payBtn"));
+    await flush();
+
+    expect(doc.getElementById("posStatus").textContent).toBe(
+      "Enter the delivery address before taking payment."
+    );
+    const blocked = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders" && init.method === "POST"
+    );
+    expect(blocked).toBeUndefined();
+
+    doc.getElementById("deliveryAddress").value = "12 Nile St";
+    click(window, doc.getElementById("payBtn"));
+    await flush();
+    await flush();
+    await flush();
+
+    const create = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders" && init.method === "POST"
+    );
+    expect(create).toBeDefined();
+    const body = JSON.parse(create[1].body);
+    expect(body.order_type).toBe("delivery");
+    expect(body.delivery_address).toBe("12 Nile St");
+    expect(body.table_id).toBeNull();
+  });
+
   it("tells the cashier when the print window is blocked", async () => {
     const { window } = await loadPos();
     const doc = window.document;
