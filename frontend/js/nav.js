@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.77";
+  const APP_VERSION = "0.777.78";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.78",
+      ar: "التيك أواي والتوصيل يبقيان على الشاشة بعد الإرسال، مع شريط «بانتظار الدفع» لفتح أي طلب ودفعه.",
+      en: "Takeaway and delivery tickets stay on screen after sending, with a \"waiting for payment\" strip to reopen and pay any order.",
+    },
     {
       version: "0.777.76",
       ar: "إصلاح إنشاء طلبات التيك أواي والتوصيل: كان الخادم يرفض الطلب بلا طاولة.",

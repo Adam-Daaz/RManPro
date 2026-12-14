@@ -345,17 +345,101 @@ function updateOrderTypeUI() {
     btn.classList.toggle("active", btn.dataset.orderType === orderType);
   });
   const tables = document.getElementById("tablesSection");
+  const unpaid = document.getElementById("unpaidSection");
   const addressField = document.getElementById("deliveryAddressField");
   const menu = document.getElementById("menuSection");
   if (tables) tables.style.display = orderType === "dine_in" ? "" : "none";
+  if (unpaid) unpaid.style.display = orderType === "dine_in" ? "none" : "";
   if (addressField) addressField.style.display = orderType === "delivery" ? "" : "none";
   if (orderType === "dine_in") {
     if (!currentTable) menu.style.display = "none";
   } else {
     // No table to pick: the menu opens straight away.
     loadMenu();
+    loadUnpaid();
   }
   renderOrder();
+}
+
+// Orders already with the kitchen that still need payment. Without this list a
+// takeaway or delivery ticket has no table to bring it back to the till.
+async function loadUnpaid() {
+  const box = document.getElementById("unpaidList");
+  if (!box) return;
+  if (orderType === "dine_in") return;
+  let orders = [];
+  try {
+    const res = await fetch("/api/orders?unpaid=1&order_type=takeaway,delivery&limit=20", {
+      headers: authHeaders(),
+    });
+    if (handleUnauthorized(res)) return;
+    if (res.ok) {
+      const data = await res.json();
+      orders = data.orders || [];
+    }
+  } catch (err) {
+    orders = [];
+  }
+  box.innerHTML = "";
+  orders.forEach((order) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "table-btn unpaid-chip";
+    if (order.id === pendingOrderId) btn.classList.add("selected");
+    const no = document.createElement("span");
+    no.className = "unpaid-no";
+    no.textContent = `#${order.order_number}`;
+    const meta = document.createElement("span");
+    meta.className = "unpaid-meta";
+    const typeLabel =
+      order.order_type === "delivery" ? t("pos_type_delivery") : t("pos_type_takeaway");
+    meta.textContent = `${typeLabel} · ${Number(order.grand_total).toFixed(2)}`;
+    btn.append(no, meta);
+    btn.addEventListener("click", () => openUnpaidOrder(order));
+    box.appendChild(btn);
+  });
+  if (orders.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "muted";
+    empty.style.fontSize = "0.85rem";
+    empty.textContent = t("pos_unpaid_empty");
+    box.appendChild(empty);
+  }
+}
+
+// Put an unpaid order back on the till. Only payment is left, so the lines are
+// shown but adding more is refused until a new order starts.
+function openUnpaidOrder(order) {
+  clearStatus();
+  orderType = order.order_type || orderType;
+  currentTable = null;
+  loadedOrder = null;
+  newItems = [];
+  pendingOrderId = order.id;
+  pendingDiscountApplied = false;
+  orderItems = (order.items || []).map((item) => ({
+    id: item.id,
+    name: item.name,
+    quantity: Number(item.quantity),
+    price: Number(item.unit_price),
+  }));
+  updateOrderTypeUI();
+  document.getElementById("menuSection").style.display = "block";
+  document.getElementById("orderSection").style.display = "block";
+  const tag = document.getElementById("orderTag");
+  if (tag) tag.hidden = false;
+  renderOrder();
+  loadUnpaid();
+  showStatus(
+    t("pos_open_order_loaded", { total: Number(order.grand_total).toFixed(2) }),
+    "success"
+  );
+}
+
+function startNewOrder() {
+  resetOrderUI();
+  clearStatus();
+  loadUnpaid();
 }
 
 // Clear the ticket when the cashier changes the order type.
@@ -516,6 +600,12 @@ function addItemToOrder(item) {
     showStatus(t("pos_sold_out_add", { name: item.name }));
     return;
   }
+  // A ticket already sent to the kitchen is paid, not edited: adding a line
+  // here would never reach the server. Start a new order instead.
+  if (pendingOrderId && !loadedOrder) {
+    showStatus(t("pos_sent_locked"));
+    return;
+  }
   // An unpaid order is still editable: new lines go to the server at payment.
   const cart = loadedOrder ? newItems : orderItems;
   const exists = cart.find((i) => i.id === item.id);
@@ -639,8 +729,13 @@ function renderOrder() {
   }
   if (addOrderBtn) {
     // An order already with the kitchen is paid, not sent again.
-    addOrderBtn.disabled = ready || !!loadedOrder;
+    addOrderBtn.disabled = ready || !!loadedOrder || !!pendingOrderId;
   }
+
+  // The ticket stays on screen after it goes to the kitchen, so the cashier
+  // needs one clear way out to the next sale.
+  const newOrderBtn = document.getElementById("newOrderBtn");
+  if (newOrderBtn) newOrderBtn.hidden = !pendingOrderId;
 }
 
 // Open the table's latest unpaid order in the till so it can be paid here.
@@ -1004,20 +1099,22 @@ async function payOrder() {
     return;
   }
 
-  // 3. Free the table.
-  try {
-    const res = await fetch(`/api/tables/${currentTable}`, {
-      method: "PATCH",
-      headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ status: "free" }),
-    });
-    if (handleUnauthorized(res)) return;
-    if (!res.ok) {
-      // Payment succeeded; table status is secondary but surface the issue.
-      showStatus(t("table_update_fail", { error: await parseError(res) }), "error");
+  // 3. Free the table. A takeaway or delivery order has none.
+  if (currentTable) {
+    try {
+      const res = await fetch(`/api/tables/${currentTable}`, {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ status: "free" }),
+      });
+      if (handleUnauthorized(res)) return;
+      if (!res.ok) {
+        // Payment succeeded; table status is secondary but surface the issue.
+        showStatus(t("table_update_fail", { error: await parseError(res) }), "error");
+      }
+    } catch (err) {
+      showStatus(t("table_update_fail", { error: err.message }), "error");
     }
-  } catch (err) {
-    showStatus(t("table_update_fail", { error: err.message }), "error");
   }
 
   showStatus(t("paid_ok"), "success");
@@ -1028,6 +1125,7 @@ async function payOrder() {
   if (printA4Btn) printA4Btn.disabled = false;
   resetOrderUI();
   await loadTables();
+  loadUnpaid();
   payBtn.disabled = true;
 }
 
@@ -1105,12 +1203,21 @@ async function sendOrderToKitchen() {
       return;
     }
 
-    clearOrderItems();
+    // Keep the ticket on screen so the cashier can take payment right after.
+    // The order now lives on the server, so the lines are no longer editable.
+    loadedOrder = null;
+    newItems = [];
+    pendingOrderId = data.order.id;
     lastPaidOrderId = null;
     hideReceiptActions();
-    showStatus(t("pos_add_order_ok"), "success");
+    const tag = document.getElementById("orderTag");
+    if (tag) tag.hidden = false;
+    document.getElementById("orderSection").style.display = "block";
+    renderOrder();
+    showStatus(t("pos_add_order_kept"), "success");
     // The table is now occupied; refresh the board without losing it.
     await loadTables();
+    loadUnpaid();
   } catch (err) {
     showStatus(t("pos_add_order_fail", { error: err.message }));
     addBtn.disabled = false;
@@ -1119,6 +1226,11 @@ async function sendOrderToKitchen() {
 }
 
 document.getElementById("addOrderBtn").addEventListener("click", sendOrderToKitchen);
+
+document.getElementById("newOrderBtn").addEventListener("click", startNewOrder);
+
+const _refreshUnpaid = document.getElementById("refreshUnpaidBtn");
+if (_refreshUnpaid) _refreshUnpaid.addEventListener("click", () => loadUnpaid());
 
 // Changing how the guest pays is a fresh choice; drop any stale message.
 const _paymentMethod = document.getElementById("paymentMethod");

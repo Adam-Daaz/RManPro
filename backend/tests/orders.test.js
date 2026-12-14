@@ -70,6 +70,19 @@ describe("orders", () => {
     expect(res.status).toBe(201);
   });
 
+  it("lists only unpaid takeaway and delivery orders", async () => {
+    const res = await request(app)
+      .get("/api/orders?unpaid=1&order_type=takeaway,delivery&limit=20")
+      .set(auth());
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.orders)).toBe(true);
+    for (const order of res.body.orders) {
+      expect(order.payment_status).not.toBe("paid");
+      expect(["takeaway", "delivery"]).toContain(order.order_type);
+      expect(order.order_number).toBeTruthy();
+    }
+  });
+
   it("rejects empty items", async () => {
     const res = await request(app)
       .post("/api/orders")

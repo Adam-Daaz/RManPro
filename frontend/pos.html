@@ -63,6 +63,11 @@
     .type-btn:hover{background:var(--surface-2)}
     .type-btn.active{background:var(--accent);border-color:var(--accent);color:var(--accent-on);font-weight:600}
     .table-btn{font-size:.95rem;min-height:64px}
+    .unpaid-chip{display:flex;flex-direction:column;gap:0.15rem;align-items:flex-start;text-align:start}
+    .unpaid-no{font-weight:700}
+    .unpaid-meta{font-size:0.85rem;color:var(--muted)}
+    .unpaid-chip.selected{border-color:var(--accent);background:var(--accent-soft)}
+    .pos-new-order{min-height:34px;padding:0 0.8rem;font-size:0.85rem}
     .menu-item{padding:.7rem .8rem;font-size:.95rem;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
     #orderList{max-height:42vh}
     .order-summary .total-row{font-size:1.15rem;font-weight:700;padding-top:.5rem;border-top:1px solid var(--border);margin-top:.5rem}
@@ -124,6 +129,16 @@
           </div>
         </div>
 
+        <div class="section" id="unpaidSection" style="display:none">
+          <div class="pos-heading">
+            <h3 data-i18n="pos_unpaid_heading">بانتظار الدفع</h3>
+            <button type="button" class="btn-secondary pos-refresh" id="refreshUnpaidBtn" data-i18n="pos_refresh">تحديث</button>
+          </div>
+          <div class="table-list" id="unpaidList">
+            <!-- filled by JS -->
+          </div>
+        </div>
+
         <div class="section" id="menuSection" style="display:none">
           <h3 data-i18n="menu_heading">القائمة</h3>
           <div id="menuList">
@@ -137,6 +152,7 @@
           <div class="pos-heading">
             <h3 data-i18n="current_order">الطلب الحالي</h3>
             <span class="pos-tag" id="orderTag" data-i18n="pos_open_order_tag" hidden>طلب محفوظ</span>
+            <button type="button" class="btn-secondary pos-new-order" id="newOrderBtn" data-i18n="pos_new_order" hidden>طلب جديد</button>
           </div>
           <div id="orderList">
             <!-- filled by JS -->

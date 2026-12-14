@@ -640,8 +640,12 @@ describe("POS A4 print after payment", () => {
     const payment = window.fetch.mock.calls.find(([url]) => String(url).includes("/payments"));
     expect(payment).toBeUndefined();
 
-    expect(doc.getElementById("posStatus").textContent).toBe("Order sent to the kitchen.");
-    expect(doc.getElementById("orderSection").style.display).toBe("none");
+    // The ticket stays on screen so the cashier can take payment next.
+    expect(doc.getElementById("posStatus").textContent).toBe(
+      "Order sent. Take payment now, or start a new order."
+    );
+    expect(doc.getElementById("orderSection").style.display).toBe("block");
+    expect(doc.getElementById("newOrderBtn").hidden).toBe(false);
     expect(addBtn.disabled).toBe(true);
   });
 

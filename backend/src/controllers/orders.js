@@ -595,22 +595,48 @@ async function listOrders(req, res) {
         error: { code: "validation_error", message: "invalid table_id" },
       });
     }
-    const filterParams = tableFilter ? [tableFilter] : [];
+
+    // The till also asks for the orders still waiting for payment, so a
+    // takeaway or delivery ticket stays reachable after it goes to the kitchen.
+    const unpaid = req.query.unpaid === "1";
+    const allowedTypes = ["dine_in", "takeaway", "delivery"];
+    const typeFilter = req.query.order_type
+      ? String(req.query.order_type)
+          .split(",")
+          .map((value) => value.trim())
+          .filter((value) => allowedTypes.includes(value))
+      : [];
+
+    const where = ["restaurant_id = $1"];
+    const filterParams = [restaurantId];
+    if (tableFilter) {
+      filterParams.push(tableFilter);
+      where.push(`table_id = $${filterParams.length}`);
+    }
+    if (unpaid) {
+      where.push("payment_status <> 'paid'");
+      where.push("status NOT IN ('cancelled', 'voided', 'refunded')");
+    }
+    if (typeFilter.length > 0) {
+      filterParams.push(typeFilter);
+      where.push(`order_type = ANY($${filterParams.length}::text[])`);
+    }
+    const whereSql = `WHERE ${where.join(" AND ")}`;
 
     const countResult = await pool.query(
-      `SELECT COUNT(*)::int AS c FROM orders
-        WHERE restaurant_id = $1${tableFilter ? " AND table_id = $2" : ""}`,
-      [restaurantId, ...filterParams]
+      `SELECT COUNT(*)::int AS c FROM orders ${whereSql}`,
+      filterParams
     );
     const total = countResult.rows[0].c;
 
     const ordersResult = await pool.query(
-      `SELECT id, status, payment_status, table_id, subtotal, discount_total, tax_amount, grand_total, created_at
+      `SELECT id, order_number, order_type, status, payment_status, table_id,
+              subtotal, discount_total, tax_amount, grand_total, created_at
          FROM orders
-        WHERE restaurant_id = $1${tableFilter ? " AND table_id = $4" : ""}
+        ${whereSql}
         ORDER BY created_at DESC
-        LIMIT $2 OFFSET $3`,
-      [restaurantId, limit, offset, ...filterParams]
+        LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2}`,
+      [...filterParams, limit, offset]
     );
     const orders = ordersResult.rows;
     if (orders.length === 0) {
@@ -645,6 +671,8 @@ async function listOrders(req, res) {
     res.json({
       orders: orders.map((o) => ({
         id: o.id,
+        order_number: o.order_number,
+        order_type: o.order_type,
         status: o.status,
         payment_status: o.payment_status,
         table_id: o.table_id,
