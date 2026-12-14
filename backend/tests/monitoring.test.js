@@ -4,6 +4,7 @@ const request = require("supertest");
 const app = require("../src/app");
 const { pool } = require("../src/db/pool");
 const errorTracker = require("../src/lib/error-tracker");
+const errorLog = require("../src/lib/error-log");
 
 const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
 let token;
@@ -182,5 +183,44 @@ describe("monitoring overview", () => {
 
     const after = await request(app).get("/api/monitoring/errors").set(auth());
     expect(after.body.errors).toHaveLength(0);
+  });
+
+  it("drops old handled errors and keeps the newest rows per restaurant", async () => {
+    await pool.query("DELETE FROM error_log");
+    const staff = await pool.query(
+      "SELECT restaurant_id FROM staff WHERE phone = '0501111111' LIMIT 1"
+    );
+    const rid = staff.rows[0].restaurant_id;
+
+    await pool.query(
+      `INSERT INTO error_log (restaurant_id, at, message, resolved_at) VALUES
+         ($1, now() - interval '30 days', 'old handled', now() - interval '30 days'),
+         ($1, now() - interval '1 day', 'fresh handled', now()),
+         ($1, now(), 'still open', NULL)`,
+      [rid]
+    );
+    const first = await errorLog.prune({ days: 14, maxPerRestaurant: 100 });
+    expect(first.deleted_resolved).toBe(1);
+
+    // Six open rows with a cap of two leaves the two newest.
+    for (let i = 0; i < 6; i += 1) {
+      await pool.query(
+        "INSERT INTO error_log (restaurant_id, at, message) VALUES ($1, now() + ($2 || ' seconds')::interval, $3)",
+        [rid, i, `row ${i}`]
+      );
+    }
+    const second = await errorLog.prune({ days: 14, maxPerRestaurant: 2 });
+    expect(second.trimmed).toBeGreaterThanOrEqual(1);
+
+    const left = await pool.query(
+      "SELECT COUNT(*)::int AS c FROM error_log WHERE restaurant_id = $1",
+      [rid]
+    );
+    expect(left.rows[0].c).toBe(2);
+    const newest = await pool.query(
+      "SELECT message FROM error_log WHERE restaurant_id = $1 ORDER BY at DESC LIMIT 1",
+      [rid]
+    );
+    expect(newest.rows[0].message).toBe("row 5");
   });
 });

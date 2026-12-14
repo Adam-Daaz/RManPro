@@ -42,6 +42,38 @@ async function countUnresolved(restaurantId) {
   return Number((result.rows[0] && result.rows[0].c) || 0);
 }
 
+// The table must not grow without a limit. Two rules:
+//   * a handled error leaves after this many days;
+//   * each restaurant keeps at most this many rows (open ones included).
+const RESOLVED_RETENTION_DAYS = 14;
+const MAX_ROWS_PER_RESTAURANT = 500;
+
+async function prune({
+  days = RESOLVED_RETENTION_DAYS,
+  maxPerRestaurant = MAX_ROWS_PER_RESTAURANT,
+} = {}) {
+  const old = await pool.query(
+    `DELETE FROM error_log
+      WHERE resolved_at IS NOT NULL
+        AND resolved_at < now() - make_interval(days => $1)`,
+    [days]
+  );
+  // Keep the newest rows per restaurant; drop the rest, resolved or not.
+  const trimmed = await pool.query(
+    `DELETE FROM error_log e
+      USING (
+        SELECT id FROM (
+          SELECT id, row_number() OVER (PARTITION BY restaurant_id ORDER BY at DESC) AS rn
+            FROM error_log
+        ) ranked
+        WHERE rn > $1
+      ) extra
+      WHERE e.id = extra.id`,
+    [maxPerRestaurant]
+  );
+  return { deleted_resolved: old.rowCount, trimmed: trimmed.rowCount };
+}
+
 async function resolveAll(restaurantId, staffId) {
   const result = await pool.query(
     `UPDATE error_log
@@ -52,4 +84,12 @@ async function resolveAll(restaurantId, staffId) {
   return result.rowCount;
 }
 
-module.exports = { insert, list, countUnresolved, resolveAll };
+module.exports = {
+  insert,
+  list,
+  countUnresolved,
+  resolveAll,
+  prune,
+  RESOLVED_RETENTION_DAYS,
+  MAX_ROWS_PER_RESTAURANT,
+};

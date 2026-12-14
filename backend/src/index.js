@@ -69,6 +69,22 @@ server.listen(PORT, HOST, () => {
     summary.unref();
   }
 
+  // Keep error_log bounded: drop handled errors after the retention window and
+  // cap the rows per restaurant. Disable with ERROR_LOG_PRUNE_WORKER=false.
+  if (process.env.ERROR_LOG_PRUNE_WORKER !== "false") {
+    const errorLog = require("./lib/error-log");
+    const run = () =>
+      errorLog
+        .prune({
+          days: Number(process.env.ERROR_LOG_RETENTION_DAYS) || undefined,
+          maxPerRestaurant: Number(process.env.ERROR_LOG_MAX_ROWS) || undefined,
+        })
+        .catch((err) => console.error(`error log prune: ${err.message}`));
+    run();
+    const interval = setInterval(run, Number(process.env.ERROR_LOG_PRUNE_INTERVAL_MS) || 6 * 60 * 60 * 1000);
+    interval.unref();
+  }
+
   // Background ZATCA retry worker (item 2). Disable with ZATCA_RETRY_WORKER=false.
   if (process.env.ZATCA_RETRY_WORKER !== "false") {
     const { processDueSubmissions } = require("./controllers/invoices");
