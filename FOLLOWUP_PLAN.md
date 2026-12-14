@@ -7,8 +7,8 @@ Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/S
 
 Marks: ✅ done · ⚠️ partly done · ⬜ not done.
 
-- ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18.
-- ⚠️ Partly done: 10, 19, 20.
+- ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19.
+- ⚠️ Partly done: 10, 20.
 - ⬜ Not done: none.
 - Deferred: merge and Coolify deploy, ZATCA, real printer / SMTP test, clean-DB test.
 
@@ -206,9 +206,7 @@ Status: table status refreshes on selection. The cashier can send an order to th
 
 ## Phase 8 - Menu engineering (new)
 
-### 19. Menu engineering report (popularity vs profitability) — ⚠️ PARTLY DONE
-
-Missing: no report screen; only the API endpoint and its tests exist.
+### 19. Menu engineering report (popularity vs profitability) — ✅ DONE
 - Goal: Classify menu items into stars/plowhorses/puzzles/dogs based on sales volume and contribution margin, to guide pricing and menu changes.
 - Approach: Compute per-item sales count and revenue from order items over a period; compute food cost from the adjusted recipe cost (apply waste_rate_pct from item 13 on top of v_menu_item_cost), not the raw view; contribution margin = price - food cost. Classify by medians (or thresholds) of popularity and margin. Show quadrant matrix (scatter) + table with recommendations (raise price, promote, remove, rework).
 - Depends on: recipe costing (Phase 5) for accurate food cost; sales data from orders.

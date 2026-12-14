@@ -232,12 +232,13 @@ async function loadReports() {
   // period only to the KPIs used to show all-time top items under a daily header.
   const withPeriod = (url) =>
     withBranch(`${url}${url.includes("?") ? "&" : "?"}period=${encodeURIComponent(period)}`);
-  const [kpiData, topData, payData, salesData] = await Promise.all([
+  const [kpiData, topData, payData, salesData, menuEngData] = await Promise.all([
     fetchJson(withBranch(`/api/reports/kpis?period=${period}`)),
     fetchJson(withPeriod("/api/reports/top-items?limit=5")),
     fetchJson(withPeriod("/api/reports/payment-breakdown")),
     // The trend panel shows the last days regardless of the selected period.
     fetchJson(withBranch("/api/reports/sales?group=day")),
+    fetchJson(withPeriod("/api/reports/menu-engineering")),
   ]);
 
   const k = kpiData && kpiData.kpis;
@@ -278,6 +279,46 @@ async function loadReports() {
         )
         .join("")
     : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_payments"))}</div>`;
+
+  // Menu engineering: popularity vs contribution margin per item.
+  const meContainer = document.getElementById("menuEngineeringList");
+  const meItems = (menuEngData && menuEngData.items) || [];
+  const quadLabel = {
+    star: t("quad_star"),
+    plowhorse: t("quad_plowhorse"),
+    puzzle: t("quad_puzzle"),
+    dog: t("quad_dog"),
+  };
+  const recLabel = {
+    keep: t("rec_keep"),
+    "raise price or reduce cost": t("rec_raise"),
+    promote: t("rec_promote"),
+    "remove or rework": t("rec_remove"),
+  };
+  if (meContainer) {
+    meContainer.innerHTML = meItems.length
+      ? `<table>
+          <thead><tr>
+            <th>${escapeHtml(t("recipes_item"))}</th>
+            <th>${escapeHtml(t("me_quadrant"))}</th>
+            <th>${escapeHtml(t("me_sold"))}</th>
+            <th>${escapeHtml(t("me_margin"))}</th>
+            <th>${escapeHtml(t("me_action"))}</th>
+          </tr></thead>
+          <tbody>${meItems
+            .map(
+              (row) => `<tr>
+                <td>${escapeHtml(row.name)}</td>
+                <td>${escapeHtml(quadLabel[row.classification] || row.classification)}</td>
+                <td>${Number(row.qty_sold || 0)}</td>
+                <td>${Number(row.contribution_margin || 0).toFixed(2)}</td>
+                <td>${escapeHtml(recLabel[row.recommendation] || row.recommendation)}</td>
+              </tr>`
+            )
+            .join("")}</tbody>
+        </table>`
+      : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
+  }
 
   const salesContainer = document.getElementById("salesList");
   const series = ((salesData && salesData.series) || []).slice(-10).reverse();
