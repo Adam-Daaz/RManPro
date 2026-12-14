@@ -4,6 +4,7 @@ const { handleError } = require("../lib/http-error");
 
 const { pool } = require("../db/pool");
 const errorTracker = require("../lib/error-tracker");
+const errorLog = require("../lib/error-log");
 const { getPrintHealth } = require("../lib/print-health");
 
 const RESTAURANT_DEFAULT_TOLERANCE = 5;
@@ -154,10 +155,22 @@ async function overview(req, res) {
       mailHealth(restaurantId),
     ]);
 
-    const errors = {
-      total: errorTracker.count(restaurantId),
-      recent: errorTracker.recent(10, restaurantId),
-    };
+    // Read the stored errors so the count survives a restart. The in-memory
+    // ring buffer is the fallback if the table is not reachable.
+    let errors;
+    try {
+      await errorTracker.flush();
+      const [total, recent] = await Promise.all([
+        errorLog.countUnresolved(restaurantId),
+        errorLog.list(restaurantId, { limit: 10 }),
+      ]);
+      errors = { total, recent };
+    } catch (err) {
+      errors = {
+        total: errorTracker.count(restaurantId),
+        recent: errorTracker.recent(10, restaurantId),
+      };
+    }
 
     const alerts = [];
     if (print.failed > 0) {
@@ -245,12 +258,31 @@ async function overview(req, res) {
 }
 
 async function listErrors(req, res) {
-  res.json({ errors: errorTracker.recent(50, req.restaurant_id) });
+  const limit = Math.max(1, Math.min(Number(req.query.limit) || 50, 100));
+  const includeResolved = req.query.resolved === "1";
+  try {
+    await errorTracker.flush();
+    const rows = await errorLog.list(req.restaurant_id, { limit, includeResolved });
+    res.json({ errors: rows });
+  } catch (err) {
+    res.json({ errors: errorTracker.recent(limit, req.restaurant_id) });
+  }
+}
+
+// Mark every open error as handled once someone has read it.
+async function resolveErrors(req, res) {
+  try {
+    const count = await errorLog.resolveAll(req.restaurant_id, req.user && req.user.id);
+    res.json({ resolved: count });
+  } catch (err) {
+    handleError(res, err, req);
+  }
 }
 
 module.exports = {
   overview,
   listErrors,
+  resolveErrors,
   printHealth,
   shiftVariances,
   lockoutSummary,

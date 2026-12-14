@@ -100,6 +100,7 @@ MIGRATIONS="
 52_sub_recipes.sql
 53_deduct_sub_recipes_fix.sql
 54_unit_cost_conversion.sql
+55_error_log.sql
 "
 
 psql_run() {

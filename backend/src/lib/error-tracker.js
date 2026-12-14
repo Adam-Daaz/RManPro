@@ -8,8 +8,12 @@
 // returns the caller's own errors, so a SQL/stack message from another tenant
 // can never leak through a shared process buffer.
 
+const errorLog = require("./error-log");
+
 const MAX_ERRORS = 50;
 const errors = [];
+// Writes still on their way to the database, so a reader can wait for them.
+const pending = new Set();
 
 function record(err, req) {
   const entry = {
@@ -22,7 +26,22 @@ function record(err, req) {
   };
   errors.push(entry);
   if (errors.length > MAX_ERRORS) errors.shift();
+
+  // The ring buffer resets on restart; this copy survives it.
+  const write = errorLog
+    .insert(entry)
+    .catch((err) => {
+      console.error("error log write failed:", (err && err.message) || err);
+    })
+    .finally(() => pending.delete(write));
+  pending.add(write);
   return entry;
+}
+
+/** Wait for pending database writes (used before an overview read). */
+async function flush() {
+  if (pending.size === 0) return;
+  await Promise.all([...pending]);
 }
 
 // When restaurantId is supplied only that tenant's entries are returned.
@@ -44,4 +63,4 @@ function clear() {
   errors.length = 0;
 }
 
-module.exports = { record, recent, count, clear, MAX_ERRORS };
+module.exports = { record, recent, count, clear, flush, MAX_ERRORS };

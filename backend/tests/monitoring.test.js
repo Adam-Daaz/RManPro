@@ -16,6 +16,8 @@ beforeAll(async () => {
   if (login.status !== 200) throw new Error("login failed");
   token = login.body.access_token;
   errorTracker.clear();
+  // Old rows from earlier runs would make the counts move between runs.
+  await pool.query("DELETE FROM error_log");
 });
 
 afterAll(async () => {
@@ -150,5 +152,35 @@ describe("monitoring overview", () => {
     expect(res.status).toBe(200);
     expect(res.body.errors.total).toBeGreaterThanOrEqual(1);
     expect(res.body.alerts.some((a) => a.kind === "recent_errors")).toBe(true);
+  });
+
+  it("keeps errors after a restart and marks them handled", async () => {
+    await pool.query("DELETE FROM error_log");
+    const staff = await pool.query(
+      "SELECT restaurant_id FROM staff WHERE phone = '0501111111' LIMIT 1"
+    );
+    errorTracker.record(new Error("disk full"), {
+      method: "POST",
+      originalUrl: "/api/orders",
+      restaurant_id: staff.rows[0].restaurant_id,
+    });
+    // The write is async; the overview waits for it.
+    await errorTracker.flush();
+
+    const listed = await request(app).get("/api/monitoring/errors").set(auth());
+    expect(listed.status).toBe(200);
+    expect(listed.body.errors).toHaveLength(1);
+    expect(listed.body.errors[0].message).toBe("disk full");
+    expect(listed.body.errors[0].path).toBe("/api/orders");
+
+    const resolved = await request(app)
+      .post("/api/monitoring/errors/resolve")
+      .set(auth())
+      .send({});
+    expect(resolved.status).toBe(200);
+    expect(resolved.body.resolved).toBe(1);
+
+    const after = await request(app).get("/api/monitoring/errors").set(auth());
+    expect(after.body.errors).toHaveLength(0);
   });
 });

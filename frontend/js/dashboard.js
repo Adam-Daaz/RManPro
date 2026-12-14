@@ -210,10 +210,88 @@ async function loadOpsHealth() {
         .map((alert) => {
           const label = HEALTH_LABELS[alert.kind];
           const text = label ? label(alert) : alert.message;
+          if (alert.kind === "recent_errors") {
+            // The count alone does not say what broke. Open the list here.
+            return `<button type="button" class="health-alert" data-health-details aria-expanded="false">
+              <span>${escapeHtml(text)}</span>
+              <span class="health-chevron" aria-hidden="true">▾</span>
+            </button>
+            <div class="health-details" id="healthErrorDetails" hidden></div>`;
+          }
           return `<div class="low-stock-row" style="margin:0.3rem 0">${escapeHtml(text)}</div>`;
         })
         .join("")
     : `<div class="alert alert-success" style="margin:0.3rem 0">${escapeHtml(t("ops_health_ok"))}</div>`;
+
+  const toggle = container.querySelector("[data-health-details]");
+  if (toggle) toggle.addEventListener("click", () => toggleErrorDetails(toggle));
+}
+
+function renderErrorRow(row) {
+  return `<div class="health-error">
+    <div class="health-error-head">
+      <strong>${escapeHtml(`${row.method || ""} ${row.path || ""}`.trim())}</strong>
+      <span class="muted">${escapeHtml(String(row.status || ""))}</span>
+    </div>
+    <div class="muted" style="font-size:0.75rem">${escapeHtml(
+      new Date(row.at).toLocaleString()
+    )}</div>
+    <div class="health-error-msg">${escapeHtml(row.message || "")}</div>
+  </div>`;
+}
+
+async function toggleErrorDetails(button) {
+  const box = document.getElementById("healthErrorDetails");
+  if (!box) return;
+  if (!box.hidden) {
+    box.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    return;
+  }
+  box.hidden = false;
+  button.setAttribute("aria-expanded", "true");
+  box.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("loading"))}</div>`;
+
+  let rows = [];
+  try {
+    const res = await fetch("/api/monitoring/errors?limit=20", { headers: authHeaders() });
+    if (handleUnauthorized(res)) return;
+    if (res.ok) {
+      const data = await res.json();
+      rows = data.errors || [];
+    }
+  } catch (err) {
+    /* the message below covers a failed read */
+  }
+
+  if (rows.length === 0) {
+    box.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(
+      t("health_errors_none")
+    )}</div>`;
+    return;
+  }
+  box.innerHTML =
+    rows.map(renderErrorRow).join("") +
+    `<button type="button" class="btn-secondary" data-health-resolve style="margin-top:0.5rem">${escapeHtml(
+      t("health_resolve")
+    )}</button>`;
+  const resolveBtn = box.querySelector("[data-health-resolve]");
+  if (resolveBtn) resolveBtn.addEventListener("click", resolveHealthErrors);
+}
+
+async function resolveHealthErrors() {
+  try {
+    const res = await fetch("/api/monitoring/errors/resolve", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({}),
+    });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) return;
+  } catch (err) {
+    return;
+  }
+  loadOpsHealth();
 }
 
 // ---- reports ----
