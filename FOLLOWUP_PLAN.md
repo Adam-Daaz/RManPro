@@ -3,16 +3,16 @@
 Plan for the follow-ups that can be done without a real server or hardware.
 Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/SMTP, clean-DB tests).
 
-## Status on `beam` (as of commit 4a3717b)
+## Status on `beam` (reviewed at commit 532e214)
 
 Marks: ✅ done · ⚠️ partly done · ⬜ not done.
 
-- ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20.
-- ⚠️ Partly done: none.
+- ✅ Done: 1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 15, 16, 17, 18.
+- ⚠️ Partly done: 4, 10, 13, 14, 19, 20.
 - ⬜ Not done: none.
 - Deferred: merge and Coolify deploy, ZATCA, real printer / SMTP test, clean-DB test.
 
-Every item in this plan is done.
+A mark is ✅ only when the code matches the item's own success line below.
 
 ## Phase 1 - Quick wins (low risk, high daily value)
 
@@ -39,7 +39,9 @@ Every item in this plan is done.
 - Risk: Low.
 - Success: Report shows waste cost per item for a chosen period via the transactions report filter.
 
-### 4. Supplier performance tracking — ✅ DONE
+### 4. Supplier performance tracking — ⚠️ PARTLY DONE
+
+Missing: the supplier table shows the on-time % but not the price trend the API already returns.
 - Goal: Show on-time delivery and price trend per supplier.
 - Approach: Compute from PO history (received vs due dates, price per item over time).
 - Files: backend reports, frontend suppliers view.
@@ -85,7 +87,9 @@ Every item in this plan is done.
 - Risk: Low.
 - Success: User downloads CSV with all audit rows in range.
 
-### 10. Backup and restore procedure — ✅ DONE
+### 10. Backup and restore procedure — ⚠️ PARTLY DONE
+
+Missing: the runbook exists, but no restore was run on a spare database to prove it works.
 - Goal: Documented, tested recovery path (runbook only; no product code).
 - Approach: Write a runbook with pg_dump + file backup steps and a restore checklist; verify restore on a spare DB. No UI or API changes.
 - Files: docs/ only.
@@ -131,6 +135,8 @@ Key constraints:
 ### Simplified Phase 5a - Costing accuracy (lower risk)
 
 #### 11. Unit model: purchase vs usage conversion + canonical units (merged) — ✅ DONE
+
+Done: `v_menu_item_cost` divides the purchase price by `conversion_factor`, and the inventory form has the purchase unit and conversion fields.
 - Goal: Buy in kg/liter, consume in g/ml, with one conversion factor; units normalized on save.
 - Approach: Add to inventory_items: purchase_unit (default = unit), conversion_factor (default 1). Keep unit as the usage/stock unit. Effective cost per usage unit = purchase price / conversion_factor. Block changing unit or factor while stock exists (already partially in code). Drop separate pack_size/pack_unit; fold into conversion_factor.
 - Files: database migration, backend inventory controller, frontend inventory, recipes unitCostFor.
@@ -144,14 +150,18 @@ Key constraints:
 - Risk: Low.
 - Success: Ingredient with 80% yield raises effective unit cost by 25%.
 
-#### 13. Prep waste on recipes (waste rate) — ✅ DONE
+#### 13. Prep waste on recipes (waste rate) — ⚠️ PARTLY DONE
+
+Missing: no field on the menu or recipe page to set the waste %, so only the API can change it.
 - Goal: Add a waste % to a recipe's food cost.
 - Approach: Add waste_rate_pct (default 0) to menu_items. cost = foodCost * (1 + waste/100). Apply in computed_cost calc in menu.js or a derived view (not in v_menu_item_cost, which stays ingredient-only).
 - Files: database migration, backend menu.js, frontend recipes.
 - Risk: Low.
 - Success: Recipe with 10% waste shows higher cost per portion.
 
-#### 14. Cost breakdown: food vs packaging lines + extra costs (merged) — ✅ DONE
+#### 14. Cost breakdown: food vs packaging lines + extra costs (merged) — ⚠️ PARTLY DONE
+
+Missing: the recipe page shows one total, not food, packaging, labor and overhead as separate lines.
 - Goal: Track food and packaging as separate cost groups, plus labor and overhead.
 - Approach: Add a group column ('food'/'pack') to inventory_usage (default 'food'). Add extra_labor and extra_overhead columns to menu_items (drop extra pack cost; packaging is an ingredient line). Show food cost, pack cost, labor, overhead separately in recipe view.
 - Files: database migration, backend menu.js + inventory, frontend recipes.
@@ -202,7 +212,9 @@ Status: table status refreshes on selection. The cashier can send an order to th
 
 ## Phase 8 - Menu engineering (new)
 
-### 19. Menu engineering report (popularity vs profitability) — ✅ DONE
+### 19. Menu engineering report (popularity vs profitability) — ⚠️ PARTLY DONE
+
+Missing: no report screen; only the API endpoint and its tests exist.
 - Goal: Classify menu items into stars/plowhorses/puzzles/dogs based on sales volume and contribution margin, to guide pricing and menu changes.
 - Approach: Compute per-item sales count and revenue from order items over a period; compute food cost from the adjusted recipe cost (apply waste_rate_pct from item 13 on top of v_menu_item_cost), not the raw view; contribution margin = price - food cost. Classify by medians (or thresholds) of popularity and margin. Show quadrant matrix (scatter) + table with recommendations (raise price, promote, remove, rework).
 - Depends on: recipe costing (Phase 5) for accurate food cost; sales data from orders.
@@ -212,7 +224,9 @@ Status: table status refreshes on selection. The cashier can send an order to th
 
 ## Phase 9 - Budgeting (new)
 
-### 20. Budgeting and variance tracking — ✅ DONE
+### 20. Budgeting and variance tracking — ⚠️ PARTLY DONE
+
+Missing: no screen to set a budget or to see budget vs actual and variance.
 - Goal: Set budgets (revenue, food cost, labor, overhead) by period and branch, and track actual vs budget with variance.
 - Approach: Add a budgets table (restaurant_id, branch_id, period, category, amount). Compute actuals from orders/reports/transactions. Show budget vs actual with variance and %; alert when over budget.
 - Depends on: reports (sales, costs), branches.

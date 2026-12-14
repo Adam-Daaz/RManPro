@@ -36,10 +36,23 @@ function selectedItem() {
   return flatItems().find((item) => item.id === select.value) || null;
 }
 
+// Cost of one usage unit: the price of one purchase unit, divided by the
+// conversion factor and by the yield (same rule as v_menu_item_cost).
+function effectiveUnitCost(unitCost, conversionFactor, yieldPct) {
+  const price = Number(unitCost) || 0;
+  const factor = Number(conversionFactor) || 1;
+  const yieldRate = (Number(yieldPct) || 100) / 100;
+  return price / factor / yieldRate;
+}
+
 function unitCostFor(row) {
-  if (row.unit_cost != null && row.unit_cost !== "") return Number(row.unit_cost);
+  if (row.unit_cost != null && row.unit_cost !== "") {
+    return effectiveUnitCost(row.unit_cost, row.conversion_factor, row.yield_pct);
+  }
   const inv = inventory.find((i) => i.id === row.inventory_item_id);
-  return inv && inv.unit_cost != null ? Number(inv.unit_cost) : 0;
+  return inv && inv.unit_cost != null
+    ? effectiveUnitCost(inv.unit_cost, inv.conversion_factor, inv.yield_pct)
+    : 0;
 }
 
 function renderUsage() {

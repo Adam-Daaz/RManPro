@@ -329,6 +329,8 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
     quantity: Number(data.quantity) || 0,
     min_quantity: Number(data.min_quantity) || 0,
     yield_pct: data.yield_pct ? Number(data.yield_pct) : 100,
+    purchase_unit: data.purchase_unit || null,
+    conversion_factor: data.conversion_factor ? Number(data.conversion_factor) : 1,
     branch_id: data.branch_id || null,
   });
   if (!result.ok) return UI.showMsg("msg", result.error, true);

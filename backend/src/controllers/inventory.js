@@ -399,7 +399,8 @@ async function listInventoryUsage(req, res) {
   const result = await pool.query(
     `SELECT u.id, u.restaurant_id, u.menu_item_id, m.name AS menu_item_name,
             u.modifier_id, u.inventory_item_id, i.name AS inventory_item_name,
-            i.unit, i.unit_cost, u.qty_per_unit,
+            i.unit, i.unit_cost, i.purchase_unit, i.conversion_factor, i.yield_pct,
+            u.qty_per_unit,
             u.sub_menu_item_id, s.name AS sub_menu_item_name,
             u.group_type, u.created_at
        FROM inventory_usage u

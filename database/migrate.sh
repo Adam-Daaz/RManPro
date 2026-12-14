@@ -99,6 +99,7 @@ MIGRATIONS="
 51_default_branch.sql
 52_sub_recipes.sql
 53_deduct_sub_recipes_fix.sql
+54_unit_cost_conversion.sql
 "
 
 psql_run() {
