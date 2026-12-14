@@ -44,6 +44,12 @@ describe("budgets", () => {
     expect(Array.isArray(res.body.items)).toBe(true);
     const rev = res.body.items.find((i) => i.category === "revenue");
     expect(rev.budget).toBe(750);
+    expect(rev.actual_source).toBe("orders");
+    // Labor and overhead actuals come from recipe extras, and the UI says so.
+    for (const category of ["labor", "overhead"]) {
+      const row = res.body.items.find((i) => i.category === category);
+      expect(row.actual_source).toBe("recipe");
+    }
   });
 
   it("rejects invalid category", async () => {

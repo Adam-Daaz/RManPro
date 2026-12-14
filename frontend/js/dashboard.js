@@ -742,16 +742,31 @@ async function loadBudgets() {
           .map((row) => {
             const label = (BUDGET_LABELS[row.category] || (() => row.category))();
             const pct = row.variance_pct == null ? "—" : `${row.variance_pct}%`;
+            // These actuals come from recipe extras, not payroll or bills.
+            const tag =
+              row.actual_source === "recipe"
+                ? ` <span class="muted" style="font-size:0.75rem">${escapeHtml(
+                    t("budget_recipe_tag")
+                  )}</span>`
+                : "";
             return `<tr>
               <td>${escapeHtml(label)}</td>
               <td>${Number(row.budget || 0).toFixed(2)}</td>
-              <td>${Number(row.actual || 0).toFixed(2)}</td>
+              <td>${Number(row.actual || 0).toFixed(2)}${tag}</td>
               <td>${Number(row.variance || 0).toFixed(2)} (${escapeHtml(pct)})</td>
             </tr>`;
           })
           .join("")}</tbody>
       </table>`
     : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("budget_empty"))}</div>`;
+  if (rows.length) {
+    list.insertAdjacentHTML(
+      "beforeend",
+      `<p class="muted" style="font-size:0.75rem;margin:0.5rem 0 0">${escapeHtml(
+        t("budget_recipe_note")
+      )}</p>`
+    );
+  }
 }
 
 async function initBudgets() {

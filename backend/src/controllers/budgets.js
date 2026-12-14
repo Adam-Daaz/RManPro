@@ -131,10 +131,20 @@ async function budgetVariance(req, res) {
     };
 
     const categories = ["revenue", "food_cost", "labor", "overhead"];
+    // Labor and overhead have no real spend records yet. Their actuals are the
+    // per-dish extra costs from the recipe, so the UI must say so.
+    const recipeBased = new Set(["labor", "overhead"]);
     const result = categories.map((c) => {
       const b = budgetMap[c] || 0;
       const a = actuals[c];
-      return { category: c, budget: b, actual: Math.round(a * 100) / 100, variance: Math.round((b - a) * 100) / 100, variance_pct: b ? Math.round(((a - b) / b) * 10000) / 100 : null };
+      return {
+        category: c,
+        budget: b,
+        actual: Math.round(a * 100) / 100,
+        variance: Math.round((b - a) * 100) / 100,
+        variance_pct: b ? Math.round(((a - b) / b) * 10000) / 100 : null,
+        actual_source: recipeBased.has(c) ? "recipe" : "orders",
+      };
     });
 
     res.json({ period, branch_id: branchId, items: result });
