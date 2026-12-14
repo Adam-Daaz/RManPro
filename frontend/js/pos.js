@@ -150,10 +150,14 @@ function authHeaders(extra = {}) {
 
 function showStatus(message, type = "error") {
   const el = document.getElementById("posStatus");
-  if (!el) return;
-  el.textContent = message;
-  el.className = type === "success" ? "alert alert-success" : "alert alert-error";
-  el.style.display = "block";
+  if (el) {
+    el.textContent = message;
+    el.className = type === "success" ? "alert alert-success" : "alert alert-error";
+    el.style.display = "block";
+  }
+  // Also show it as a short message, so the cashier sees it at the till
+  // without looking away from the total or the payment fields.
+  if (window.RManUI) window.RManUI.toast(message, type === "success" ? "success" : "error");
 }
 
 function clearStatus() {
@@ -524,8 +528,13 @@ function addItemToOrder(item) {
   renderOrder();
 }
 
-// Remove item
+// Remove item, with one-step undo: a wrong tap must not cost the line.
 function removeItem(id) {
+  const before = {
+    orderItems: orderItems.map((i) => ({ ...i })),
+    newItems: newItems.map((i) => ({ ...i })),
+    section: document.getElementById("orderSection").style.display,
+  };
   if (loadedOrder) {
     // Stored lines cannot be deleted; only the lines added in this session.
     newItems = newItems.filter((i) => i.id !== id);
@@ -536,6 +545,17 @@ function removeItem(id) {
     }
   }
   renderOrder();
+  if (window.RManUI) {
+    window.RManUI.toast(t("pos_item_removed"), "info", {
+      label: t("undo"),
+      onClick: () => {
+        orderItems = before.orderItems;
+        newItems = before.newItems;
+        document.getElementById("orderSection").style.display = before.section;
+        renderOrder();
+      },
+    });
+  }
 }
 
 // Render order UI
@@ -606,6 +626,17 @@ function renderOrder() {
   const addOrderBtn = document.getElementById("addOrderBtn");
   const ready = !orderTargetReady() || visibleItems.length === 0;
   payBtn.disabled = ready;
+
+  // Say why the pay button will not work, instead of a silent disabled state.
+  const hint = document.getElementById("payHint");
+  if (hint) {
+    let text = "";
+    if (visibleItems.length === 0) text = t("pos_hint_add_items");
+    else if (!orderTargetReady())
+      text = orderType === "delivery" ? t("pos_hint_enter_address") : t("pos_hint_pick_table");
+    hint.textContent = text;
+    hint.hidden = !text;
+  }
   if (addOrderBtn) {
     // An order already with the kitchen is paid, not sent again.
     addOrderBtn.disabled = ready || !!loadedOrder;

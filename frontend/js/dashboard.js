@@ -189,6 +189,126 @@ const HEALTH_LABELS = {
   daily_summary_pending: () => t("health_summary_pending"),
 };
 
+// Errors are grouped by what broke, so twenty retries of the same call read
+// as one row with a count. The newest time drives the order.
+const HEALTH_FILTERS = ["today", "7d", "all"];
+let healthWindow = "all";
+let handledWindow = "all";
+let healthRows = [];
+let handledRows = [];
+
+function filterCutoff(key) {
+  if (key === "today") {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return start.getTime();
+  }
+  if (key === "7d") return Date.now() - 7 * 24 * 60 * 60 * 1000;
+  return 0;
+}
+
+function inHealthWindow(value, key) {
+  const ms = Date.parse(value || "");
+  if (!Number.isFinite(ms)) return key === "all";
+  return ms >= filterCutoff(key);
+}
+
+function healthStateBox(text, options) {
+  const opts = options || {};
+  const retry = opts.retry
+    ? `<button type="button" class="btn-secondary" data-retry>${escapeHtml(t("health_retry"))}</button>`
+    : "";
+  return `<div class="state-box" role="status">
+    <span>${escapeHtml(text)}</span>${retry}
+  </div>`;
+}
+
+function bindRetry(box, handler) {
+  const btn = box && box.querySelector("[data-retry]");
+  if (btn) btn.addEventListener("click", handler);
+}
+
+function healthChips(current) {
+  const labels = {
+    today: t("health_filter_today"),
+    "7d": t("health_filter_7d"),
+    all: t("health_filter_all"),
+  };
+  return `<div class="chip-row" role="group">${HEALTH_FILTERS.map(
+    (key) =>
+      `<button type="button" class="chip" data-window="${key}" aria-pressed="${
+        key === current ? "true" : "false"
+      }">${escapeHtml(labels[key])}</button>`
+  ).join("")}</div>`;
+}
+
+function bindChips(box, onPick) {
+  if (!box) return;
+  box.querySelectorAll("[data-window]").forEach((chip) => {
+    chip.addEventListener("click", () => onPick(chip.dataset.window));
+  });
+}
+
+function groupErrors(rows) {
+  const groups = new Map();
+  rows.forEach((row) => {
+    const key = [row.method, row.path, row.status, row.message].join("|");
+    const at = row.at || "";
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, { ...row, count: 1, last: at });
+      return;
+    }
+    existing.count += 1;
+    if (at > existing.last) {
+      existing.last = at;
+      existing.at = at;
+    }
+  });
+  return [...groups.values()].sort((a, b) => String(b.last).localeCompare(String(a.last)));
+}
+
+function whenText(value) {
+  if (window.RManUI) return `${window.RManUI.relativeTime(value)} · ${window.RManUI.formatDateTime(value)}`;
+  return new Date(value).toLocaleString();
+}
+
+function renderErrorRow(row) {
+  const key = `${row.method || ""} ${row.path || ""}`.trim();
+  const times =
+    row.count > 1
+      ? ` · <span class="health-count">${escapeHtml(t("health_error_times", { count: row.count }))}</span>`
+      : "";
+  return `<div class="health-error">
+    <div class="health-error-head">
+      <strong>${escapeHtml(key)}</strong>
+      <span class="muted">${escapeHtml(String(row.status || ""))}</span>
+    </div>
+    <div class="health-meta">${escapeHtml(whenText(row.last || row.at))}${times}</div>
+    <div class="health-error-msg">${escapeHtml(row.message || "")}</div>
+  </div>`;
+}
+
+function renderHandledRow(row) {
+  const key = `${row.method || ""} ${row.path || ""}`.trim();
+  return `<div class="health-error">
+    <div class="health-error-head">
+      <strong>${escapeHtml(key)}</strong>
+      <span class="muted">${escapeHtml(String(row.status || ""))}</span>
+    </div>
+    <div class="health-meta">${escapeHtml(whenText(row.at))}</div>
+    <div class="health-error-msg">${escapeHtml(row.message || "")}</div>
+    <div class="health-meta">${escapeHtml(
+      t("health_handled_by", {
+        when: window.RManUI
+          ? window.RManUI.formatDateTime(row.resolved_at)
+          : new Date(row.resolved_at).toLocaleString(),
+        name: row.resolved_by_name || "—",
+      })
+    )}</div>
+  </div>`;
+}
+
 async function loadOpsHealth() {
   const container = document.getElementById("opsHealthList");
   if (!container) return;
@@ -201,7 +321,8 @@ async function loadOpsHealth() {
     data = null;
   }
   if (!data) {
-    container.innerHTML = `<div class="empty-line">${escapeHtml(t("ops_health_unavailable"))}</div>`;
+    container.innerHTML = healthStateBox(t("ops_health_unavailable"), { retry: true });
+    bindRetry(container, loadOpsHealth);
     return;
   }
   const alerts = data.alerts || [];
@@ -230,43 +351,15 @@ async function loadOpsHealth() {
   // can still be reviewed with who closed it and when.
   container.insertAdjacentHTML(
     "beforeend",
-    `<button type="button" class="btn-secondary" data-health-handled style="margin-top:0.5rem;font-size:0.85rem">${escapeHtml(
-      t("health_show_handled")
-    )}</button>
+    `<div class="health-actions">
+      <button type="button" class="btn-secondary" data-health-handled>${escapeHtml(
+        t("health_show_handled")
+      )}</button>
+    </div>
     <div class="health-details" id="healthHandledList" hidden></div>`
   );
   const handledBtn = container.querySelector("[data-health-handled]");
   if (handledBtn) handledBtn.addEventListener("click", () => toggleHandledErrors(handledBtn));
-}
-
-function renderErrorRow(row) {
-  return `<div class="health-error">
-    <div class="health-error-head">
-      <strong>${escapeHtml(`${row.method || ""} ${row.path || ""}`.trim())}</strong>
-      <span class="muted">${escapeHtml(String(row.status || ""))}</span>
-    </div>
-    <div class="muted" style="font-size:0.75rem">${escapeHtml(
-      new Date(row.at).toLocaleString()
-    )}</div>
-    <div class="health-error-msg">${escapeHtml(row.message || "")}</div>
-  </div>`;
-}
-
-function renderHandledRow(row) {
-  const when = row.resolved_at ? new Date(row.resolved_at).toLocaleString() : "—";
-  return `<div class="health-error">
-    <div class="health-error-head">
-      <strong>${escapeHtml(`${row.method || ""} ${row.path || ""}`.trim())}</strong>
-      <span class="muted">${escapeHtml(String(row.status || ""))}</span>
-    </div>
-    <div class="muted" style="font-size:0.75rem">${escapeHtml(
-      new Date(row.at).toLocaleString()
-    )}</div>
-    <div class="health-error-msg">${escapeHtml(row.message || "")}</div>
-    <div class="muted" style="font-size:0.75rem;margin-top:0.2rem">${escapeHtml(
-      t("health_handled_by", { when, name: row.resolved_by_name || "—" })
-    )}</div>
-  </div>`;
 }
 
 async function toggleHandledErrors(button) {
@@ -277,27 +370,47 @@ async function toggleHandledErrors(button) {
     return;
   }
   box.hidden = false;
-  box.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("loading"))}</div>`;
+  box.innerHTML = healthStateBox(t("loading"));
 
   let rows = [];
+  let failed = false;
   try {
-    const res = await fetch("/api/monitoring/errors?resolved=1&limit=20", {
+    const res = await fetch("/api/monitoring/errors?resolved=1&limit=100", {
       headers: authHeaders(),
     });
     if (handleUnauthorized(res)) return;
     if (res.ok) {
       const data = await res.json();
       rows = (data.errors || []).filter((row) => row.resolved_at);
+    } else {
+      failed = true;
     }
   } catch (err) {
-    /* the message below covers a failed read */
+    failed = true;
   }
 
-  box.innerHTML = rows.length
-    ? rows.map(renderHandledRow).join("")
-    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(
-        t("health_handled_empty")
-      )}</div>`;
+  if (failed) {
+    box.innerHTML = healthStateBox(t("health_load_failed"), { retry: true });
+    bindRetry(box, () => toggleHandledErrors(button));
+    return;
+  }
+  handledRows = rows;
+  renderHandled(Boolean(button));
+}
+
+function renderHandled() {
+  const box = document.getElementById("healthHandledList");
+  if (!box) return;
+  const rows = handledRows.filter((row) => inHealthWindow(row.at, handledWindow));
+  box.innerHTML =
+    healthChips(handledWindow) +
+    (rows.length
+      ? rows.map(renderHandledRow).join("")
+      : healthStateBox(t("health_handled_empty")));
+  bindChips(box, (key) => {
+    handledWindow = key;
+    renderHandled();
+  });
 }
 
 async function toggleErrorDetails(button) {
@@ -310,31 +423,52 @@ async function toggleErrorDetails(button) {
   }
   box.hidden = false;
   button.setAttribute("aria-expanded", "true");
-  box.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("loading"))}</div>`;
+  box.innerHTML = healthStateBox(t("loading"));
 
   let rows = [];
+  let failed = false;
   try {
-    const res = await fetch("/api/monitoring/errors?limit=20", { headers: authHeaders() });
+    const res = await fetch("/api/monitoring/errors?limit=100", { headers: authHeaders() });
     if (handleUnauthorized(res)) return;
     if (res.ok) {
       const data = await res.json();
       rows = data.errors || [];
+    } else {
+      failed = true;
     }
   } catch (err) {
-    /* the message below covers a failed read */
+    failed = true;
   }
 
-  if (rows.length === 0) {
-    box.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(
-      t("health_errors_none")
-    )}</div>`;
+  if (failed) {
+    box.innerHTML = healthStateBox(t("health_load_failed"), { retry: true });
+    bindRetry(box, () => toggleErrorDetails(button));
     return;
   }
+
+  healthRows = rows;
+  renderHealthDetails(button);
+}
+
+function renderHealthDetails(button) {
+  const box = document.getElementById("healthErrorDetails");
+  if (!box) return;
+  const rows = healthRows.filter((row) => inHealthWindow(row.at, healthWindow));
+  const grouped = groupErrors(rows);
   box.innerHTML =
-    rows.map(renderErrorRow).join("") +
-    `<button type="button" class="btn-secondary" data-health-resolve style="margin-top:0.5rem">${escapeHtml(
-      t("health_resolve")
-    )}</button>`;
+    healthChips(healthWindow) +
+    (grouped.length
+      ? grouped.map(renderErrorRow).join("")
+      : `<div class="state-box">${escapeHtml(t("health_errors_none"))}</div>`) +
+    (grouped.length
+      ? `<div class="health-actions"><button type="button" class="btn-secondary" data-health-resolve>${escapeHtml(
+          t("health_resolve")
+        )}</button></div>`
+      : "");
+  bindChips(box, (key) => {
+    healthWindow = key;
+    renderHealthDetails(button);
+  });
   const resolveBtn = box.querySelector("[data-health-resolve]");
   if (resolveBtn) resolveBtn.addEventListener("click", resolveHealthErrors);
 }
@@ -347,10 +481,15 @@ async function resolveHealthErrors() {
       body: JSON.stringify({}),
     });
     if (handleUnauthorized(res)) return;
-    if (!res.ok) return;
+    if (!res.ok) {
+      if (window.RManUI) window.RManUI.toast(t("health_load_failed"), "error");
+      return;
+    }
   } catch (err) {
+    if (window.RManUI) window.RManUI.toast(t("health_load_failed"), "error");
     return;
   }
+  if (window.RManUI) window.RManUI.toast(t("health_resolved_ok"), "success");
   loadOpsHealth();
 }
 

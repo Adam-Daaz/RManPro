@@ -1092,6 +1092,128 @@ td.empty,
   margin: 0;
 }
 
+/* ── Toasts: one short message, optional undo ───────────────────────────── */
+.toast-stack {
+  position: fixed;
+  inset-block-end: var(--step-4);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: var(--step-2);
+  width: min(420px, calc(100vw - 2 * var(--step-4)));
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--step-2);
+  padding: var(--step-2) var(--step-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  animation: toast-in 0.18s var(--ease);
+}
+.toast-success { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: var(--ok-soft); }
+.toast-error { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-soft); }
+.toast-info { border-color: color-mix(in srgb, var(--info) 45%, transparent); background: var(--info-soft); }
+.toast-text { flex: 1; }
+.toast-action {
+  min-height: 34px;
+  padding: 0 var(--step-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toast-action:hover { background: var(--surface-2); }
+.toast-close {
+  min-height: 34px;
+  min-width: 34px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── State box: one look for loading, empty, failed and retry ───────────── */
+.state-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--step-3);
+  flex-wrap: wrap;
+  padding: var(--step-3) var(--step-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.state-box strong { color: var(--text); }
+
+/* ── Filter chips: today / 7 days / all ─────────────────────────────────── */
+.chip-row { display: flex; gap: var(--step-2); flex-wrap: wrap; margin: var(--step-2) 0; }
+.chip {
+  min-height: 34px;
+  padding: 0 var(--step-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.chip:hover { background: var(--surface-2); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-on); }
+
+/* ── Operations health ──────────────────────────────────────────────────── */
+.health-alert{
+  display:flex;align-items:center;justify-content:space-between;gap:var(--step-2);
+  width:100%;padding:var(--step-2) var(--step-3);margin:var(--step-1) 0;
+  border-radius:var(--radius-sm);background:var(--danger-soft);
+  border:1px solid color-mix(in srgb,var(--danger) 30%,transparent);
+  color:var(--text);font:inherit;font-size:var(--fs-sm);text-align:start;cursor:pointer;
+}
+.health-alert:hover{filter:brightness(1.08)}
+.health-alert[aria-expanded="true"] .health-chevron{transform:rotate(180deg)}
+.health-chevron{transition:transform 0.15s var(--ease)}
+.health-details{margin:var(--step-1) 0 var(--step-3);padding:var(--step-3);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-2)}
+.health-error{padding:var(--step-2) 0;border-bottom:1px solid var(--border);font-size:var(--fs-sm)}
+.health-error:last-of-type{border-bottom:0}
+.health-error-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--step-2);word-break:break-word}
+.health-error-msg{margin-top:var(--step-1);word-break:break-word}
+.health-meta{color:var(--muted);font-size:var(--fs-sm)}
+.health-count{font-weight:700;color:var(--danger);white-space:nowrap}
+.health-actions{display:flex;flex-wrap:wrap;gap:var(--step-2);margin-top:var(--step-2)}
+
+/* ── Release notes dialog ───────────────────────────────────────────────── */
+.changelog-item{display:flex;gap:var(--step-3);padding:var(--step-3) 0;border-bottom:1px solid var(--border)}
+.changelog-item:last-child{border-bottom:0}
+.changelog-item p{margin:0;font-size:var(--fs-sm)}
+.changelog-version{font-size:var(--fs-sm);font-weight:700;color:var(--accent-strong);white-space:nowrap}
+
+/* ── Small screens: never let a row push the page sideways ──────────────── */
+@media (max-width: 600px) {
+  .card, .section { padding: var(--step-3); }
+  .health-error-head { flex-wrap: wrap; }
+  .toast-stack { inset-block-end: var(--step-2); }
+}
+
 /* ── Print: drop shadows and chrome ─────────────────────────────────────── */
 @media print {
   /* Paper is always light, even when the screen is dark. */

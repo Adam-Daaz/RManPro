@@ -69,6 +69,7 @@
     .pay-bar{position:sticky;bottom:0;display:flex;gap:.5rem;background:var(--surface);padding-top:.7rem;margin-top:.3rem}
     .pay-bar .btn-primary{flex:1;width:auto}
     .pay-bar .btn-secondary{width:auto;padding:0 1rem;white-space:nowrap}
+    .pay-hint{margin:0.4rem 0 0;font-size:0.85rem}
     @media (max-width:900px){
       .pos-grid{grid-template-columns:1fr}
       .pos-side{position:static}
@@ -169,6 +170,7 @@
               </select>
             </div>
           </div>
+          <p class="pay-hint muted" id="payHint" hidden></p>
           <div class="pay-bar">
             <button class="btn-secondary" disabled id="addOrderBtn" data-i18n="pos_add_order">إرسال للمطبخ</button>
             <button class="btn-primary" disabled id="payBtn" data-i18n="pay_btn">إكمال الدفع</button>

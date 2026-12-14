@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.69";
+  const APP_VERSION = "0.777.70";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -171,6 +171,9 @@
       .rman-nav a:hover{background:var(--surface-2,#f1efea)}
       .rman-nav a.active{background:var(--accent,#b45309);color:var(--accent-on,#fff)}
       .rman-nav .rman-brand{font-weight:800;letter-spacing:.02em;color:var(--accent-strong,#92400e)}
+      .rman-nav .rman-changelog{background:none;border:0;color:var(--muted);font:inherit;font-size:.75rem;
+        text-decoration:underline;cursor:pointer;padding:0 .25rem;min-height:28px}
+      .rman-nav .rman-changelog:hover{color:var(--accent-strong)}
       .rman-nav .rman-version{font-size:.6875rem;font-weight:600;color:var(--muted,#78716c);margin-inline-start:.35rem;letter-spacing:0}
       .rman-nav .rman-nav-spacer{flex:1}
       .rman-nav .rman-user{color:var(--muted,#78716c);display:inline-flex;align-items:center;gap:.35rem;font-size:.8125rem}
@@ -192,6 +195,178 @@
     `;
     document.head.appendChild(style);
   }
+
+  // ---- shared UI helpers: dates, toasts, "what's new" --------------------
+  // One date format and one toast for every page, so times never mix
+  // 12-hour English output into an Arabic screen.
+  const CHANGELOG = [
+    {
+      version: "0.777.70",
+      ar: "صحة تشغيل أوضح: الأخطاء المتكررة في سطر واحد بعدّاد، فلتر زمني، وأوقات عربية موحّدة.",
+      en: "Clearer operations health: repeated errors in one row with a count, a time filter, and one date format.",
+    },
+    {
+      version: "0.777.69",
+      ar: "زر «عرض الأخطاء المعالجة» يعرض وقت المعالجة واسم من عالجها.",
+      en: "A handled-errors button shows the close time and who closed it.",
+    },
+    {
+      version: "0.777.68",
+      ar: "تنظيف جدول الأخطاء: المعالج يُحذف بعد 14 يوماً، وسقف 500 خطأ لكل مطعم.",
+      en: "Error table cleanup: a handled row leaves after 14 days; 500 rows per restaurant.",
+    },
+    {
+      version: "0.777.67",
+      ar: "حفظ الأخطاء وعرض تفاصيلها داخل بطاقة صحة التشغيل.",
+      en: "Errors are stored, and their details open inside operations health.",
+    },
+    {
+      version: "0.777.66",
+      ar: "مبدّل نوع الطلب في الكاشير: محلي أو تيك أواي أو توصيل.",
+      en: "Order type switch in the till: dine-in, takeaway or delivery.",
+    },
+  ];
+
+  function uiLang() {
+    try {
+      if (window.RManI18n && window.RManI18n.getLang) return window.RManI18n.getLang();
+    } catch (err) {
+      /* fall through to the document language */
+    }
+    return document.documentElement.lang === "en" ? "en" : "ar";
+  }
+
+  function formatDateTime(value) {
+    if (!value) return "";
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const locale = uiLang() === "en" ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn";
+    try {
+      return new Intl.DateTimeFormat(locale, {
+        dateStyle: "short",
+        timeStyle: "short",
+        hour12: false,
+      }).format(date);
+    } catch (err) {
+      return date.toISOString().slice(0, 16).replace("T", " ");
+    }
+  }
+
+  function relativeTime(value) {
+    if (!value) return "";
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const seconds = Math.round((date.getTime() - Date.now()) / 1000);
+    const steps = [
+      ["year", 31536000],
+      ["month", 2592000],
+      ["day", 86400],
+      ["hour", 3600],
+      ["minute", 60],
+      ["second", 1],
+    ];
+    const step = steps.find((entry) => Math.abs(seconds) >= entry[1]) || steps[steps.length - 1];
+    const locale = uiLang() === "en" ? "en" : "ar-u-nu-latn";
+    try {
+      return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
+        Math.round(seconds / step[1]),
+        step[0]
+      );
+    } catch (err) {
+      return formatDateTime(date);
+    }
+  }
+
+  function toast(message, type, action) {
+    if (!message || !document.body) return null;
+    let stack = document.getElementById("rmanToastStack");
+    if (!stack) {
+      stack = document.createElement("div");
+      stack.id = "rmanToastStack";
+      stack.className = "toast-stack";
+      stack.setAttribute("role", "status");
+      stack.setAttribute("aria-live", "polite");
+      document.body.appendChild(stack);
+    }
+    const item = document.createElement("div");
+    item.className = "toast toast-" + (type === "success" ? "success" : type === "info" ? "info" : "error");
+    const text = document.createElement("span");
+    text.className = "toast-text";
+    text.textContent = String(message);
+    item.appendChild(text);
+    if (action && action.label) {
+      const actionBtn = document.createElement("button");
+      actionBtn.type = "button";
+      actionBtn.className = "toast-action";
+      actionBtn.textContent = action.label;
+      actionBtn.addEventListener("click", () => {
+        item.remove();
+        if (typeof action.onClick === "function") action.onClick();
+      });
+      item.appendChild(actionBtn);
+    }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "toast-close";
+    close.setAttribute("aria-label", t("toast_close"));
+    close.textContent = "×";
+    close.addEventListener("click", () => item.remove());
+    item.appendChild(close);
+    stack.appendChild(item);
+    setTimeout(() => item.remove(), action ? 9000 : 4000);
+    return item;
+  }
+
+  // Small dialog for the release notes. It reuses the shared modal styles.
+  function openChangelog() {
+    let backdrop = document.getElementById("rmanChangelogBackdrop");
+    let dialog = document.getElementById("rmanChangelog");
+    if (!backdrop || !dialog) {
+      backdrop = document.createElement("div");
+      backdrop.id = "rmanChangelogBackdrop";
+      backdrop.className = "rman-modal-backdrop";
+      dialog = document.createElement("div");
+      dialog.id = "rmanChangelog";
+      dialog.className = "rman-modal";
+      dialog.setAttribute("role", "dialog");
+      dialog.setAttribute("aria-modal", "true");
+      dialog.setAttribute("aria-labelledby", "rmanChangelogTitle");
+      dialog.innerHTML =
+        '<div class="rman-modal-head">' +
+        '<h2 id="rmanChangelogTitle" class="rman-modal-title"></h2>' +
+        '<button type="button" class="rman-modal-close" aria-label="Close">×</button>' +
+        "</div>" +
+        '<div class="rman-modal-body" id="rmanChangelogBody"></div>';
+      const close = () => {
+        backdrop.classList.remove("open");
+        dialog.classList.remove("open");
+        document.body.style.overflow = "";
+      };
+      backdrop.addEventListener("click", close);
+      dialog.querySelector(".rman-modal-close").addEventListener("click", close);
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") close();
+      });
+      document.body.append(backdrop, dialog);
+    }
+    const lang = uiLang();
+    dialog.querySelector(".rman-modal-title").textContent = t("whats_new_title");
+    const body = dialog.querySelector(".rman-modal-body");
+    body.innerHTML = CHANGELOG.map(
+      (entry) =>
+        `<div class="changelog-item">
+          <span class="changelog-version">v${escapeHtml(entry.version)}</span>
+          <p>${escapeHtml(lang === "en" ? entry.en : entry.ar)}</p>
+        </div>`
+    ).join("");
+    backdrop.classList.add("open");
+    dialog.classList.add("open");
+    document.body.style.overflow = "hidden";
+    const closeBtn = dialog.querySelector(".rman-modal-close");
+    if (closeBtn) closeBtn.focus();
+  }
+
+  window.RManUI = { formatDateTime, relativeTime, toast, openChangelog, CHANGELOG };
 
   async function logout() {
     const token = getToken();
@@ -273,6 +448,14 @@
     version.textContent = `v${APP_VERSION}`;
     version.title = `RMan Beam v${APP_VERSION}`;
     root.appendChild(version);
+
+    const changelogBtn = document.createElement("button");
+    changelogBtn.type = "button";
+    changelogBtn.className = "rman-changelog";
+    changelogBtn.textContent = t("whats_new");
+    changelogBtn.setAttribute("data-i18n", "whats_new");
+    changelogBtn.addEventListener("click", openChangelog);
+    root.appendChild(changelogBtn);
 
     // Below 720px the links fold into a menu button. The links stay in the
     // document, so the page guard and every test still see them.
