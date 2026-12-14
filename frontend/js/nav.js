@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.74";
+  const APP_VERSION = "0.777.75";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.75",
+      ar: "أزرار نوع الطلب 44 بكسل، وخط النص الصغير أكبر قليلاً على شاشة اللمس.",
+      en: "Order-type buttons are 44px tall, and small text is a little larger on touch screens.",
+    },
     {
       version: "0.777.74",
       ar: "صيغة تاريخ واحدة وثابتة: يوم/شهر/سنة ووقت 24 ساعة، بلا انقلاب على الشاشة.",
