@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.73";
+  const APP_VERSION = "0.777.74";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -201,6 +201,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.74",
+      ar: "صيغة تاريخ واحدة وثابتة: يوم/شهر/سنة ووقت 24 ساعة، بلا انقلاب على الشاشة.",
+      en: "One fixed date format: day/month/year and a 24-hour time, with no flipped order.",
+    },
+    {
       version: "0.777.73",
       ar: "تواريخ الأخطاء تظهر باتجاه ثابت: «قبل 12 دقيقة» ثم التاريخ والوقت.",
       en: "Error times read in a fixed direction: the relative time, then the exact date.",
@@ -251,32 +256,31 @@
     return document.documentElement.lang === "en" ? "en" : "ar";
   }
 
-  function formatDateTime(value) {
-    if (!value) return "";
+  // Built by hand: Intl adds right-to-left marks inside an Arabic sentence and
+  // the day and month then swap on screen. One fixed order avoids that: day,
+  // month, year, then a 24-hour time.
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function dateParts(value) {
     const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    const locale = uiLang() === "en" ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn";
-    try {
-      return new Intl.DateTimeFormat(locale, {
-        dateStyle: "short",
-        timeStyle: "short",
-        hour12: false,
-      }).format(date);
-    } catch (err) {
-      return date.toISOString().slice(0, 16).replace("T", " ");
-    }
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function formatDateTime(value) {
+    const date = dateParts(value);
+    if (!date) return "";
+    return (
+      `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}` +
+      ` ${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+    );
   }
 
   function formatTime(value) {
-    if (!value) return "";
-    const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    const locale = uiLang() === "en" ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn";
-    try {
-      return new Intl.DateTimeFormat(locale, { timeStyle: "short", hour12: false }).format(date);
-    } catch (err) {
-      return formatDateTime(date);
-    }
+    const date = dateParts(value);
+    if (!date) return "";
+    return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
   }
 
   function relativeTime(value) {
