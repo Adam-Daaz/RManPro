@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.71";
+  const APP_VERSION = "0.777.72";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -201,6 +201,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.72",
+      ar: "وقت «آخر تحديث» في لوحة التحكم صار 24 ساعة وبنفس تنسيق بقية الشاشات.",
+      en: "The dashboard \"last update\" time now uses 24 hours and the same format as every other screen.",
+    },
+    {
       version: "0.777.71",
       ar: "قائمة الأخطاء تبقى مفتوحة عند تحديث البطاقة كل 30 ثانية.",
       en: "The error list stays open when the card refreshes every 30 seconds.",
@@ -254,6 +259,18 @@
       }).format(date);
     } catch (err) {
       return date.toISOString().slice(0, 16).replace("T", " ");
+    }
+  }
+
+  function formatTime(value) {
+    if (!value) return "";
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const locale = uiLang() === "en" ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn";
+    try {
+      return new Intl.DateTimeFormat(locale, { timeStyle: "short", hour12: false }).format(date);
+    } catch (err) {
+      return formatDateTime(date);
     }
   }
 
@@ -371,7 +388,7 @@
     if (closeBtn) closeBtn.focus();
   }
 
-  window.RManUI = { formatDateTime, relativeTime, toast, openChangelog, CHANGELOG };
+  window.RManUI = { formatDateTime, formatTime, relativeTime, toast, openChangelog, CHANGELOG };
 
   async function logout() {
     const token = getToken();

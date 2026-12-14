@@ -82,7 +82,9 @@ async function loadDashboard() {
   if (recentRes && handleUnauthorized(recentRes)) return;
   const recentData = recentRes && recentRes.ok ? await recentRes.json() : {};
 
-  document.getElementById("lastUpdate").textContent = new Date().toLocaleTimeString();
+  document.getElementById("lastUpdate").textContent = window.RManUI
+    ? window.RManUI.formatTime(new Date())
+    : new Date().toLocaleTimeString();
 
   // metrics
   const m = data.metrics || {};
