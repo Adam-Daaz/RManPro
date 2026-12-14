@@ -139,6 +139,33 @@
       <div id="menuEngineeringList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
     </div>
 
+    <!-- budgets -->
+    <div class="card" id="budgetsCard" style="display:none">
+      <h2 data-i18n="budgets_heading">الميزانية والانحراف</h2>
+      <form id="budgetForm" class="form-row">
+        <label class="field"><span data-i18n="budget_period">الشهر</span>
+          <input type="month" name="period" required>
+        </label>
+        <label class="field"><span data-i18n="budget_category">البند</span>
+          <select name="category">
+            <option value="revenue" data-i18n="budget_revenue">الإيراد</option>
+            <option value="food_cost" data-i18n="budget_food_cost">تكلفة الطعام</option>
+            <option value="labor" data-i18n="budget_labor">العمالة</option>
+            <option value="overhead" data-i18n="budget_overhead">مصاريف عامة</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="budget_amount">المبلغ</span>
+          <input name="amount" type="number" min="0" step="0.01" required style="width:120px">
+        </label>
+        <label class="field"><span data-i18n="staff_branch">الفرع</span>
+          <select name="branch_id" id="budgetBranch"><option value="" data-i18n="all_branches">كل الفروع</option></select>
+        </label>
+        <button class="btn" type="submit" data-i18n="save">حفظ</button>
+      </form>
+      <div id="budgetMsg" class="alert" style="display:none"></div>
+      <div id="budgetList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
+    </div>
+
     <!-- staff -->
     <div class="card" id="staffCard" style="display:none">
       <h2 data-i18n="staff_heading">الموظفون</h2>

@@ -708,6 +708,121 @@ function initBranches() {
   }
 }
 
+// ---- budgets ----
+
+const BUDGET_LABELS = {
+  revenue: () => t("budget_revenue"),
+  food_cost: () => t("budget_food_cost"),
+  labor: () => t("budget_labor"),
+  overhead: () => t("budget_overhead"),
+};
+
+async function loadBudgets() {
+  const card = document.getElementById("budgetsCard");
+  const list = document.getElementById("budgetList");
+  const form = document.getElementById("budgetForm");
+  if (!card || !list || !form) return;
+  card.style.display = "block";
+  const period = form.elements.period.value;
+  const branchId = form.elements.branch_id.value;
+  const query =
+    `/api/budgets/variance?period=${encodeURIComponent(period)}` +
+    (branchId ? `&branch_id=${encodeURIComponent(branchId)}` : "");
+  const data = await fetchJson(query);
+  const rows = (data && data.items) || [];
+  list.innerHTML = rows.length
+    ? `<table>
+        <thead><tr>
+          <th>${escapeHtml(t("budget_category"))}</th>
+          <th>${escapeHtml(t("budget_amount"))}</th>
+          <th>${escapeHtml(t("budget_actual"))}</th>
+          <th>${escapeHtml(t("budget_variance"))}</th>
+        </tr></thead>
+        <tbody>${rows
+          .map((row) => {
+            const label = (BUDGET_LABELS[row.category] || (() => row.category))();
+            const pct = row.variance_pct == null ? "—" : `${row.variance_pct}%`;
+            return `<tr>
+              <td>${escapeHtml(label)}</td>
+              <td>${Number(row.budget || 0).toFixed(2)}</td>
+              <td>${Number(row.actual || 0).toFixed(2)}</td>
+              <td>${Number(row.variance || 0).toFixed(2)} (${escapeHtml(pct)})</td>
+            </tr>`;
+          })
+          .join("")}</tbody>
+      </table>`
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("budget_empty"))}</div>`;
+}
+
+async function initBudgets() {
+  const form = document.getElementById("budgetForm");
+  if (!form) return;
+  if (!form.elements.period.value) {
+    form.elements.period.value = new Date().toISOString().slice(0, 7);
+  }
+  const branchSelect = document.getElementById("budgetBranch");
+  try {
+    const res = await fetch("/api/branches", { headers: authHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      for (const branch of data.branches || []) {
+        const option = document.createElement("option");
+        option.value = branch.id;
+        option.textContent = branch.name;
+        branchSelect.appendChild(option);
+      }
+    }
+  } catch (err) {
+    /* the budget still works with all branches */
+  }
+
+  const showBudgetMsg = (text, isError) => {
+    const el = document.getElementById("budgetMsg");
+    if (!el) return;
+    el.textContent = text;
+    el.className = `alert show ${isError ? "alert-error" : "alert-success"}`;
+    el.style.display = "block";
+    setTimeout(() => {
+      el.style.display = "none";
+    }, 4000);
+  };
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const raw = Object.fromEntries(new FormData(form).entries());
+    const amount = Number(raw.amount);
+    if (!raw.period || !raw.category || !Number.isFinite(amount) || amount < 0) {
+      showBudgetMsg(t("budget_invalid"), true);
+      return;
+    }
+    try {
+      const res = await fetch("/api/budgets", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          period: raw.period,
+          category: raw.category,
+          amount,
+          branch_id: raw.branch_id || null,
+        }),
+      });
+      if (handleUnauthorized(res)) return;
+      if (!res.ok) {
+        showBudgetMsg(t("budget_save_fail"), true);
+        return;
+      }
+      showBudgetMsg(t("budget_saved"), false);
+      loadBudgets();
+    } catch (err) {
+      showBudgetMsg(t("conn_error"), true);
+    }
+  });
+
+  form.elements.period.addEventListener("change", loadBudgets);
+  if (branchSelect) branchSelect.addEventListener("change", loadBudgets);
+  loadBudgets();
+}
+
 // Initial load
 loadDashboard();
 loadReports();
@@ -717,6 +832,7 @@ const user = currentUser();
 if (user && (user.role === "manager" || user.role === "admin")) {
   initStaff();
   initBranches();
+  initBudgets();
 }
 
 // Live updates over WebSocket (server pushes on order changes).

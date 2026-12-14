@@ -7,8 +7,8 @@ Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/S
 
 Marks: ✅ done · ⚠️ partly done · ⬜ not done.
 
-- ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19.
-- ⚠️ Partly done: 10, 20.
+- ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20.
+- ⚠️ Partly done: 10.
 - ⬜ Not done: none.
 - Deferred: merge and Coolify deploy, ZATCA, real printer / SMTP test, clean-DB test.
 
@@ -216,9 +216,7 @@ Status: table status refreshes on selection. The cashier can send an order to th
 
 ## Phase 9 - Budgeting (new)
 
-### 20. Budgeting and variance tracking — ⚠️ PARTLY DONE
-
-Missing: no screen to set a budget or to see budget vs actual and variance.
+### 20. Budgeting and variance tracking — ✅ DONE
 - Goal: Set budgets (revenue, food cost, labor, overhead) by period and branch, and track actual vs budget with variance.
 - Approach: Add a budgets table (restaurant_id, branch_id, period, category, amount). Compute actuals from orders/reports/transactions. Show budget vs actual with variance and %; alert when over budget.
 - Depends on: reports (sales, costs), branches.
