@@ -225,6 +225,18 @@ async function loadOpsHealth() {
 
   const toggle = container.querySelector("[data-health-details]");
   if (toggle) toggle.addEventListener("click", () => toggleErrorDetails(toggle));
+
+  // Handled errors stay readable for the retention window, so a past incident
+  // can still be reviewed with who closed it and when.
+  container.insertAdjacentHTML(
+    "beforeend",
+    `<button type="button" class="btn-secondary" data-health-handled style="margin-top:0.5rem;font-size:0.85rem">${escapeHtml(
+      t("health_show_handled")
+    )}</button>
+    <div class="health-details" id="healthHandledList" hidden></div>`
+  );
+  const handledBtn = container.querySelector("[data-health-handled]");
+  if (handledBtn) handledBtn.addEventListener("click", () => toggleHandledErrors(handledBtn));
 }
 
 function renderErrorRow(row) {
@@ -238,6 +250,54 @@ function renderErrorRow(row) {
     )}</div>
     <div class="health-error-msg">${escapeHtml(row.message || "")}</div>
   </div>`;
+}
+
+function renderHandledRow(row) {
+  const when = row.resolved_at ? new Date(row.resolved_at).toLocaleString() : "—";
+  return `<div class="health-error">
+    <div class="health-error-head">
+      <strong>${escapeHtml(`${row.method || ""} ${row.path || ""}`.trim())}</strong>
+      <span class="muted">${escapeHtml(String(row.status || ""))}</span>
+    </div>
+    <div class="muted" style="font-size:0.75rem">${escapeHtml(
+      new Date(row.at).toLocaleString()
+    )}</div>
+    <div class="health-error-msg">${escapeHtml(row.message || "")}</div>
+    <div class="muted" style="font-size:0.75rem;margin-top:0.2rem">${escapeHtml(
+      t("health_handled_by", { when, name: row.resolved_by_name || "—" })
+    )}</div>
+  </div>`;
+}
+
+async function toggleHandledErrors(button) {
+  const box = document.getElementById("healthHandledList");
+  if (!box) return;
+  if (!box.hidden) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("loading"))}</div>`;
+
+  let rows = [];
+  try {
+    const res = await fetch("/api/monitoring/errors?resolved=1&limit=20", {
+      headers: authHeaders(),
+    });
+    if (handleUnauthorized(res)) return;
+    if (res.ok) {
+      const data = await res.json();
+      rows = (data.errors || []).filter((row) => row.resolved_at);
+    }
+  } catch (err) {
+    /* the message below covers a failed read */
+  }
+
+  box.innerHTML = rows.length
+    ? rows.map(renderHandledRow).join("")
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(
+        t("health_handled_empty")
+      )}</div>`;
 }
 
 async function toggleErrorDetails(button) {

@@ -272,7 +272,8 @@ async function listErrors(req, res) {
 // Mark every open error as handled once someone has read it.
 async function resolveErrors(req, res) {
   try {
-    const count = await errorLog.resolveAll(req.restaurant_id, req.user && req.user.id);
+    // The token payload carries the staff id as `sub`.
+    const count = await errorLog.resolveAll(req.restaurant_id, req.user && req.user.sub);
     res.json({ resolved: count });
   } catch (err) {
     handleError(res, err, req);

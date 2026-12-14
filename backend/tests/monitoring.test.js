@@ -183,6 +183,16 @@ describe("monitoring overview", () => {
 
     const after = await request(app).get("/api/monitoring/errors").set(auth());
     expect(after.body.errors).toHaveLength(0);
+
+    // The handled list still shows the error, its time and who closed it.
+    const handled = await request(app)
+      .get("/api/monitoring/errors?resolved=1")
+      .set(auth());
+    expect(handled.status).toBe(200);
+    expect(handled.body.errors).toHaveLength(1);
+    expect(handled.body.errors[0].resolved_at).toBeTruthy();
+    expect(typeof handled.body.errors[0].resolved_by_name).toBe("string");
+    expect(handled.body.errors[0].resolved_by_name.length).toBeGreaterThan(0);
   });
 
   it("drops old handled errors and keeps the newest rows per restaurant", async () => {

@@ -23,11 +23,13 @@ async function insert(entry) {
 async function list(restaurantId, { limit = 20, includeResolved = false } = {}) {
   const caps = Math.max(1, Math.min(Number(limit) || 20, 100));
   const result = await pool.query(
-    `SELECT id, at, method, path, status, message, resolved_at
-       FROM error_log
-      WHERE restaurant_id = $1
-        ${includeResolved ? "" : "AND resolved_at IS NULL"}
-      ORDER BY at DESC
+    `SELECT e.id, e.at, e.method, e.path, e.status, e.message,
+            e.resolved_at, e.resolved_by, s.name AS resolved_by_name
+       FROM error_log e
+       LEFT JOIN staff s ON s.id = e.resolved_by
+      WHERE e.restaurant_id = $1
+        ${includeResolved ? "" : "AND e.resolved_at IS NULL"}
+      ORDER BY e.at DESC
       LIMIT $2`,
     [restaurantId, caps]
   );
