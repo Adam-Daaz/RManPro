@@ -90,6 +90,14 @@ function renderUsage() {
 
   const cost = item ? Number(item.computed_cost || 0) : 0;
   UI.text("recipeCost", UI.money(cost));
+  UI.text("recipeFoodCost", item ? UI.money(item.food_cost) : "—");
+  UI.text("recipePackCost", item ? UI.money(item.pack_cost) : "—");
+  UI.text(
+    "recipeExtras",
+    item ? UI.money(Number(item.extra_labor || 0) + Number(item.extra_overhead || 0)) : "—"
+  );
+  const wasteEl = document.querySelector("#recipeMetaForm [name=waste_rate_pct]");
+  if (wasteEl) wasteEl.value = item ? Number(item.waste_rate_pct || 0) : "";
   const price = item ? Number(item.price || 0) : 0;
   UI.text("recipePrice", price ? UI.money(price) : "—");
   const profit = price - cost;
@@ -142,6 +150,7 @@ document.getElementById("usageForm").addEventListener("submit", async (event) =>
     return UI.showMsg("msg", t("recipes_qty_invalid"), true);
   }
   const payload = { menu_item_id: data.menu_item_id, qty_per_unit: qty };
+  if (data.group_type === "pack") payload.group_type = "pack";
   if (subId) payload.sub_menu_item_id = subId;
   else payload.inventory_item_id = invId;
   const result = await UI.api("POST", "/api/inventory/usage", payload);
@@ -150,6 +159,21 @@ document.getElementById("usageForm").addEventListener("submit", async (event) =>
   event.target.reset();
   // Keep the dish the user just edited; reset() would jump to the first item.
   document.getElementById("recipeItem").value = data.menu_item_id;
+  loadAll();
+});
+
+document.getElementById("recipeMetaForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const item = selectedItem();
+  if (!item) return UI.showMsg("msg", t("recipes_choose"), true);
+  const raw = event.target.elements.waste_rate_pct.value;
+  const waste = Number(raw);
+  if (!Number.isFinite(waste) || waste < 0 || waste > 100) {
+    return UI.showMsg("msg", t("recipes_waste_invalid"), true);
+  }
+  const result = await UI.api("PATCH", `/api/menu/items/${item.id}`, { waste_rate_pct: waste });
+  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  UI.showMsg("msg", t("recipes_waste_saved"));
   loadAll();
 });
 

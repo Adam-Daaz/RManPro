@@ -28,6 +28,12 @@
         <label class="field"><span data-i18n="recipes_sub">وصفة فرعية (اختياري)</span>
           <select name="sub_menu_item_id" id="recipeSubItem"></select>
         </label>
+        <label class="field"><span data-i18n="recipes_group">النوع</span>
+          <select name="group_type">
+            <option value="food" data-i18n="recipes_group_food">طعام</option>
+            <option value="pack" data-i18n="recipes_group_pack">تغليف</option>
+          </select>
+        </label>
         <label class="field"><span data-i18n="recipes_qty">الكمية لكل وحدة</span>
           <input name="qty_per_unit" type="number" min="0.001" step="0.001" required style="width:130px">
         </label>
@@ -35,12 +41,21 @@
       </form>
       <p class="muted" data-i18n="recipes_sub_hint">اختر مكوّنًا من المخزون أو وصفة فرعية</p>
       <div class="kpis" style="margin:0.6rem 0">
+        <div class="kpi"><span data-i18n="recipes_food_cost">تكلفة الطعام</span><strong id="recipeFoodCost">0.00</strong></div>
+        <div class="kpi"><span data-i18n="recipes_pack_cost">تكلفة التغليف</span><strong id="recipePackCost">0.00</strong></div>
+        <div class="kpi"><span data-i18n="recipes_extras">عمالة ومصاريف</span><strong id="recipeExtras">0.00</strong></div>
         <div class="kpi"><span data-i18n="recipes_cost">التكلفة المحسوبة للصنف</span><strong id="recipeCost">0.00</strong></div>
         <div class="kpi"><span data-i18n="recipes_price">سعر البيع</span><strong id="recipePrice">—</strong></div>
         <div class="kpi"><span data-i18n="recipes_profit">الربح الإجمالي</span><strong id="recipeProfit">—</strong></div>
         <div class="kpi"><span data-i18n="recipes_margin">هامش الربح</span><strong id="recipeMargin">—</strong></div>
       </div>
       <p class="muted" id="recipeCostWarn" style="display:none;color:var(--warn)"></p>
+      <form id="recipeMetaForm" class="form-row" style="margin-top:0.6rem">
+        <label class="field"><span data-i18n="recipes_waste">هدر الوصفة %</span>
+          <input name="waste_rate_pct" type="number" min="0" max="100" step="0.1" style="width:100px">
+        </label>
+        <button class="btn" type="submit" data-i18n="recipes_save_waste">حفظ</button>
+      </form>
     </div>
 
     <div class="section">

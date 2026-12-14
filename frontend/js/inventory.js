@@ -191,17 +191,26 @@ function renderSuppliers(rows) {
   if (!body) return;
   body.innerHTML = rows.length
     ? rows
-        .map(
-          (row) => `<tr>
+        .map((row) => {
+          // Last price per item over time, so a raising price is visible.
+          const trend = (row.price_trend || [])
+            .slice(-2)
+            .map(
+              (point) =>
+                `${escapeHtml(point.item_name)}: ${UI.money(point.avg_unit_cost)} (${escapeHtml(String(point.date || "").slice(0, 10))})`
+            )
+            .join(" · ");
+          return `<tr>
             <td data-label="المورد">${escapeHtml(row.supplier || "—")}</td>
             <td data-label="أوامر">${Number(row.po_count || 0)}</td>
             <td data-label="مستلمة">${Number(row.received_count || 0)}</td>
             <td data-label="نسبة">${Number(row.received_pct || 0)}%</td>
             <td data-label="التكلفة">${UI.money(row.total_cost)}</td>
-          </tr>`
-        )
+            <td data-label="آخر الأسعار">${trend || "—"}</td>
+          </tr>`;
+        })
         .join("")
-    : `<tr><td colspan="5" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
+    : `<tr><td colspan="6" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
 }
 
 function renderForecast(rows) {

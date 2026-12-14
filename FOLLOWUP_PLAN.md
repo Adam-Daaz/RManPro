@@ -7,8 +7,8 @@ Points 1-4 from the brainstorm are deferred (merge/deploy, ZATCA, real printer/S
 
 Marks: ✅ done · ⚠️ partly done · ⬜ not done.
 
-- ✅ Done: 1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 15, 16, 17, 18.
-- ⚠️ Partly done: 4, 10, 13, 14, 19, 20.
+- ✅ Done: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18.
+- ⚠️ Partly done: 10, 19, 20.
 - ⬜ Not done: none.
 - Deferred: merge and Coolify deploy, ZATCA, real printer / SMTP test, clean-DB test.
 
@@ -39,9 +39,7 @@ A mark is ✅ only when the code matches the item's own success line below.
 - Risk: Low.
 - Success: Report shows waste cost per item for a chosen period via the transactions report filter.
 
-### 4. Supplier performance tracking — ⚠️ PARTLY DONE
-
-Missing: the supplier table shows the on-time % but not the price trend the API already returns.
+### 4. Supplier performance tracking — ✅ DONE
 - Goal: Show on-time delivery and price trend per supplier.
 - Approach: Compute from PO history (received vs due dates, price per item over time).
 - Files: backend reports, frontend suppliers view.
@@ -150,18 +148,14 @@ Done: `v_menu_item_cost` divides the purchase price by `conversion_factor`, and 
 - Risk: Low.
 - Success: Ingredient with 80% yield raises effective unit cost by 25%.
 
-#### 13. Prep waste on recipes (waste rate) — ⚠️ PARTLY DONE
-
-Missing: no field on the menu or recipe page to set the waste %, so only the API can change it.
+#### 13. Prep waste on recipes (waste rate) — ✅ DONE
 - Goal: Add a waste % to a recipe's food cost.
 - Approach: Add waste_rate_pct (default 0) to menu_items. cost = foodCost * (1 + waste/100). Apply in computed_cost calc in menu.js or a derived view (not in v_menu_item_cost, which stays ingredient-only).
 - Files: database migration, backend menu.js, frontend recipes.
 - Risk: Low.
 - Success: Recipe with 10% waste shows higher cost per portion.
 
-#### 14. Cost breakdown: food vs packaging lines + extra costs (merged) — ⚠️ PARTLY DONE
-
-Missing: the recipe page shows one total, not food, packaging, labor and overhead as separate lines.
+#### 14. Cost breakdown: food vs packaging lines + extra costs (merged) — ✅ DONE
 - Goal: Track food and packaging as separate cost groups, plus labor and overhead.
 - Approach: Add a group column ('food'/'pack') to inventory_usage (default 'food'). Add extra_labor and extra_overhead columns to menu_items (drop extra pack cost; packaging is an ingredient line). Show food cost, pack cost, labor, overhead separately in recipe view.
 - Files: database migration, backend menu.js + inventory, frontend recipes.
