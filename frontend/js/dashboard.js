@@ -196,6 +196,10 @@ let healthWindow = "all";
 let handledWindow = "all";
 let healthRows = [];
 let handledRows = [];
+// The card refreshes every 30 s. Remember an open panel so the refresh does
+// not close the list while the owner is reading it.
+let healthDetailsOpen = false;
+let handledOpen = false;
 
 function filterCutoff(key) {
   if (key === "today") {
@@ -360,6 +364,9 @@ async function loadOpsHealth() {
   );
   const handledBtn = container.querySelector("[data-health-handled]");
   if (handledBtn) handledBtn.addEventListener("click", () => toggleHandledErrors(handledBtn));
+
+  if (handledOpen && handledBtn) toggleHandledErrors(handledBtn);
+  if (healthDetailsOpen && toggle) toggleErrorDetails(toggle);
 }
 
 async function toggleHandledErrors(button) {
@@ -367,9 +374,11 @@ async function toggleHandledErrors(button) {
   if (!box) return;
   if (!box.hidden) {
     box.hidden = true;
+    handledOpen = false;
     return;
   }
   box.hidden = false;
+  handledOpen = true;
   box.innerHTML = healthStateBox(t("loading"));
 
   let rows = [];
@@ -418,10 +427,12 @@ async function toggleErrorDetails(button) {
   if (!box) return;
   if (!box.hidden) {
     box.hidden = true;
+    healthDetailsOpen = false;
     button.setAttribute("aria-expanded", "false");
     return;
   }
   box.hidden = false;
+  healthDetailsOpen = true;
   button.setAttribute("aria-expanded", "true");
   box.innerHTML = healthStateBox(t("loading"));
 

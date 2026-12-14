@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.70";
+  const APP_VERSION = "0.777.71";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.71",
+      ar: "قائمة الأخطاء تبقى مفتوحة عند تحديث البطاقة كل 30 ثانية.",
+      en: "The error list stays open when the card refreshes every 30 seconds.",
+    },
     {
       version: "0.777.70",
       ar: "صحة تشغيل أوضح: الأخطاء المتكررة في سطر واحد بعدّاد، فلتر زمني، وأوقات عربية موحّدة.",
