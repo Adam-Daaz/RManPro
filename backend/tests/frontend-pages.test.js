@@ -669,7 +669,8 @@ describe("POS A4 print after payment", () => {
     expect(create).toBeDefined();
     const body = JSON.parse(create[1].body);
     expect(body.order_type).toBe("takeaway");
-    expect(body.table_id).toBeNull();
+    // No table key at all: the server reads a missing table as "none".
+    expect(body.table_id).toBeUndefined();
     expect(body.items).toHaveLength(1);
 
     const payment = window.fetch.mock.calls.find(([url]) => String(url).includes("/payments"));
@@ -709,7 +710,8 @@ describe("POS A4 print after payment", () => {
     const body = JSON.parse(create[1].body);
     expect(body.order_type).toBe("delivery");
     expect(body.delivery_address).toBe("12 Nile St");
-    expect(body.table_id).toBeNull();
+    // No table key at all: the server reads a missing table as "none".
+    expect(body.table_id).toBeUndefined();
   });
 
   it("tells the cashier when the print window is blocked", async () => {
