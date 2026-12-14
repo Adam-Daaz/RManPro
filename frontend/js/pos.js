@@ -388,12 +388,21 @@ async function loadUnpaid() {
     if (order.id === pendingOrderId) btn.classList.add("selected");
     const no = document.createElement("span");
     no.className = "unpaid-no";
-    no.textContent = `#${order.order_number}`;
+    // An older server build has no order_number: show the last digits instead
+    // of an empty label.
+    no.textContent = order.order_number
+      ? `#${order.order_number}`
+      : `#${String(order.id).slice(-4)}`;
     const meta = document.createElement("span");
     meta.className = "unpaid-meta";
     const typeLabel =
-      order.order_type === "delivery" ? t("pos_type_delivery") : t("pos_type_takeaway");
-    meta.textContent = `${typeLabel} · ${Number(order.grand_total).toFixed(2)}`;
+      order.order_type === "delivery"
+        ? t("pos_type_delivery")
+        : order.order_type === "takeaway"
+          ? t("pos_type_takeaway")
+          : "";
+    const total = Number(order.grand_total).toFixed(2);
+    meta.textContent = typeLabel ? `${typeLabel} · ${total}` : total;
     btn.append(no, meta);
     btn.addEventListener("click", () => openUnpaidOrder(order));
     box.appendChild(btn);
