@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.82";
+  const APP_VERSION = "0.777.83";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.83",
+      ar: "المخزون (المرحلة 3): واجهة جديدة للخامة المشتركة وأرصدة كل فرع مع تعديل الحد الأدنى لكل فرع، الفرع إلزامي في الحركة والهدر، التحويل من نموذج الحركة، وأوراق جرد تُرحّل فروقها فوراً.",
+      en: "Inventory (phase 3): a new screen for shared items and per-branch stock with a minimum per branch, a required branch for movements and waste, transfers from the movement form, and count sheets that post differences immediately.",
+    },
     {
       version: "0.777.82",
       ar: "المخزون (المرحلة 2): الخادم يستخدم رصيد كل فرع، الفرع إلزامي في الحركة والهدر، ونوع الحركة يحدد اتجاهها، مع أوراق جرد وترحيل الفروق فوراً وتحويل بحركتين. وأُصلح ترحيل 56 الذي كان يوقف التشغيل بسبب حركات قديمة.",

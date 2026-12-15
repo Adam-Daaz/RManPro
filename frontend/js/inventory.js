@@ -4,6 +4,9 @@ const UI = window.AdminUI;
 
 let items = [];
 let branches = [];
+let stockRows = [];
+let counts = [];
+let openCount = null;
 let invOffset = 0;
 const INV_LIMIT = 50;
 let invTotal = 0;
@@ -31,37 +34,54 @@ function branchChoices() {
   return branches.map((branch) => ({ value: branch.id, label: branch.name }));
 }
 
+function countStatusLabel(status) {
+  const key = `inv_count_status_${status}`;
+  const label = t(key);
+  return label && label !== key ? label : status;
+}
+
+function typeLabel(type) {
+  const key = `inv_type_${type}`;
+  const label = t(key);
+  return label && label !== key ? label : type;
+}
+
 function renderItems() {
   const body = document.getElementById("itemsBody");
   if (!body) return;
-  const pageItems = items.slice(invOffset, invOffset + INV_LIMIT);
-  if (pageItems.length === 0) {
-    body.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
+  const filterBranch = (document.getElementById("stockBranchFilter") || {}).value || "";
+  const rows = filterBranch
+    ? stockRows.filter((row) => row.branch_id === filterBranch)
+    : stockRows;
+  invTotal = rows.length;
+  if (invOffset >= rows.length && rows.length > 0) invOffset = 0;
+  const pageRows = rows.slice(invOffset, invOffset + INV_LIMIT);
+  if (pageRows.length === 0) {
+    body.innerHTML = `<tr><td colspan="7" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
   } else {
-    body.innerHTML = pageItems
+    body.innerHTML = pageRows
       .map(
-        (item) => `<tr>
-          <td data-label="${escapeHtml(t("name"))}">${escapeHtml(item.name)}</td>
-          <td data-label="${escapeHtml(t("inv_qty"))}" class="${item.is_low ? "low" : ""}">${UI.money(item.current_stock)}</td>
-          <td data-label="${escapeHtml(t("inv_min"))}">${UI.money(item.minimum_stock)}</td>
-          <td data-label="${escapeHtml(t("inv_unit_cost"))}">
-            <input type="number" min="0" step="0.01" value="${item.unit_cost != null ? item.unit_cost : ""}" data-unit-cost="${escapeHtml(item.id)}" style="width:90px">
+        (row) => `<tr>
+          <td data-label="${escapeHtml(t("name"))}">${escapeHtml(row.name)}</td>
+          <td data-label="${escapeHtml(t("inv_unit"))}">${escapeHtml(row.unit || "—")}</td>
+          <td data-label="${escapeHtml(t("inv_branch"))}">${escapeHtml(row.branch_name || branchName(row.branch_id))}</td>
+          <td data-label="${escapeHtml(t("inv_qty"))}" class="${row.is_low ? "low" : ""}">${UI.money(row.current_stock)}</td>
+          <td data-label="${escapeHtml(t("inv_min"))}">
+            <input type="number" min="0" step="0.01" value="${row.minimum_stock != null ? row.minimum_stock : 0}" data-min-stock="${escapeHtml(row.inventory_item_id)}" data-branch="${escapeHtml(row.branch_id)}" style="width:90px">
           </td>
-          <td data-label="${escapeHtml(t("inv_branch"))}">${escapeHtml(branchName(item.branch_id))}</td>
-          <td><span class="badge ${item.is_low ? "warn" : "ok"}">${escapeHtml(
-            t(item.is_low ? "inv_low" : "inv_ok")
+          <td data-label="${escapeHtml(t("inv_unit_cost"))}">
+            <input type="number" min="0" step="0.01" value="${row.unit_cost != null ? row.unit_cost : ""}" data-unit-cost="${escapeHtml(row.inventory_item_id)}" style="width:90px">
+          </td>
+          <td><span class="badge ${row.is_low ? "warn" : "ok"}">${escapeHtml(
+            t(row.is_low ? "inv_low" : "inv_ok")
           )}</span></td>
         </tr>`
       )
       .join("");
   }
-
-  for (const id of ["adjustItem", "transferItem", "poItem", "wasteItem", "countItem"]) {
-    UI.fillSelect(document.getElementById(id), itemChoices(), { placeholder: t("inv_choose_item") });
-  }
 }
 
-function renderSimpleRows(bodyId, rows, cells, emptyText) {
+function renderSimpleRows(bodyId, rows, cells, emptyText, colspan) {
   const body = document.getElementById(bodyId);
   if (!body) return;
   body.innerHTML = rows.length
@@ -75,7 +95,7 @@ function renderSimpleRows(bodyId, rows, cells, emptyText) {
               .join("")}</tr>`
         )
         .join("")
-    : `<tr><td colspan="4" class="empty">${escapeHtml(emptyText)}</td></tr>`;
+    : `<tr><td colspan="${colspan || 4}" class="empty">${escapeHtml(emptyText)}</td></tr>`;
 }
 
 function renderInsights(alerts, reorder, expiring) {
@@ -84,6 +104,7 @@ function renderInsights(alerts, reorder, expiring) {
     alerts,
     (row) => [
       { label: t("name"), html: escapeHtml(row.name) },
+      { label: t("inv_branch"), html: escapeHtml(row.branch_name || branchName(row.branch_id)) },
       { label: t("inv_qty"), html: UI.money(row.current_stock) },
       { label: t("inv_min"), html: UI.money(row.minimum_stock) },
     ],
@@ -128,40 +149,86 @@ function renderTransactions(rows) {
   body.innerHTML = rows.length
     ? rows
         .map((row) => {
-          const name = (items.find((i) => i.id === row.inventory_item_id) || {}).name || "—";
+          const name = row.item_name || (items.find((i) => i.id === row.inventory_item_id) || {}).name || "—";
           const sign = Number(row.qty_change) > 0 ? "+" : "";
           return `<tr>
             <td data-label="${escapeHtml(t("inv_item"))}">${escapeHtml(name)}</td>
-            <td data-label="${escapeHtml(t("inv_type"))}">${escapeHtml(row.type)}</td>
+            <td data-label="${escapeHtml(t("inv_branch"))}">${escapeHtml(row.branch_name || branchName(row.branch_id))}</td>
+            <td data-label="${escapeHtml(t("inv_type"))}">${escapeHtml(typeLabel(row.type))}</td>
             <td data-label="${escapeHtml(t("inv_qty_change"))}">${sign}${UI.money(row.qty_change)}</td>
             <td data-label="${escapeHtml(t("inv_qty_after"))}">${UI.money(row.qty_after)}</td>
             <td data-label="${escapeHtml(t("date"))}">${escapeHtml(String(row.created_at || "").slice(0, 16).replace("T", " "))}</td>
           </tr>`;
         })
         .join("")
-    : `<tr><td colspan="5" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
+    : `<tr><td colspan="6" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
 }
 
-function renderTransfers(rows) {
-  const body = document.getElementById("transfersBody");
+function renderCounts(rows) {
+  const body = document.getElementById("countsBody");
   if (!body) return;
   body.innerHTML = rows.length
     ? rows
-        .map(
-          (row) => `<tr>
-            <td data-label="${escapeHtml(t("inv_from_branch"))}">${escapeHtml(branchName(row.from_branch_id))}</td>
-            <td data-label="${escapeHtml(t("inv_to_branch"))}">${escapeHtml(branchName(row.to_branch_id))}</td>
-            <td data-label="${escapeHtml(t("status"))}">${escapeHtml(row.status)}</td>
-            <td data-label="${escapeHtml(t("date"))}">${escapeHtml(String(row.created_at || "").slice(0, 16).replace("T", " "))}</td>
-            <td>${
-              ["completed", "received", "cancelled"].includes(row.status)
-                ? ""
-                : `<button class="btn btn-sm" data-receive-transfer="${escapeHtml(row.id)}">${escapeHtml(t("inv_receive"))}</button>`
-            }</td>
-          </tr>`
-        )
+        .map((row) => {
+          const draft = row.status === "draft";
+          const actions = [
+            `<button class="btn btn-sm btn-secondary" data-open-count="${escapeHtml(row.id)}">${escapeHtml(t("inv_count_open"))}</button>`,
+          ];
+          if (draft) {
+            actions.push(
+              `<button class="btn btn-sm" data-post-count="${escapeHtml(row.id)}">${escapeHtml(t("inv_count_post"))}</button>`,
+              `<button class="btn btn-sm btn-secondary" data-cancel-count="${escapeHtml(row.id)}">${escapeHtml(t("inv_count_cancel"))}</button>`
+            );
+          }
+          return `<tr>
+            <td data-label="${escapeHtml(t("inv_branch"))}">${escapeHtml(row.branch_name || branchName(row.branch_id))}</td>
+            <td data-label="${escapeHtml(t("inv_count_date"))}">${escapeHtml(String(row.count_date || "").slice(0, 10))}</td>
+            <td data-label="${escapeHtml(t("status"))}">${escapeHtml(countStatusLabel(row.status))}</td>
+            <td data-label="${escapeHtml(t("inv_count_items"))}">${Number(row.item_count || 0)}</td>
+            <td data-label="${escapeHtml(t("inv_count_counted"))}">${Number(row.counted_count || 0)}</td>
+            <td>${actions.join(" ")}</td>
+          </tr>`;
+        })
+        .join("")
+    : `<tr><td colspan="6" class="empty">${escapeHtml(t("inv_count_empty"))}</td></tr>`;
+}
+
+function renderCountDetail() {
+  const panel = document.getElementById("countDetail");
+  const title = document.getElementById("countDetailTitle");
+  const body = document.getElementById("countDetailBody");
+  if (!panel || !title || !body) return;
+  if (!openCount) {
+    panel.classList.add("hidden");
+    return;
+  }
+  const { count, items: lines } = openCount;
+  const draft = count.status === "draft";
+  title.textContent = `${t("inv_count_sheet")} — ${count.branch_name || branchName(count.branch_id)} · ${String(count.count_date || "").slice(0, 10)} (${countStatusLabel(count.status)})`;
+  body.innerHTML = lines.length
+    ? lines
+        .map((line) => {
+          const book = Number(line.book_quantity || 0);
+          const actual = line.actual_quantity;
+          const diff = actual == null ? null : Number((Number(actual) - book).toFixed(3));
+          const diffText = diff == null ? "—" : `${diff > 0 ? "+" : ""}${UI.money(diff)}`;
+          return `<tr>
+            <td data-label="${escapeHtml(t("inv_item"))}">${escapeHtml(line.item_name)}</td>
+            <td data-label="${escapeHtml(t("inv_unit"))}">${escapeHtml(line.unit || "—")}</td>
+            <td data-label="${escapeHtml(t("inv_count_book"))}">${UI.money(book)}</td>
+            <td data-label="${escapeHtml(t("inv_count_actual"))}">
+              <input type="number" min="0" step="0.001" value="${actual != null ? actual : ""}" data-count-line="${escapeHtml(line.id)}" data-book="${book}" ${draft ? "" : "disabled"} style="width:100px">
+            </td>
+            <td data-label="${escapeHtml(t("inv_count_diff"))}" data-count-diff="${escapeHtml(line.id)}">${escapeHtml(diffText)}</td>
+          </tr>`;
+        })
         .join("")
     : `<tr><td colspan="5" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
+  for (const id of ["countSaveBtn", "countPostBtn", "countCancelBtn"]) {
+    const btn = document.getElementById(id);
+    if (btn) btn.classList.toggle("hidden", !draft);
+  }
+  panel.classList.remove("hidden");
 }
 
 function renderPurchaseOrders(rows) {
@@ -269,11 +336,13 @@ function renderTransactionsPager(total) {
 async function loadTransactionsPage() {
   const type = (document.getElementById("txTypeFilter") || {}).value || "";
   const itemId = (document.getElementById("txItemFilter") || {}).value || "";
+  const branchId = (document.getElementById("txBranchFilter") || {}).value || "";
   const from = (document.getElementById("txFrom") || {}).value || "";
   const to = (document.getElementById("txTo") || {}).value || "";
   const params = new URLSearchParams({ limit: TX_LIMIT, offset: txOffset });
   if (type) params.set("type", type);
   if (itemId) params.set("item_id", itemId);
+  if (branchId) params.set("branch_id", branchId);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
   const res = await UI.api("GET", `/api/inventory/transactions?${params.toString()}`);
@@ -285,12 +354,54 @@ async function loadTransactionsPage() {
   if (el) el.textContent = Number(res.data.waste_cost || 0).toFixed(2);
 }
 
+async function loadStock() {
+  const branchId = (document.getElementById("stockBranchFilter") || {}).value || "";
+  const params = new URLSearchParams();
+  if (branchId) params.set("branch_id", branchId);
+  const res = await UI.api("GET", `/api/inventory/stock${params.toString() ? `?${params.toString()}` : ""}`);
+  stockRows = (res.ok && res.data.stock) || [];
+  renderItems();
+  renderInventoryPager();
+}
+
+async function loadCounts() {
+  const res = await UI.api("GET", "/api/inventory/counts");
+  counts = (res.ok && res.data.counts) || [];
+  renderCounts(counts);
+  if (openCount) {
+    const fresh = counts.find((c) => c.id === openCount.count.id);
+    if (fresh && fresh.status !== openCount.count.status) {
+      await openCountDetail(openCount.count.id);
+    }
+  }
+}
+
+function fillStaticSelects() {
+  const itemOpts = itemChoices();
+  const placeholder = { placeholder: t("inv_choose_item") };
+  UI.fillSelect(document.getElementById("adjustItem"), itemOpts, placeholder);
+  UI.fillSelect(document.getElementById("wasteItem"), itemOpts, placeholder);
+  UI.fillSelect(document.getElementById("poItem"), itemOpts, placeholder);
+  const txItem = document.getElementById("txItemFilter");
+  if (txItem) UI.fillSelect(txItem, itemOpts, { placeholder: t("all") });
+
+  const branchOpts = branchChoices();
+  const choose = { placeholder: t("inv_choose_branch") };
+  for (const id of ["adjustBranch", "wasteBranch", "countBranch", "poBranch"]) {
+    UI.fillSelect(document.getElementById(id), branchOpts, choose);
+  }
+  UI.fillSelect(document.getElementById("transferToBranch"), branchOpts, choose);
+  UI.fillSelect(document.getElementById("stockBranchFilter"), branchOpts, { placeholder: t("inv_all_branches") });
+  UI.fillSelect(document.getElementById("txBranchFilter"), branchOpts, { placeholder: t("all") });
+}
+
 async function loadAll() {
-  const [inventory, transactions, transfers, purchaseOrders, branchList, alerts, reorder, expiring, suppliers, forecast] =
+  const [inventory, stock, transactions, countRes, purchaseOrders, branchList, alerts, reorder, expiring, suppliers, forecast] =
     await Promise.all([
       UI.api("GET", "/api/inventory?limit=1000"),
+      UI.api("GET", "/api/inventory/stock"),
       UI.api("GET", `/api/inventory/transactions?limit=${TX_LIMIT}&offset=${txOffset}`),
-      UI.api("GET", "/api/inventory/transfers"),
+      UI.api("GET", "/api/inventory/counts"),
       UI.api("GET", "/api/inventory/purchase-orders"),
       UI.api("GET", "/api/branches"),
       UI.api("GET", "/api/inventory/alerts"),
@@ -300,25 +411,25 @@ async function loadAll() {
       UI.api("GET", "/api/inventory/forecast"),
     ]);
   items = (inventory.ok && inventory.data.items) || [];
-  invTotal = items.length;
-  if (invOffset >= items.length) invOffset = 0;
+  stockRows = (stock.ok && stock.data.stock) || [];
   branches = (branchList.ok && branchList.data.branches) || [];
 
-  UI.fillSelect(document.getElementById("itemBranch"), branchChoices(), {
-    placeholder: t("inv_no_branch"),
-  });
-  const txItem = document.getElementById("txItemFilter");
-  if (txItem) {
-    UI.fillSelect(txItem, itemChoices(), { placeholder: "الكل" });
+  // Keep the branch filter selections when the selects are rebuilt.
+  const keepStockBranch = (document.getElementById("stockBranchFilter") || {}).value || "";
+  const keepTxBranch = (document.getElementById("txBranchFilter") || {}).value || "";
+  const keepTxItem = (document.getElementById("txItemFilter") || {}).value || "";
+  fillStaticSelects();
+  UI.fillSelect(document.getElementById("stockBranchFilter"), branchChoices(), { placeholder: t("inv_all_branches"), selected: keepStockBranch });
+  UI.fillSelect(document.getElementById("txBranchFilter"), branchChoices(), { placeholder: t("all"), selected: keepTxBranch });
+  if (keepTxItem) {
+    UI.fillSelect(document.getElementById("txItemFilter"), itemChoices(), { placeholder: t("all"), selected: keepTxItem });
   }
-  UI.fillSelect(document.getElementById("fromBranch"), branchChoices(), { placeholder: t("inv_choose_branch") });
-  UI.fillSelect(document.getElementById("toBranch"), branchChoices(), { placeholder: t("inv_choose_branch") });
 
-  renderItems();
+  counts = (countRes.ok && countRes.data.counts) || [];
   renderInventoryPager();
   renderTransactions((transactions.ok && transactions.data.transactions) || []);
   renderTransactionsPager(transactions.ok ? (transactions.data.total || 0) : 0);
-  renderTransfers((transfers.ok && transfers.data.transfers) || []);
+  renderCounts(counts);
   renderPurchaseOrders((purchaseOrders.ok && purchaseOrders.data.purchase_orders) || []);
   renderSuppliers((suppliers.ok && suppliers.data.suppliers) || []);
   renderForecast((forecast.ok && forecast.data.items) || []);
@@ -327,6 +438,7 @@ async function loadAll() {
     (reorder.ok && reorder.data.items) || [],
     (expiring.ok && expiring.data.items) || []
   );
+  await loadStock();
 }
 
 document.getElementById("itemForm").addEventListener("submit", async (event) => {
@@ -335,12 +447,9 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
   const result = await UI.api("POST", "/api/inventory", {
     name: data.name,
     unit: data.unit || "pcs",
-    quantity: Number(data.quantity) || 0,
-    min_quantity: Number(data.min_quantity) || 0,
     yield_pct: data.yield_pct ? Number(data.yield_pct) : 100,
     purchase_unit: data.purchase_unit || null,
     conversion_factor: data.conversion_factor ? Number(data.conversion_factor) : 1,
-    branch_id: data.branch_id || null,
   });
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   UI.showMsg("msg", t("inv_saved"));
@@ -348,22 +457,51 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
   loadAll();
 });
 
+const txTypeSelect = document.getElementById("txType");
+function syncTransferField() {
+  const field = document.getElementById("transferToField");
+  const to = document.getElementById("transferToBranch");
+  if (!field || !txTypeSelect) return;
+  const isTransfer = txTypeSelect.value === "transfer";
+  field.classList.toggle("hidden", !isTransfer);
+  if (to) to.required = isTransfer;
+}
+if (txTypeSelect) txTypeSelect.addEventListener("change", syncTransferField);
+
 document.getElementById("adjustForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(event.target).entries());
   const qty = Number(data.qty_change);
-  if (!data.inventory_item_id || !Number.isFinite(qty) || qty === 0) {
+  if (!data.inventory_item_id || !data.branch_id) {
     return UI.showMsg("msg", t("inv_invalid_move"), true);
   }
-  const result = await UI.api("POST", "/api/inventory/transactions", {
-    inventory_item_id: data.inventory_item_id,
-    type: data.type,
-    qty_change: qty,
-    note: data.note || undefined,
-  });
+  if (!Number.isFinite(qty) || qty === 0) {
+    return UI.showMsg("msg", t("inv_invalid_move"), true);
+  }
+  let result;
+  if (data.type === "transfer") {
+    if (!data.to_branch_id || data.to_branch_id === data.branch_id) {
+      return UI.showMsg("msg", t("inv_transfer_branches"), true);
+    }
+    result = await UI.api("POST", "/api/inventory/transfers", {
+      from_branch_id: data.branch_id,
+      to_branch_id: data.to_branch_id,
+      status: "completed",
+      items: [{ inventory_item_id: data.inventory_item_id, quantity: Math.abs(qty) }],
+    });
+  } else {
+    result = await UI.api("POST", "/api/inventory/transactions", {
+      inventory_item_id: data.inventory_item_id,
+      branch_id: data.branch_id,
+      type: data.type,
+      qty_change: qty,
+      note: data.note || undefined,
+    });
+  }
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   UI.showMsg("msg", t("inv_saved"));
   event.target.reset();
+  syncTransferField();
   loadAll();
 });
 
@@ -371,11 +509,15 @@ document.getElementById("wasteForm").addEventListener("submit", async (event) =>
   event.preventDefault();
   const data = Object.fromEntries(new FormData(event.target).entries());
   const qty = Number(data.quantity);
-  if (!data.inventory_item_id || !Number.isFinite(qty) || qty <= 0) {
+  if (!data.inventory_item_id || !data.branch_id) {
+    return UI.showMsg("msg", t("inv_invalid_move"), true);
+  }
+  if (!Number.isFinite(qty) || qty <= 0) {
     return UI.showMsg("msg", t("inv_invalid_move"), true);
   }
   const result = await UI.api("POST", "/api/inventory/transactions", {
     inventory_item_id: data.inventory_item_id,
+    branch_id: data.branch_id,
     type: "waste",
     qty_change: -qty,
     note: data.note || undefined,
@@ -386,61 +528,134 @@ document.getElementById("wasteForm").addEventListener("submit", async (event) =>
   loadAll();
 });
 
-document.getElementById("countForm").addEventListener("submit", async (event) => {
+async function openCountDetail(id) {
+  const res = await UI.api("GET", `/api/inventory/counts/${id}`);
+  if (!res.ok) return UI.showMsg("msg", res.error, true);
+  openCount = { count: res.data.count, items: res.data.items || [] };
+  renderCountDetail();
+}
+
+async function saveCountLines() {
+  if (!openCount) return { ok: false, error: t("inv_count_empty") };
+  const lines = Array.from(document.querySelectorAll("[data-count-line]")).map((input) => ({
+    id: input.dataset.countLine,
+    actual_quantity: input.value === "" ? null : Number(input.value),
+  }));
+  for (const line of lines) {
+    if (line.actual_quantity != null && (!Number.isFinite(line.actual_quantity) || line.actual_quantity < 0)) {
+      return { ok: false, error: t("inv_invalid_move") };
+    }
+  }
+  const res = await UI.api("PATCH", `/api/inventory/counts/${openCount.count.id}`, { items: lines });
+  if (!res.ok) return res;
+  openCount = { count: res.data.count, items: res.data.items || [] };
+  renderCountDetail();
+  return res;
+}
+
+document.getElementById("countCreateForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(event.target).entries());
-  const item = items.find((row) => row.id === data.inventory_item_id);
-  const counted = Number(data.counted);
-  if (!item || !Number.isFinite(counted) || counted < 0) {
-    return UI.showMsg("msg", t("inv_invalid_move"), true);
+  if (!data.branch_id) {
+    return UI.showMsg("msg", t("inv_choose_branch"), true);
   }
-  const delta = Number((counted - Number(item.current_stock)).toFixed(3));
-  if (delta === 0) {
-    return UI.showMsg("msg", t("inv_count_same"), true);
-  }
-  const result = await UI.api("POST", "/api/inventory/transactions", {
-    inventory_item_id: item.id,
-    type: "count",
-    qty_change: delta,
-    note: t("inv_count_note"),
+  const result = await UI.api("POST", "/api/inventory/counts", {
+    branch_id: data.branch_id,
+    count_date: data.count_date || undefined,
+    notes: data.notes || undefined,
   });
   if (!result.ok) return UI.showMsg("msg", result.error, true);
-  UI.showMsg("msg", t("inv_saved"));
+  UI.showMsg("msg", t("inv_count_created"));
   event.target.reset();
+  openCount = { count: result.data.count, items: result.data.items || [] };
+  renderCountDetail();
   loadAll();
 });
 
-document.getElementById("transferForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const data = Object.fromEntries(new FormData(event.target).entries());
-  if (!data.from_branch_id || !data.to_branch_id || data.from_branch_id === data.to_branch_id) {
-    return UI.showMsg("msg", t("inv_transfer_branches"), true);
+document.getElementById("countsBody").addEventListener("click", async (event) => {
+  const openBtn = event.target.closest("[data-open-count]");
+  if (openBtn) return openCountDetail(openBtn.dataset.openCount);
+  const postBtn = event.target.closest("[data-post-count]");
+  if (postBtn) {
+    const result = await UI.api("POST", `/api/inventory/counts/${postBtn.dataset.postCount}/post`);
+    if (!result.ok) return UI.showMsg("msg", result.error, true);
+    UI.showMsg("msg", t("inv_count_posted"));
+    if (openCount && openCount.count.id === postBtn.dataset.postCount) {
+      openCount = { count: result.data.count, items: result.data.items || [] };
+      renderCountDetail();
+    }
+    return loadAll();
   }
-  const result = await UI.api("POST", "/api/inventory/transfers", {
-    from_branch_id: data.from_branch_id,
-    to_branch_id: data.to_branch_id,
-    status: "in_transit",
-    items: [
-      {
-        inventory_item_id: data.inventory_item_id,
-        quantity: Number(data.quantity),
-        from_branch_id: data.from_branch_id,
-        to_branch_id: data.to_branch_id,
-      },
-    ],
-  });
-  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  const cancelBtn = event.target.closest("[data-cancel-count]");
+  if (cancelBtn) {
+    const result = await UI.api("POST", `/api/inventory/counts/${cancelBtn.dataset.cancelCount}/cancel`);
+    if (!result.ok) return UI.showMsg("msg", result.error, true);
+    UI.showMsg("msg", t("inv_count_cancelled"));
+    if (openCount && openCount.count.id === cancelBtn.dataset.cancelCount) {
+      openCount = null;
+      renderCountDetail();
+    }
+    return loadAll();
+  }
+});
+
+document.getElementById("countDetailBody").addEventListener("input", (event) => {
+  const input = event.target.closest("[data-count-line]");
+  if (!input) return;
+  const book = Number(input.dataset.book || 0);
+  const cell = document.querySelector(`[data-count-diff="${input.dataset.countLine}"]`);
+  if (!cell) return;
+  if (input.value === "" || !Number.isFinite(Number(input.value))) {
+    cell.textContent = "—";
+    return;
+  }
+  const diff = Number((Number(input.value) - book).toFixed(3));
+  cell.textContent = `${diff > 0 ? "+" : ""}${UI.money(diff)}`;
+});
+
+document.getElementById("countSaveBtn").addEventListener("click", async () => {
+  const res = await saveCountLines();
+  if (!res.ok) return UI.showMsg("msg", res.error, true);
   UI.showMsg("msg", t("inv_saved"));
-  event.target.reset();
+});
+
+document.getElementById("countPostBtn").addEventListener("click", async () => {
+  if (!openCount) return;
+  const saved = await saveCountLines();
+  if (!saved.ok) return UI.showMsg("msg", saved.error, true);
+  const result = await UI.api("POST", `/api/inventory/counts/${openCount.count.id}/post`);
+  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  UI.showMsg("msg", t("inv_count_posted"));
+  openCount = { count: result.data.count, items: result.data.items || [] };
+  renderCountDetail();
   loadAll();
+});
+
+document.getElementById("countCancelBtn").addEventListener("click", async () => {
+  if (!openCount) return;
+  const result = await UI.api("POST", `/api/inventory/counts/${openCount.count.id}/cancel`);
+  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  UI.showMsg("msg", t("inv_count_cancelled"));
+  openCount = null;
+  renderCountDetail();
+  loadAll();
+});
+
+document.getElementById("countCloseBtn").addEventListener("click", () => {
+  openCount = null;
+  renderCountDetail();
 });
 
 document.getElementById("poForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(event.target).entries());
+  if (!data.branch_id) {
+    return UI.showMsg("msg", t("inv_choose_branch"), true);
+  }
   const result = await UI.api("POST", "/api/inventory/purchase-orders", {
     supplier: data.supplier || null,
     status: "ordered",
+    branch_id: data.branch_id,
     items: [
       {
         inventory_item_id: data.inventory_item_id,
@@ -452,16 +667,6 @@ document.getElementById("poForm").addEventListener("submit", async (event) => {
   if (!result.ok) return UI.showMsg("msg", result.error, true);
   UI.showMsg("msg", t("inv_saved"));
   event.target.reset();
-  loadAll();
-});
-
-// Dynamic rows: receive a pending transfer / finish a purchase order.
-document.getElementById("transfersBody").addEventListener("click", async (event) => {
-  const button = event.target.closest("[data-receive-transfer]");
-  if (!button) return;
-  const result = await UI.api("POST", `/api/inventory/transfers/${button.dataset.receiveTransfer}/receive`);
-  if (!result.ok) return UI.showMsg("msg", result.error, true);
-  UI.showMsg("msg", t("inv_saved"));
   loadAll();
 });
 
@@ -485,6 +690,21 @@ document.getElementById("poBody").addEventListener("click", async (event) => {
 });
 
 document.getElementById("itemsBody").addEventListener("change", async (event) => {
+  const minInput = event.target.closest("[data-min-stock]");
+  if (minInput) {
+    const value = Number(minInput.value);
+    if (!Number.isFinite(value) || value < 0) {
+      return UI.showMsg("msg", t("inv_invalid_move"), true);
+    }
+    const result = await UI.api("PATCH", "/api/inventory/stock", {
+      inventory_item_id: minInput.dataset.minStock,
+      branch_id: minInput.dataset.branch,
+      min_quantity: value,
+    });
+    if (!result.ok) return UI.showMsg("msg", result.error, true);
+    UI.showMsg("msg", t("inv_saved"));
+    return loadAll();
+  }
   const input = event.target.closest("[data-unit-cost]");
   if (!input) return;
   const id = input.dataset.unitCost;
@@ -523,6 +743,22 @@ if (txItemFilter) {
     loadTransactionsPage();
   });
 }
+const txBranchFilter = document.getElementById("txBranchFilter");
+if (txBranchFilter) {
+  txBranchFilter.addEventListener("change", () => {
+    txOffset = 0;
+    loadTransactionsPage();
+  });
+}
+const stockBranchFilter = document.getElementById("stockBranchFilter");
+if (stockBranchFilter) {
+  stockBranchFilter.addEventListener("change", () => {
+    invOffset = 0;
+    loadStock();
+  });
+}
+
+syncTransferField();
 
 if (!UI.currentUser()) {
   window.location.href = "/login.html";
@@ -533,6 +769,7 @@ if (!UI.currentUser()) {
 if (window.RManI18n && window.RManI18n.onChange) {
   window.RManI18n.onChange(() => {
     renderItems();
+    renderCountDetail();
     loadAll();
   });
 }

@@ -32,6 +32,7 @@
     .alert-error{background:var(--danger-soft);color:var(--danger);border:1px solid color-mix(in srgb, var(--danger) 30%, transparent)}
     .alert-success{background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb, var(--ok) 30%, transparent)}
     .empty{padding:0.8rem;color:var(--muted);text-align:center}
+    .hidden{display:none!important}
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
@@ -42,16 +43,14 @@
     <div id="msg" class="alert"></div>
 
     <div class="section">
-      <h2 data-i18n="inv_add_item">إضافة صنف مخزون</h2>
+      <h2 data-i18n="inv_add_item">إضافة خامة</h2>
+      <p class="muted" data-i18n="inv_shared_hint">الخامة واحدة لكل الفروع. سجّل الرصيد لكل فرع من حركة مخزون.</p>
       <form id="itemForm" class="form-row">
         <label class="field"><span data-i18n="name">الاسم</span><input name="name" required maxlength="100"></label>
         <label class="field"><span data-i18n="inv_unit">الوحدة</span><select name="unit" style="width:90px"><option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option><option value="l">l</option><option value="ml">ml</option></select></label>
-        <label class="field"><span data-i18n="inv_qty">الكمية</span><input name="quantity" type="number" min="0" step="0.01" value="0" style="width:100px"></label>
-        <label class="field"><span data-i18n="inv_min">الحد الأدنى</span><input name="min_quantity" type="number" min="0" step="0.01" value="0" style="width:100px"></label>
         <label class="field"><span data-i18n="inv_yield">المردود %</span><input name="yield_pct" type="number" min="1" max="100" step="1" value="100" style="width:90px"></label>
         <label class="field"><span data-i18n="inv_purchase_unit">وحدة الشراء</span><select name="purchase_unit" style="width:100px"><option value="">—</option><option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option><option value="l">l</option><option value="ml">ml</option></select></label>
         <label class="field"><span data-i18n="inv_conversion_factor">معامل التحويل</span><input name="conversion_factor" type="number" min="0.000001" step="any" value="1" style="width:110px" title="عدد وحدات الاستخدام في وحدة شراء واحدة"></label>
-        <label class="field"><span data-i18n="inv_branch">الفرع</span><select name="branch_id" id="itemBranch"></select></label>
         <button class="btn" type="submit" data-i18n="save">حفظ</button>
       </form>
     </div>
@@ -59,16 +58,19 @@
     <div class="section">
       <h2 data-i18n="inv_adjust">حركة مخزون</h2>
       <form id="adjustForm" class="form-row">
-        <label class="field"><span data-i18n="inv_item">الصنف</span><select name="inventory_item_id" id="adjustItem" required></select></label>
+        <label class="field"><span data-i18n="inv_item">الخامة</span><select name="inventory_item_id" id="adjustItem" required></select></label>
+        <label class="field"><span data-i18n="inv_branch">الفرع</span><select name="branch_id" id="adjustBranch" required></select></label>
         <label class="field"><span data-i18n="inv_type">النوع</span>
           <select name="type" id="txType">
-            <option value="purchase">purchase</option>
-            <option value="adjustment">adjustment</option>
-            <option value="waste">waste</option>
-            <option value="usage">usage</option>
-            <option value="count">count</option>
+            <option value="opening" data-i18n="inv_type_opening">رصيد افتتاحي</option>
+            <option value="purchase" data-i18n="inv_type_purchase">شراء</option>
+            <option value="adjustment" data-i18n="inv_type_adjustment">تسوية</option>
+            <option value="usage" data-i18n="inv_type_usage">استخدام</option>
+            <option value="waste" data-i18n="inv_type_waste">هدر</option>
+            <option value="transfer" data-i18n="inv_type_transfer">تحويل</option>
           </select>
         </label>
+        <label class="field hidden" id="transferToField"><span data-i18n="inv_to_branch">إلى فرع</span><select name="to_branch_id" id="transferToBranch"></select></label>
         <label class="field"><span data-i18n="inv_qty_change">التغيير (+/-)</span><input name="qty_change" type="number" step="0.01" required style="width:110px"></label>
         <label class="field"><span data-i18n="inv_note">ملاحظة</span><input name="note" maxlength="200"></label>
         <button class="btn" type="submit" data-i18n="save">حفظ</button>
@@ -76,12 +78,71 @@
     </div>
 
     <div class="section">
-      <h2 data-i18n="inv_stock">الأرصدة</h2>
+      <h2 data-i18n="inv_waste">الهدر</h2>
+      <p class="muted" data-i18n="inv_waste_count_help">سجّل الهدر ليخصم من رصيد الفرع.</p>
+      <form id="wasteForm" class="form-row">
+        <label class="field"><span data-i18n="inv_item">الخامة</span><select name="inventory_item_id" id="wasteItem" required></select></label>
+        <label class="field"><span data-i18n="inv_branch">الفرع</span><select name="branch_id" id="wasteBranch" required></select></label>
+        <label class="field"><span data-i18n="inv_waste_qty">الكمية التالفة</span><input name="quantity" type="number" min="0.001" step="0.001" required style="width:120px"></label>
+        <label class="field"><span data-i18n="inv_note">ملاحظة</span><input name="note" maxlength="200"></label>
+        <button class="btn" type="submit" data-i18n="inv_record_waste">تسجيل هدر</button>
+      </form>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="inv_count_sheets">أوراق الجرد</h2>
+      <p class="muted" data-i18n="inv_count_sheets_help">أنشئ ورقة لكل فرع، أدخل الكميات الفعلية، ثم رحّل الفروق إلى رصيد الفرع.</p>
+      <form id="countCreateForm" class="form-row">
+        <label class="field"><span data-i18n="inv_branch">الفرع</span><select name="branch_id" id="countBranch" required></select></label>
+        <label class="field"><span data-i18n="inv_count_date">تاريخ الجرد</span><input name="count_date" id="countDate" type="date" style="width:150px"></label>
+        <label class="field"><span data-i18n="inv_note">ملاحظة</span><input name="notes" maxlength="200"></label>
+        <button class="btn" type="submit" data-i18n="inv_count_new">ورقة جرد جديدة</button>
+      </form>
       <table>
         <thead><tr>
-          <th data-i18n="name">الاسم</th><th data-i18n="inv_qty">الكمية</th>
-          <th data-i18n="inv_min">الحد الأدنى</th><th data-i18n="inv_unit_cost">سعر الوحدة</th>
           <th data-i18n="inv_branch">الفرع</th>
+          <th data-i18n="inv_count_date">تاريخ الجرد</th>
+          <th data-i18n="status">الحالة</th>
+          <th data-i18n="inv_count_items">عدد الأصناف</th>
+          <th data-i18n="inv_count_counted">المجرود</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="countsBody"></tbody>
+      </table>
+      <div id="countDetail" class="hidden" style="margin-top:0.8rem">
+        <h3 id="countDetailTitle"></h3>
+        <table>
+          <thead><tr>
+            <th data-i18n="inv_item">الخامة</th>
+            <th data-i18n="inv_unit">الوحدة</th>
+            <th data-i18n="inv_count_book">رصيد الدفتر</th>
+            <th data-i18n="inv_count_actual">الكمية الفعلية</th>
+            <th data-i18n="inv_count_diff">الفرق</th>
+          </tr></thead>
+          <tbody id="countDetailBody"></tbody>
+        </table>
+        <div class="form-row" style="margin-top:0.6rem">
+          <button class="btn" id="countSaveBtn" type="button" data-i18n="inv_count_save">حفظ الكميات</button>
+          <button class="btn" id="countPostBtn" type="button" data-i18n="inv_count_post">ترحيل</button>
+          <button class="btn btn-secondary" id="countCancelBtn" type="button" data-i18n="inv_count_cancel">إلغاء</button>
+          <button class="btn btn-secondary" id="countCloseBtn" type="button" data-i18n="close">إغلاق</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="inv_stock">أرصدة الفروع</h2>
+      <div class="form-row" style="margin-bottom:0.6rem">
+        <label class="field"><span data-i18n="inv_branch">الفرع</span><select id="stockBranchFilter" style="width:180px"></select></label>
+      </div>
+      <table>
+        <thead><tr>
+          <th data-i18n="name">الاسم</th>
+          <th data-i18n="inv_unit">الوحدة</th>
+          <th data-i18n="inv_branch">الفرع</th>
+          <th data-i18n="inv_qty">الكمية</th>
+          <th data-i18n="inv_min">الحد الأدنى</th>
+          <th data-i18n="inv_unit_cost">سعر الوحدة</th>
           <th data-i18n="status">الحالة</th>
         </tr></thead>
         <tbody id="itemsBody"></tbody>
@@ -90,75 +151,35 @@
     </div>
 
     <div class="section">
-      <h2 data-i18n="inv_insights">تنبيهات المخزون</h2>
-      <h3 data-i18n="inv_alerts">نقص المخزون</h3>
-      <table>
-        <thead><tr>
-          <th data-i18n="name">الاسم</th><th data-i18n="inv_qty">الكمية</th>
-          <th data-i18n="inv_min">الحد الأدنى</th>
-        </tr></thead>
-        <tbody id="alertsBody"></tbody>
-      </table>
-
-      <h3 data-i18n="inv_reorder">إعادة الطلب</h3>
-      <table>
-        <thead><tr>
-          <th data-i18n="name">الاسم</th><th data-i18n="inv_qty">الكمية</th>
-          <th data-i18n="inv_reorder_point">حد إعادة الطلب</th><th data-i18n="inv_supplier">المورد</th>
-        </tr></thead>
-        <tbody id="reorderBody"></tbody>
-      </table>
-
-      <h3 data-i18n="inv_expiring">قرب الانتهاء</h3>
-      <table>
-        <thead><tr>
-          <th data-i18n="name">الاسم</th><th data-i18n="inv_qty">الكمية</th>
-          <th data-i18n="inv_expiry">تاريخ الانتهاء</th><th data-i18n="inv_days_left">الأيام المتبقية</th>
-        </tr></thead>
-        <tbody id="expiringBody"></tbody>
-      </table>
-    </div>
-
-    <div class="section">
-      <h2 data-i18n="inv_waste_count">الهدر والجرد</h2>
-      <p class="muted" data-i18n="inv_waste_count_help">سجّل الهدر ليخصم من المخزون. أدخل الكمية الفعلية في الجرد ليُعدّل الرصيد.</p>
-      <form id="wasteForm" class="form-row">
-        <label class="field"><span data-i18n="inv_item">الصنف</span><select name="inventory_item_id" id="wasteItem" required></select></label>
-        <label class="field"><span data-i18n="inv_waste_qty">الكمية التالفة</span><input name="quantity" type="number" min="0.001" step="0.001" required style="width:120px"></label>
-        <label class="field"><span data-i18n="inv_note">ملاحظة</span><input name="note" maxlength="200"></label>
-        <button class="btn" type="submit" data-i18n="inv_record_waste">تسجيل هدر</button>
-      </form>
-      <form id="countForm" class="form-row">
-        <label class="field"><span data-i18n="inv_item">الصنف</span><select name="inventory_item_id" id="countItem" required></select></label>
-        <label class="field"><span data-i18n="inv_counted_qty">الكمية الفعلية</span><input name="counted" type="number" min="0" step="0.001" required style="width:120px"></label>
-        <button class="btn" type="submit" data-i18n="inv_record_count">حفظ الجرد</button>
-      </form>
-    </div>
-
-    <div class="section">
       <h2 data-i18n="inv_transactions">سجل الحركات</h2>
       <div class="form-row" style="margin-bottom:0.6rem">
-        <label class="field"><span>النوع</span>
+        <label class="field"><span data-i18n="inv_branch">الفرع</span><select id="txBranchFilter" style="width:160px"></select></label>
+        <label class="field"><span data-i18n="inv_type">النوع</span>
           <select id="txTypeFilter" style="width:130px">
-            <option value="">الكل</option>
-            <option value="purchase">purchase</option>
-            <option value="usage">usage</option>
-            <option value="waste">waste</option>
-            <option value="adjustment">adjustment</option>
-            <option value="count">count</option>
-            <option value="transfer">transfer</option>
+            <option value="" data-i18n="all">الكل</option>
+            <option value="opening" data-i18n="inv_type_opening">رصيد افتتاحي</option>
+            <option value="purchase" data-i18n="inv_type_purchase">شراء</option>
+            <option value="usage" data-i18n="inv_type_usage">استخدام</option>
+            <option value="waste" data-i18n="inv_type_waste">هدر</option>
+            <option value="adjustment" data-i18n="inv_type_adjustment">تسوية</option>
+            <option value="count" data-i18n="inv_type_count">جرد</option>
+            <option value="transfer" data-i18n="inv_type_transfer">تحويل</option>
+            <option value="refund_in" data-i18n="inv_type_refund_in">مرتجع</option>
           </select>
         </label>
-        <label class="field"><span>الصنف</span><select id="txItemFilter" style="width:160px"></select></label>
-        <label class="field"><span>من</span><input type="date" id="txFrom" style="width:140px"></label>
-        <label class="field"><span>إلى</span><input type="date" id="txTo" style="width:140px"></label>
-        <button class="btn btn-sm" id="txApply" type="button">تطبيق</button>
+        <label class="field"><span data-i18n="inv_item">الخامة</span><select id="txItemFilter" style="width:160px"></select></label>
+        <label class="field"><span data-i18n="inv_from">من</span><input type="date" id="txFrom" style="width:140px"></label>
+        <label class="field"><span data-i18n="inv_to">إلى</span><input type="date" id="txTo" style="width:140px"></label>
+        <button class="btn btn-sm" id="txApply" type="button" data-i18n="apply">تطبيق</button>
       </div>
-      <div class="muted" style="margin-bottom:0.6rem">تكلفة الهدر: <strong id="wasteCost">0.00</strong></div>
+      <div class="muted" style="margin-bottom:0.6rem"><span data-i18n="inv_waste_cost">تكلفة الهدر</span>: <strong id="wasteCost">0.00</strong></div>
       <table>
         <thead><tr>
-          <th data-i18n="inv_item">الصنف</th><th data-i18n="inv_type">النوع</th>
-          <th data-i18n="inv_qty_change">التغيير</th><th data-i18n="inv_qty_after">بعد الحركة</th>
+          <th data-i18n="inv_item">الخامة</th>
+          <th data-i18n="inv_branch">الفرع</th>
+          <th data-i18n="inv_type">النوع</th>
+          <th data-i18n="inv_qty_change">التغيير</th>
+          <th data-i18n="inv_qty_after">بعد الحركة</th>
           <th data-i18n="date">التاريخ</th>
         </tr></thead>
         <tbody id="txBody"></tbody>
@@ -167,28 +188,47 @@
     </div>
 
     <div class="section">
-      <h2 data-i18n="inv_transfers">التحويلات بين الفروع</h2>
-      <form id="transferForm" class="form-row">
-        <label class="field"><span data-i18n="inv_from_branch">من فرع</span><select name="from_branch_id" id="fromBranch" required></select></label>
-        <label class="field"><span data-i18n="inv_to_branch">إلى فرع</span><select name="to_branch_id" id="toBranch" required></select></label>
-        <label class="field"><span data-i18n="inv_item">الصنف</span><select name="inventory_item_id" id="transferItem" required></select></label>
-        <label class="field"><span data-i18n="inv_qty">الكمية</span><input name="quantity" type="number" min="0.01" step="0.01" required style="width:100px"></label>
-        <button class="btn" type="submit" data-i18n="inv_create_transfer">إنشاء تحويل</button>
-      </form>
+      <h2 data-i18n="inv_insights">تنبيهات المخزون</h2>
+      <h3 data-i18n="inv_alerts">نقص المخزون</h3>
       <table>
         <thead><tr>
-          <th data-i18n="inv_from_branch">من</th><th data-i18n="inv_to_branch">إلى</th>
-          <th data-i18n="status">الحالة</th><th data-i18n="date">التاريخ</th><th></th>
+          <th data-i18n="name">الاسم</th>
+          <th data-i18n="inv_branch">الفرع</th>
+          <th data-i18n="inv_qty">الكمية</th>
+          <th data-i18n="inv_min">الحد الأدنى</th>
         </tr></thead>
-        <tbody id="transfersBody"></tbody>
+        <tbody id="alertsBody"></tbody>
+      </table>
+
+      <h3 data-i18n="inv_reorder">إعادة الطلب</h3>
+      <table>
+        <thead><tr>
+          <th data-i18n="name">الاسم</th>
+          <th data-i18n="inv_qty">الكمية</th>
+          <th data-i18n="inv_reorder_point">حد إعادة الطلب</th>
+          <th data-i18n="inv_supplier">المورد</th>
+        </tr></thead>
+        <tbody id="reorderBody"></tbody>
+      </table>
+
+      <h3 data-i18n="inv_expiring">قرب الانتهاء</h3>
+      <table>
+        <thead><tr>
+          <th data-i18n="name">الاسم</th>
+          <th data-i18n="inv_qty">الكمية</th>
+          <th data-i18n="inv_expiry">تاريخ الانتهاء</th>
+          <th data-i18n="inv_days_left">الأيام المتبقية</th>
+        </tr></thead>
+        <tbody id="expiringBody"></tbody>
       </table>
     </div>
 
     <div class="section">
       <h2 data-i18n="inv_purchases">أوامر الشراء</h2>
       <form id="poForm" class="form-row">
+        <label class="field"><span data-i18n="inv_branch">الفرع</span><select name="branch_id" id="poBranch" required></select></label>
         <label class="field"><span data-i18n="inv_supplier">المورد</span><input name="supplier" maxlength="120"></label>
-        <label class="field"><span data-i18n="inv_item">الصنف</span><select name="inventory_item_id" id="poItem" required></select></label>
+        <label class="field"><span data-i18n="inv_item">الخامة</span><select name="inventory_item_id" id="poItem" required></select></label>
         <label class="field"><span data-i18n="inv_qty">الكمية</span><input name="quantity" type="number" min="0.01" step="0.01" required style="width:100px"></label>
         <label class="field"><span data-i18n="inv_unit_cost">سعر الوحدة</span><input name="unit_cost" type="number" min="0" step="0.01" style="width:110px"></label>
         <button class="btn" type="submit" data-i18n="inv_create_po">إنشاء أمر شراء</button>
