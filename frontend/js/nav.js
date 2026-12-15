@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.86";
+  const APP_VERSION = "0.777.87";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.87",
+      ar: "إصلاح زر الاسترجاع في شاشة المطبخ: كان تحديث الحالة يفشل لأن قيمة المصدر غير مسموحة في سجل الحالات.",
+      en: "Fix the Recall button on the kitchen screen: the status update failed because the log source value was not allowed.",
+    },
     {
       version: "0.777.86",
       ar: "اختبار وظيفي يتأكد أن الطلب المؤكد (الذي خُصم مخزونه عند التأكيد) لا يُخصم مخزونه مرة ثانية عند الدفع.",

@@ -417,6 +417,17 @@ async function createOrder(req, res) {
   }
 }
 
+// order_status_log.source has a fixed CHECK list. A client label outside that
+// list (kds_recall) made the whole status update fail, so map it to a known
+// source before the insert.
+const LOG_SOURCES = ["pos", "kds", "driver", "system", "offline_sync"];
+function normalizeLogSource(source) {
+  const value = source ? String(source).trim() : "pos";
+  if (LOG_SOURCES.includes(value)) return value;
+  if (value.startsWith("kds")) return "kds";
+  return "pos";
+}
+
 // PATCH /api/orders/:id/status - Change order status
 async function changeOrderStatus(req, res) {
   const { id } = req.params;
@@ -484,7 +495,7 @@ async function changeOrderStatus(req, res) {
       await client.query(
         `INSERT INTO order_status_log (restaurant_id, order_id, from_status, to_status, changed_by, role_at_time, source)
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [restaurantId, id, fromStatus, status, req.user ? req.user.sub : null, req.user ? req.user.role : null, source ? String(source).trim() : "pos"]
+        [restaurantId, id, fromStatus, status, req.user ? req.user.sub : null, req.user ? req.user.role : null, normalizeLogSource(source)]
       );
     }
 
