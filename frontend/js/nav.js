@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.80";
+  const APP_VERSION = "0.777.81";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.81",
+      ar: "تنظيم المخزون (المرحلة 1): رصيد الخامة لكل فرع، حركات مربوطة بالفرع، رصيد افتتاحي مرة واحدة لكل فرع، وأوراق جرد.",
+      en: "Inventory structure (phase 1): stock per branch for each item, branch-tagged movements, one opening balance per branch, and count sheets.",
+    },
     {
       version: "0.777.78",
       ar: "التيك أواي والتوصيل يبقيان على الشاشة بعد الإرسال، مع شريط «بانتظار الدفع» لفتح أي طلب ودفعه.",

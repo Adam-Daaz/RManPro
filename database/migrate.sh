@@ -101,6 +101,7 @@ MIGRATIONS="
 53_deduct_sub_recipes_fix.sql
 54_unit_cost_conversion.sql
 55_error_log.sql
+56_inventory_stock.sql
 "
 
 psql_run() {
