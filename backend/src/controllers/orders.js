@@ -513,7 +513,7 @@ async function changeOrderStatus(req, res) {
 
     // fetch current status for transition check + log
     const beforeResult = await client.query(
-      "SELECT status, restaurant_id, payment_status FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      "SELECT status, restaurant_id, payment_status, version FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
       [id, req.restaurant_id]
     );
     if (beforeResult.rows.length === 0) {
