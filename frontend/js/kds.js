@@ -444,17 +444,19 @@ async function loadOrders() {
         card.append(recallBtn);
       }
 
-      const lockBtn = el("button", {
-        type: "button",
-        text: order.locked_by === currentUserId() ? t("kds_unlock") : t("kds_lock"),
-        style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:0.8rem",
-      });
-      if (lockedByOther) lockBtn.disabled = true;
-      lockBtn.addEventListener("click", () => {
-        if (order.locked_by === currentUserId()) unlockTicket(order.id);
-        else lockTicket(order.id);
-      });
-      card.append(lockBtn);
+      if (status !== "paid" && status !== "cancelled") {
+        const lockBtn = el("button", {
+          type: "button",
+          text: order.locked_by === currentUserId() ? t("kds_unlock") : t("kds_lock"),
+          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:0.8rem",
+        });
+        if (lockedByOther) lockBtn.disabled = true;
+        lockBtn.addEventListener("click", () => {
+          if (order.locked_by === currentUserId()) unlockTicket(order.id);
+          else lockTicket(order.id);
+        });
+        card.append(lockBtn);
+      }
 
       section.append(card);
       if (isRecalled && highlightedRecall && !highlightedRecall.scrolled) {
@@ -537,17 +539,19 @@ function refreshTicketActions(card, order) {
     recallBtn.addEventListener("click", () => openRecallDialog(order));
     card.append(recallBtn);
   }
-  const lockBtn = el("button", {
-    type: "button",
-    text: order.locked_by === currentUserId() ? t("kds_unlock") : t("kds_lock"),
-    style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:0.8rem",
-  });
-  if (lockedByOther) lockBtn.disabled = true;
-  lockBtn.addEventListener("click", () => {
-    if (order.locked_by === currentUserId()) unlockTicket(order.id);
-    else lockTicket(order.id);
-  });
-  card.append(lockBtn);
+  if (status !== "paid" && status !== "cancelled") {
+    const lockBtn = el("button", {
+      type: "button",
+      text: order.locked_by === currentUserId() ? t("kds_unlock") : t("kds_lock"),
+      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:0.8rem",
+    });
+    if (lockedByOther) lockBtn.disabled = true;
+    lockBtn.addEventListener("click", () => {
+      if (order.locked_by === currentUserId()) unlockTicket(order.id);
+      else lockTicket(order.id);
+    });
+    card.append(lockBtn);
+  }
 }
 
 function applyStatusToTicket(card, order, newStatus, isRecalled) {

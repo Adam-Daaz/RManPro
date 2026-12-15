@@ -735,6 +735,11 @@ async function changeOrderStatus(req, res) {
       accrueLoyaltyForOrder(restaurantId, id).catch(() => {});
     }
 
+    // A finished or cancelled ticket no longer needs a lock.
+    if (status === "paid" || status === "cancelled") {
+      await pool.query("UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1", [id]);
+    }
+
     // Broadcast status changes (including KDS recall) so kitchen screens refresh.
     // All broadcasts happen AFTER commit so clients never see a phantom order.
     try {
@@ -763,6 +768,13 @@ async function changeOrderStatus(req, res) {
         status,
         restaurant_id: order.restaurant_id,
       });
+      if (status === "paid" || status === "cancelled") {
+        ws.broadcastToRoom(room, {
+          type: "order:unlocked",
+          orderId: id,
+          restaurant_id: order.restaurant_id,
+        });
+      }
     } catch (e) {
       // WebSocket broadcast is optional; ignore.
     }
