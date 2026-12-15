@@ -32,34 +32,159 @@ function isOverdue(order) {
   return threshold != null && ageMinutes(order) >= threshold;
 }
 
-function showKdsMessage(text) {
+function showKdsMessage(text, kind = "error") {
   const box = document.getElementById("kdsMsg");
   if (!box) return;
   box.textContent = text || "";
   box.style.display = text ? "block" : "none";
+  const ok = kind === "ok";
+  box.style.borderColor = ok ? "var(--ok,#15803d)" : "var(--danger,#b91c1c)";
+  box.style.color = ok ? "var(--ok,#15803d)" : "var(--danger,#b91c1c)";
+  box.setAttribute("role", ok ? "status" : "alert");
 }
 
-async function setOrderStatus(orderId, status, source) {
+// Recall failures the server names explicitly; anything else uses the generic
+// message.
+const RECALL_ERROR_KEYS = {
+  order_paid: "kds_err_paid",
+  order_has_payment: "kds_err_has_payment",
+  order_cancelled: "kds_err_cancelled",
+  order_not_recallable: "kds_err_state",
+};
+
+// After a recall the card moves to the preparing group. Keep it marked for a
+// minute so staff can see where it went instead of thinking it vanished.
+let highlightedRecall = null;
+const RECALL_HIGHLIGHT_MS = 60000;
+
+async function setOrderStatus(orderId, status, source, options = {}) {
+  const button = options.button || null;
+  if (button) button.disabled = true;
   try {
+    const payload = { status, source };
+    if (options.reason) payload.reason = options.reason;
     const res = await fetch(`/api/orders/${orderId}/status`, {
       method: "PATCH",
       headers: { ...authHeaders({ "Content-Type": "application/json" }) },
-      body: JSON.stringify({ status, source }),
+      body: JSON.stringify(payload),
     });
-    if (handleUnauthorized(res)) return;
+    if (handleUnauthorized(res)) return false;
     if (res.ok) {
-      showKdsMessage("");
+      if (source === "kds_recall") {
+        highlightedRecall = { id: orderId, until: Date.now() + RECALL_HIGHLIGHT_MS, scrolled: false };
+        showKdsMessage(t("kds_recall_success", { id: orderId }), "ok");
+      } else {
+        showKdsMessage("");
+      }
       loadOrders();
-      return;
+      return true;
     }
-    showKdsMessage(t("kds_update_failed"));
+    let code = null;
+    try {
+      const body = await res.json();
+      code = body && body.error ? body.error.code : null;
+    } catch (_) {
+      /* body is not JSON */
+    }
+    const key = source === "kds_recall" && RECALL_ERROR_KEYS[code]
+      ? RECALL_ERROR_KEYS[code]
+      : "kds_update_failed";
+    showKdsMessage(t(key));
+    // The card on screen may be stale; reload it to show its real state.
+    if (source === "kds_recall") loadOrders();
+    return false;
   } catch (err) {
     showKdsMessage(t("kds_update_failed"));
+    if (source === "kds_recall") loadOrders();
+    return false;
+  } finally {
+    if (button && button.isConnected !== false) button.disabled = false;
   }
 }
 
-async function recallOrder(orderId) {
-  await setOrderStatus(orderId, "preparing", "kds_recall");
+async function recallOrder(orderId, reason, button) {
+  return setOrderStatus(orderId, "preparing", "kds_recall", { reason, button });
+}
+
+function closeRecallDialog() {
+  const backdrop = document.getElementById("recallDialogBackdrop");
+  if (backdrop) backdrop.remove();
+  const dialog = document.getElementById("recallDialog");
+  if (dialog) dialog.remove();
+  document.removeEventListener("keydown", onRecallDialogKey);
+}
+
+function onRecallDialogKey(event) {
+  if (event.key === "Escape") closeRecallDialog();
+}
+
+// Ask before a recall: the ticket leaves the ready list and goes back to the
+// kitchen. Served tickets also take an optional reason for the status log.
+function openRecallDialog(order) {
+  closeRecallDialog();
+  const backdrop = el("div", { id: "recallDialogBackdrop", className: "rman-modal-backdrop open" });
+  const dialog = el("div", { id: "recallDialog", className: "rman-modal open" });
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("aria-labelledby", "recallDialogTitle");
+  dialog.style.width = "min(440px, 92vw)";
+
+  dialog.append(
+    el("div", { className: "rman-modal-head" }, [
+      el("h2", {
+        id: "recallDialogTitle",
+        className: "rman-modal-title",
+        text: t("kds_recall_confirm_title", { id: order.id }),
+      }),
+    ])
+  );
+  dialog.append(
+    el("p", { text: t("kds_recall_confirm_text"), style: "margin:0.5rem 0 0.75rem;line-height:1.6" })
+  );
+
+  let reasonInput = null;
+  if (order.status === "served") {
+    reasonInput = el("textarea", { id: "recallReason", style: "width:100%;padding:0.5rem;border:1px solid var(--border,#e4e0d8);border-radius:8px;font-family:inherit;box-sizing:border-box" });
+    reasonInput.setAttribute("maxlength", "300");
+    reasonInput.setAttribute("rows", "2");
+    reasonInput.setAttribute("placeholder", t("kds_recall_reason_placeholder"));
+    dialog.append(
+      el("label", {
+        text: t("kds_recall_reason_label"),
+        style: "display:block;font-size:0.85rem;margin-bottom:0.25rem",
+      })
+    );
+    dialog.append(reasonInput);
+  }
+
+  const actions = el("div", { style: "display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1rem" });
+  const cancelBtn = el("button", {
+    type: "button",
+    id: "recallCancelBtn",
+    text: t("kds_cancel"),
+    style: "padding:0.4rem 0.9rem;border-radius:8px;border:1px solid var(--border-strong,#cfc9bd);background:var(--surface,#fff);color:var(--text,#1c1917);cursor:pointer;font-family:inherit",
+  });
+  const confirmBtn = el("button", {
+    type: "button",
+    id: "recallConfirmBtn",
+    text: t("kds_recall_confirm_btn"),
+    style: "padding:0.4rem 0.9rem;border-radius:8px;border:none;background:var(--danger,#b91c1c);color:var(--accent-on,#fff);cursor:pointer;font-family:inherit;font-weight:600",
+  });
+  cancelBtn.addEventListener("click", closeRecallDialog);
+  confirmBtn.addEventListener("click", async () => {
+    cancelBtn.disabled = true;
+    const reason = reasonInput ? reasonInput.value.trim() : "";
+    await recallOrder(order.id, reason, confirmBtn);
+    closeRecallDialog();
+  });
+  actions.append(cancelBtn, confirmBtn);
+  dialog.append(actions);
+
+  backdrop.addEventListener("click", closeRecallDialog);
+  document.addEventListener("keydown", onRecallDialogKey);
+  document.body.append(backdrop, dialog);
+  if (reasonInput) reasonInput.focus();
+  else confirmBtn.focus();
 }
 
 // The kitchen must be able to move a ticket forward from this screen; without
@@ -82,6 +207,7 @@ function el(tag, props = {}, children = []) {
     else if (key === "className") node.className = value;
     else if (key === "style") node.setAttribute("style", value);
     else if (key === "id") node.id = value;
+    else if (key === "type") node.setAttribute("type", value);
     else if (key.startsWith("data-")) node.setAttribute(key, value);
   }
   for (const child of [].concat(children)) {
@@ -171,21 +297,27 @@ async function loadOrders() {
     for (const order of group) {
       const overdue = isOverdue(order);
       const age = ageMinutes(order);
+      if (highlightedRecall && Date.now() >= highlightedRecall.until) highlightedRecall = null;
+      const isRecalled = Boolean(highlightedRecall && highlightedRecall.id === order.id);
       const card = el("div", {
-        className: `order-card ${status}${overdue ? " sla-overdue" : ""}`,
-        style: `border-color: ${overdue ? "var(--danger)" : statusColors[status] || "var(--border)"};${overdue ? "box-shadow:0 0 0 2px color-mix(in srgb, var(--danger) 35%, transparent)" : ""}`,
+        className: `order-card ${status}${overdue ? " sla-overdue" : ""}${isRecalled ? " recalled" : ""}`,
+        style: `border-color: ${overdue ? "var(--danger)" : statusColors[status] || "var(--border)"};${isRecalled ? "box-shadow:0 0 0 2px var(--info,#4338ca)" : overdue ? "box-shadow:0 0 0 2px color-mix(in srgb, var(--danger) 35%, transparent)" : ""}`,
       });
 
-      card.append(
-        el("div", { className: "order-header" }, [
-          el("span", { className: "order-id", text: t("order_no", { id: order.id }) }),
-          el("span", { className: "order-status", text: statusLabel(status) }),
-          el("span", {
-            text: `${age}m`,
-            style: `margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "var(--danger)" : "var(--muted)"}`,
-          }),
-        ])
+      const headerParts = [
+        el("span", { className: "order-id", text: t("order_no", { id: order.id }) }),
+        el("span", { className: "order-status", text: statusLabel(status) }),
+      ];
+      if (isRecalled) {
+        headerParts.push(el("span", { className: "recall-badge", text: t("kds_recalled_badge") }));
+      }
+      headerParts.push(
+        el("span", {
+          text: `${age}m`,
+          style: `margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "var(--danger)" : "var(--muted)"}`,
+        })
       );
+      card.append(el("div", { className: "order-header" }, headerParts));
 
       const items = el("div", { className: "order-items" });
       const orderItems = order.items || [];
@@ -209,20 +341,27 @@ async function loadOrders() {
           text: t(next.labelKey),
           style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
         });
-        nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds"));
+        nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds", { button: nextBtn }));
         card.append(nextBtn);
       }
 
-      if (status === "ready" || status === "served") {
+      // A paid or partly paid ticket cannot go back to the kitchen.
+      const unpaid = !order.payment_status || order.payment_status === "unpaid";
+      if ((status === "ready" || status === "served") && unpaid) {
         const recallBtn = el("button", {
+          type: "button",
           text: t("recall"),
           style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
         });
-        recallBtn.addEventListener("click", () => recallOrder(order.id));
+        recallBtn.addEventListener("click", () => openRecallDialog(order));
         card.append(recallBtn);
       }
 
       section.append(card);
+      if (isRecalled && highlightedRecall && !highlightedRecall.scrolled) {
+        highlightedRecall.scrolled = true;
+        if (typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
+      }
     }
 
     container.append(section);

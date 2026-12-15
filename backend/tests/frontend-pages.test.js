@@ -47,6 +47,7 @@ async function loadKds(orders) {
     "<!doctype html><html><body>" +
       '<div class="max" id="main-content"><div id="appNav"></div>' +
       '<button id="refreshBtn">Refresh</button>' +
+      '<div id="kdsMsg" style="display:none"></div>' +
       '<div id="stationFilter"></div><div id="ordersList"></div></div>' +
       "</body></html>",
     "http://localhost/kds.html"
@@ -128,7 +129,7 @@ describe("KDS page", () => {
     expect(callsAfter).toBe(callsBefore + 1);
   });
 
-  it("sends a ready order back to the kitchen from its recall button", async () => {
+  it("asks before recalling a ready order, then sends preparing/kds_recall", async () => {
     const window = await loadKds([order(3, "ready", "kitchen", "Soup")]);
     await flush();
 
@@ -141,11 +142,114 @@ describe("KDS page", () => {
     click(window, recall);
     await flush();
 
+    // No request yet: the confirmation dialog is open, and a ready ticket has
+    // no reason field.
+    const findPatch = () =>
+      window.fetch.mock.calls.find(
+        ([url, init]) => String(url) === "/api/orders/3/status" && init && init.method === "PATCH"
+      );
+    expect(findPatch()).toBeUndefined();
+    expect(window.document.getElementById("recallDialog")).toBeTruthy();
+    expect(window.document.getElementById("recallReason")).toBeNull();
+
+    click(window, window.document.getElementById("recallConfirmBtn"));
+    await flush();
+    await flush();
+
+    const patch = findPatch();
+    expect(patch).toBeDefined();
+    expect(JSON.parse(patch[1].body)).toEqual({ status: "preparing", source: "kds_recall" });
+    expect(window.document.getElementById("recallDialog")).toBeNull();
+    expect(window.document.getElementById("kdsMsg").textContent).toContain("Order #3 is back in preparing");
+  });
+
+  it("closes the recall dialog without a request when cancelled", async () => {
+    const window = await loadKds([order(3, "ready", "kitchen", "Soup")]);
+    await flush();
+
+    const recall = Array.from(window.document.querySelectorAll("#ordersList button")).find(
+      (button) => button.textContent === "Recall"
+    );
+    click(window, recall);
+    await flush();
+    click(window, window.document.getElementById("recallCancelBtn"));
+    await flush();
+
     const patch = window.fetch.mock.calls.find(
       ([url, init]) => String(url) === "/api/orders/3/status" && init && init.method === "PATCH"
     );
+    expect(patch).toBeUndefined();
+    expect(window.document.getElementById("recallDialog")).toBeNull();
+  });
+
+  it("takes an optional reason when recalling a served order", async () => {
+    const window = await loadKds([order(5, "served", "kitchen", "Soup")]);
+    await flush();
+
+    const recall = Array.from(window.document.querySelectorAll("#ordersList button")).find(
+      (button) => button.textContent === "Recall"
+    );
+    click(window, recall);
+    await flush();
+
+    const reason = window.document.getElementById("recallReason");
+    expect(reason).toBeTruthy();
+    reason.value = "Cold";
+    click(window, window.document.getElementById("recallConfirmBtn"));
+    await flush();
+    await flush();
+
+    const patch = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders/5/status" && init && init.method === "PATCH"
+    );
     expect(patch).toBeDefined();
-    expect(JSON.parse(patch[1].body)).toEqual({ status: "preparing", source: "kds_recall" });
+    expect(JSON.parse(patch[1].body)).toEqual({
+      status: "preparing",
+      source: "kds_recall",
+      reason: "Cold",
+    });
+  });
+
+  it("hides the recall button when the order has a payment", async () => {
+    const paid = { ...order(6, "served", "kitchen", "Soup"), payment_status: "paid" };
+    const window = await loadKds([paid]);
+    await flush();
+
+    const recall = Array.from(window.document.querySelectorAll("#ordersList button")).find(
+      (button) => button.textContent === "Recall"
+    );
+    expect(recall).toBeUndefined();
+  });
+
+  it("shows a specific message when the server refuses a recall", async () => {
+    const window = await loadKds([order(7, "ready", "kitchen", "Soup")]);
+    await flush();
+
+    const baseFetch = window.fetch;
+    window.fetch = jest.fn((url, init) => {
+      if (String(url) === "/api/orders/7/status" && init && init.method === "PATCH") {
+        return Promise.resolve({
+          ok: false,
+          status: 409,
+          json: () => Promise.resolve({ error: { code: "order_paid", message: "paid" } }),
+        });
+      }
+      return baseFetch(url, init);
+    });
+
+    const recall = Array.from(window.document.querySelectorAll("#ordersList button")).find(
+      (button) => button.textContent === "Recall"
+    );
+    click(window, recall);
+    await flush();
+    click(window, window.document.getElementById("recallConfirmBtn"));
+    await flush();
+    await flush();
+    await flush();
+
+    const msg = window.document.getElementById("kdsMsg");
+    expect(msg.textContent).toContain("paid and cannot be recalled");
+    expect(msg.style.display).toBe("block");
   });
 
   it("advances a pending ticket to confirmed from the board", async () => {

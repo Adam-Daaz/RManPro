@@ -116,6 +116,78 @@ describe("orders", () => {
     expect(hist.body.history.length).toBeGreaterThanOrEqual(1);
   });
 
+  it("recalls a ready order with a reason and stores it in the status log", async () => {
+    const create = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        table_id: tableId,
+        items: [{ menu_item_id: menuItemId, quantity: 1, unit_price: 10 }],
+      });
+    const id = create.body.order.id;
+    for (const status of ["confirmed", "preparing", "ready"]) {
+      await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status });
+    }
+
+    const res = await request(app)
+      .patch(`/api/orders/${id}/status`)
+      .set(auth())
+      .send({ status: "preparing", source: "kds_recall", reason: "Cold" });
+    expect(res.status).toBe(200);
+    expect(res.body.order.status).toBe("preparing");
+
+    const hist = await request(app)
+      .get(`/api/orders/${id}/status-history`)
+      .set(auth());
+    expect(hist.body.history[0].source).toBe("kds_recall");
+    expect(hist.body.history[0].note).toBe("Cold");
+  });
+
+  it("refuses a recall for a paid order with a clear code", async () => {
+    const create = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        table_id: tableId,
+        items: [{ menu_item_id: menuItemId, quantity: 1, unit_price: 10 }],
+      });
+    const id = create.body.order.id;
+    await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status: "confirmed" });
+    await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status: "preparing" });
+    const pay = await request(app)
+      .post(`/api/orders/${id}/payments`)
+      .set(auth())
+      .send({ amount: Number(create.body.order.grand_total), payment_method: "cash" });
+    expect(pay.status).toBe(200);
+
+    const res = await request(app)
+      .patch(`/api/orders/${id}/status`)
+      .set(auth())
+      .send({ status: "preparing", source: "kds_recall" });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("order_paid");
+  });
+
+  it("refuses a recall for an order that is still preparing", async () => {
+    const create = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        table_id: tableId,
+        items: [{ menu_item_id: menuItemId, quantity: 1, unit_price: 10 }],
+      });
+    const id = create.body.order.id;
+    await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status: "confirmed" });
+    await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status: "preparing" });
+
+    const res = await request(app)
+      .patch(`/api/orders/${id}/status`)
+      .set(auth())
+      .send({ status: "preparing", source: "kds_recall" });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("order_not_recallable");
+  });
+
   it("rejects invalid transition", async () => {
     const create = await request(app)
       .post("/api/orders")

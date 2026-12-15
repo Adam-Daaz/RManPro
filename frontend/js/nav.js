@@ -201,6 +201,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.89",
+      ar: "شاشة المطبخ: نافذة تأكيد قبل الاسترجاع مع سبب اختياري للطلبات المقدَّمة، رسالة نجاح وتمييز الطلب المسترجَع في قيد التحضير، منع الضغط المزدوج، رسائل خطأ محددة (مدفوع/مدفوع جزئياً/ملغى/تغيّر على جهاز آخر)، وإخفاء زر الاسترجاع للطلبات المدفوعة.",
+      en: "Kitchen screen: a confirmation dialog before a recall with an optional reason for served orders, a success message and a Recalled mark on the ticket in preparing, double-click protection, specific error messages (paid, partly paid, cancelled, changed on another device), and no Recall button for paid orders.",
+    },
+    {
       version: "0.777.88",
       ar: "شاشة المطبخ تعرض رسالة عند فشل تغيير حالة الطلب، والترحيل 57 يسمح بمصدر kds_recall في سجل الحالات.",
       en: "The kitchen screen shows a message when a status change fails, and migration 57 allows the kds_recall source in the status log.",

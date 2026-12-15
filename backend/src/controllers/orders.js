@@ -431,7 +431,10 @@ function normalizeLogSource(source) {
 // PATCH /api/orders/:id/status - Change order status
 async function changeOrderStatus(req, res) {
   const { id } = req.params;
-  const { status, source } = req.body || {};
+  const { status, source, reason } = req.body || {};
+  const logSource = normalizeLogSource(source);
+  const recallRequested = status === "preparing" && logSource === "kds_recall";
+  const note = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 300) : null;
 
   if (!status) {
     return res.status(400).json({
@@ -445,7 +448,7 @@ async function changeOrderStatus(req, res) {
 
     // fetch current status for transition check + log
     const beforeResult = await client.query(
-      "SELECT status, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      "SELECT status, restaurant_id, payment_status FROM orders WHERE id = $1 AND restaurant_id = $2",
       [id, req.restaurant_id]
     );
     if (beforeResult.rows.length === 0) {
@@ -456,6 +459,29 @@ async function changeOrderStatus(req, res) {
     }
     const fromStatus = beforeResult.rows[0].status;
     const restaurantId = beforeResult.rows[0].restaurant_id;
+    const paymentStatus = beforeResult.rows[0].payment_status;
+
+    // Recall from the kitchen screen: only an unpaid ready/served ticket goes
+    // back to preparing. Each refusal returns its own code so the screen can
+    // tell the user why.
+    if (recallRequested) {
+      const rejectRecall = async (code, message) => {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: { code, message } });
+      };
+      if (fromStatus === "paid" || paymentStatus === "paid") {
+        return rejectRecall("order_paid", "a paid order cannot be recalled");
+      }
+      if (fromStatus === "cancelled") {
+        return rejectRecall("order_cancelled", "a cancelled order cannot be recalled");
+      }
+      if (fromStatus !== "ready" && fromStatus !== "served") {
+        return rejectRecall("order_not_recallable", `cannot recall an order in "${fromStatus}"`);
+      }
+      if (paymentStatus && paymentStatus !== "unpaid") {
+        return rejectRecall("order_has_payment", "an order with a partial payment cannot be recalled");
+      }
+    }
 
     const transitions = {
       pending: ["confirmed", "cancelled"],
@@ -493,9 +519,9 @@ async function changeOrderStatus(req, res) {
     // write to order_status_log (append-only)
     if (fromStatus !== status) {
       await client.query(
-        `INSERT INTO order_status_log (restaurant_id, order_id, from_status, to_status, changed_by, role_at_time, source)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [restaurantId, id, fromStatus, status, req.user ? req.user.sub : null, req.user ? req.user.role : null, normalizeLogSource(source)]
+        `INSERT INTO order_status_log (restaurant_id, order_id, from_status, to_status, changed_by, role_at_time, source, note)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [restaurantId, id, fromStatus, status, req.user ? req.user.sub : null, req.user ? req.user.role : null, logSource, note]
       );
     }
 
@@ -525,6 +551,15 @@ async function changeOrderStatus(req, res) {
           type: "order:confirmed",
           orderId: id,
           status,
+          restaurant_id: order.restaurant_id,
+        });
+      }
+      if (recallRequested) {
+        ws.broadcastToRoom(room, {
+          type: "order:recalled",
+          orderId: id,
+          status,
+          reason: note,
           restaurant_id: order.restaurant_id,
         });
       }
@@ -562,7 +597,7 @@ async function getOrderStatusHistory(req, res) {
   const { id } = req.params;
 
   const result = await pool.query(
-    `SELECT l.id, l.from_status, l.to_status, l.changed_by, l.created_at
+    `SELECT l.id, l.from_status, l.to_status, l.changed_by, l.source, l.note, l.created_at
        FROM order_status_log l
        JOIN orders o ON o.id = l.order_id
       WHERE l.order_id = $1 AND o.restaurant_id = $2
@@ -577,6 +612,8 @@ async function getOrderStatusHistory(req, res) {
       from_status: r.from_status,
       to_status: r.to_status,
       changed_by: r.changed_by,
+      source: r.source,
+      note: r.note,
       changed_at: r.created_at,
     })),
   });
