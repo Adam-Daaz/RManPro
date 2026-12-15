@@ -370,7 +370,8 @@ async function updateMenuItem(req, res) {
     const update = await client.query(
       `UPDATE menu_items SET ${fields.join(", ")}
         WHERE id = $${idx} AND restaurant_id = $${idx + 1}
-        RETURNING id, category_id, name, name_en, description, price, is_available, sort_order`,
+        RETURNING id, category_id, name, name_en, description, price, is_available, sort_order,
+                  waste_rate_pct, extra_labor, extra_overhead`,
       values
     );
     const after = update.rows[0];

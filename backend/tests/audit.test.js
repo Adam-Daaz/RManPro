@@ -91,7 +91,7 @@ beforeAll(async () => {
   const closed = await request(app)
     .post(`/api/shifts/${shiftId}/close`)
     .set(auth(cashierToken))
-    .send({ counted_cash: 450 });
+    .send({ counted_cash: 450, difference_note: "count mismatch" });
   expect(closed.status).toBe(200);
 });
 
