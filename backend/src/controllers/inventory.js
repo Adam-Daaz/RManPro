@@ -7,15 +7,38 @@ const { pool } = require("../db/pool");
 const { notifyLowStock } = require("../services/alerts");
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
-const TX_TYPES = new Set(["purchase", "usage", "waste", "adjustment", "refund_in", "count", "transfer"]);
+const TX_TYPES = new Set([
+  "purchase",
+  "usage",
+  "waste",
+  "adjustment",
+  "refund_in",
+  "count",
+  "transfer",
+  "opening",
+]);
 
 function isUuid(v) {
   return typeof v === "string" && UUID_RE.test(v.trim());
 }
 
+function httpError(status, code, message) {
+  const err = new Error(message);
+  err.status = status;
+  err.code = code;
+  return err;
+}
+
+function sendError(res, req, err) {
+  if (err && err.status) {
+    return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+  }
+  return handleError(res, err, req);
+}
+
 async function branchBelongsToRestaurant(restaurantId, branchId, client) {
   if (!branchId) return true;
-  const q = client || require("../db/pool").pool;
+  const q = client || pool;
   const result = await q.query(
     "SELECT 1 FROM branches WHERE id = $1 AND restaurant_id = $2",
     [branchId, restaurantId]
@@ -24,44 +47,148 @@ async function branchBelongsToRestaurant(restaurantId, branchId, client) {
 }
 
 /**
- * GET /api/inventory - List inventory items with stock levels
+ * Branch for a movement: the explicit branch, else the staff member's branch,
+ * else the restaurant default branch. A movement always has a branch.
  */
-async function findOrCreateDestinationItem(client, restaurantId, srcRow, toBranchId) {
-  const found = await client.query(
-    "SELECT id FROM inventory_items WHERE restaurant_id = $1 AND name = $2 AND branch_id IS NOT DISTINCT FROM $3 LIMIT 1",
-    [restaurantId, srcRow.name, toBranchId]
-  );
-  if (found.rows.length > 0) return found.rows[0].id;
-  const created = await client.query(
-    `INSERT INTO inventory_items (restaurant_id, name, unit, quantity, min_quantity, unit_cost, branch_id)
-     VALUES ($1, $2, $3, 0, 0, $4, $5) RETURNING id`,
-    [restaurantId, srcRow.name, srcRow.unit, srcRow.unit_cost, toBranchId]
-  );
-  return created.rows[0].id;
+async function resolveBranchId(restaurantId, rawBranchId, req, client) {
+  const q = client || pool;
+  if (rawBranchId != null && rawBranchId !== "") {
+    if (!isUuid(rawBranchId)) {
+      throw httpError(400, "validation_error", "invalid branch_id");
+    }
+    const id = rawBranchId.trim();
+    if (!(await branchBelongsToRestaurant(restaurantId, id, q))) {
+      throw httpError(400, "validation_error", "invalid branch for this restaurant");
+    }
+    return id;
+  }
+  if (req && req.user && req.user.sub) {
+    const staff = await q.query(
+      "SELECT branch_id FROM staff WHERE id = $1 AND restaurant_id = $2",
+      [req.user.sub, restaurantId]
+    );
+    if (staff.rows.length > 0 && staff.rows[0].branch_id) {
+      const b = await q.query(
+        "SELECT id FROM branches WHERE id = $1 AND restaurant_id = $2",
+        [staff.rows[0].branch_id, restaurantId]
+      );
+      if (b.rows.length > 0) return b.rows[0].id;
+    }
+  }
+  const def = await q.query("SELECT inventory_default_branch_id($1) AS id", [restaurantId]);
+  return def.rows[0].id;
 }
 
-async function recordTransferMovement(client, params) {
+/** The movement type decides the direction; adjustment/transfer/count stay signed. */
+function directionQty(type, raw) {
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw === 0) {
+    throw httpError(400, "validation_error", "qty_change must be a non-zero number");
+  }
+  if (type === "purchase" || type === "refund_in" || type === "opening") {
+    return Math.abs(raw);
+  }
+  if (type === "usage" || type === "waste") {
+    return -Math.abs(raw);
+  }
+  return raw;
+}
+
+async function lockStock(client, restaurantId, itemId, branchId) {
   await client.query(
+    `INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (inventory_item_id, branch_id) DO NOTHING`,
+    [restaurantId, itemId, branchId]
+  );
+  const result = await client.query(
+    `SELECT quantity, min_quantity
+       FROM inventory_stock
+      WHERE inventory_item_id = $1 AND branch_id = $2
+      FOR UPDATE`,
+    [itemId, branchId]
+  );
+  return result.rows[0];
+}
+
+/**
+ * Apply one movement to one branch stock row and write the movement log.
+ * Returns the log row and the new branch balance.
+ */
+async function recordMovement(client, opts) {
+  const {
+    restaurantId,
+    itemId,
+    branchId,
+    type,
+    rawQty,
+    unitCost = null,
+    staffId = null,
+    note = null,
+    orderId = null,
+    refundId = null,
+    transferId = null,
+    countId = null,
+    idempotencyKey = null,
+    allowNegative = false,
+  } = opts;
+
+  const qty = directionQty(type, Number(rawQty));
+  const stock = await lockStock(client, restaurantId, itemId, branchId);
+  const newQty = Number(stock.quantity) + qty;
+  if (!allowNegative && newQty < 0) {
+    throw httpError(409, "insufficient_stock", `only ${Number(stock.quantity)} on hand`);
+  }
+  await client.query(
+    `UPDATE inventory_stock
+        SET quantity = $1, updated_at = now()
+      WHERE inventory_item_id = $2 AND branch_id = $3`,
+    [newQty, itemId, branchId]
+  );
+
+  const key = idempotencyKey || crypto.randomUUID();
+  const tx = await client.query(
     `INSERT INTO inventory_transactions
-       (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, staff_id, note, idempotency_key, branch_id)
-     VALUES ($1, $2, 'transfer', $3, $4, $5, $6, $7, $8, $9)`,
+       (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost,
+        order_id, refund_id, staff_id, note, idempotency_key, branch_id,
+        transfer_id, count_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+     RETURNING id, restaurant_id, inventory_item_id, type, qty_change, qty_after,
+               unit_cost, order_id, refund_id, staff_id, note, idempotency_key,
+               branch_id, transfer_id, count_id, created_at`,
     [
-      params.restaurantId,
-      params.itemId,
-      params.qtyChange,
-      params.qtyAfter,
-      params.unitCost,
-      params.staffId,
-      params.note,
-      params.idempotencyKey,
-      params.branchId,
+      restaurantId,
+      itemId,
+      type,
+      qty,
+      newQty,
+      unitCost,
+      orderId,
+      refundId,
+      staffId,
+      note,
+      key,
+      branchId,
+      transferId,
+      countId,
     ]
   );
+  return {
+    tx: tx.rows[0],
+    quantity: newQty,
+    minQuantity: Number(stock.min_quantity),
+    qty,
+  };
 }
 
+/**
+ * GET /api/inventory - List inventory items with stock levels.
+ * With branch_id: stock and minimum come from that branch's stock row.
+ * Without: current_stock is the item total and stocks lists every branch.
+ */
 async function listInventory(req, res) {
   const restaurantId = req.restaurant_id;
   const branchId = req.query.branch_id || req.query.branch;
+  let branch = null;
   if (branchId) {
     if (!isUuid(branchId)) {
       return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
@@ -69,15 +196,16 @@ async function listInventory(req, res) {
     if (!(await branchBelongsToRestaurant(restaurantId, branchId.trim()))) {
       return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
     }
-  }
-  const params = [restaurantId];
-  let where = "WHERE i.restaurant_id = $1 AND i.is_active";
-  if (branchId) {
-    params.push(branchId.trim());
-    where += ` AND i.branch_id = $${params.length}`;
+    branch = branchId.trim();
   }
 
-  // Pagination (optional). Omit limit for all rows (backward compat).
+  const where = "WHERE i.restaurant_id = $1 AND i.is_active";
+  const countResult = await pool.query(
+    `SELECT COUNT(*)::int AS c FROM inventory_items i ${where}`,
+    [restaurantId]
+  );
+  const total = countResult.rows[0].c;
+
   const limitRaw = req.query.limit;
   const offsetRaw = req.query.offset;
   let limit = null;
@@ -91,30 +219,137 @@ async function listInventory(req, res) {
     if (Number.isFinite(n) && n >= 0) offset = n;
   }
 
-  const countResult = await pool.query(
-    `SELECT COUNT(*)::int AS c FROM inventory_items i ${where}`,
-    params
-  );
-  const total = countResult.rows[0].c;
+  const stockJson = `COALESCE((
+      SELECT json_agg(json_build_object(
+        'branch_id', s.branch_id,
+        'branch_name', b.name,
+        'quantity', s.quantity,
+        'min_quantity', s.min_quantity,
+        'is_low', s.quantity <= s.min_quantity) ORDER BY b.name)
+        FROM inventory_stock s
+        JOIN branches b ON b.id = s.branch_id
+       WHERE s.inventory_item_id = i.id
+   ), '[]'::json) AS stocks`;
 
-  const qParams = [...params];
-  let q = `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
-            i.min_quantity AS minimum_stock, i.branch_id, i.unit_cost, i.yield_pct,
-            i.purchase_unit, i.conversion_factor,
-            (i.quantity <= i.min_quantity) AS is_low
-       FROM inventory_items i
-      ${where}
-      ORDER BY i.name`;
-  if (limit != null) {
-    qParams.push(limit, offset);
-    q += ` LIMIT $${qParams.length - 1} OFFSET $${qParams.length}`;
+  const params = [restaurantId];
+  let q;
+  if (branch) {
+    params.push(branch);
+    q = `SELECT i.id, i.name, i.unit,
+                COALESCE(s.quantity, 0) AS current_stock,
+                COALESCE(s.min_quantity, 0) AS minimum_stock,
+                $${params.length}::uuid AS branch_id,
+                i.unit_cost, i.yield_pct, i.purchase_unit, i.conversion_factor,
+                (COALESCE(s.quantity, 0) <= COALESCE(s.min_quantity, 0)) AS is_low,
+                ${stockJson}
+           FROM inventory_items i
+           LEFT JOIN inventory_stock s
+             ON s.inventory_item_id = i.id AND s.branch_id = $${params.length}
+          ${where}
+          ORDER BY i.name`;
+  } else {
+    q = `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
+                i.min_quantity AS minimum_stock, i.branch_id, i.unit_cost,
+                i.yield_pct, i.purchase_unit, i.conversion_factor,
+                (i.quantity <= i.min_quantity) AS is_low,
+                ${stockJson}
+           FROM inventory_items i
+          ${where}
+          ORDER BY i.name`;
   }
-  const result = await pool.query(q, qParams);
+  if (limit != null) {
+    params.push(limit, offset);
+    q += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;
+  }
+  const result = await pool.query(q, params);
   res.json({ items: result.rows, total, limit: limit == null ? total : limit, offset });
 }
 
 /**
- * GET /api/inventory/alerts - Low stock alerts
+ * GET /api/inventory/stock - Per-branch stock rows
+ */
+async function listStock(req, res) {
+  const restaurantId = req.restaurant_id;
+  const branchId = req.query.branch_id || req.query.branch;
+  const itemId = req.query.item_id;
+  if (branchId && !isUuid(branchId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
+  }
+  if (branchId && !(await branchBelongsToRestaurant(restaurantId, branchId.trim()))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+  }
+  if (itemId && !isUuid(itemId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid item_id" } });
+  }
+  const params = [restaurantId];
+  let where = "WHERE i.restaurant_id = $1 AND i.is_active";
+  if (branchId) {
+    params.push(branchId.trim());
+    where += ` AND s.branch_id = $${params.length}`;
+  }
+  if (itemId) {
+    params.push(itemId.trim());
+    where += ` AND s.inventory_item_id = $${params.length}`;
+  }
+  const result = await pool.query(
+    `SELECT s.inventory_item_id AS id, s.inventory_item_id, i.name, i.unit,
+            i.unit_cost, s.branch_id, b.name AS branch_name,
+            s.quantity AS current_stock, s.min_quantity AS minimum_stock,
+            (s.quantity <= s.min_quantity) AS is_low, s.updated_at
+       FROM inventory_stock s
+       JOIN inventory_items i ON i.id = s.inventory_item_id AND i.restaurant_id = s.restaurant_id
+       JOIN branches b ON b.id = s.branch_id
+      ${where}
+      ORDER BY i.name, b.name`,
+    params
+  );
+  res.json({ stock: result.rows });
+}
+
+/**
+ * PATCH /api/inventory/stock - Set the minimum (alert) level for one item in one branch
+ */
+async function updateStockSettings(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { inventory_item_id, branch_id, item_id, branch, min_quantity } = req.body || {};
+  const itemId = inventory_item_id || item_id;
+  const rawBranch = branch_id || branch;
+  if (!isUuid(itemId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid inventory_item_id" } });
+  }
+  if (!isUuid(rawBranch)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
+  }
+  if (typeof min_quantity !== "number" || !Number.isFinite(min_quantity) || min_quantity < 0) {
+    return res.status(400).json({ error: { code: "validation_error", message: "min_quantity must be a non-negative number" } });
+  }
+  try {
+    const branchId = await resolveBranchId(restaurantId, rawBranch, req);
+    const item = await pool.query(
+      "SELECT id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+      [itemId.trim(), restaurantId]
+    );
+    if (item.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
+    }
+    const result = await pool.query(
+      `INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id, min_quantity)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (inventory_item_id, branch_id) DO UPDATE
+         SET min_quantity = EXCLUDED.min_quantity, updated_at = now()
+       RETURNING inventory_item_id AS id, inventory_item_id, branch_id,
+                 quantity AS current_stock, min_quantity AS minimum_stock,
+                 (quantity <= min_quantity) AS is_low`,
+      [restaurantId, itemId.trim(), branchId, min_quantity]
+    );
+    res.json({ stock: result.rows[0] });
+  } catch (err) {
+    sendError(res, req, err);
+  }
+}
+
+/**
+ * GET /api/inventory/alerts - Low stock alerts per branch
  */
 async function listLowStockAlerts(req, res) {
   const restaurantId = req.restaurant_id;
@@ -126,16 +361,20 @@ async function listLowStockAlerts(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
   }
   const params = [restaurantId];
-  let where = "WHERE i.restaurant_id = $1 AND i.is_active AND i.quantity <= i.min_quantity";
+  let where = `WHERE s.restaurant_id = $1 AND i.is_active AND s.quantity <= s.min_quantity`;
   if (branchId) {
     params.push(branchId.trim());
-    where += ` AND i.branch_id = $${params.length}`;
+    where += ` AND s.branch_id = $${params.length}`;
   }
   const result = await pool.query(
-    `SELECT i.id, i.name, i.unit, i.quantity AS current_stock, i.min_quantity AS minimum_stock, i.branch_id
-       FROM inventory_items i
+    `SELECT i.id, s.inventory_item_id, i.name, i.unit,
+            s.quantity AS current_stock, s.min_quantity AS minimum_stock,
+            s.branch_id, b.name AS branch_name
+       FROM inventory_stock s
+       JOIN inventory_items i ON i.id = s.inventory_item_id AND i.restaurant_id = s.restaurant_id
+       JOIN branches b ON b.id = s.branch_id
       ${where}
-      ORDER BY i.name`,
+      ORDER BY i.name, b.name`,
     params
   );
   res.json({ alerts: result.rows });
@@ -146,7 +385,7 @@ async function listLowStockAlerts(req, res) {
  */
 async function listInventoryTransactions(req, res) {
   const restaurantId = req.restaurant_id;
-  const { item_id, type, order_id } = req.query;
+  const { item_id, type, order_id, branch_id, branch } = req.query;
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
   const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
   const from = req.query.from;
@@ -175,6 +414,17 @@ async function listInventoryTransactions(req, res) {
     params.push(order_id.trim());
     where += ` AND t.order_id = $${params.length}`;
   }
+  const rawBranch = branch_id || branch;
+  if (rawBranch) {
+    if (!isUuid(rawBranch)) {
+      return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
+    }
+    if (!(await branchBelongsToRestaurant(restaurantId, rawBranch.trim()))) {
+      return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+    }
+    params.push(rawBranch.trim());
+    where += ` AND t.branch_id = $${params.length}`;
+  }
   if (from) {
     params.push(String(from).trim());
     where += ` AND t.created_at::date >= $${params.length}::date`;
@@ -199,9 +449,11 @@ async function listInventoryTransactions(req, res) {
   const result = await pool.query(
     `SELECT t.id, t.inventory_item_id, i.name AS item_name, i.unit,
             t.type, t.qty_change, t.qty_after, t.unit_cost, t.order_id,
-            t.refund_id, t.staff_id, t.note, t.created_at
+            t.refund_id, t.staff_id, t.note, t.created_at,
+            t.branch_id, b.name AS branch_name, t.transfer_id, t.count_id
        FROM inventory_transactions t
        JOIN inventory_items i ON i.id = t.inventory_item_id
+       LEFT JOIN branches b ON b.id = t.branch_id
       ${where}
       ORDER BY t.created_at DESC, t.id DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -212,12 +464,15 @@ async function listInventoryTransactions(req, res) {
 }
 
 /**
- * POST /api/inventory/transactions - Record a manual stock movement
+ * POST /api/inventory/transactions - Record a manual stock movement.
+ * The branch is required (defaults to the staff branch, then default branch).
+ * The type decides the sign; adjustment/transfer/count keep the sent sign.
  */
 async function recordInventoryTransaction(req, res) {
   const restaurantId = req.restaurant_id;
   const {
-    inventory_item_id,
+    branch_id,
+    branch,
     type,
     qty_change,
     unit_cost,
@@ -226,19 +481,27 @@ async function recordInventoryTransaction(req, res) {
     refund_id,
     idempotency_key,
   } = req.body || {};
+  const inventoryItemId = (req.body || {}).inventory_item_id;
+  const rawQty = Number(qty_change);
 
   const key = idempotency_key && String(idempotency_key).trim()
     ? String(idempotency_key).trim()
     : crypto.randomUUID();
 
-  if (!isUuid(inventory_item_id)) {
+  if (!isUuid(inventoryItemId)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid inventory_item_id" } });
   }
   if (!TX_TYPES.has(type)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid type" } });
   }
-  if (typeof qty_change !== "number" || !Number.isFinite(qty_change) || qty_change === 0) {
+  if (!Number.isFinite(rawQty) || rawQty === 0) {
     return res.status(400).json({ error: { code: "validation_error", message: "qty_change must be a non-zero number" } });
+  }
+  if (branch_id != null && branch_id !== "" && !isUuid(branch_id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
+  }
+  if (branch != null && branch !== "" && !isUuid(branch)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
   }
   if (order_id && !isUuid(order_id)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid order_id" } });
@@ -255,7 +518,9 @@ async function recordInventoryTransaction(req, res) {
     await client.query("BEGIN");
 
     const existing = await client.query(
-      `SELECT id, inventory_item_id, type, qty_change, qty_after, unit_cost, order_id, refund_id, staff_id, note, created_at, idempotency_key
+      `SELECT id, inventory_item_id, type, qty_change, qty_after, unit_cost, order_id,
+              refund_id, staff_id, note, created_at, idempotency_key, branch_id,
+              transfer_id, count_id
          FROM inventory_transactions
         WHERE restaurant_id = $1 AND idempotency_key = $2`,
       [restaurantId, key]
@@ -269,13 +534,16 @@ async function recordInventoryTransaction(req, res) {
     }
 
     const itemResult = await client.query(
-      "SELECT id, quantity, min_quantity, name, unit, branch_id, reorder_point, reorder_qty, supplier, unit_cost FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE FOR UPDATE",
-      [inventory_item_id.trim(), restaurantId]
+      `SELECT id, min_quantity, name, unit, reorder_point, reorder_qty, supplier, unit_cost
+         FROM inventory_items
+        WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE`,
+      [inventoryItemId.trim(), restaurantId]
     );
     if (itemResult.rows.length === 0) {
       await client.query("ROLLBACK");
       return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
     }
+    const item = itemResult.rows[0];
 
     if (order_id) {
       const orderResult = await client.query(
@@ -298,68 +566,64 @@ async function recordInventoryTransaction(req, res) {
       }
     }
 
-    const newQty = Number(itemResult.rows[0].quantity) + qty_change;
-    // Stock can never go negative: an adjustment or issue larger than what is
-    // on hand is a data error, not a valid movement.
-    if (newQty < 0) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({
-        error: {
-          code: "insufficient_stock",
-          message: `only ${Number(itemResult.rows[0].quantity)} on hand`,
-        },
-      });
-    }
-    await client.query(
-      "UPDATE inventory_items SET quantity = $1 WHERE id = $2",
-      [newQty, inventory_item_id.trim()]
-    );
+    const branchId = await resolveBranchId(restaurantId, branch_id || branch, req, client);
 
-    const txResult = await client.query(
-      `INSERT INTO inventory_transactions
-         (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, order_id, refund_id, staff_id, note, idempotency_key, branch_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-       RETURNING id, inventory_item_id, type, qty_change, qty_after, unit_cost, order_id, refund_id, staff_id, note, idempotency_key, created_at, branch_id`,
-      [
-        restaurantId,
-        inventory_item_id.trim(),
-        type,
-        qty_change,
-        newQty,
-        unit_cost != null ? unit_cost : null,
-        order_id ? order_id.trim() : null,
-        refund_id ? refund_id.trim() : null,
-        req.user ? req.user.sub : null,
-        note ? String(note).trim() : null,
-        key,
-        itemResult.rows[0].branch_id,
-      ]
-    );
+    if (type === "opening") {
+      const dup = await client.query(
+        `SELECT 1 FROM inventory_transactions
+          WHERE restaurant_id = $1 AND inventory_item_id = $2 AND branch_id = $3
+            AND type = 'opening' LIMIT 1`,
+        [restaurantId, inventoryItemId.trim(), branchId]
+      );
+      if (dup.rows.length > 0) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          error: {
+            code: "conflict",
+            message: "opening balance already exists for this item and branch; use adjustment",
+          },
+        });
+      }
+    }
+
+    const moved = await recordMovement(client, {
+      restaurantId,
+      itemId: inventoryItemId.trim(),
+      branchId,
+      type,
+      rawQty,
+      unitCost: unit_cost != null ? unit_cost : null,
+      staffId: req.user ? req.user.sub : null,
+      note: note ? String(note).trim() : null,
+      orderId: order_id ? order_id.trim() : null,
+      refundId: refund_id ? refund_id.trim() : null,
+      idempotencyKey: key,
+    });
 
     await client.query("COMMIT");
 
-    // Tell the owner when this movement pushed the item to its minimum.
-    const item = itemResult.rows[0];
-    if (newQty <= Number(item.min_quantity)) {
+    // Tell the owner when this movement pushed the branch to its minimum.
+    if (moved.quantity <= moved.minQuantity) {
       notifyLowStock(restaurantId, [
         {
           id: item.id,
           name: item.name,
           unit: item.unit,
-          current_stock: newQty,
-          minimum_stock: item.min_quantity,
+          current_stock: moved.quantity,
+          minimum_stock: moved.minQuantity,
+          branch_id: branchId,
         },
       ]).catch(() => {});
     }
     // Reorder automation: create a draft PO when stock hits reorder_point.
-    if (Number(item.reorder_point) > 0 && newQty <= Number(item.reorder_point)) {
+    if (Number(item.reorder_point) > 0 && moved.quantity <= Number(item.reorder_point)) {
       createReorderDrafts(restaurantId).catch(() => {});
     }
 
-    res.status(201).json({ transaction: txResult.rows[0] });
+    res.status(201).json({ transaction: moved.tx });
   } catch (err) {
     await client.query("ROLLBACK");
-    handleError(res, err, req);
+    sendError(res, req, err);
   } finally {
     client.release();
   }
@@ -570,17 +834,22 @@ async function listExpiringItems(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
   }
   const params = [restaurantId, days];
+  let join = "";
+  let stockSelect = "i.quantity AS current_stock, i.branch_id";
   let where = "WHERE i.restaurant_id = $1 AND i.is_active = TRUE AND i.expiry_date IS NOT NULL AND i.expiry_date <= (CURRENT_DATE + ($2 || ' days')::interval)";
   if (branchId) {
     params.push(branchId.trim());
-    where += ` AND i.branch_id = $${params.length}`;
+    join = `JOIN inventory_stock s ON s.inventory_item_id = i.id AND s.branch_id = $${params.length}`;
+    stockSelect = `s.quantity AS current_stock, s.branch_id`;
+    where += ` AND s.quantity > 0`;
   }
   const result = await pool.query(
-    `SELECT i.id, i.name, i.unit, i.quantity AS current_stock, i.branch_id,
+    `SELECT i.id, i.name, i.unit, ${stockSelect},
             i.expiry_date, i.batch_no,
             (i.expiry_date < CURRENT_DATE) AS is_expired,
             (i.expiry_date - CURRENT_DATE) AS days_until_expiry
        FROM inventory_items i
+       ${join}
       ${where}
       ORDER BY i.expiry_date ASC, i.name`,
     params
@@ -589,7 +858,7 @@ async function listExpiringItems(req, res) {
 }
 
 /**
- * GET /api/inventory/reorder - items at or below reorder point
+ * GET /api/inventory/reorder - items at or below reorder point (per branch)
  */
 async function listReorderItems(req, res) {
   const restaurantId = req.restaurant_id;
@@ -601,18 +870,20 @@ async function listReorderItems(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
   }
   const params = [restaurantId];
-  let where = "WHERE i.restaurant_id = $1 AND i.is_active = TRUE AND i.quantity <= GREATEST(i.min_quantity, i.reorder_point)";
+  let where = "WHERE i.restaurant_id = $1 AND i.is_active = TRUE AND s.quantity <= GREATEST(s.min_quantity, i.reorder_point)";
   if (branchId) {
     params.push(branchId.trim());
-    where += ` AND i.branch_id = $${params.length}`;
+    where += ` AND s.branch_id = $${params.length}`;
   }
   const result = await pool.query(
-    `SELECT i.id, i.name, i.unit, i.quantity AS current_stock, i.branch_id,
-            i.min_quantity AS minimum_stock, i.reorder_point, i.reorder_qty,
-            i.supplier
+    `SELECT i.id, i.name, i.unit, s.quantity AS current_stock,
+            s.branch_id, s.min_quantity AS minimum_stock,
+            i.reorder_point, i.reorder_qty, i.supplier, b.name AS branch_name
        FROM inventory_items i
+       JOIN inventory_stock s ON s.inventory_item_id = i.id AND s.restaurant_id = i.restaurant_id
+       JOIN branches b ON b.id = s.branch_id
       ${where}
-      ORDER BY i.name`,
+      ORDER BY i.name, b.name`,
     params
   );
   res.json({ items: result.rows });
@@ -655,15 +926,6 @@ async function createPurchaseOrder(req, res) {
   const restaurantId = req.restaurant_id;
   const { supplier, notes, status, items, branch_id, branch } = req.body || {};
   const poStatus = status && ["draft", "ordered"].includes(status) ? status : "draft";
-  const branchId = branch_id || branch;
-  if (branchId) {
-    if (!isUuid(branchId)) {
-      return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
-    }
-    if (!(await branchBelongsToRestaurant(restaurantId, branchId.trim()))) {
-      return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
-    }
-  }
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: { code: "validation_error", message: "items (non-empty array) are required" } });
   }
@@ -679,10 +941,11 @@ async function createPurchaseOrder(req, res) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    const branchId = await resolveBranchId(restaurantId, branch_id || branch, req, client);
     const po = await client.query(
       `INSERT INTO purchase_orders (restaurant_id, supplier, status, notes, created_by, branch_id)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, status, created_at`,
-      [restaurantId, supplier ? String(supplier).trim() : null, poStatus, notes ? String(notes).trim() : null, req.user ? req.user.sub : null, branchId ? branchId.trim() : null]
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, status, created_at, branch_id`,
+      [restaurantId, supplier ? String(supplier).trim() : null, poStatus, notes ? String(notes).trim() : null, req.user ? req.user.sub : null, branchId]
     );
     const poId = po.rows[0].id;
     for (const it of items) {
@@ -708,10 +971,10 @@ async function createPurchaseOrder(req, res) {
       );
     }
     await client.query("COMMIT");
-    res.status(201).json({ purchase_order: { id: poId, status: po.rows[0].status, created_at: po.rows[0].created_at } });
+    res.status(201).json({ purchase_order: { id: poId, status: po.rows[0].status, created_at: po.rows[0].created_at, branch_id: po.rows[0].branch_id } });
   } catch (err) {
     await client.query("ROLLBACK");
-    handleError(res, err, req);
+    sendError(res, req, err);
   } finally {
     client.release();
   }
@@ -754,7 +1017,7 @@ async function receivePurchaseOrder(req, res) {
   try {
     await client.query("BEGIN");
     const po = await client.query(
-      "SELECT id, status FROM purchase_orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      "SELECT id, status, branch_id FROM purchase_orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
       [id.trim(), restaurantId]
     );
     if (po.rows.length === 0) {
@@ -765,6 +1028,7 @@ async function receivePurchaseOrder(req, res) {
       await client.query("ROLLBACK");
       return res.status(409).json({ error: { code: "conflict", message: "purchase order is cancelled" } });
     }
+    const branchId = await resolveBranchId(restaurantId, po.rows[0].branch_id, req, client);
 
     for (const it of items) {
       if (!isUuid(it.purchase_order_item_id)) {
@@ -803,32 +1067,22 @@ async function receivePurchaseOrder(req, res) {
         [qty, it.expiry_date || null, it.batch_no ? String(it.batch_no).trim() : null, row.id]
       );
 
-      // update inventory stock
-      const inv = await client.query(
-        "SELECT quantity, branch_id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
-        [row.inventory_item_id, restaurantId]
-      );
-      const newQty = Number(inv.rows[0].quantity) + qty;
-      await client.query(
-        "UPDATE inventory_items SET quantity = $1, expiry_date = COALESCE($2, expiry_date), batch_no = COALESCE($3, batch_no), unit_cost = COALESCE($4, unit_cost) WHERE id = $5",
-        [newQty, it.expiry_date || row.expiry_date || null, it.batch_no ? String(it.batch_no).trim() : row.batch_no, it.unit_cost != null ? it.unit_cost : null, row.inventory_item_id]
-      );
+      // add stock to the PO branch and write a purchase movement
+      await recordMovement(client, {
+        restaurantId,
+        itemId: row.inventory_item_id,
+        branchId,
+        type: "purchase",
+        rawQty: qty,
+        unitCost: it.unit_cost != null ? it.unit_cost : row.unit_cost,
+        staffId: req.user ? req.user.sub : null,
+        note: `PO receive ${id}`,
+      });
 
-      // record transaction
+      // item metadata only; quantity comes from inventory_stock
       await client.query(
-        `INSERT INTO inventory_transactions (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, staff_id, note, idempotency_key, branch_id)
-         VALUES ($1, $2, 'purchase', $3, $4, $5, $6, $7, $8, $9)`,
-        [
-          restaurantId,
-          row.inventory_item_id,
-          qty,
-          newQty,
-          it.unit_cost != null ? it.unit_cost : row.unit_cost,
-          req.user ? req.user.sub : null,
-          `PO receive ${id}`,
-          crypto.randomUUID(),
-          inv.rows[0].branch_id,
-        ]
+        "UPDATE inventory_items SET expiry_date = COALESCE($1, expiry_date), batch_no = COALESCE($2, batch_no), unit_cost = COALESCE($3, unit_cost) WHERE id = $4",
+        [it.expiry_date || row.expiry_date || null, it.batch_no ? String(it.batch_no).trim() : row.batch_no, it.unit_cost != null ? it.unit_cost : null, row.inventory_item_id]
       );
     }
 
@@ -853,27 +1107,24 @@ async function receivePurchaseOrder(req, res) {
     res.json({ message: "stock received", purchase_order_id: id.trim() });
   } catch (err) {
     await client.query("ROLLBACK");
-    handleError(res, err, req);
+    sendError(res, req, err);
   } finally {
     client.release();
   }
 }
 
-/* M14: create inventory item with optional branch scoping */
+/* Create a shared inventory item. Initial stock (optional) is an opening movement. */
 async function createInventoryItem(req, res) {
   const restaurantId = req.restaurant_id;
   const { name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, purchase_unit, conversion_factor, supplier, branch_id, branch, expiry_date, batch_no, reorder_point, reorder_qty } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: { code: "validation_error", message: "name is required" } });
   }
-  const branchId = branch_id || branch;
-  if (branchId) {
-    if (!isUuid(branchId)) {
-      return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
-    }
-    if (!(await branchBelongsToRestaurant(restaurantId, branchId.trim()))) {
-      return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
-    }
+  if (branch_id != null && branch_id !== "" && !isUuid(branch_id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
+  }
+  if (branch != null && branch !== "" && !isUuid(branch)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
   }
   const allowedUnits = new Set(["kg", "g", "l", "ml", "pcs"]);
   const normalizedUnit =
@@ -908,36 +1159,81 @@ async function createInventoryItem(req, res) {
   if (typeof reorder_qty === "number" && (reorder_qty < 0 || !Number.isFinite(reorder_qty))) {
     return res.status(400).json({ error: { code: "validation_error", message: "reorder_qty must be a non-negative number" } });
   }
+
+  const initialQty = typeof quantity === "number" ? quantity : 0;
+  const minQty = typeof min_quantity === "number" ? min_quantity : 0;
+
+  const client = await pool.connect();
   try {
-    const result = await pool.query(
-      `INSERT INTO inventory_items (restaurant_id, name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, purchase_unit, conversion_factor, supplier, branch_id, expiry_date, batch_no, reorder_point, reorder_qty)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-       RETURNING id, name, sku, unit, quantity AS current_stock, min_quantity AS minimum_stock, branch_id, created_at`,
+    await client.query("BEGIN");
+    const branchId = await resolveBranchId(restaurantId, branch_id || branch, req, client);
+
+    const result = await client.query(
+      `INSERT INTO inventory_items
+         (restaurant_id, name, sku, unit, quantity, min_quantity, unit_cost, yield_pct,
+          purchase_unit, conversion_factor, supplier, branch_id, expiry_date, batch_no,
+          reorder_point, reorder_qty)
+       VALUES ($1,$2,$3,$4,0,0,$5,$6,$7,$8,$9,NULL,$10,$11,$12,$13)
+       RETURNING id, name, sku, unit, unit_cost, branch_id, created_at, expiry_date, batch_no`,
       [
         restaurantId,
         String(name).trim(),
         sku ? String(sku).trim() : null,
         normalizedUnit || "pcs",
-        typeof quantity === "number" ? quantity : 0,
-        typeof min_quantity === "number" ? min_quantity : 0,
         unit_cost != null ? unit_cost : null,
         typeof yield_pct === "number" ? yield_pct : 100,
         normalizedPurchaseUnit || (normalizedUnit || "pcs"),
         typeof conversion_factor === "number" ? conversion_factor : 1,
         supplier ? String(supplier).trim() : null,
-        branchId ? branchId.trim() : null,
         expiry_date || null,
         batch_no ? String(batch_no).trim() : null,
         typeof reorder_point === "number" ? reorder_point : 0,
         typeof reorder_qty === "number" ? reorder_qty : 0,
       ]
     );
-    res.status(201).json({ item: result.rows[0] });
-  } catch (err) {
-    if (err.code === "23505") {
-      return res.status(409).json({ error: { code: "conflict", message: "sku already exists for this restaurant" } });
+    const item = result.rows[0];
+
+    // Make sure the target branch has a stock row with the requested minimum.
+    await lockStock(client, restaurantId, item.id, branchId);
+    await client.query(
+      `UPDATE inventory_stock SET min_quantity = $1, updated_at = now()
+        WHERE inventory_item_id = $2 AND branch_id = $3`,
+      [minQty, item.id, branchId]
+    );
+    await client.query(
+      "UPDATE inventory_items SET min_quantity = $1 WHERE id = $2",
+      [minQty, item.id]
+    );
+
+    let moved = null;
+    if (initialQty > 0) {
+      moved = await recordMovement(client, {
+        restaurantId,
+        itemId: item.id,
+        branchId,
+        type: "opening",
+        rawQty: initialQty,
+        unitCost: unit_cost != null ? unit_cost : null,
+        staffId: req.user ? req.user.sub : null,
+        note: "opening balance",
+      });
     }
-    handleError(res, err, req);
+
+    await client.query("COMMIT");
+    res.status(201).json({
+      item: {
+        ...item,
+        branch_id: branchId,
+        current_stock: initialQty,
+        minimum_stock: minQty,
+        opening_transaction_id: moved ? moved.tx.id : null,
+      },
+    });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    sendError(res, req, err);
+  } finally {
+    client.release();
   }
 }
 
@@ -946,10 +1242,6 @@ function pickBranchId(body, ...keys) {
     if (body && body[k] != null && body[k] !== "") return body[k];
   }
   return null;
-}
-
-function pickItemId(it) {
-  return it.inventory_item_id || it.item_id || it.id || it.source_item_id || it.source_item;
 }
 
 const TRANSFER_SELECT = `SELECT t.id, t.restaurant_id, t.from_branch_id, t.to_branch_id, t.status, t.notes,
@@ -993,6 +1285,11 @@ async function getInventoryTransfer(req, res) {
   }
 }
 
+/**
+ * POST /api/inventory/transfers - Transfer a shared item between two branches.
+ * The same inventory item moves: one transfer movement out of the source branch
+ * and one transfer movement into the destination branch, linked by transfer_id.
+ */
 async function createInventoryTransfer(req, res) {
   const restaurantId = req.restaurant_id;
   const body = req.body || {};
@@ -1021,7 +1318,7 @@ async function createInventoryTransfer(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "items (non-empty array) are required" } });
   }
   for (const it of items) {
-    const iid = pickItemId(it);
+    const iid = it.inventory_item_id || it.item_id || it.id || it.source_item_id || it.source_item;
     const q = it.quantity != null ? it.quantity : it.qty;
     if (!isUuid(iid)) {
       return res.status(400).json({ error: { code: "validation_error", message: "invalid inventory_item_id" } });
@@ -1032,6 +1329,8 @@ async function createInventoryTransfer(req, res) {
   }
 
   const immediate = status === "completed" || status === "received";
+  const fromId = fromBranchId.trim();
+  const toId = toBranchId.trim();
 
   const client = await pool.connect();
   try {
@@ -1039,98 +1338,72 @@ async function createInventoryTransfer(req, res) {
     const tr = await client.query(
       `INSERT INTO inventory_transfers (restaurant_id, from_branch_id, to_branch_id, status, notes, created_by)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, status, created_at`,
-      [restaurantId, fromBranchId.trim(), toBranchId.trim(), status, notes ? String(notes).trim() : null, req.user ? req.user.sub : null]
+      [restaurantId, fromId, toId, status, notes ? String(notes).trim() : null, req.user ? req.user.sub : null]
     );
     const transferId = tr.rows[0].id;
     const createdItems = [];
 
     for (const it of items) {
-      const sourceItemId = pickItemId(it).trim();
+      const itemId = String(it.inventory_item_id || it.item_id || it.id || it.source_item_id || it.source_item).trim();
       const qty = it.quantity != null ? it.quantity : it.qty;
       const src = await client.query(
-        "SELECT id, name, unit, quantity, unit_cost, branch_id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
-        [sourceItemId, restaurantId]
+        "SELECT id, name, unit, unit_cost FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+        [itemId, restaurantId]
       );
       if (src.rows.length === 0) {
         await client.query("ROLLBACK");
         return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
       }
       const srcRow = src.rows[0];
-      // The source item must actually live in the source branch (a
-      // restaurant-wide item has no branch and is allowed from any branch).
-      if (srcRow.branch_id && String(srcRow.branch_id) !== String(fromBranchId).trim()) {
-        await client.query("ROLLBACK");
-        return res.status(400).json({
-          error: { code: "validation_error", message: "source item does not belong to the from branch" },
-        });
-      }
-      if (immediate && Number(srcRow.quantity) < qty) {
-        await client.query("ROLLBACK");
-        return res.status(400).json({ error: { code: "validation_error", message: "insufficient stock for transfer" } });
-      }
 
-      // resolve destination item
-      let destItemId = it.to_inventory_item_id || it.destination_item_id || it.to_item_id || null;
-      if (destItemId) {
-        if (!isUuid(destItemId)) {
-          await client.query("ROLLBACK");
-          return res.status(400).json({ error: { code: "validation_error", message: "invalid destination item id" } });
-        }
-        const destChk = await client.query(
-          "SELECT id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND (branch_id IS NULL OR branch_id = $3)",
-          [destItemId.trim(), restaurantId, toBranchId.trim()]
+      if (immediate) {
+        const stock = await client.query(
+          "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+          [itemId, fromId]
         );
-        if (destChk.rows.length === 0) {
+        const onHand = stock.rows.length ? Number(stock.rows[0].quantity) : 0;
+        if (onHand < qty) {
           await client.query("ROLLBACK");
-          return res.status(404).json({ error: { code: "not_found", message: "destination inventory item not found" } });
+          return res.status(400).json({ error: { code: "validation_error", message: "insufficient stock for transfer" } });
         }
-        destItemId = destItemId.trim();
-      } else {
-        destItemId = await findOrCreateDestinationItem(client, restaurantId, srcRow, toBranchId.trim());
       }
 
       const itemInsert = await client.query(
         `INSERT INTO inventory_transfer_items (transfer_id, inventory_item_id, to_inventory_item_id, item_name, item_unit, quantity, unit_cost)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [transferId, sourceItemId, destItemId, srcRow.name, srcRow.unit, qty, it.unit_cost != null ? it.unit_cost : srcRow.unit_cost]
+        [transferId, itemId, itemId, srcRow.name, srcRow.unit, qty, it.unit_cost != null ? it.unit_cost : srcRow.unit_cost]
       );
       createdItems.push({
         id: itemInsert.rows[0].id,
-        inventory_item_id: sourceItemId,
-        to_inventory_item_id: destItemId,
+        inventory_item_id: itemId,
+        to_inventory_item_id: itemId,
         item_name: srcRow.name,
         quantity: qty,
         unit_cost: it.unit_cost != null ? it.unit_cost : srcRow.unit_cost,
       });
 
       if (immediate) {
-        const srcNew = Number(srcRow.quantity) - qty;
-        await client.query("UPDATE inventory_items SET quantity = $1 WHERE id = $2", [srcNew, sourceItemId]);
-        const destCur = await client.query("SELECT quantity, branch_id FROM inventory_items WHERE id = $1 FOR UPDATE", [destItemId]);
-        const destNew = Number(destCur.rows[0].quantity) + qty;
-        await client.query("UPDATE inventory_items SET quantity = $1 WHERE id = $2", [destNew, destItemId]);
-
-        await recordTransferMovement(client, {
+        await recordMovement(client, {
           restaurantId,
-          itemId: sourceItemId,
-          qtyChange: -qty,
-          qtyAfter: srcNew,
-          unitCost: srcRow.unit_cost,
+          itemId,
+          branchId: fromId,
+          type: "transfer",
+          rawQty: -qty,
+          unitCost: it.unit_cost != null ? it.unit_cost : srcRow.unit_cost,
           staffId: req.user ? req.user.sub : null,
           note: `Transfer ${transferId} out`,
-          idempotencyKey: crypto.randomUUID(),
-          branchId: srcRow.branch_id,
+          transferId,
         });
-        await recordTransferMovement(client, {
+        await recordMovement(client, {
           restaurantId,
-          itemId: destItemId,
-          qtyChange: qty,
-          qtyAfter: destNew,
-          unitCost: srcRow.unit_cost,
+          itemId,
+          branchId: toId,
+          type: "transfer",
+          rawQty: qty,
+          unitCost: it.unit_cost != null ? it.unit_cost : srcRow.unit_cost,
           staffId: req.user ? req.user.sub : null,
           note: `Transfer ${transferId} in`,
-          idempotencyKey: crypto.randomUUID(),
-          branchId: toBranchId.trim(),
+          transferId,
         });
       }
     }
@@ -1148,8 +1421,8 @@ async function createInventoryTransfer(req, res) {
       transfer: {
         id: transferId,
         status: statusNow,
-        from_branch_id: fromBranchId.trim(),
-        to_branch_id: toBranchId.trim(),
+        from_branch_id: fromId,
+        to_branch_id: toId,
         notes: notes ? String(notes).trim() : null,
         created_at: tr.rows[0].created_at,
       },
@@ -1158,7 +1431,7 @@ async function createInventoryTransfer(req, res) {
     });
   } catch (err) {
     await client.query("ROLLBACK");
-    handleError(res, err, req);
+    sendError(res, req, err);
   } finally {
     client.release();
   }
@@ -1189,54 +1462,49 @@ async function receiveInventoryTransfer(req, res) {
       [id.trim()]
     );
     for (const it of items.rows) {
-      const src = await client.query(
-        "SELECT id, name, unit, quantity, unit_cost, branch_id FROM inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
-        [it.inventory_item_id, restaurantId]
-      );
-      if (src.rows.length === 0) {
-        await client.query("ROLLBACK");
-        return res.status(404).json({ error: { code: "not_found", message: "source inventory item not found" } });
-      }
-      const srcRow = src.rows[0];
       const qty = Number(it.quantity);
-      if (Number(srcRow.quantity) < qty) {
+      const itemId = it.inventory_item_id;
+      const stock = await client.query(
+        "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+        [itemId, transfer.from_branch_id]
+      );
+      const onHand = stock.rows.length ? Number(stock.rows[0].quantity) : 0;
+      if (onHand < qty) {
         await client.query("ROLLBACK");
         return res.status(400).json({ error: { code: "validation_error", message: "insufficient stock for transfer" } });
       }
-      const srcNew = Number(srcRow.quantity) - qty;
-      await client.query("UPDATE inventory_items SET quantity = $1 WHERE id = $2", [srcNew, it.inventory_item_id]);
+      const item = await client.query(
+        "SELECT unit_cost FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+        [itemId, restaurantId]
+      );
+      const unitCost = it.unit_cost != null ? it.unit_cost : (item.rows[0] ? item.rows[0].unit_cost : null);
 
-      let destId = it.to_inventory_item_id;
-      if (!destId) {
-        destId = await findOrCreateDestinationItem(client, restaurantId, srcRow, transfer.to_branch_id);
-      }
-      const destCur = await client.query("SELECT quantity FROM inventory_items WHERE id = $1 FOR UPDATE", [destId]);
-      const destNew = Number(destCur.rows[0].quantity) + qty;
-      await client.query("UPDATE inventory_items SET quantity = $1 WHERE id = $2", [destNew, destId]);
-      await client.query("UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2", [destId, it.id]);
-
-      await recordTransferMovement(client, {
+      await recordMovement(client, {
         restaurantId,
-        itemId: it.inventory_item_id,
-        qtyChange: -qty,
-        qtyAfter: srcNew,
-        unitCost: srcRow.unit_cost,
+        itemId,
+        branchId: transfer.from_branch_id,
+        type: "transfer",
+        rawQty: -qty,
+        unitCost,
         staffId: req.user ? req.user.sub : null,
         note: `Transfer ${id} out`,
-        idempotencyKey: crypto.randomUUID(),
-        branchId: srcRow.branch_id,
+        transferId: id.trim(),
       });
-      await recordTransferMovement(client, {
+      await recordMovement(client, {
         restaurantId,
-        itemId: destId,
-        qtyChange: qty,
-        qtyAfter: destNew,
-        unitCost: srcRow.unit_cost,
+        itemId,
+        branchId: transfer.to_branch_id,
+        type: "transfer",
+        rawQty: qty,
+        unitCost,
         staffId: req.user ? req.user.sub : null,
         note: `Transfer ${id} in`,
-        idempotencyKey: crypto.randomUUID(),
-        branchId: transfer.to_branch_id,
+        transferId: id.trim(),
       });
+      await client.query(
+        "UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2",
+        [itemId, it.id]
+      );
     }
     await client.query(
       "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1",
@@ -1246,7 +1514,7 @@ async function receiveInventoryTransfer(req, res) {
     res.json({ message: "transfer received", transfer: { id: id.trim(), status: "completed" } });
   } catch (err) {
     await client.query("ROLLBACK");
-    handleError(res, err, req);
+    sendError(res, req, err);
   } finally {
     client.release();
   }
@@ -1276,6 +1544,337 @@ async function cancelInventoryTransfer(req, res) {
       [id.trim(), restaurantId]
     );
     res.json({ message: "transfer cancelled", transfer: upd.rows[0] });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Stock count sheets                                                          */
+/* -------------------------------------------------------------------------- */
+
+async function loadCountDetail(q, restaurantId, countId) {
+  const header = await q.query(
+    `SELECT c.id, c.restaurant_id, c.branch_id, b.name AS branch_name,
+            c.count_date, c.status, c.notes, c.created_by, c.posted_by,
+            c.posted_at, c.created_at, c.updated_at
+       FROM inventory_counts c
+       JOIN branches b ON b.id = c.branch_id
+      WHERE c.id = $1 AND c.restaurant_id = $2`,
+    [countId, restaurantId]
+  );
+  if (header.rows.length === 0) return null;
+  const items = await q.query(
+    `SELECT ci.id, ci.count_id, ci.inventory_item_id, i.name AS item_name,
+            ci.unit, ci.book_quantity, ci.actual_quantity, ci.difference,
+            ci.transaction_id
+       FROM inventory_count_items ci
+       JOIN inventory_items i ON i.id = ci.inventory_item_id
+      WHERE ci.count_id = $1
+      ORDER BY i.name`,
+    [countId]
+  );
+  return { count: header.rows[0], items: items.rows };
+}
+
+async function listInventoryCounts(req, res) {
+  const restaurantId = req.restaurant_id;
+  const branchId = req.query.branch_id || req.query.branch;
+  const status = req.query.status;
+  if (branchId && !isUuid(branchId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
+  }
+  if (branchId && !(await branchBelongsToRestaurant(restaurantId, branchId.trim()))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+  }
+  const params = [restaurantId];
+  let where = "WHERE c.restaurant_id = $1";
+  if (branchId) {
+    params.push(branchId.trim());
+    where += ` AND c.branch_id = $${params.length}`;
+  }
+  if (status) {
+    params.push(String(status).trim());
+    where += ` AND c.status = $${params.length}`;
+  }
+  try {
+    const result = await pool.query(
+      `SELECT c.id, c.restaurant_id, c.branch_id, b.name AS branch_name,
+              c.count_date, c.status, c.notes, c.created_by, c.posted_by,
+              c.posted_at, c.created_at, c.updated_at,
+              (SELECT COUNT(*)::int FROM inventory_count_items ci WHERE ci.count_id = c.id) AS item_count,
+              (SELECT COUNT(*)::int FROM inventory_count_items ci WHERE ci.count_id = c.id AND ci.actual_quantity IS NOT NULL) AS counted_count
+         FROM inventory_counts c
+         JOIN branches b ON b.id = c.branch_id
+        ${where}
+        ORDER BY c.count_date DESC, c.created_at DESC`,
+      params
+    );
+    res.json({ counts: result.rows });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function createInventoryCount(req, res) {
+  const restaurantId = req.restaurant_id;
+  const body = req.body || {};
+  const rawBranch = body.branch_id || body.branch;
+  const countDate = body.count_date ? String(body.count_date).trim() : null;
+  const notes = body.notes ? String(body.notes).trim() : null;
+  if (countDate && !/^\d{4}-\d{2}-\d{2}$/u.test(countDate)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "count_date must be YYYY-MM-DD" } });
+  }
+  const requestedItems = Array.isArray(body.items) ? body.items : null;
+  if (requestedItems) {
+    for (const it of requestedItems) {
+      const iid = typeof it === "string" ? it : (it && (it.inventory_item_id || it.item_id || it.id));
+      if (!isUuid(iid)) {
+        return res.status(400).json({ error: { code: "validation_error", message: "invalid inventory_item_id" } });
+      }
+    }
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const branchId = await resolveBranchId(restaurantId, rawBranch, req, client);
+    const header = await client.query(
+      `INSERT INTO inventory_counts (restaurant_id, branch_id, count_date, status, notes, created_by)
+       VALUES ($1, $2, COALESCE($3::date, CURRENT_DATE), 'draft', $4, $5)
+       RETURNING id`,
+      [restaurantId, branchId, countDate, notes, req.user ? req.user.sub : null]
+    );
+    const countId = header.rows[0].id;
+
+    let itemRows;
+    if (requestedItems && requestedItems.length > 0) {
+      const ids = requestedItems.map((it) => (typeof it === "string" ? it : (it.inventory_item_id || it.item_id || it.id)).trim());
+      itemRows = await client.query(
+        `SELECT i.id, i.unit, COALESCE(s.quantity, 0) AS book_quantity
+           FROM inventory_items i
+           LEFT JOIN inventory_stock s
+             ON s.inventory_item_id = i.id AND s.branch_id = $2
+          WHERE i.restaurant_id = $1 AND i.is_active = TRUE AND i.id = ANY($3::uuid[])
+          ORDER BY i.name`,
+        [restaurantId, branchId, ids]
+      );
+    } else {
+      itemRows = await client.query(
+        `SELECT i.id, i.unit, COALESCE(s.quantity, 0) AS book_quantity
+           FROM inventory_items i
+           LEFT JOIN inventory_stock s
+             ON s.inventory_item_id = i.id AND s.branch_id = $2
+          WHERE i.restaurant_id = $1 AND i.is_active = TRUE
+          ORDER BY i.name`,
+        [restaurantId, branchId]
+      );
+    }
+    for (const row of itemRows.rows) {
+      await client.query(
+        `INSERT INTO inventory_count_items (count_id, inventory_item_id, unit, book_quantity)
+         VALUES ($1, $2, $3, $4)`,
+        [countId, row.id, row.unit, row.book_quantity]
+      );
+    }
+    const detail = await loadCountDetail(client, restaurantId, countId);
+    await client.query("COMMIT");
+    res.status(201).json(detail);
+  } catch (err) {
+    await client.query("ROLLBACK");
+    sendError(res, req, err);
+  } finally {
+    client.release();
+  }
+}
+
+async function getInventoryCount(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { id } = req.params;
+  if (!isUuid(id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  try {
+    const detail = await loadCountDetail(pool, restaurantId, id.trim());
+    if (!detail) return res.status(404).json({ error: { code: "not_found", message: "count sheet not found" } });
+    res.json(detail);
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function updateInventoryCount(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { id } = req.params;
+  if (!isUuid(id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  const body = req.body || {};
+  const lines = Array.isArray(body.items) ? body.items : [];
+  for (const line of lines) {
+    const actual = line.actual_quantity;
+    if (actual != null && (typeof actual !== "number" || !Number.isFinite(actual) || actual < 0)) {
+      return res.status(400).json({ error: { code: "validation_error", message: "actual_quantity must be a non-negative number or null" } });
+    }
+  }
+  if (body.count_date != null && !/^\d{4}-\d{2}-\d{2}$/u.test(String(body.count_date))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "count_date must be YYYY-MM-DD" } });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const header = await client.query(
+      "SELECT id, status FROM inventory_counts WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      [id.trim(), restaurantId]
+    );
+    if (header.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "count sheet not found" } });
+    }
+    if (header.rows[0].status !== "draft") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: { code: "conflict", message: "only a draft count sheet can be edited" } });
+    }
+    if (body.notes !== undefined || body.count_date !== undefined) {
+      await client.query(
+        `UPDATE inventory_counts
+            SET notes = COALESCE($1, notes),
+                count_date = COALESCE($2::date, count_date),
+                updated_at = now()
+          WHERE id = $3`,
+        [
+          body.notes !== undefined ? (body.notes ? String(body.notes).trim() : null) : null,
+          body.count_date != null ? String(body.count_date) : null,
+          id.trim(),
+        ]
+      );
+    }
+    for (const line of lines) {
+      const actual = line.actual_quantity == null ? null : Number(line.actual_quantity);
+      if (line.id && isUuid(line.id)) {
+        const upd = await client.query(
+          `UPDATE inventory_count_items SET actual_quantity = $1
+            WHERE id = $2 AND count_id = $3 RETURNING id`,
+          [actual, line.id.trim(), id.trim()]
+        );
+        if (upd.rows.length === 0) {
+          await client.query("ROLLBACK");
+          return res.status(404).json({ error: { code: "not_found", message: "count line not found" } });
+        }
+      } else if (line.inventory_item_id && isUuid(line.inventory_item_id)) {
+        const upd = await client.query(
+          `UPDATE inventory_count_items SET actual_quantity = $1
+            WHERE count_id = $2 AND inventory_item_id = $3 RETURNING id`,
+          [actual, id.trim(), line.inventory_item_id.trim()]
+        );
+        if (upd.rows.length === 0) {
+          await client.query("ROLLBACK");
+          return res.status(404).json({ error: { code: "not_found", message: "count line not found" } });
+        }
+      }
+    }
+    const detail = await loadCountDetail(client, restaurantId, id.trim());
+    await client.query("COMMIT");
+    res.json(detail);
+  } catch (err) {
+    await client.query("ROLLBACK");
+    sendError(res, req, err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * POST /api/inventory/counts/:id/post - Post the sheet and apply every
+ * difference to the branch stock immediately as a 'count' movement.
+ */
+async function postInventoryCount(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { id } = req.params;
+  if (!isUuid(id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const header = await client.query(
+      "SELECT id, branch_id, count_date, status FROM inventory_counts WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      [id.trim(), restaurantId]
+    );
+    if (header.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "count sheet not found" } });
+    }
+    const count = header.rows[0];
+    if (count.status === "posted") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: { code: "conflict", message: "count sheet is already posted" } });
+    }
+    if (count.status !== "draft") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: { code: "conflict", message: "count sheet is cancelled" } });
+    }
+
+    const lines = await client.query(
+      `SELECT ci.id, ci.inventory_item_id, ci.book_quantity, ci.actual_quantity
+         FROM inventory_count_items ci
+        WHERE ci.count_id = $1
+        ORDER BY ci.created_at, ci.id`,
+      [id.trim()]
+    );
+    for (const line of lines.rows) {
+      if (line.actual_quantity == null) continue;
+      const diff = Number((Number(line.actual_quantity) - Number(line.book_quantity)).toFixed(3));
+      if (diff === 0) continue;
+      const moved = await recordMovement(client, {
+        restaurantId,
+        itemId: line.inventory_item_id,
+        branchId: count.branch_id,
+        type: "count",
+        rawQty: diff,
+        staffId: req.user ? req.user.sub : null,
+        note: `Stock count ${String(count.count_date).slice(0, 10)}`,
+        countId: count.id,
+      });
+      await client.query(
+        "UPDATE inventory_count_items SET transaction_id = $1 WHERE id = $2",
+        [moved.tx.id, line.id]
+      );
+    }
+    await client.query(
+      `UPDATE inventory_counts
+          SET status = 'posted', posted_by = $1, posted_at = now(), updated_at = now()
+        WHERE id = $2`,
+      [req.user ? req.user.sub : null, id.trim()]
+    );
+    const detail = await loadCountDetail(client, restaurantId, id.trim());
+    await client.query("COMMIT");
+    res.json(detail);
+  } catch (err) {
+    await client.query("ROLLBACK");
+    sendError(res, req, err);
+  } finally {
+    client.release();
+  }
+}
+
+async function cancelInventoryCount(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { id } = req.params;
+  if (!isUuid(id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  try {
+    const header = await pool.query(
+      "SELECT id, status FROM inventory_counts WHERE id = $1 AND restaurant_id = $2",
+      [id.trim(), restaurantId]
+    );
+    if (header.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "count sheet not found" } });
+    }
+    if (header.rows[0].status !== "draft") {
+      return res.status(409).json({ error: { code: "conflict", message: "only a draft count sheet can be cancelled" } });
+    }
+    const upd = await pool.query(
+      `UPDATE inventory_counts SET status = 'cancelled', updated_at = now()
+        WHERE id = $1 AND restaurant_id = $2 RETURNING id, status`,
+      [id.trim(), restaurantId]
+    );
+    res.json({ count: upd.rows[0] });
   } catch (err) {
     handleError(res, err, req);
   }
@@ -1408,16 +2007,17 @@ async function supplierPerformance(req, res) {
 }
 
 /**
- * Internal: create draft POs for low-stock items, grouped by supplier.
+ * Internal: create draft POs for low branch stock, grouped by supplier.
  * Idempotent: skips suppliers that already have an open (draft/ordered) PO
  * created within the last 24 hours.
  */
 async function createReorderDrafts(restaurantId) {
   const items = await pool.query(
-    `SELECT id, reorder_point, reorder_qty, supplier, branch_id, unit_cost
-       FROM inventory_items
-      WHERE restaurant_id = $1 AND is_active = TRUE
-        AND reorder_point > 0 AND quantity <= reorder_point`,
+    `SELECT i.id, i.reorder_point, i.reorder_qty, i.supplier, s.branch_id, i.unit_cost
+       FROM inventory_items i
+       JOIN inventory_stock s ON s.inventory_item_id = i.id AND s.restaurant_id = i.restaurant_id
+      WHERE i.restaurant_id = $1 AND i.is_active = TRUE
+        AND i.reorder_point > 0 AND s.quantity <= i.reorder_point`,
     [restaurantId]
   );
   const groups = new Map();
@@ -1475,14 +2075,27 @@ async function runReorderCheck(req, res) {
 }
 
 /**
- * GET /api/inventory/forecast - estimated days of stock per item
+ * GET /api/inventory/forecast - estimated days of stock per item (total, or one branch)
  */
 async function inventoryForecast(req, res) {
   const restaurantId = req.restaurant_id;
   const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 1), 365);
+  const branchId = req.query.branch_id || req.query.branch;
+  if (branchId && !isUuid(branchId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
+  }
+  if (branchId && !(await branchBelongsToRestaurant(restaurantId, branchId.trim()))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+  }
   try {
+    const params = [restaurantId, days];
+    let stockExpr = "i.quantity";
+    if (branchId) {
+      params.push(branchId.trim());
+      stockExpr = "COALESCE((SELECT s.quantity FROM inventory_stock s WHERE s.inventory_item_id = i.id AND s.branch_id = $3), 0)";
+    }
     const result = await pool.query(
-      `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
+      `SELECT i.id, i.name, i.unit, ${stockExpr} AS current_stock,
               COALESCE(u.avg_daily_usage, 0) AS avg_daily_usage
          FROM inventory_items i
          LEFT JOIN (
@@ -1496,7 +2109,7 @@ async function inventoryForecast(req, res) {
          ) u ON u.inventory_item_id = i.id
         WHERE i.restaurant_id = $1 AND i.is_active = TRUE
         ORDER BY i.name`,
-      [restaurantId, days]
+      params
     );
     const items = result.rows.map((r) => {
       const usage = Number(r.avg_daily_usage);
@@ -1520,6 +2133,8 @@ async function inventoryForecast(req, res) {
 module.exports = {
   updateInventoryItem,
   listInventory,
+  listStock,
+  updateStockSettings,
   listLowStockAlerts,
   listInventoryTransactions,
   recordInventoryTransaction,
@@ -1538,6 +2153,12 @@ module.exports = {
   createInventoryTransfer,
   receiveInventoryTransfer,
   cancelInventoryTransfer,
+  listInventoryCounts,
+  createInventoryCount,
+  getInventoryCount,
+  updateInventoryCount,
+  postInventoryCount,
+  cancelInventoryCount,
   supplierPerformance,
   runReorderCheck,
   createReorderDrafts,

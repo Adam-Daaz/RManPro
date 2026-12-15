@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.81";
+  const APP_VERSION = "0.777.82";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.82",
+      ar: "المخزون (المرحلة 2): الخادم يستخدم رصيد كل فرع، الفرع إلزامي في الحركة والهدر، ونوع الحركة يحدد اتجاهها، مع أوراق جرد وترحيل الفروق فوراً وتحويل بحركتين. وأُصلح ترحيل 56 الذي كان يوقف التشغيل بسبب حركات قديمة.",
+      en: "Inventory (phase 2): the server uses per-branch stock, movements and waste require a branch, the movement type sets the direction, plus count sheets that post differences immediately and two-movement transfers. Migration 56 no longer stops startup on old movements.",
+    },
     {
       version: "0.777.81",
       ar: "تنظيم المخزون (المرحلة 1): رصيد الخامة لكل فرع، حركات مربوطة بالفرع، رصيد افتتاحي مرة واحدة لكل فرع، وأوراق جرد.",

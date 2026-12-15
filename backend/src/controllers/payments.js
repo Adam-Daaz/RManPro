@@ -22,7 +22,7 @@ async function addPayment(req, res) {
     // FOR UPDATE serialises concurrent payments on the same order so the
     // remaining-balance check below cannot be raced by two devices.
     const orderResult = await client.query(
-      "SELECT id, status, payment_status, shift_id, grand_total, restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      "SELECT id, status, payment_status, shift_id, grand_total, restaurant_id, branch_id FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
       [orderId, req.restaurant_id]
     );
     if (orderResult.rows.length === 0) {
@@ -133,6 +133,21 @@ async function addPayment(req, res) {
       [restaurantId, orderId]
     );
 
+    // The order branch holds the stock. Fall back to the staff branch, then
+    // the default branch, for older orders that have no branch.
+    let stockBranchId = order.branch_id;
+    if (!stockBranchId && req.user && req.user.sub) {
+      const staff = await client.query(
+        "SELECT branch_id FROM staff WHERE id = $1 AND restaurant_id = $2",
+        [req.user.sub, restaurantId]
+      );
+      stockBranchId = staff.rows[0] ? staff.rows[0].branch_id : null;
+    }
+    if (!stockBranchId) {
+      const def = await client.query("SELECT inventory_default_branch_id($1) AS id", [restaurantId]);
+      stockBranchId = def.rows[0].id;
+    }
+
     const lowStockAlerts = [];
     for (const row of requiredRes.rows) {
       const invItemId = row.inventory_item_id;
@@ -140,25 +155,42 @@ async function addPayment(req, res) {
       if (!Number.isFinite(qty) || qty <= 0) continue;
 
       const itemRes = await client.query(
-        `SELECT id, quantity, min_quantity, name, unit
+        `SELECT id, name, unit
            FROM inventory_items
-          WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE
-          FOR UPDATE`,
+          WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE`,
         [invItemId, restaurantId]
       );
       if (itemRes.rows.length === 0) continue;
       const item = itemRes.rows[0];
 
+      await client.query(
+        `INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (inventory_item_id, branch_id) DO NOTHING`,
+        [restaurantId, invItemId, stockBranchId]
+      );
+      const stockRes = await client.query(
+        `SELECT quantity, min_quantity
+           FROM inventory_stock
+          WHERE inventory_item_id = $1 AND branch_id = $2
+          FOR UPDATE`,
+        [invItemId, stockBranchId]
+      );
+      const stock = stockRes.rows[0];
+      let currentQty = Number(stock.quantity);
+      const minQty = Number(stock.min_quantity);
+
       if (!alreadyDeducted) {
-        const newQty = Number(item.quantity) - qty;
+        const newQty = currentQty - qty;
         await client.query(
-          `UPDATE inventory_items SET quantity = $1 WHERE id = $2`,
-          [newQty, invItemId]
+          `UPDATE inventory_stock SET quantity = $1, updated_at = now()
+            WHERE inventory_item_id = $2 AND branch_id = $3`,
+          [newQty, invItemId, stockBranchId]
         );
         await client.query(
           `INSERT INTO inventory_transactions
-             (restaurant_id, inventory_item_id, type, qty_change, qty_after, order_id, staff_id, note, idempotency_key)
-           VALUES ($1, $2, 'usage', $3, $4, $5, $6, $7, $8)
+             (restaurant_id, inventory_item_id, type, qty_change, qty_after, order_id, staff_id, note, idempotency_key, branch_id)
+           VALUES ($1, $2, 'usage', $3, $4, $5, $6, $7, $8, $9)
            ON CONFLICT (restaurant_id, idempotency_key) DO NOTHING`,
           [
             restaurantId,
@@ -169,24 +201,19 @@ async function addPayment(req, res) {
             req.user ? req.user.sub : null,
             "auto-deduct on payment",
             `order-usage-${orderId}-${invItemId}`,
+            stockBranchId,
           ]
         );
-        if (newQty <= Number(item.min_quantity)) {
-          lowStockAlerts.push({
-            id: item.id,
-            name: item.name,
-            unit: item.unit,
-            current_stock: newQty,
-            minimum_stock: item.min_quantity,
-          });
-        }
-      } else if (Number(item.quantity) <= Number(item.min_quantity)) {
+        currentQty = newQty;
+      }
+      if (currentQty <= minQty) {
         lowStockAlerts.push({
           id: item.id,
           name: item.name,
           unit: item.unit,
-          current_stock: item.quantity,
-          minimum_stock: item.min_quantity,
+          current_stock: currentQty,
+          minimum_stock: minQty,
+          branch_id: stockBranchId,
         });
       }
     }

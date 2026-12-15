@@ -241,6 +241,23 @@ CREATE TRIGGER trg_inventory_transactions_set_branch
 ALTER TABLE inventory_transactions
     ALTER COLUMN branch_id SET NOT NULL;
 
+-- Old API versions let the client send any sign for any type. Bring the
+-- history in line with the type-driven rule before the check is created,
+-- otherwise the migration fails on databases that already have movements.
+-- Zero-quantity rows changed nothing, so they carry no stock effect.
+DELETE FROM inventory_transactions
+ WHERE qty_change IS NULL OR qty_change = 0;
+
+UPDATE inventory_transactions
+   SET qty_change = ABS(qty_change)
+ WHERE type IN ('purchase', 'refund_in', 'opening')
+   AND qty_change < 0;
+
+UPDATE inventory_transactions
+   SET qty_change = -ABS(qty_change)
+ WHERE type IN ('usage', 'waste')
+   AND qty_change > 0;
+
 ALTER TABLE inventory_transactions
     DROP CONSTRAINT IF EXISTS inventory_transactions_sign_check;
 ALTER TABLE inventory_transactions

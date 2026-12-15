@@ -84,7 +84,10 @@ async function seedOldShape() {
        ($1, $2, 'purchase', 5, 17.5, 'legacy purchase', NULL),
        ($1, $2, 'usage', -2, 15.5, 'legacy usage', NULL),
        ($1, $3, 'purchase', 3, 10, 'branch purchase', $4),
-       ($1, $2, 'transfer', -1, 14.5, $5, NULL)`,
+       ($1, $2, 'transfer', -1, 14.5, $5, NULL),
+       ($1, $3, 'usage', 2, 8, 'wrong sign usage', $4),
+       ($1, $3, 'waste', 1, 7, 'wrong sign waste', $4),
+       ($1, $3, 'purchase', -1, 6, 'wrong sign purchase', $4)`,
     [R, I_LEGACY, I_BRANCH, B2, `Transfer ${TRANSFER} out`]
   );
   await client.query(
@@ -178,6 +181,17 @@ describe("56_inventory_stock migration", () => {
       [R, I_BRANCH]
     );
     expect(branch.rows[0].branch_id).toBe(B2);
+  });
+
+  it("normalizes legacy rows that break the type sign", async () => {
+    const res = await client.query(
+      `SELECT note, qty_change FROM inventory_transactions
+        WHERE note IN ('wrong sign usage', 'wrong sign waste', 'wrong sign purchase')`
+    );
+    const byNote = Object.fromEntries(res.rows.map((r) => [r.note, Number(r.qty_change)]));
+    expect(byNote["wrong sign usage"]).toBe(-2);
+    expect(byNote["wrong sign waste"]).toBe(-1);
+    expect(byNote["wrong sign purchase"]).toBe(1);
   });
 
   it("accepts opening once per item and branch, and enforces the type sign", async () => {

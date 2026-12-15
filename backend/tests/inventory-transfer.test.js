@@ -42,11 +42,15 @@ afterAll(async () => {
     "DELETE FROM inventory_transactions WHERE inventory_item_id IN (SELECT id FROM inventory_items WHERE name = 'Transfer Flour')"
   );
   await pool.query(
+    "DELETE FROM inventory_counts WHERE restaurant_id = 'a0000000-0000-0000-0000-000000000001' AND notes = 'transfer test'"
+  );
+  await pool.query(
     "DELETE FROM inventory_transfer_items WHERE transfer_id IN (SELECT id FROM inventory_transfers WHERE restaurant_id = 'a0000000-0000-0000-0000-000000000001')"
   );
   await pool.query(
     "DELETE FROM inventory_transfers WHERE restaurant_id = 'a0000000-0000-0000-0000-000000000001'"
   );
+  await pool.query("DELETE FROM inventory_stock WHERE inventory_item_id IN (SELECT id FROM inventory_items WHERE name = 'Transfer Flour')");
   await pool.query("DELETE FROM inventory_items WHERE name = 'Transfer Flour'");
   await pool.query("DELETE FROM branches WHERE id IN ($1, $2)", [branchA, branchB]);
   await pool.end();
@@ -91,21 +95,35 @@ describe("inventory transfers", () => {
     expect(res.body.transfer.from_branch_id).toBe(branchA);
     expect(res.body.transfer.to_branch_id).toBe(branchB);
     expect(res.body.item_count).toBe(1);
-    expect(res.body.items[0].to_inventory_item_id).toBeTruthy();
+    expect(res.body.items[0].to_inventory_item_id).toBe(itemId);
 
+    // The item is shared: its total does not change, stock moves by branch.
     const src = await pool.query("SELECT quantity FROM inventory_items WHERE id = $1", [itemId]);
-    expect(Number(src.rows[0].quantity)).toBe(8);
-
-    const dest = await pool.query(
-      "SELECT quantity, branch_id FROM inventory_items WHERE name = 'Transfer Flour' AND branch_id = $1",
-      [branchB]
+    expect(Number(src.rows[0].quantity)).toBe(10);
+    const stockA = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [itemId, branchA]
     );
-    expect(dest.rows.length).toBe(1);
-    expect(Number(dest.rows[0].quantity)).toBe(2);
+    const stockB = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [itemId, branchB]
+    );
+    expect(Number(stockA.rows[0].quantity)).toBe(8);
+    expect(Number(stockB.rows[0].quantity)).toBe(2);
+
+    const moves = await pool.query(
+      "SELECT branch_id, qty_change FROM inventory_transactions WHERE transfer_id = $1 ORDER BY qty_change",
+      [res.body.transfer.id]
+    );
+    expect(moves.rows).toHaveLength(2);
+    expect(moves.rows.map((m) => [m.branch_id, Number(m.qty_change)])).toEqual([
+      [branchA, -2],
+      [branchB, 2],
+    ]);
 
     const listB = await request(app).get(`/api/inventory?branch_id=${branchB}`).set(auth());
     expect(listB.status).toBe(200);
-    expect(listB.body.items.some((i) => Number(i.current_stock) === 2)).toBe(true);
+    expect(listB.body.items.some((i) => i.id === itemId && Number(i.current_stock) === 2)).toBe(true);
   });
 
   it("creates an in-transit transfer without moving stock until receive", async () => {
@@ -116,7 +134,10 @@ describe("inventory transfers", () => {
     expect(create.status).toBe(201);
     expect(create.body.transfer.status).toBe("in_transit");
 
-    const before = await pool.query("SELECT quantity FROM inventory_items WHERE id = $1", [itemId]);
+    const before = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [itemId, branchA]
+    );
     expect(Number(before.rows[0].quantity)).toBe(8);
 
     const receive = await request(app)
@@ -124,8 +145,16 @@ describe("inventory transfers", () => {
       .set(auth());
     expect(receive.status).toBe(200);
 
-    const after = await pool.query("SELECT quantity FROM inventory_items WHERE id = $1", [itemId]);
-    expect(Number(after.rows[0].quantity)).toBe(7);
+    const afterA = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [itemId, branchA]
+    );
+    const afterB = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [itemId, branchB]
+    );
+    expect(Number(afterA.rows[0].quantity)).toBe(7);
+    expect(Number(afterB.rows[0].quantity)).toBe(3);
 
     const detail = await request(app)
       .get(`/api/inventory/transfers/${create.body.transfer.id}`)
