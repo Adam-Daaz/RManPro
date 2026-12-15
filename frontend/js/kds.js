@@ -11,6 +11,19 @@ function authHeaders(extra = {}) {
   return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
 }
 
+function currentUserId() {
+  const token = localStorage.getItem("access_token");
+  if (!token) return null;
+  try {
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded));
+    return payload.id || payload.sub || null;
+  } catch (err) {
+    return null;
+  }
+}
+
 function handleUnauthorized(res) {
   if (res && res.status === 401) {
     localStorage.removeItem("access_token");
@@ -134,6 +147,37 @@ async function setOrderStatus(orderId, status, source, options = {}) {
 
 async function recallOrder(orderId, reason, button) {
   return setOrderStatus(orderId, "preparing", "kds_recall", { reason, button });
+}
+
+async function lockTicket(orderId) {
+  try {
+    const res = await fetch(`/api/orders/${orderId}/lock`, { method: "POST", headers: authHeaders() });
+    if (handleUnauthorized(res)) return false;
+    if (!res.ok) { showKdsMessage(t("kds_lock_failed")); return false; }
+    const body = await res.json().catch(() => ({}));
+    updateCachedOrder(orderId, { locked_by: body.locked_by, locked_by_name: body.locked_by_name, locked_at: body.locked_at });
+    showKdsMessage(t("kds_lock_ok"), "ok");
+    scheduleReload();
+    return true;
+  } catch (err) {
+    showKdsMessage(t("kds_lock_failed"));
+    return false;
+  }
+}
+
+async function unlockTicket(orderId) {
+  try {
+    const res = await fetch(`/api/orders/${orderId}/lock`, { method: "DELETE", headers: authHeaders() });
+    if (handleUnauthorized(res)) return false;
+    if (!res.ok) { showKdsMessage(t("kds_lock_failed")); return false; }
+    updateCachedOrder(orderId, { locked_by: null, locked_by_name: null, locked_at: null });
+    showKdsMessage(t("kds_unlock_ok"), "ok");
+    scheduleReload();
+    return true;
+  } catch (err) {
+    showKdsMessage(t("kds_lock_failed"));
+    return false;
+  }
 }
 
 function closeRecallDialog() {
@@ -343,6 +387,13 @@ async function loadOrders() {
       if (isRecalled) {
         headerParts.push(el("span", { className: "recall-badge", text: t("kds_recalled_badge") }));
       }
+      if (order.locked_by) {
+        const lockedName = order.locked_by_name || order.locked_by;
+        const lockedText = order.locked_by === currentUserId()
+          ? t("kds_locked_by_you")
+          : t("kds_locked_by", { name: lockedName });
+        headerParts.push(el("span", { className: "lock-badge", text: lockedText }));
+      }
       headerParts.push(
         el("span", {
           className: "order-age",
@@ -369,11 +420,13 @@ async function loadOrders() {
       card.append(items);
 
       const next = NEXT_STATUS[status];
+      const lockedByOther = Boolean(order.locked_by && order.locked_by !== currentUserId());
       if (next) {
         const nextBtn = el("button", {
           text: t(next.labelKey),
           style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
         });
+        if (lockedByOther) nextBtn.disabled = true;
         nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds", { button: nextBtn }));
         card.append(nextBtn);
       }
@@ -386,9 +439,22 @@ async function loadOrders() {
           text: t("recall"),
           style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
         });
+        if (lockedByOther) recallBtn.disabled = true;
         recallBtn.addEventListener("click", () => openRecallDialog(order));
         card.append(recallBtn);
       }
+
+      const lockBtn = el("button", {
+        type: "button",
+        text: order.locked_by === currentUserId() ? t("kds_unlock") : t("kds_lock"),
+        style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:0.8rem",
+      });
+      if (lockedByOther) lockBtn.disabled = true;
+      lockBtn.addEventListener("click", () => {
+        if (order.locked_by === currentUserId()) unlockTicket(order.id);
+        else lockTicket(order.id);
+      });
+      card.append(lockBtn);
 
       section.append(card);
       if (isRecalled && highlightedRecall && !highlightedRecall.scrolled) {
@@ -450,11 +516,13 @@ function refreshTicketActions(card, order) {
   card.querySelectorAll("button").forEach((btn) => btn.remove());
   const status = order.status;
   const next = NEXT_STATUS[status];
+  const lockedByOther = Boolean(order.locked_by && order.locked_by !== currentUserId());
   if (next) {
     const nextBtn = el("button", {
       text: t(next.labelKey),
       style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
     });
+    if (lockedByOther) nextBtn.disabled = true;
     nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds", { button: nextBtn }));
     card.append(nextBtn);
   }
@@ -465,9 +533,21 @@ function refreshTicketActions(card, order) {
       text: t("recall"),
       style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
     });
+    if (lockedByOther) recallBtn.disabled = true;
     recallBtn.addEventListener("click", () => openRecallDialog(order));
     card.append(recallBtn);
   }
+  const lockBtn = el("button", {
+    type: "button",
+    text: order.locked_by === currentUserId() ? t("kds_unlock") : t("kds_lock"),
+    style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:0.8rem",
+  });
+  if (lockedByOther) lockBtn.disabled = true;
+  lockBtn.addEventListener("click", () => {
+    if (order.locked_by === currentUserId()) unlockTicket(order.id);
+    else lockTicket(order.id);
+  });
+  card.append(lockBtn);
 }
 
 function applyStatusToTicket(card, order, newStatus, isRecalled) {

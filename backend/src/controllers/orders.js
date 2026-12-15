@@ -513,7 +513,7 @@ async function changeOrderStatus(req, res) {
 
     // fetch current status for transition check + log
     const beforeResult = await client.query(
-      "SELECT status, restaurant_id, payment_status, version FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      "SELECT status, restaurant_id, payment_status, version, locked_by, locked_at FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
       [id, req.restaurant_id]
     );
     if (beforeResult.rows.length === 0) {
@@ -526,6 +526,18 @@ async function changeOrderStatus(req, res) {
     const restaurantId = beforeResult.rows[0].restaurant_id;
     const paymentStatus = beforeResult.rows[0].payment_status;
     const currentVersion = Number(beforeResult.rows[0].version || 1);
+    const lockedBy = beforeResult.rows[0].locked_by;
+    const lockedAt = beforeResult.rows[0].locked_at;
+    const lockActive =
+      lockedBy &&
+      lockedAt &&
+      Date.now() - new Date(lockedAt).getTime() < 5 * 60 * 1000;
+    if (lockActive && lockedBy !== req.user.id && req.user.role !== "admin" && req.user.role !== "manager") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        error: { code: "order_locked", message: "order is locked by another user" },
+      });
+    }
     if (expectedVersion != null && expectedVersion !== currentVersion) {
       await client.query("ROLLBACK");
       return res.status(409).json({
@@ -838,33 +850,35 @@ async function listOrders(req, res) {
           .filter((value) => allowedTypes.includes(value))
       : [];
 
-    const where = ["restaurant_id = $1"];
+    const where = ["o.restaurant_id = $1"];
     const filterParams = [restaurantId];
     if (tableFilter) {
       filterParams.push(tableFilter);
-      where.push(`table_id = $${filterParams.length}`);
+      where.push(`o.table_id = $${filterParams.length}`);
     }
     if (unpaid) {
-      where.push("payment_status <> 'paid'");
-      where.push("status NOT IN ('cancelled', 'voided', 'refunded')");
+      where.push("o.payment_status <> 'paid'");
+      where.push("o.status NOT IN ('cancelled', 'voided', 'refunded')");
     }
     if (typeFilter.length > 0) {
       filterParams.push(typeFilter);
-      where.push(`order_type = ANY($${filterParams.length}::text[])`);
+      where.push(`o.order_type = ANY($${filterParams.length}::text[])`);
     }
     const whereSql = `WHERE ${where.join(" AND ")}`;
 
     const countResult = await pool.query(
-      `SELECT COUNT(*)::int AS c FROM orders ${whereSql}`,
+      `SELECT COUNT(*)::int AS c FROM orders o ${whereSql}`,
       filterParams
     );
     const total = countResult.rows[0].c;
 
     const ordersResult = await pool.query(
-      `SELECT id, order_number, order_type, status, payment_status, table_id,
-              subtotal, discount_total, tax_amount, grand_total, created_at, version
-         FROM orders
-        ${whereSql}
+      `SELECT o.id, o.order_number, o.order_type, o.status, o.payment_status, o.table_id,
+              o.subtotal, o.discount_total, o.tax_amount, o.grand_total, o.created_at, o.version,
+              o.locked_by, o.locked_at, ls.name AS locked_by_name
+         FROM orders o
+         LEFT JOIN staff ls ON ls.id = o.locked_by
+        ${whereSql.replace(/orders/g, 'o')}
         ORDER BY created_at DESC
         LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2}`,
       [...filterParams, limit, offset]
@@ -913,6 +927,9 @@ async function listOrders(req, res) {
         grand_total: Number(o.grand_total),
         created_at: o.created_at,
         version: Number(o.version || 1),
+        locked_by: o.locked_by || null,
+        locked_by_name: o.locked_by_name || null,
+        locked_at: o.locked_at || null,
         items: itemsByOrder.get(o.id) || [],
       })),
       total,
@@ -1325,6 +1342,103 @@ async function accrueLoyaltyForOrder(restaurantId, orderId) {
   }
 }
 
+const LOCK_TTL_MS = 5 * 60 * 1000;
+
+async function lockOrder(req, res) {
+  const id = req.params.id;
+  if (!UUID_RE.test(id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid order id" } });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query(
+      "SELECT id, locked_by, locked_at FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      [id, req.restaurant_id]
+    );
+    if (found.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+    }
+    const row = found.rows[0];
+    const active =
+      row.locked_by &&
+      row.locked_at &&
+      Date.now() - new Date(row.locked_at).getTime() < LOCK_TTL_MS;
+    if (active && row.locked_by !== req.user.id) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: { code: "order_locked", message: "order is locked by another user" } });
+    }
+    await client.query(
+      "UPDATE orders SET locked_by = $1, locked_at = now() WHERE id = $2",
+      [req.user.id, id]
+    );
+    await client.query("COMMIT");
+    const nameRes = await pool.query("SELECT name FROM staff WHERE id = $1", [req.user.id]);
+    const name = (nameRes.rows[0] && nameRes.rows[0].name) || req.user.role || "staff";
+    try {
+      const ws = require("../ws/server");
+      ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
+        type: "order:locked",
+        orderId: id,
+        locked_by: req.user.id,
+        locked_by_name: name,
+        restaurant_id: req.restaurant_id,
+      });
+    } catch (e) {
+      /* optional */
+    }
+    return res.json({ locked_by: req.user.id, locked_by_name: name, locked_at: new Date().toISOString() });
+  } catch (err) {
+    try { await client.query("ROLLBACK"); } catch (_) {}
+    return res.status(500).json({ error: { code: "server_error", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
+async function unlockOrder(req, res) {
+  const id = req.params.id;
+  if (!UUID_RE.test(id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid order id" } });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query(
+      "SELECT id, locked_by FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      [id, req.restaurant_id]
+    );
+    if (found.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+    }
+    const lockedBy = found.rows[0].locked_by;
+    if (lockedBy && lockedBy !== req.user.id && req.user.role !== "admin" && req.user.role !== "manager") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ error: { code: "forbidden", message: "only the locker can unlock" } });
+    }
+    await client.query("UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1", [id]);
+    await client.query("COMMIT");
+    try {
+      const ws = require("../ws/server");
+      ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
+        type: "order:unlocked",
+        orderId: id,
+        restaurant_id: req.restaurant_id,
+      });
+    } catch (e) {
+      /* optional */
+    }
+    return res.json({ ok: true });
+  } catch (err) {
+    try { await client.query("ROLLBACK"); } catch (_) {}
+    return res.status(500).json({ error: { code: "server_error", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   createOrder,
   addOrderItems,
@@ -1332,6 +1446,8 @@ module.exports = {
   changeOrderStatus,
   getOrderStatusHistory,
   listOrders,
+  lockOrder,
+  unlockOrder,
   // Shared with the offline batch so a replayed queue writes the same rows.
   insertOrderWithItems,
   resolveCustomer,

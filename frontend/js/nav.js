@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.90";
+  const APP_VERSION = "0.777.91";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.91",
+      ar: "قفل تذاكر شاشة المطبخ: إمكانية قفل/إلغاء قفل التذكرة، عرض من قفلها، تعطيل الإجراءات للمستخدمين الآخرين، وفحص الصلاحية.",
+      en: "KDS ticket locking: lock and unlock a ticket, show who locked it, disable actions for other users, and enforce ownership.",
+    },
     {
       version: "0.777.90",
       ar: "المرحلة 2: تحديثات موجّهة لبطاقات شاشة المطبخ، استرجاع بعد انقطاع الاتصال، تغطية تدقيق أوسع، تنبيهات نقص المخزون عند التأكيد، وفحص إصدار الطلب لمنع تعارض الطهاة.",

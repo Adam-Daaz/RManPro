@@ -103,6 +103,9 @@ MIGRATIONS="
 55_error_log.sql
 56_inventory_stock.sql
 57_order_status_log_source_recall.sql
+58_idempotency_order_status.sql
+59_order_version.sql
+60_order_ticket_lock.sql
 "
 
 psql_run() {

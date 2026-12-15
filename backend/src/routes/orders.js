@@ -8,6 +8,8 @@ const {
   changeOrderStatus,
   getOrderStatusHistory,
   listOrders,
+  lockOrder,
+  unlockOrder,
   emailOrderInvoice,
   publicOrderStatus,
 } = require("../controllers/orders");
@@ -147,6 +149,26 @@ router.post(
     req.body = { ...(req.body || {}), order_id: orderId, customer_id: custId };
     req.params.id = custId;
     await redeemLoyalty(req, res);
+  }
+);
+
+// ── POST /api/orders/:id/lock - claim a KDS ticket ─────────────────────────
+router.post(
+  "/:id/lock",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
+  async (req, res) => {
+    await lockOrder(req, res);
+  }
+);
+
+// ── DELETE /api/orders/:id/lock - release a KDS ticket ──────────────────────
+router.delete(
+  "/:id/lock",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
+  async (req, res) => {
+    await unlockOrder(req, res);
   }
 );
 
