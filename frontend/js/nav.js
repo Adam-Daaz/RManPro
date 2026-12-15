@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.88";
+  const APP_VERSION = "0.777.90";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.90",
+      ar: "المرحلة 2: تحديثات موجّهة لبطاقات شاشة المطبخ، استرجاع بعد انقطاع الاتصال، تغطية تدقيق أوسع، تنبيهات نقص المخزون عند التأكيد، وفحص إصدار الطلب لمنع تعارض الطهاة.",
+      en: "Stage 2: targeted KDS ticket updates, reconnect recovery, broader audit coverage, low-stock alerts on confirmation, and order version checks for multi-chef safety.",
+    },
     {
       version: "0.777.89",
       ar: "شاشة المطبخ: نافذة تأكيد قبل الاسترجاع مع سبب اختياري للطلبات المقدَّمة، رسالة نجاح وتمييز الطلب المسترجَع في قيد التحضير، منع الضغط المزدوج، رسائل خطأ محددة (مدفوع/مدفوع جزئياً/ملغى/تغيّر على جهاز آخر)، وإخفاء زر الاسترجاع للطلبات المدفوعة.",
