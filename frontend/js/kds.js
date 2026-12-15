@@ -618,6 +618,11 @@ refreshPrintHealth();
 // Slow fallback poll in case the socket drops.
 setInterval(loadOrders, 60000);
 
+// Backfill after a tab becomes visible again or the socket reconnects.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") loadOrders();
+});
+
 if (window.RManI18n && window.RManI18n.onChange) {
   window.RManI18n.onChange(() => {
     loadOrders();

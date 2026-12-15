@@ -8,7 +8,7 @@ function queryFromForm() {
   const form = document.getElementById("filterForm");
   const data = Object.fromEntries(new FormData(form).entries());
   const params = new URLSearchParams();
-  for (const key of ["action", "entity_type", "from", "to", "limit"]) {
+  for (const key of ["action", "entity_type", "entity_id", "actor_id", "from", "to", "limit"]) {
     if (data[key]) params.set(key, data[key]);
   }
   return params.toString();
