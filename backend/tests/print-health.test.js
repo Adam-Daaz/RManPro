@@ -78,7 +78,7 @@ describe("print health", () => {
     const closed = await request(app)
       .post(`/api/shifts/${shiftId}/close`)
       .set(auth())
-      .send({ counted_cash: 130 });
+      .send({ counted_cash: 130, difference_note: "ok" });
     expect(closed.status).toBe(200);
     expect(closed.body.shift.status).toBe("closed");
 

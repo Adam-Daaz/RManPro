@@ -68,6 +68,7 @@ describe("owner alert settings", () => {
       low_stock: true,
       overdue: true,
       overdue_minutes: 20,
+      shift_summary: true,
       daily_summary: false,
       summary_hour: 22,
     });

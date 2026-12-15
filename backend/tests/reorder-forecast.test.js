@@ -40,7 +40,10 @@ describe("reorder automation", () => {
     itemId = r.body.item.id;
   });
   afterAll(async () => {
-    if (itemId) await pool.query("DELETE FROM inventory_items WHERE id = $1", [itemId]);
+    if (itemId) {
+      await pool.query("DELETE FROM inventory_transactions WHERE inventory_item_id = $1", [itemId]);
+      await pool.query("DELETE FROM inventory_items WHERE id = $1", [itemId]);
+    }
   });
 
   it("creates a draft PO when stock hits reorder_point", async () => {

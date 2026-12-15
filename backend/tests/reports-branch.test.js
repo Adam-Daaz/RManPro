@@ -36,6 +36,7 @@ beforeAll(async () => {
 afterAll(async () => {
   // Deleting the branch only NULLs orders.branch_id; the orders themselves are
   // left alone because other suites share this database.
+  await pool.query("DELETE FROM inventory_transactions WHERE branch_id = ANY($1::uuid[])", [[branchA, branchB]]);
   await pool.query("DELETE FROM branches WHERE id = ANY($1::uuid[])", [[branchA, branchB]]);
   await pool.end();
 });

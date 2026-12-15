@@ -53,6 +53,8 @@ describe("POS live availability on an /api/menu menu", () => {
       console,
       localStorage: storage,
       setTimeout: () => {},
+      setInterval: () => 0,
+      addEventListener: () => {},
       WebSocket: function () {
         const s = { onmessage: null, onclose: null };
         context.__socket = s;
