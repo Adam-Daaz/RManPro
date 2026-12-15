@@ -42,16 +42,30 @@ function click(window, node) {
   node.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
 }
 
-async function loadKds(orders) {
+async function loadKds(orders, options = {}) {
+  const syncMarkup = options.queue
+    ? '<div id="kdsSyncChip" style="display:none"></div>' +
+      '<div id="kdsSyncPanel" style="display:none"><ul id="kdsFailedList"></ul></div>'
+    : "";
   const window = makeWindow(
     "<!doctype html><html><body>" +
       '<div class="max" id="main-content"><div id="appNav"></div>' +
       '<button id="refreshBtn">Refresh</button>' +
       '<div id="kdsMsg" style="display:none"></div>' +
+      syncMarkup +
       '<div id="stationFilter"></div><div id="ordersList"></div></div>' +
       "</body></html>",
     "http://localhost/kds.html"
   );
+
+  if (options.queue) {
+    window.localStorage.setItem("rman-kds-queue", JSON.stringify(options.queue.pending || []));
+    window.localStorage.setItem("rman-kds-queue:failed", JSON.stringify(options.queue.failed || []));
+  }
+  if (options.offline) {
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+  }
+  window.confirm = jest.fn(() => true);
 
   window.fetch = jest.fn((url) => {
     if (String(url).includes("/api/print/health")) {
@@ -74,6 +88,7 @@ async function loadKds(orders) {
       window.__kdsSocket = this;
     }
   };
+  if (options.queue) window.eval(read("frontend/js/offline-queue.js"));
   window.eval(read("frontend/js/kds.js"));
   await whenLoaded(window);
   return window;
@@ -290,6 +305,103 @@ describe("KDS page", () => {
     expect(card.closest(".status-group").getAttribute("data-status")).toBe("preparing");
     expect(window.document.querySelector('.status-group[data-status="pending"]')).toBeNull();
     expect(window.document.querySelectorAll("#ordersList .order-card")).toHaveLength(2);
+  });
+});
+
+function queuedKdsAction(id, orderId, status) {
+  return {
+    id,
+    client_uuid: id,
+    timestamp: new Date().toISOString(),
+    payload: { orderId, status, source: "kds", version: 1 },
+    attempts: 0,
+    next_attempt_at: 0,
+    status: "pending",
+  };
+}
+
+function rejectedKdsAction(id, orderId, status, reason) {
+  return { ...queuedKdsAction(id, orderId, status), attempts: 1, last_error: reason };
+}
+
+describe("KDS offline sync visibility", () => {
+  it("shows the sync chip and lists a rejected kitchen action with its reason", async () => {
+    const window = await loadKds([order(1, "pending", "kitchen", "Burger")], {
+      queue: { failed: [rejectedKdsAction("f1", 8, "ready", "order changed on another device")] },
+    });
+    await flush();
+
+    const doc = window.document;
+    expect(doc.getElementById("kdsSyncChip").style.display).toBe("block");
+    expect(doc.getElementById("kdsSyncChip").textContent).toContain("Rejected, needs review: 1");
+    expect(doc.getElementById("kdsSyncPanel").style.display).toBe("block");
+    const item = doc.querySelector("#kdsFailedList li");
+    expect(item.textContent).toContain("#8");
+    expect(item.textContent).toContain("ready");
+    expect(item.textContent).toContain("order changed on another device");
+  });
+
+  it("shows the offline state and the waiting count from the queue", async () => {
+    const window = await loadKds([], {
+      queue: { pending: [queuedKdsAction("p1", 9, "preparing")] },
+      offline: true,
+    });
+    await flush();
+
+    const chip = window.document.getElementById("kdsSyncChip");
+    expect(chip.style.display).toBe("block");
+    expect(chip.textContent).toContain("Offline");
+    expect(chip.textContent).toContain("Waiting to send: 1");
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+  });
+
+  it("retries a rejected kitchen action and hides the panel when it succeeds", async () => {
+    const window = await loadKds([], {
+      queue: { failed: [rejectedKdsAction("f1", 8, "ready", "status failed")] },
+    });
+    await flush();
+
+    const retry = Array.from(window.document.querySelectorAll("#kdsFailedList button")).find(
+      (button) => button.textContent === "Retry"
+    );
+    expect(retry).toBeTruthy();
+    click(window, retry);
+    await flush();
+    await flush();
+
+    const patch = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/orders/8/status" && init && init.method === "PATCH"
+    );
+    expect(patch).toBeDefined();
+    expect(JSON.parse(patch[1].body)).toMatchObject({ status: "ready", source: "kds" });
+    expect(window.document.getElementById("kdsSyncPanel").style.display).toBe("none");
+    expect(window.document.getElementById("kdsSyncChip").style.display).toBe("none");
+    expect(JSON.parse(window.localStorage.getItem("rman-kds-queue:failed"))).toEqual([]);
+  });
+
+  it("asks before deleting a rejected kitchen action", async () => {
+    const window = await loadKds([], {
+      queue: { failed: [rejectedKdsAction("f1", 8, "ready", "bad payload")] },
+    });
+    await flush();
+
+    const findRemove = () =>
+      Array.from(window.document.querySelectorAll("#kdsFailedList button")).find(
+        (button) => button.textContent === "Delete"
+      );
+
+    window.confirm = jest.fn(() => false);
+    click(window, findRemove());
+    await flush();
+    expect(window.document.querySelectorAll("#kdsFailedList li")).toHaveLength(1);
+    expect(window.confirm).toHaveBeenCalled();
+
+    window.confirm = jest.fn(() => true);
+    click(window, findRemove());
+    await flush();
+    expect(window.document.querySelectorAll("#kdsFailedList li")).toHaveLength(0);
+    expect(window.document.getElementById("kdsSyncPanel").style.display).toBe("none");
+    expect(JSON.parse(window.localStorage.getItem("rman-kds-queue:failed"))).toEqual([]);
   });
 });
 

@@ -146,6 +146,7 @@ async function setOrderStatus(orderId, status, source, options = {}) {
         reason: options.reason || null,
         version: cached ? cached.version : null,
       });
+      renderKdsSyncChip();
       showKdsMessage(t("kds_queued_offline"));
     } else {
       showKdsMessage(t("kds_update_failed"));
@@ -197,6 +198,68 @@ async function flushOfflineQueue() {
   if (!offlineQueue.getPending().length) return;
   await offlineQueue.sync();
   if (offlineQueue.getPending().length === 0) showKdsMessage(t("kds_queue_flushed"), "ok");
+  renderKdsSyncChip();
+}
+
+function renderKdsSyncChip() {
+  const chip = document.getElementById("kdsSyncChip");
+  if (!chip) return;
+  const pending = offlineQueue ? offlineQueue.getPending().length : 0;
+  const failed = offlineQueue ? offlineQueue.getFailed().length : 0;
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (!pending && !failed && !offline) {
+    chip.style.display = "none";
+    chip.textContent = "";
+    renderKdsFailedActions();
+    return;
+  }
+  const parts = [];
+  if (offline) parts.push(t("sync_chip_offline"));
+  if (pending) parts.push(t("sync_chip_pending", { count: pending }));
+  if (failed) parts.push(t("sync_chip_failed", { count: failed }));
+  chip.style.display = "block";
+  chip.textContent = parts.join(" · ");
+  renderKdsFailedActions();
+}
+
+function renderKdsFailedActions() {
+  const panel = document.getElementById("kdsSyncPanel");
+  const list = document.getElementById("kdsFailedList");
+  if (!panel || !list || !offlineQueue) return;
+  const failed = offlineQueue.getFailed();
+  panel.style.display = failed.length ? "block" : "none";
+  list.innerHTML = "";
+  failed.forEach((entry) => {
+    const li = document.createElement("li");
+    const info = document.createElement("span");
+    const payload = entry.payload || {};
+    info.textContent = `#${payload.orderId || "?"} · ${payload.status || ""} `;
+    const reason = document.createElement("span");
+    reason.className = "reason";
+    reason.textContent = entry.last_error || "";
+    info.appendChild(reason);
+    const actions = document.createElement("span");
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "btn-secondary";
+    retry.textContent = t("sync_retry");
+    retry.addEventListener("click", () => {
+      offlineQueue.retryFailed(entry.id);
+      flushOfflineQueue().then(renderKdsSyncChip, renderKdsSyncChip);
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn-danger";
+    remove.textContent = t("sync_remove");
+    remove.addEventListener("click", () => {
+      if (!confirm(t("kds_sync_remove_confirm"))) return;
+      offlineQueue.removeFailed(entry.id);
+      renderKdsSyncChip();
+    });
+    actions.append(retry, remove);
+    li.append(info, actions);
+    list.appendChild(li);
+  });
 }
 
 function closeRecallDialog() {
@@ -762,7 +825,14 @@ refreshPrintHealth();
 
 // Slow fallback poll in case the socket drops.
 setInterval(loadOrders, 60000);
-window.addEventListener("online", flushOfflineQueue);
+window.addEventListener("online", () => {
+  flushOfflineQueue();
+  renderKdsSyncChip();
+});
+window.addEventListener("offline", renderKdsSyncChip);
+if (typeof navigator !== "undefined" && navigator.onLine) flushOfflineQueue();
+renderKdsSyncChip();
+setInterval(renderKdsSyncChip, 15000);
 
 // Backfill after a tab becomes visible again or the socket reconnects.
 document.addEventListener("visibilitychange", () => {

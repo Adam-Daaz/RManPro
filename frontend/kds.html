@@ -33,6 +33,11 @@
     .no-orders{padding:2rem;text-align:center;color:var(--muted,#78716c);border:1px dashed var(--border-strong,#cfc9bd);border-radius:14px;background:var(--surface,#fff)}
     .refresh-btn{padding:0 1rem;min-height:44px;background:var(--accent,#b45309);color:var(--accent-on,#fff);border:none;border-radius:10px;font-size:.9375rem;font-weight:600;cursor:pointer;font-family:inherit;margin:.5rem 0}
     .theme-toggle{background:var(--surface-2,#f1efea);color:var(--text,#1c1917);border:1px solid var(--border,#e4e0d8);min-width:44px;font-size:1.1rem}
+    .sync-chip{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .75rem;margin-bottom:.75rem;border-radius:999px;font-size:.8rem;font-weight:600;border:1px solid var(--warn);background:var(--warn-soft);color:var(--text)}
+    .sync-panel{background:var(--surface);border:1px solid var(--danger);border-radius:8px;padding:.75rem;margin-bottom:1rem;text-align:start}
+    .sync-panel ul{margin:.5rem 0 0;padding-inline-start:1.25rem}
+    .sync-panel li{margin-bottom:.4rem}
+    .sync-panel .reason{color:var(--danger);font-size:.8rem;margin-inline-start:.4rem}
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
@@ -46,6 +51,11 @@
       <button class="refresh-btn" id="refreshBtn" data-i18n="refresh">تحديث</button>
     </div>
     <div class="no-orders" id="kdsMsg" role="alert" style="display:none;margin-bottom:1rem;border-color:var(--danger,#b91c1c);color:var(--danger,#b91c1c)"></div>
+    <div class="sync-chip" id="kdsSyncChip" role="status" aria-live="polite" style="display:none"></div>
+    <div class="sync-panel" id="kdsSyncPanel" style="display:none">
+      <div data-i18n="sync_failed_actions_heading">إجراءات مرفوضة</div>
+      <ul id="kdsFailedList"></ul>
+    </div>
     <div id="stationFilter" style="margin-bottom:1rem;display:flex;gap:0.5rem;flex-wrap:wrap"></div>
     <div id="ordersList" class="order-list">
       <div class="no-orders" data-i18n="no_orders_now">لا توجد طلبات حالياً</div>

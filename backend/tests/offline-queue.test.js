@@ -257,4 +257,29 @@ describe("OfflineQueue sync", () => {
     q.removeFailed(parked.id);
     expect(q.getFailed()).toHaveLength(0);
   });
+
+  it("replays a batch-rejected sale after retry and drops it on remove", async () => {
+    const q = new OfflineQueue();
+    let reject = true;
+    q.setBatchProcessor(async (entries) =>
+      entries.map((e) =>
+        reject
+          ? { client_uuid: e.client_uuid, ok: false, permanent: true, error: "bad payload" }
+          : { client_uuid: e.client_uuid, ok: true }
+      )
+    );
+    q.enqueueCheckout({ clientUuid: "br-1" });
+    q.enqueueCheckout({ clientUuid: "br-2" });
+    await q.sync();
+    expect(q.getFailed()).toHaveLength(2);
+
+    reject = false;
+    q.retryFailed("br-1");
+    await q.sync();
+    expect(q.getPending()).toHaveLength(0);
+    expect(q.getFailed().map((e) => e.id)).toEqual(["br-2"]);
+
+    q.removeFailed("br-2");
+    expect(q.getFailed()).toHaveLength(0);
+  });
 });
