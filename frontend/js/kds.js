@@ -55,6 +55,19 @@ const RECALL_ERROR_KEYS = {
 // After a recall the card moves to the preparing group. Keep it marked for a
 // minute so staff can see where it went instead of thinking it vanished.
 let highlightedRecall = null;
+
+let cachedOrders = [];
+const STATUS_ORDER = ["pending", "confirmed", "preparing", "ready", "served", "paid"];
+
+// Coalesce bursts of WebSocket messages into one reload.
+let reloadTimer = null;
+function scheduleReload() {
+  if (reloadTimer) return;
+  reloadTimer = setTimeout(() => {
+    reloadTimer = null;
+    loadOrders();
+  }, 120);
+}
 const RECALL_HIGHLIGHT_MS = 60000;
 
 async function setOrderStatus(orderId, status, source, options = {}) {
@@ -246,6 +259,7 @@ async function loadOrders() {
   if (!res.ok) return;
   const data = await res.json();
   const allOrders = data.orders || [];
+  cachedOrders = allOrders;
   const stations = Array.from(new Set(allOrders.flatMap((o) => (o.items || []).map((i) => i.station || "kitchen"))));
   const filter = document.getElementById("stationFilter");
   if (filter) {
@@ -286,7 +300,7 @@ async function loadOrders() {
     const group = groups[status];
     if (!group || group.length === 0) continue;
 
-    const section = el("div", { className: "status-group", style: "margin-bottom:1rem" });
+    const section = el("div", { className: "status-group", "data-status": status, style: "margin-bottom:1rem" });
     section.append(
       el("h3", {
         text: statusLabel(status),
@@ -301,6 +315,7 @@ async function loadOrders() {
       const isRecalled = Boolean(highlightedRecall && highlightedRecall.id === order.id);
       const card = el("div", {
         className: `order-card ${status}${overdue ? " sla-overdue" : ""}${isRecalled ? " recalled" : ""}`,
+        "data-order-id": order.id,
         style: `border-color: ${overdue ? "var(--danger)" : statusColors[status] || "var(--border)"};${isRecalled ? "box-shadow:0 0 0 2px var(--info,#4338ca)" : overdue ? "box-shadow:0 0 0 2px color-mix(in srgb, var(--danger) 35%, transparent)" : ""}`,
       });
 
@@ -313,6 +328,7 @@ async function loadOrders() {
       }
       headerParts.push(
         el("span", {
+          className: "order-age",
           text: `${age}m`,
           style: `margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "var(--danger)" : "var(--muted)"}`,
         })
@@ -376,6 +392,138 @@ loadOrders();
 const refreshBtn = document.getElementById("refreshBtn");
 if (refreshBtn) refreshBtn.addEventListener("click", loadOrders);
 
+// Targeted updates: patch one ticket from a WebSocket payload instead of
+// reloading every ticket.
+function findTicketCard(orderId) {
+  if (!orderId) return null;
+  const escaped = (window.CSS && CSS.escape) ? CSS.escape(String(orderId)) : String(orderId).replace(/"/g, '\\"');
+  return document.querySelector(`.order-card[data-order-id="${escaped}"]`);
+}
+
+function updateCachedOrder(orderId, patch) {
+  const order = cachedOrders.find((o) => o.id === orderId);
+  if (order) Object.assign(order, patch);
+  return order;
+}
+
+function ensureStatusSection(status) {
+  let section = document.querySelector(`.status-group[data-status="${status}"]`);
+  if (section) return section;
+  const container = document.getElementById("ordersList");
+  if (!container) return null;
+  section = el("div", { className: "status-group", "data-status": status, style: "margin-bottom:1rem" });
+  section.append(el("h3", { text: statusLabel(status), style: `color:${statusColors[status] || "var(--text)"};margin:0.5rem 0` }));
+  let inserted = false;
+  for (const s of STATUS_ORDER) {
+    if (s === status) continue;
+    const next = document.querySelector(`.status-group[data-status="${s}"]`);
+    if (next) {
+      container.insertBefore(section, next);
+      inserted = true;
+      break;
+    }
+  }
+  if (!inserted) container.append(section);
+  const empty = container.querySelector(".no-orders");
+  if (empty) empty.remove();
+  return section;
+}
+
+function refreshTicketActions(card, order) {
+  card.querySelectorAll("button").forEach((btn) => btn.remove());
+  const status = order.status;
+  const next = NEXT_STATUS[status];
+  if (next) {
+    const nextBtn = el("button", {
+      text: t(next.labelKey),
+      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
+    });
+    nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds", { button: nextBtn }));
+    card.append(nextBtn);
+  }
+  const unpaid = !order.payment_status || order.payment_status === "unpaid";
+  if ((status === "ready" || status === "served") && unpaid) {
+    const recallBtn = el("button", {
+      type: "button",
+      text: t("recall"),
+      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
+    });
+    recallBtn.addEventListener("click", () => openRecallDialog(order));
+    card.append(recallBtn);
+  }
+}
+
+function applyStatusToTicket(card, order, newStatus, isRecalled) {
+  const overdue = isOverdue(order);
+  card.className = `order-card ${newStatus}${overdue ? " sla-overdue" : ""}${isRecalled ? " recalled" : ""}`;
+  card.style.borderColor = overdue ? "var(--danger)" : (statusColors[newStatus] || "var(--border)");
+  card.style.boxShadow = isRecalled
+    ? "0 0 0 2px var(--info,#4338ca)"
+    : overdue
+      ? "0 0 0 2px color-mix(in srgb, var(--danger) 35%, transparent)"
+      : "";
+  const statusEl = card.querySelector(".order-status");
+  if (statusEl) statusEl.textContent = statusLabel(newStatus);
+  const ageEl = card.querySelector(".order-age");
+  if (ageEl) {
+    ageEl.textContent = `${ageMinutes(order)}m`;
+    ageEl.style.color = overdue ? "var(--danger)" : "var(--muted)";
+  }
+  const header = card.querySelector(".order-header");
+  if (header) {
+    let badge = header.querySelector(".recall-badge");
+    if (isRecalled && !badge) {
+      badge = el("span", { className: "recall-badge", text: t("kds_recalled_badge") });
+      header.append(badge);
+    }
+    if (!isRecalled && badge) badge.remove();
+  }
+  refreshTicketActions(card, order);
+  const target = ensureStatusSection(newStatus);
+  if (target && card.parentElement !== target) target.append(card);
+  document.querySelectorAll(".status-group").forEach((section) => {
+    if (!section.querySelector(".order-card")) section.remove();
+  });
+}
+
+function applyPaymentToTicket(card, order) {
+  refreshTicketActions(card, order);
+}
+
+function updateTicketFromMessage(message) {
+  const orderId = message && message.orderId;
+  if (!orderId) return false;
+  if (message.type === "order:new") return false;
+  const order = updateCachedOrder(orderId, {});
+  if (!order) return false;
+  const card = findTicketCard(orderId);
+  if (message.type === "order:payment") {
+    if (message.payment_status) order.payment_status = message.payment_status;
+    if (card) applyPaymentToTicket(card, order);
+    return true;
+  }
+  const newStatus = message.status || order.status;
+  const isRecalled = message.type === "order:recalled";
+  if (isRecalled) {
+    highlightedRecall = {
+      id: orderId,
+      until: Date.now() + RECALL_HIGHLIGHT_MS,
+      scrolled: false,
+    };
+  }
+  if (newStatus && newStatus !== order.status) {
+    order.status = newStatus;
+  }
+  if (card) {
+    applyStatusToTicket(card, order, order.status, isRecalled || (highlightedRecall && highlightedRecall.id === orderId));
+    if (isRecalled && highlightedRecall && !highlightedRecall.scrolled) {
+      highlightedRecall.scrolled = true;
+      if (typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
+    }
+  }
+  return true;
+}
+
 // Live updates over WebSocket (server pushes on order changes).
 function connectWs() {
   const token = localStorage.getItem("access_token");
@@ -398,7 +546,17 @@ function connectWs() {
       refreshPrintHealth();
       return;
     }
-    loadOrders();
+    let handled = false;
+    if (message.type === "order:recalled" && message.orderId) {
+      handled = updateTicketFromMessage(message);
+    } else if (message.type === "order:status" || message.type === "order:confirmed") {
+      handled = updateTicketFromMessage(message);
+    } else if (message.type === "order:payment") {
+      handled = updateTicketFromMessage(message);
+    } else if (message.type === "order:new") {
+      handled = false;
+    }
+    if (!handled) scheduleReload();
   };
   socket.onclose = (e) => {
     if (e.code === 4401) {

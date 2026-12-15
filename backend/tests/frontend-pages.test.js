@@ -71,6 +71,7 @@ async function loadKds(orders) {
     constructor() {
       this.onmessage = null;
       this.onclose = null;
+      window.__kdsSocket = this;
     }
   };
   window.eval(read("frontend/js/kds.js"));
@@ -268,6 +269,27 @@ describe("KDS page", () => {
     );
     expect(patch).toBeDefined();
     expect(JSON.parse(patch[1].body)).toEqual({ status: "confirmed", source: "kds" });
+  });
+
+  it("moves a ticket between status groups from a WebSocket payload", async () => {
+    const window = await loadKds([
+      order(1, "pending", "kitchen", "Burger"),
+      order(2, "preparing", "kitchen", "Fries"),
+    ]);
+    await flush();
+
+    const socket = window.__kdsSocket;
+    expect(socket).toBeTruthy();
+    socket.onmessage({
+      data: JSON.stringify({ type: "order:status", orderId: 1, status: "preparing" }),
+    });
+    await flush();
+
+    const card = window.document.querySelector('.order-card[data-order-id="1"]');
+    expect(card).toBeTruthy();
+    expect(card.closest(".status-group").getAttribute("data-status")).toBe("preparing");
+    expect(window.document.querySelector('.status-group[data-status="pending"]')).toBeNull();
+    expect(window.document.querySelectorAll("#ordersList .order-card")).toHaveLength(2);
   });
 });
 

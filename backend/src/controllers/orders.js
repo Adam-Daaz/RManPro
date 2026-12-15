@@ -4,6 +4,7 @@ const { handleError } = require("../lib/http-error");
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const { recordAudit } = require("../lib/audit");
 const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
 const { emailInvoice } = require("../services/invoice-mail");
 
@@ -431,10 +432,11 @@ function normalizeLogSource(source) {
 // PATCH /api/orders/:id/status - Change order status
 async function changeOrderStatus(req, res) {
   const { id } = req.params;
-  const { status, source, reason } = req.body || {};
+  const { status, source, reason, idempotency_key } = req.body || {};
   const logSource = normalizeLogSource(source);
   const recallRequested = status === "preparing" && logSource === "kds_recall";
   const note = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 300) : null;
+  const idempotencyKey = idempotency_key || req.get("Idempotency-Key") || null;
 
   if (!status) {
     return res.status(400).json({
@@ -446,9 +448,53 @@ async function changeOrderStatus(req, res) {
   try {
     await client.query("BEGIN");
 
+    // Idempotency replay: a retried status update returns the current state
+    // instead of failing or running twice. A reused key with a different order
+    // or payload is a conflict, not a replay.
+    if (idempotencyKey) {
+      const requestHash = crypto
+        .createHash("sha256")
+        .update(JSON.stringify(req.body || {}))
+        .digest("hex");
+      const existing = await client.query(
+        `SELECT resource_id, request_hash FROM idempotency_keys
+          WHERE restaurant_id = $1 AND scope = 'orders.status' AND key = $2
+            AND expires_at > now()`,
+        [req.restaurant_id, idempotencyKey]
+      );
+      if (existing.rows.length > 0) {
+        const row = existing.rows[0];
+        if (row.resource_id !== id || row.request_hash !== requestHash) {
+          await client.query("ROLLBACK");
+          return res.status(409).json({
+            error: { code: "idempotency_conflict", message: "idempotency key reused with a different request" },
+          });
+        }
+        await client.query("ROLLBACK");
+        const current = await client.query(
+          `SELECT id, status, subtotal, discount_total, tax_amount, grand_total, payment_status
+             FROM orders WHERE id = $1 AND restaurant_id = $2`,
+          [id, req.restaurant_id]
+        );
+        const o = current.rows[0] || {};
+        return res.status(200).json({
+          order: {
+            id: o.id,
+            status: o.status,
+            subtotal: o.subtotal,
+            discount_total: o.discount_total,
+            tax_amount: o.tax_amount,
+            grand_total: o.grand_total,
+            payment_status: o.payment_status,
+          },
+          message: "order status already updated (idempotent)",
+        });
+      }
+    }
+
     // fetch current status for transition check + log
     const beforeResult = await client.query(
-      "SELECT status, restaurant_id, payment_status FROM orders WHERE id = $1 AND restaurant_id = $2",
+      "SELECT status, restaurant_id, payment_status FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
       [id, req.restaurant_id]
     );
     if (beforeResult.rows.length === 0) {
@@ -494,7 +540,9 @@ async function changeOrderStatus(req, res) {
       paid: [],
       cancelled: [],
     };
-    if (!(transitions[fromStatus] || []).includes(status)) {
+    // A repeated request for the same status is a no-op, not an error: this is
+    // what makes a retried status update safe on a flaky connection.
+    if (status !== fromStatus && !(transitions[fromStatus] || []).includes(status)) {
       await client.query("ROLLBACK");
       return res.status(400).json({
         error: { code: "validation_error", message: `cannot transition from "${fromStatus}" to "${status}"` },
@@ -523,6 +571,21 @@ async function changeOrderStatus(req, res) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [restaurantId, id, fromStatus, status, req.user ? req.user.sub : null, req.user ? req.user.role : null, logSource, note]
       );
+
+      // Audit trail for sensitive kitchen actions (recall + status changes).
+      await recordAudit(client, {
+        restaurant_id: restaurantId,
+        user: req.user,
+        action: recallRequested ? "order.recalled" : "order.status_changed",
+        entity_type: "order",
+        entity_id: id,
+        details: {
+          from_status: fromStatus,
+          to_status: status,
+          source: logSource,
+          reason: note,
+        },
+      });
     }
 
     // if status -> confirmed, recalc totals (broadcast happens after commit)
@@ -533,6 +596,28 @@ async function changeOrderStatus(req, res) {
     // if status -> paid, mark table as free
     if (status === "paid") {
       // table will be freed when shift closes; we just note it
+    }
+
+    // Record the idempotency key before commit so a crash cannot leave a
+    // completed update without its key.
+    if (idempotencyKey) {
+      const requestHash = crypto
+        .createHash("sha256")
+        .update(JSON.stringify(req.body || {}))
+        .digest("hex");
+      await client.query(
+        `INSERT INTO idempotency_keys
+           (restaurant_id, scope, key, request_hash, response_status, response_body, resource_id, expires_at)
+         VALUES ($1, 'orders.status', $2, $3, 200, $4, $5, now() + interval '24 hours')
+         ON CONFLICT (restaurant_id, scope, key) DO NOTHING`,
+        [
+          restaurantId,
+          idempotencyKey,
+          requestHash,
+          JSON.stringify({ order: { id, status } }),
+          id,
+        ]
+      );
     }
 
     await client.query("COMMIT");

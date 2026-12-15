@@ -7,6 +7,8 @@ const orderStatusSchema = z.object({
   source: z.string().trim().max(40).optional(),
   // Optional reason for a recall, stored in order_status_log.note.
   reason: z.string().trim().max(300).optional(),
+  // Optional idempotency key so a retried status update returns the same result.
+  idempotency_key: z.string().trim().max(128).optional(),
 });
 
 module.exports = { orderStatusSchema };

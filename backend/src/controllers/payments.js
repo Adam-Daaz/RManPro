@@ -240,6 +240,19 @@ async function addPayment(req, res) {
       [orderId, req.restaurant_id]
     );
 
+    // Real-time sync: tell kitchen screens that payment status changed.
+    try {
+      const ws = require("../ws/server");
+      ws.broadcastToRoom(`restaurant:${restaurantId}`, {
+        type: "order:payment",
+        orderId,
+        payment_status: updatedOrder.rows[0].payment_status,
+        restaurant_id: restaurantId,
+      });
+    } catch (e) {
+      // WebSocket broadcast is optional; ignore.
+    }
+
     res.json({
       payment: paymentResult.rows[0],
       order: {
