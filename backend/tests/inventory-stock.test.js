@@ -14,6 +14,7 @@ let payItemId;
 let payMenuItemId;
 let payCategoryId;
 let payOrderId;
+let splitOrderId;
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
 
@@ -63,10 +64,10 @@ afterAll(async () => {
     await pool.query("DELETE FROM inventory_counts WHERE branch_id = ANY($1::uuid[])", [ids]);
     await pool.query("DELETE FROM inventory_transfers WHERE from_branch_id = ANY($1::uuid[]) OR to_branch_id = ANY($1::uuid[])", [ids]);
   }
-  if (payOrderId) {
-    await pool.query("DELETE FROM payments WHERE order_id = $1", [payOrderId]);
-    await pool.query("DELETE FROM order_items WHERE order_id = $1", [payOrderId]);
-    await pool.query("DELETE FROM orders WHERE id = $1", [payOrderId]);
+  for (const oid of [payOrderId, splitOrderId].filter(Boolean)) {
+    await pool.query("DELETE FROM payments WHERE order_id = $1", [oid]);
+    await pool.query("DELETE FROM order_items WHERE order_id = $1", [oid]);
+    await pool.query("DELETE FROM orders WHERE id = $1", [oid]);
   }
   if (payItemId) {
     await pool.query("DELETE FROM inventory_transactions WHERE inventory_item_id = $1", [payItemId]);
@@ -337,5 +338,65 @@ describe("inventory stock phase 2", () => {
     expect(usage.rows[0]).toMatchObject({ type: "usage", branch_id: branchA });
     expect(Number(usage.rows[0].qty_change)).toBe(-6);
     expect(Number(usage.rows[0].qty_after)).toBe(14);
+  });
+
+  it("does not deduct stock twice when a payment is resent or paid in two parts", async () => {
+    // Stock on branchA is 14 at this point (20 - 6 from the test above).
+    const order = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        order_type: "takeaway",
+        branch_id: branchA,
+        items: [{ menu_item_id: payMenuItemId, quantity: 2, unit_price: 10 }],
+      });
+    expect(order.status).toBe(201);
+    splitOrderId = order.body.order.id;
+
+    const key = "split-pay-1-" + Date.now();
+    const first = await request(app)
+      .post(`/api/orders/${splitOrderId}/payments`)
+      .set(auth())
+      .send({ amount: 10, payment_method: "cash", idempotency_key: key });
+    expect(first.status).toBe(200);
+
+    const stockAfterFirst = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [payItemId, branchA]
+    );
+    // 2 units x 2 kg = 4 kg taken once.
+    expect(Number(stockAfterFirst.rows[0].quantity)).toBe(10);
+
+    // Resending the exact same payment must not deduct again.
+    const resend = await request(app)
+      .post(`/api/orders/${splitOrderId}/payments`)
+      .set(auth())
+      .send({ amount: 10, payment_method: "cash", idempotency_key: key });
+    expect(resend.status).toBe(200);
+    expect(resend.body.message).toMatch(/idempotent/i);
+
+    // A second payment for the rest of the order must not deduct again either.
+    const second = await request(app)
+      .post(`/api/orders/${splitOrderId}/payments`)
+      .set(auth())
+      .send({ amount: 10, payment_method: "cash", idempotency_key: key + "-b" });
+    expect(second.status).toBe(200);
+
+    const stockAfterSplit = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [payItemId, branchA]
+    );
+    expect(Number(stockAfterSplit.rows[0].quantity)).toBe(10);
+
+    const total = await pool.query("SELECT quantity FROM inventory_items WHERE id = $1", [payItemId]);
+    expect(Number(total.rows[0].quantity)).toBe(20);
+
+    const usage = await pool.query(
+      "SELECT type, qty_change, branch_id FROM inventory_transactions WHERE order_id = $1",
+      [splitOrderId]
+    );
+    expect(usage.rows).toHaveLength(1);
+    expect(usage.rows[0]).toMatchObject({ type: "usage", branch_id: branchA });
+    expect(Number(usage.rows[0].qty_change)).toBe(-4);
   });
 });
