@@ -854,6 +854,17 @@ async function listOrders(req, res) {
     // The till also asks for the orders still waiting for payment, so a
     // takeaway or delivery ticket stays reachable after it goes to the kitchen.
     const unpaid = req.query.unpaid === "1";
+
+    // Reconnect replay: only orders changed since this timestamp.
+    const sinceRaw = req.query.since ? String(req.query.since) : null;
+    let sinceDate = null;
+    if (sinceRaw) {
+      const parsed = new Date(sinceRaw);
+      if (Number.isNaN(parsed.getTime())) {
+        return res.status(400).json({ error: { code: "validation_error", message: "invalid since" } });
+      }
+      sinceDate = parsed.toISOString();
+    }
     const allowedTypes = ["dine_in", "takeaway", "delivery"];
     const typeFilter = req.query.order_type
       ? String(req.query.order_type)
@@ -876,6 +887,10 @@ async function listOrders(req, res) {
       filterParams.push(typeFilter);
       where.push(`o.order_type = ANY($${filterParams.length}::text[])`);
     }
+    if (sinceDate) {
+      filterParams.push(sinceDate);
+      where.push(`o.updated_at >= $${filterParams.length}::timestamptz`);
+    }
     const whereSql = `WHERE ${where.join(" AND ")}`;
 
     const countResult = await pool.query(
@@ -886,7 +901,7 @@ async function listOrders(req, res) {
 
     const ordersResult = await pool.query(
       `SELECT o.id, o.order_number, o.order_type, o.status, o.payment_status, o.table_id,
-              o.subtotal, o.discount_total, o.tax_amount, o.grand_total, o.created_at, o.version,
+              o.subtotal, o.discount_total, o.tax_amount, o.grand_total, o.created_at, o.updated_at, o.version,
               o.locked_by, o.locked_at, ls.name AS locked_by_name
          FROM orders o
          LEFT JOIN staff ls ON ls.id = o.locked_by
@@ -938,6 +953,7 @@ async function listOrders(req, res) {
         tax_amount: Number(o.tax_amount),
         grand_total: Number(o.grand_total),
         created_at: o.created_at,
+        updated_at: o.updated_at,
         version: Number(o.version || 1),
         locked_by: o.locked_by || null,
         locked_by_name: o.locked_by_name || null,
@@ -947,6 +963,7 @@ async function listOrders(req, res) {
       total,
       limit,
       offset,
+      server_time: new Date().toISOString(),
     });
   } catch (err) {
     handleError(res, err, req);

@@ -22,7 +22,7 @@ beforeAll(async () => {
     .send({ phone: "0501111111", password: "Admin@1234" });
   if (login.status !== 200) throw new Error("login failed");
   token = login.body.access_token;
-  const cat = await pool.query("SELECT category_id FROM menu_items LIMIT 1");
+  const cat = await pool.query("SELECT c.id AS category_id FROM categories c JOIN menu_items m ON m.category_id = c.id WHERE c.is_active = TRUE LIMIT 1");
   categoryId = cat.rows[0].category_id;
 });
 

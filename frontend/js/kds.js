@@ -137,7 +137,19 @@ async function setOrderStatus(orderId, status, source, options = {}) {
     if (source === "kds_recall") loadOrders();
     return false;
   } catch (err) {
-    showKdsMessage(t("kds_update_failed"));
+    if (offlineQueue) {
+      const cached = cachedOrders.find((o) => o.id === orderId);
+      offlineQueue.enqueueCheckout({
+        orderId,
+        status,
+        source,
+        reason: options.reason || null,
+        version: cached ? cached.version : null,
+      });
+      showKdsMessage(t("kds_queued_offline"));
+    } else {
+      showKdsMessage(t("kds_update_failed"));
+    }
     if (source === "kds_recall") loadOrders();
     return false;
   } finally {
@@ -178,6 +190,13 @@ async function unlockTicket(orderId) {
     showKdsMessage(t("kds_lock_failed"));
     return false;
   }
+}
+
+async function flushOfflineQueue() {
+  if (!offlineQueue) return;
+  if (!offlineQueue.getPending().length) return;
+  await offlineQueue.sync();
+  if (offlineQueue.getPending().length === 0) showKdsMessage(t("kds_queue_flushed"), "ok");
 }
 
 function closeRecallDialog() {
@@ -305,22 +324,60 @@ const statusColors = {
   paid: "var(--accent-strong)",
 };
 
-async function loadOrders() {
+const offlineQueue = (typeof window !== "undefined" && window.OfflineQueue)
+  ? new window.OfflineQueue({ storageKey: "rman-kds-queue" })
+  : null;
+if (offlineQueue) {
+  offlineQueue.setCheckoutProcessor(async (payload) => {
+    const res = await fetch(`/api/orders/${payload.orderId}/status`, {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        status: payload.status,
+        source: payload.source || "kds",
+        version: payload.version || undefined,
+        reason: payload.reason || undefined,
+      }),
+    });
+    if (!res.ok) {
+      const err = new Error("status failed");
+      err.status = res.status;
+      throw err;
+    }
+  });
+}
+let lastOrderSync = null;
+
+async function loadOrders(since) {
   if (!localStorage.getItem("access_token")) {
     window.location.href = "/login.html";
     return;
   }
+  const url = since ? `/api/orders?since=${encodeURIComponent(since)}` : "/api/orders";
   let res;
   try {
-    res = await fetch("/api/orders", { headers: authHeaders() });
+    res = await fetch(url, { headers: authHeaders() });
   } catch (err) {
     return;
   }
   if (handleUnauthorized(res)) return;
   if (!res.ok) return;
   const data = await res.json();
-  const allOrders = data.orders || [];
-  cachedOrders = allOrders;
+  const incoming = data.orders || [];
+  if (since) {
+    for (const order of incoming) {
+      const index = cachedOrders.findIndex((o) => o.id === order.id);
+      if (index >= 0) cachedOrders[index] = order;
+      else cachedOrders.push(order);
+    }
+  } else {
+    cachedOrders = incoming;
+  }
+  lastOrderSync = data.server_time || new Date().toISOString();
+  renderBoard(cachedOrders);
+}
+
+function renderBoard(allOrders) {
   const stations = Array.from(new Set(allOrders.flatMap((o) => (o.items || []).map((i) => i.station || "kitchen"))));
   const filter = document.getElementById("stationFilter");
   if (filter) {
@@ -475,7 +532,7 @@ loadOrders();
 // The header refresh button lost its inline onclick with the CSP fix, so it is
 // wired here like every other control on the page.
 const refreshBtn = document.getElementById("refreshBtn");
-if (refreshBtn) refreshBtn.addEventListener("click", loadOrders);
+if (refreshBtn) refreshBtn.addEventListener("click", () => loadOrders());
 
 // Targeted updates: patch one ticket from a WebSocket payload instead of
 // reloading every ticket.
@@ -637,7 +694,11 @@ function connectWs() {
   // The token travels as a subprotocol, not in the URL (URLs end up in logs
   // and history). JWT characters are valid in a protocol token.
   const socket = new WebSocket(`${proto}//${location.host}/ws`, ["rman.v1", `bearer.${token}`]);
-  socket.onopen = () => loadOrders();
+  socket.onopen = () => {
+    if (lastOrderSync) loadOrders(lastOrderSync);
+    else loadOrders();
+    flushOfflineQueue();
+  };
   socket.onmessage = (event) => {
     let message = {};
     try {
@@ -701,6 +762,7 @@ refreshPrintHealth();
 
 // Slow fallback poll in case the socket drops.
 setInterval(loadOrders, 60000);
+window.addEventListener("online", flushOfflineQueue);
 
 // Backfill after a tab becomes visible again or the socket reconnects.
 document.addEventListener("visibilitychange", () => {

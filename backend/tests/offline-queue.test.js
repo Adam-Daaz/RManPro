@@ -225,4 +225,36 @@ describe("OfflineQueue sync", () => {
     expect(q.getPending().map((e) => e.client_uuid)).toEqual(["fresh"]);
     expect(q.getFailed()).toHaveLength(0);
   });
+
+  it("moves a parked sale back to pending when retried", async () => {
+    const q = new OfflineQueue();
+    q.setCheckoutProcessor(async () => {
+      const err = new Error("bad payload");
+      err.status = 422;
+      throw err;
+    });
+    q.enqueueCheckout({ clientUuid: "retry-1" });
+    await q.sync();
+    const parked = q.getFailed()[0];
+
+    q.retryFailed(parked.id);
+    expect(q.getFailed()).toHaveLength(0);
+    expect(q.getPending()).toHaveLength(1);
+    expect(q.getPending()[0].next_attempt_at).toBe(0);
+  });
+
+  it("removes a parked sale when the cashier deletes it", async () => {
+    const q = new OfflineQueue();
+    q.setCheckoutProcessor(async () => {
+      const err = new Error("bad payload");
+      err.status = 422;
+      throw err;
+    });
+    q.enqueueCheckout({ clientUuid: "drop-1" });
+    await q.sync();
+    const parked = q.getFailed()[0];
+
+    q.removeFailed(parked.id);
+    expect(q.getFailed()).toHaveLength(0);
+  });
 });

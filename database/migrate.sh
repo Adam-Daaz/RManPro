@@ -106,6 +106,7 @@ MIGRATIONS="
 58_idempotency_order_status.sql
 59_order_version.sql
 60_order_ticket_lock.sql
+61_order_updated_at.sql
 "
 
 psql_run() {

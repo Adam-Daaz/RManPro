@@ -79,8 +79,7 @@ function renderFailedSales(failed) {
     retry.className = "btn-secondary";
     retry.textContent = t("sync_retry");
     retry.addEventListener("click", () => {
-      entry.next_attempt_at = 0;
-      offlineQueue.save();
+      offlineQueue.retryFailed(entry.id);
       offlineQueue.sync().then(renderSyncChip, renderSyncChip);
     });
     const remove = document.createElement("button");
@@ -89,8 +88,7 @@ function renderFailedSales(failed) {
     remove.textContent = t("sync_remove");
     remove.addEventListener("click", () => {
       if (!confirm(t("sync_remove_confirm"))) return;
-      offlineQueue.queue = offlineQueue.queue.filter((q) => q.id !== entry.id);
-      offlineQueue.save();
+      offlineQueue.removeFailed(entry.id);
       renderSyncChip();
     });
     actions.append(retry, remove);

@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.92";
+  const APP_VERSION = "0.777.93";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.93",
+      ar: "المرحلة 5: إعادة تشغيل أحداث الطلبات بعد انقطاع الاتصال، ودعم العمل دون اتصال لعمليات نقاط البيع وشاشة المطبخ عبر طابور محلي مع إعادة المحاولة عند عودة الشبكة.",
+      en: "Stage 5: replay order events after reconnection, and offline support for POS and KDS operations through a local queue that retries when the network returns.",
+    },
     {
       version: "0.777.92",
       ar: "المرحلة 4: اختبار دخان من البداية إلى النهاية (طلب، قفل، دفع، تدقيق) وفحص اكتمال قائمة migrations.",
