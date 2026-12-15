@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.83";
+  const APP_VERSION = "0.777.84";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.84",
+      ar: "اختبار وظيفي يتأكد أن الدفع يخصم الكمية من رصيد فرع الطلب فقط، ولا يمس رصيد الفروع الأخرى.",
+      en: "A functional test confirms that a payment deducts the quantity from the order branch stock only, and leaves other branches untouched.",
+    },
     {
       version: "0.777.83",
       ar: "المخزون (المرحلة 3): واجهة جديدة للخامة المشتركة وأرصدة كل فرع مع تعديل الحد الأدنى لكل فرع، الفرع إلزامي في الحركة والهدر، التحويل من نموذج الحركة، وأوراق جرد تُرحّل فروقها فوراً.",

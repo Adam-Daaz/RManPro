@@ -10,6 +10,10 @@ let token;
 let branchA;
 let branchB;
 let itemId;
+let payItemId;
+let payMenuItemId;
+let payCategoryId;
+let payOrderId;
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
 
@@ -58,6 +62,26 @@ afterAll(async () => {
     const ids = [branchA, branchB].filter(Boolean);
     await pool.query("DELETE FROM inventory_counts WHERE branch_id = ANY($1::uuid[])", [ids]);
     await pool.query("DELETE FROM inventory_transfers WHERE from_branch_id = ANY($1::uuid[]) OR to_branch_id = ANY($1::uuid[])", [ids]);
+  }
+  if (payOrderId) {
+    await pool.query("DELETE FROM payments WHERE order_id = $1", [payOrderId]);
+    await pool.query("DELETE FROM order_items WHERE order_id = $1", [payOrderId]);
+    await pool.query("DELETE FROM orders WHERE id = $1", [payOrderId]);
+  }
+  if (payItemId) {
+    await pool.query("DELETE FROM inventory_transactions WHERE inventory_item_id = $1", [payItemId]);
+    await pool.query("DELETE FROM inventory_usage WHERE inventory_item_id = $1", [payItemId]);
+  }
+  if (payMenuItemId) {
+    await pool.query("DELETE FROM order_items WHERE menu_item_id = $1", [payMenuItemId]);
+    await pool.query("DELETE FROM inventory_usage WHERE menu_item_id = $1", [payMenuItemId]);
+    await pool.query("DELETE FROM menu_items WHERE id = $1", [payMenuItemId]);
+  }
+  if (payCategoryId) {
+    await pool.query("DELETE FROM categories WHERE id = $1", [payCategoryId]);
+  }
+  if (payItemId) {
+    await pool.query("DELETE FROM inventory_items WHERE id = $1", [payItemId]);
   }
   if (itemId) {
     await pool.query("DELETE FROM inventory_items WHERE id = $1", [itemId]);
@@ -237,5 +261,81 @@ describe("inventory stock phase 2", () => {
 
     const again = await request(app).post(`/api/inventory/counts/${countId}/post`).set(auth());
     expect(again.status).toBe(409);
+  });
+
+  it("deducts a payment from the order branch stock in inventory_stock", async () => {
+    const stamp = Date.now();
+    const created = await request(app)
+      .post("/api/inventory")
+      .set(auth())
+      .send({ name: "Pay Stock Item " + stamp, unit: "kg", branch_id: branchA, quantity: 20, min_quantity: 1 });
+    expect(created.status).toBe(201);
+    payItemId = created.body.item.id;
+
+    const openingB = await request(app)
+      .post("/api/inventory/transactions")
+      .set(auth())
+      .send({ inventory_item_id: payItemId, type: "opening", qty_change: 10, branch_id: branchB });
+    expect(openingB.status).toBe(201);
+
+    const category = await pool.query(
+      "INSERT INTO categories (restaurant_id, name) VALUES ($1, $2) RETURNING id",
+      [RESTAURANT_ID, "Pay Test Category " + stamp]
+    );
+    payCategoryId = category.rows[0].id;
+    const menuItem = await pool.query(
+      `INSERT INTO menu_items (restaurant_id, category_id, name, price)
+       VALUES ($1, $2, $3, 10) RETURNING id`,
+      [RESTAURANT_ID, payCategoryId, "Pay Test Dish " + stamp]
+    );
+    payMenuItemId = menuItem.rows[0].id;
+    await pool.query(
+      `INSERT INTO inventory_usage (restaurant_id, menu_item_id, inventory_item_id, qty_per_unit)
+       VALUES ($1, $2, $3, 2)`,
+      [RESTAURANT_ID, payMenuItemId, payItemId]
+    );
+
+    // Create the order on branchA without confirming it, so the confirm
+    // trigger has not deducted yet and the payment path owns the deduction.
+    const order = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        order_type: "takeaway",
+        branch_id: branchA,
+        items: [{ menu_item_id: payMenuItemId, quantity: 3, unit_price: 10 }],
+      });
+    expect(order.status).toBe(201);
+    payOrderId = order.body.order.id;
+
+    const pay = await request(app)
+      .post(`/api/orders/${payOrderId}/payments`)
+      .set(auth())
+      .send({ amount: 10, payment_method: "cash" });
+    expect(pay.status).toBe(200);
+
+    const stockA = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [payItemId, branchA]
+    );
+    const stockB = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [payItemId, branchB]
+    );
+    // 3 units x 2 kg = 6 kg taken from the order branch only.
+    expect(Number(stockA.rows[0].quantity)).toBe(14);
+    expect(Number(stockB.rows[0].quantity)).toBe(10);
+
+    const total = await pool.query("SELECT quantity FROM inventory_items WHERE id = $1", [payItemId]);
+    expect(Number(total.rows[0].quantity)).toBe(24);
+
+    const usage = await pool.query(
+      "SELECT type, qty_change, qty_after, branch_id FROM inventory_transactions WHERE order_id = $1",
+      [payOrderId]
+    );
+    expect(usage.rows).toHaveLength(1);
+    expect(usage.rows[0]).toMatchObject({ type: "usage", branch_id: branchA });
+    expect(Number(usage.rows[0].qty_change)).toBe(-6);
+    expect(Number(usage.rows[0].qty_after)).toBe(14);
   });
 });
