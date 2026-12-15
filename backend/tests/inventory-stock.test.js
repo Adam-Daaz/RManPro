@@ -15,6 +15,7 @@ let payMenuItemId;
 let payCategoryId;
 let payOrderId;
 let splitOrderId;
+let confirmOrderId;
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
 
@@ -64,10 +65,21 @@ afterAll(async () => {
     await pool.query("DELETE FROM inventory_counts WHERE branch_id = ANY($1::uuid[])", [ids]);
     await pool.query("DELETE FROM inventory_transfers WHERE from_branch_id = ANY($1::uuid[]) OR to_branch_id = ANY($1::uuid[])", [ids]);
   }
-  for (const oid of [payOrderId, splitOrderId].filter(Boolean)) {
-    await pool.query("DELETE FROM payments WHERE order_id = $1", [oid]);
-    await pool.query("DELETE FROM order_items WHERE order_id = $1", [oid]);
-    await pool.query("DELETE FROM orders WHERE id = $1", [oid]);
+  const orderIds = [payOrderId, splitOrderId, confirmOrderId].filter(Boolean);
+  if (orderIds.length > 0) {
+    // order_status_log is append-only, so lift its guard only to remove the
+    // rows this test created and free the foreign key on orders.
+    await pool.query("ALTER TABLE order_status_log DISABLE TRIGGER trg_order_status_log_immutable");
+    try {
+      for (const oid of orderIds) {
+        await pool.query("DELETE FROM payments WHERE order_id = $1", [oid]);
+        await pool.query("DELETE FROM order_items WHERE order_id = $1", [oid]);
+        await pool.query("DELETE FROM order_status_log WHERE order_id = $1", [oid]);
+        await pool.query("DELETE FROM orders WHERE id = $1", [oid]);
+      }
+    } finally {
+      await pool.query("ALTER TABLE order_status_log ENABLE TRIGGER trg_order_status_log_immutable");
+    }
   }
   if (payItemId) {
     await pool.query("DELETE FROM inventory_transactions WHERE inventory_item_id = $1", [payItemId]);
@@ -394,6 +406,57 @@ describe("inventory stock phase 2", () => {
     const usage = await pool.query(
       "SELECT type, qty_change, branch_id FROM inventory_transactions WHERE order_id = $1",
       [splitOrderId]
+    );
+    expect(usage.rows).toHaveLength(1);
+    expect(usage.rows[0]).toMatchObject({ type: "usage", branch_id: branchA });
+    expect(Number(usage.rows[0].qty_change)).toBe(-4);
+  });
+
+  it("does not deduct stock again on payment when the order was already confirmed", async () => {
+    // Stock on branchA is 10 at this point.
+    const order = await request(app)
+      .post("/api/orders")
+      .set(auth())
+      .send({
+        order_type: "takeaway",
+        branch_id: branchA,
+        items: [{ menu_item_id: payMenuItemId, quantity: 2, unit_price: 10 }],
+      });
+    expect(order.status).toBe(201);
+    confirmOrderId = order.body.order.id;
+
+    // Confirming moves pending -> confirmed, so the DB trigger deducts 4 kg once.
+    const confirm = await request(app)
+      .patch(`/api/orders/${confirmOrderId}/status`)
+      .set(auth())
+      .send({ status: "confirmed" });
+    expect(confirm.status).toBe(200);
+
+    const stockAfterConfirm = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [payItemId, branchA]
+    );
+    expect(Number(stockAfterConfirm.rows[0].quantity)).toBe(6);
+
+    // Paying the confirmed order must not deduct the same stock again.
+    const pay = await request(app)
+      .post(`/api/orders/${confirmOrderId}/payments`)
+      .set(auth())
+      .send({ amount: 20, payment_method: "cash" });
+    expect(pay.status).toBe(200);
+
+    const stockAfterPay = await pool.query(
+      "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
+      [payItemId, branchA]
+    );
+    expect(Number(stockAfterPay.rows[0].quantity)).toBe(6);
+
+    const total = await pool.query("SELECT quantity FROM inventory_items WHERE id = $1", [payItemId]);
+    expect(Number(total.rows[0].quantity)).toBe(16);
+
+    const usage = await pool.query(
+      "SELECT type, qty_change, branch_id FROM inventory_transactions WHERE order_id = $1",
+      [confirmOrderId]
     );
     expect(usage.rows).toHaveLength(1);
     expect(usage.rows[0]).toMatchObject({ type: "usage", branch_id: branchA });

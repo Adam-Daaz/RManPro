@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.85";
+  const APP_VERSION = "0.777.86";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.86",
+      ar: "اختبار وظيفي يتأكد أن الطلب المؤكد (الذي خُصم مخزونه عند التأكيد) لا يُخصم مخزونه مرة ثانية عند الدفع.",
+      en: "A functional test confirms that a confirmed order, whose stock was deducted on confirmation, is not deducted again when it is paid.",
+    },
     {
       version: "0.777.85",
       ar: "اختبار وظيفي يتأكد أن إعادة إرسال الدفع نفسه أو دفع الطلب على دفعتين لا يخصم المخزون مرتين.",
