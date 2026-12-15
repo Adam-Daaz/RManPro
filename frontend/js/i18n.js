@@ -769,7 +769,7 @@ const DICT = {
     kds_unlock_ok: "تم إلغاء قفل التذكرة.",
     kds_lock_failed: "تعذر قفل التذكرة.",
     kds_locked_by: "مقفلة بواسطة {name}",
-    kds_locked_by_you: "مقفلة بواسطة you",
+    kds_locked_by_you: "مقفلة من قبلك",
     kds_start: "بدء التحضير",
     kds_ready: "جاهز",
     kds_serve: "تم التقديم",

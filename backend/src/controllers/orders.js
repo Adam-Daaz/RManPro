@@ -531,8 +531,8 @@ async function changeOrderStatus(req, res) {
     const lockActive =
       lockedBy &&
       lockedAt &&
-      Date.now() - new Date(lockedAt).getTime() < 5 * 60 * 1000;
-    if (lockActive && lockedBy !== req.user.id && req.user.role !== "admin" && req.user.role !== "manager") {
+      Date.now() - new Date(lockedAt).getTime() < LOCK_TTL_MS;
+    if (lockActive && lockedBy !== req.user.sub && req.user.role !== "admin" && req.user.role !== "manager") {
       await client.query("ROLLBACK");
       return res.status(409).json({
         error: { code: "order_locked", message: "order is locked by another user" },
@@ -1365,30 +1365,30 @@ async function lockOrder(req, res) {
       row.locked_by &&
       row.locked_at &&
       Date.now() - new Date(row.locked_at).getTime() < LOCK_TTL_MS;
-    if (active && row.locked_by !== req.user.id) {
+    if (active && row.locked_by !== req.user.sub) {
       await client.query("ROLLBACK");
       return res.status(409).json({ error: { code: "order_locked", message: "order is locked by another user" } });
     }
     await client.query(
       "UPDATE orders SET locked_by = $1, locked_at = now() WHERE id = $2",
-      [req.user.id, id]
+      [req.user.sub, id]
     );
     await client.query("COMMIT");
-    const nameRes = await pool.query("SELECT name FROM staff WHERE id = $1", [req.user.id]);
+    const nameRes = await pool.query("SELECT name FROM staff WHERE id = $1", [req.user.sub]);
     const name = (nameRes.rows[0] && nameRes.rows[0].name) || req.user.role || "staff";
     try {
       const ws = require("../ws/server");
       ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
         type: "order:locked",
         orderId: id,
-        locked_by: req.user.id,
+        locked_by: req.user.sub,
         locked_by_name: name,
         restaurant_id: req.restaurant_id,
       });
     } catch (e) {
       /* optional */
     }
-    return res.json({ locked_by: req.user.id, locked_by_name: name, locked_at: new Date().toISOString() });
+    return res.json({ locked_by: req.user.sub, locked_by_name: name, locked_at: new Date().toISOString() });
   } catch (err) {
     try { await client.query("ROLLBACK"); } catch (_) {}
     return res.status(500).json({ error: { code: "server_error", message: err.message } });
@@ -1414,7 +1414,7 @@ async function unlockOrder(req, res) {
       return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
     }
     const lockedBy = found.rows[0].locked_by;
-    if (lockedBy && lockedBy !== req.user.id && req.user.role !== "admin" && req.user.role !== "manager") {
+    if (lockedBy && lockedBy !== req.user.sub && req.user.role !== "admin" && req.user.role !== "manager") {
       await client.query("ROLLBACK");
       return res.status(403).json({ error: { code: "forbidden", message: "only the locker can unlock" } });
     }
