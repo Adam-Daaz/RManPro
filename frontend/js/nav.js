@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.87";
+  const APP_VERSION = "0.777.88";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.88",
+      ar: "شاشة المطبخ تعرض رسالة عند فشل تغيير حالة الطلب، والترحيل 57 يسمح بمصدر kds_recall في سجل الحالات.",
+      en: "The kitchen screen shows a message when a status change fails, and migration 57 allows the kds_recall source in the status log.",
+    },
     {
       version: "0.777.87",
       ar: "إصلاح زر الاسترجاع في شاشة المطبخ: كان تحديث الحالة يفشل لأن قيمة المصدر غير مسموحة في سجل الحالات.",

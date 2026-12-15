@@ -32,6 +32,13 @@ function isOverdue(order) {
   return threshold != null && ageMinutes(order) >= threshold;
 }
 
+function showKdsMessage(text) {
+  const box = document.getElementById("kdsMsg");
+  if (!box) return;
+  box.textContent = text || "";
+  box.style.display = text ? "block" : "none";
+}
+
 async function setOrderStatus(orderId, status, source) {
   try {
     const res = await fetch(`/api/orders/${orderId}/status`, {
@@ -40,9 +47,14 @@ async function setOrderStatus(orderId, status, source) {
       body: JSON.stringify({ status, source }),
     });
     if (handleUnauthorized(res)) return;
-    if (res.ok) loadOrders();
+    if (res.ok) {
+      showKdsMessage("");
+      loadOrders();
+      return;
+    }
+    showKdsMessage(t("kds_update_failed"));
   } catch (err) {
-    /* ignore */
+    showKdsMessage(t("kds_update_failed"));
   }
 }
 

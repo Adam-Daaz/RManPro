@@ -102,6 +102,7 @@ MIGRATIONS="
 54_unit_cost_conversion.sql
 55_error_log.sql
 56_inventory_stock.sql
+57_order_status_log_source_recall.sql
 "
 
 psql_run() {
