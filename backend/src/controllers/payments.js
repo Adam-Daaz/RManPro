@@ -218,6 +218,23 @@ async function addPayment(req, res) {
       }
     }
 
+    try {
+      await recordAudit(client, {
+        restaurant_id: restaurantId,
+        user: req.user,
+        action: "payment.captured",
+        entity_type: "payment",
+        entity_id: paymentResult.rows[0].id,
+        details: {
+          order_id: orderId,
+          amount: Number(amount),
+          method: payment_method,
+        },
+      });
+    } catch (e) {
+      /* audit is best-effort */
+    }
+
     await client.query("COMMIT");
 
     // Idempotent loyalty accrual on payment capture (only when fully paid).

@@ -5,6 +5,7 @@ const { handleError } = require("../lib/http-error");
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 const { recordAudit } = require("../lib/audit");
+const { notifyLowStock } = require("../services/alerts");
 const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
 const { emailInvoice } = require("../services/invoice-mail");
 
@@ -349,6 +350,19 @@ async function createOrder(req, res) {
 
     await client.query("COMMIT");
 
+    try {
+      await recordAudit(pool, {
+        restaurant_id: req.restaurant_id,
+        user: req.user,
+        action: "order.created",
+        entity_type: "order",
+        entity_id: orderId,
+        details: { status: order.status, table_id: table_id || null, order_type: orderType },
+      });
+    } catch (e) {
+      /* audit is best-effort here */
+    }
+
     // broadcast to kitchen WebSocket room (after commit so clients never see a
     // phantom order that failed to persist)
     try {
@@ -433,6 +447,10 @@ function normalizeLogSource(source) {
 async function changeOrderStatus(req, res) {
   const { id } = req.params;
   const { status, source, reason, idempotency_key } = req.body || {};
+  const expectedVersion =
+    req.body && (req.body.version != null || req.body.expected_version != null)
+      ? Number(req.body.version != null ? req.body.version : req.body.expected_version)
+      : null;
   const logSource = normalizeLogSource(source);
   const recallRequested = status === "preparing" && logSource === "kds_recall";
   const note = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 300) : null;
@@ -472,7 +490,7 @@ async function changeOrderStatus(req, res) {
         }
         await client.query("ROLLBACK");
         const current = await client.query(
-          `SELECT id, status, subtotal, discount_total, tax_amount, grand_total, payment_status
+          `SELECT id, status, subtotal, discount_total, tax_amount, grand_total, payment_status, version
              FROM orders WHERE id = $1 AND restaurant_id = $2`,
           [id, req.restaurant_id]
         );
@@ -481,6 +499,7 @@ async function changeOrderStatus(req, res) {
           order: {
             id: o.id,
             status: o.status,
+            version: Number(o.version || 1),
             subtotal: o.subtotal,
             discount_total: o.discount_total,
             tax_amount: o.tax_amount,
@@ -506,6 +525,13 @@ async function changeOrderStatus(req, res) {
     const fromStatus = beforeResult.rows[0].status;
     const restaurantId = beforeResult.rows[0].restaurant_id;
     const paymentStatus = beforeResult.rows[0].payment_status;
+    const currentVersion = Number(beforeResult.rows[0].version || 1);
+    if (expectedVersion != null && expectedVersion !== currentVersion) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        error: { code: "version_conflict", message: "order was changed by another user" },
+      });
+    }
 
     // Recall from the kitchen screen: only an unpaid ready/served ticket goes
     // back to preparing. Each refusal returns its own code so the screen can
@@ -622,6 +648,77 @@ async function changeOrderStatus(req, res) {
 
     await client.query("COMMIT");
 
+    if (status === "confirmed") {
+      (async () => {
+        try {
+          let branchId = order.branch_id;
+          if (!branchId) {
+            const def = await pool.query("SELECT inventory_default_branch_id($1) AS id", [restaurantId]);
+            branchId = def.rows[0] ? def.rows[0].id : null;
+          }
+          const usedRes = await pool.query(
+            `WITH RECURSIVE req AS (
+               SELECT oi.menu_item_id AS node,
+                      u.inventory_item_id,
+                      u.sub_menu_item_id,
+                      u.qty_per_unit * oi.qty AS qty,
+                      ARRAY[oi.menu_item_id] AS path
+                 FROM order_items oi
+                 JOIN inventory_usage u
+                   ON u.menu_item_id = oi.menu_item_id
+                  AND u.restaurant_id = $1
+                WHERE oi.order_id = $2
+                  AND oi.status <> 'cancelled'
+               UNION ALL
+               SELECT u.menu_item_id,
+                      u.inventory_item_id,
+                      u.sub_menu_item_id,
+                      req.qty * u.qty_per_unit,
+                      req.path || u.menu_item_id
+                 FROM req
+                 JOIN inventory_usage u
+                   ON u.menu_item_id = req.sub_menu_item_id
+                  AND u.restaurant_id = $1
+                WHERE req.sub_menu_item_id IS NOT NULL
+                  AND NOT (u.menu_item_id = ANY(req.path))
+             )
+             SELECT inventory_item_id, SUM(qty) AS qty
+               FROM req
+              WHERE inventory_item_id IS NOT NULL
+              GROUP BY inventory_item_id`,
+            [restaurantId, id]
+          );
+          const alerts = [];
+          for (const row of usedRes.rows) {
+            const stockRes = await pool.query(
+              `SELECT quantity, min_quantity FROM inventory_stock
+                WHERE inventory_item_id = $1 AND branch_id = $2`,
+              [row.inventory_item_id, branchId]
+            );
+            const stock = stockRes.rows[0];
+            if (!stock) continue;
+            if (Number(stock.quantity) > Number(stock.min_quantity)) continue;
+            const itemRes = await pool.query(
+              "SELECT name, unit FROM inventory_items WHERE id = $1",
+              [row.inventory_item_id]
+            );
+            const item = itemRes.rows[0] || {};
+            alerts.push({
+              id: row.inventory_item_id,
+              name: item.name,
+              unit: item.unit,
+              current_stock: Number(stock.quantity),
+              minimum_stock: Number(stock.min_quantity),
+              branch_id: branchId,
+            });
+          }
+          if (alerts.length) notifyLowStock(restaurantId, alerts).catch(() => {});
+        } catch (e) {
+          /* best-effort */
+        }
+      })();
+    }
+
     if (status === "paid" || status === "served") {
       accrueLoyaltyForOrder(restaurantId, id).catch(() => {});
     }
@@ -662,6 +759,7 @@ async function changeOrderStatus(req, res) {
       order: {
         id: order.id,
         status: order.status,
+        version: Number(order.version || currentVersion + 1),
         subtotal: order.subtotal,
         discount_total: order.discount_total,
         tax_amount: order.tax_amount,
@@ -764,7 +862,7 @@ async function listOrders(req, res) {
 
     const ordersResult = await pool.query(
       `SELECT id, order_number, order_type, status, payment_status, table_id,
-              subtotal, discount_total, tax_amount, grand_total, created_at
+              subtotal, discount_total, tax_amount, grand_total, created_at, version
          FROM orders
         ${whereSql}
         ORDER BY created_at DESC
@@ -814,6 +912,7 @@ async function listOrders(req, res) {
         tax_amount: Number(o.tax_amount),
         grand_total: Number(o.grand_total),
         created_at: o.created_at,
+        version: Number(o.version || 1),
         items: itemsByOrder.get(o.id) || [],
       })),
       total,

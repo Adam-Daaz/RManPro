@@ -75,6 +75,8 @@ async function setOrderStatus(orderId, status, source, options = {}) {
   if (button) button.disabled = true;
   try {
     const payload = { status, source };
+    const cached = cachedOrders.find((o) => o.id === orderId);
+    if (cached && cached.version) payload.version = cached.version;
     if (options.reason) payload.reason = options.reason;
     const res = await fetch(`/api/orders/${orderId}/status`, {
       method: "PATCH",
@@ -89,7 +91,22 @@ async function setOrderStatus(orderId, status, source, options = {}) {
       } else {
         showKdsMessage("");
       }
-      loadOrders();
+      const order = cachedOrders.find((o) => o.id === orderId);
+      let nextVersion = null;
+      try {
+        const body = await res.json();
+        nextVersion = body && body.order ? body.order.version : null;
+      } catch (_) {
+        /* response has no JSON body */
+      }
+      if (order) {
+        order.status = status;
+        if (nextVersion) order.version = Number(nextVersion);
+        else if (order.version) order.version += 1;
+        updateTicketFromMessage({ type: "order:status", orderId, status });
+      } else {
+        loadOrders();
+      }
       return true;
     }
     let code = null;
@@ -504,6 +521,7 @@ function updateTicketFromMessage(message) {
   }
   const newStatus = message.status || order.status;
   const isRecalled = message.type === "order:recalled";
+  if (newStatus && newStatus !== order.status && order.version) order.version += 1;
   if (isRecalled) {
     highlightedRecall = {
       id: orderId,
@@ -535,6 +553,7 @@ function connectWs() {
   // The token travels as a subprotocol, not in the URL (URLs end up in logs
   // and history). JWT characters are valid in a protocol token.
   const socket = new WebSocket(`${proto}//${location.host}/ws`, ["rman.v1", `bearer.${token}`]);
+  socket.onopen = () => loadOrders();
   socket.onmessage = (event) => {
     let message = {};
     try {

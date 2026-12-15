@@ -28,6 +28,10 @@ async function recordAudit(db, { restaurant_id, user, action, entity_type, entit
 }
 
 const AUDIT_ACTIONS = [
+  "order.created",
+  "order.status_changed",
+  "order.recalled",
+  "payment.captured",
   "shift.opened",
   "shift.closed",
   "discount.applied",
