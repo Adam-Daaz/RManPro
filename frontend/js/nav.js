@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.91";
+  const APP_VERSION = "0.777.92";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.92",
+      ar: "المرحلة 4: اختبار دخان من البداية إلى النهاية (طلب، قفل، دفع، تدقيق) وفحص اكتمال قائمة migrations.",
+      en: "Stage 4: end-to-end smoke test (order, lock, payment, audit) and migration list completeness check.",
+    },
     {
       version: "0.777.91",
       ar: "قفل تذاكر شاشة المطبخ: إمكانية قفل/إلغاء قفل التذكرة، عرض من قفلها، تعطيل الإجراءات للمستخدمين الآخرين، وفحص الصلاحية.",
