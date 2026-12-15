@@ -440,7 +440,7 @@ function openUnpaidOrder(order) {
   renderOrder();
   loadUnpaid();
   showStatus(
-    t("pos_open_order_loaded", { total: Number(order.grand_total).toFixed(2) }),
+    t("pos_unpaid_loaded", { total: Number(order.grand_total).toFixed(2) }),
     "success"
   );
 }

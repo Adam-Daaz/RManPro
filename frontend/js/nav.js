@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.79";
+  const APP_VERSION = "0.777.80";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
