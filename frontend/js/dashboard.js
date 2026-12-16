@@ -513,6 +513,9 @@ function setMetric(id, value) {
   document.getElementById(id).querySelector(".metric-value").textContent = value;
 }
 
+let ledgerOffset = 0;
+const LEDGER_PAGE_SIZE = 20;
+
 function reportPeriod() {
   return document.getElementById("reportPeriod").value;
 }
@@ -727,10 +730,38 @@ async function loadKitchenPerformance() {
         </table>`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("kp_no_data"))}</div>`;
   }
+  // daily trend
+  const trend = await fetchJson(withPeriod("/api/reports/kitchen-performance-trend"));
+  const trendContainer = document.getElementById("kitchenTrendList");
+  if (trendContainer) {
+    const rows = (trend && trend.rows) || [];
+    trendContainer.innerHTML = rows.length
+      ? `<table>
+          <thead><tr>
+            <th>${escapeHtml(t("ledger_date"))}</th>
+            <th>${escapeHtml(t("kp_station"))}</th>
+            <th>${escapeHtml(t("kp_orders"))}</th>
+            <th>${escapeHtml(t("kp_avg_prep"))}</th>
+          </tr></thead>
+          <tbody>${rows
+            .map(
+              (r) => `<tr>
+                <td>${escapeHtml(String(r.date).slice(0, 10))}</td>
+                <td>${escapeHtml(r.station)}</td>
+                <td>${Number(r.orders || 0)}</td>
+                <td>${escapeHtml((Number(r.avg_seconds || 0) / 60).toFixed(1))}</td>
+              </tr>`
+            )
+            .join("")}</tbody>
+        </table>`
+      : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("kp_no_data"))}</div>`;
+  }
 }
 
 async function loadLedgerPreview() {
-  const ledgerData = await fetchJson(withPeriod("/api/reports/ledger?limit=20"));
+  const ledgerData = await fetchJson(
+    withPeriod(`/api/reports/ledger?limit=${LEDGER_PAGE_SIZE}&offset=${ledgerOffset}`)
+  );
   const ledgerContainer = document.getElementById("ledgerPreview");
   if (ledgerContainer) {
     const entries = (ledgerData && ledgerData.entries) || [];
@@ -759,9 +790,22 @@ async function loadLedgerPreview() {
         </table>`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("ledger_no_data"))}</div>`;
   }
+  // pagination controls
+  const total = (ledgerData && ledgerData.total_count) || 0;
+  const info = document.getElementById("ledgerPageInfo");
+  if (info) {
+    const from = total === 0 ? 0 : ledgerOffset + 1;
+    const to = Math.min(ledgerOffset + entries.length, total);
+    info.textContent = `${from}-${to} / ${total}`;
+  }
+  const prevBtn = document.getElementById("ledgerPrevBtn");
+  const nextBtn = document.getElementById("ledgerNextBtn");
+  if (prevBtn) prevBtn.disabled = ledgerOffset === 0;
+  if (nextBtn) nextBtn.disabled = ledgerOffset + entries.length >= total;
 }
 
 async function loadReports() {
+  ledgerOffset = 0;
   await Promise.all([
     loadKpis(),
     loadTopItems(),
@@ -1292,7 +1336,7 @@ async function downloadCsv(report, params = {}) {
     const res = await fetch(url.toString(), { headers: authHeaders() });
     if (handleUnauthorized(res)) return;
     if (!res.ok) {
-      if (window.RManUI) window.RManUI.toast(t("ledger_export_fail"), "error");
+      if (window.RManUI) window.RManUI.toast(t("export_fail"), "error");
       return;
     }
     const blob = await res.blob();
@@ -1317,6 +1361,41 @@ if (ledgerBtn) {
       period: reportPeriod(),
       branch_id: reportBranchId(),
     });
+  });
+}
+
+const reportDownloadButtons = [
+  { id: "salesDownloadBtn", report: "sales" },
+  { id: "topItemsDownloadBtn", report: "top-items" },
+  { id: "paymentDownloadBtn", report: "payment-breakdown" },
+  { id: "slaDownloadBtn", report: "sla" },
+  { id: "kpDownloadBtn", report: "kitchen-performance" },
+];
+reportDownloadButtons.forEach(({ id, report }) => {
+  const btn = document.getElementById(id);
+  if (btn) {
+    btn.addEventListener("click", () => {
+      downloadCsv(report, {
+        format: "csv",
+        period: reportPeriod(),
+        branch_id: reportBranchId(),
+      });
+    });
+  }
+});
+
+const ledgerPrevBtnEl = document.getElementById("ledgerPrevBtn");
+if (ledgerPrevBtnEl) {
+  ledgerPrevBtnEl.addEventListener("click", () => {
+    ledgerOffset = Math.max(0, ledgerOffset - LEDGER_PAGE_SIZE);
+    loadLedgerPreview();
+  });
+}
+const ledgerNextBtnEl = document.getElementById("ledgerNextBtn");
+if (ledgerNextBtnEl) {
+  ledgerNextBtnEl.addEventListener("click", () => {
+    ledgerOffset += LEDGER_PAGE_SIZE;
+    loadLedgerPreview();
   });
 }
 document.getElementById("reportPeriod").addEventListener("change", loadReports);

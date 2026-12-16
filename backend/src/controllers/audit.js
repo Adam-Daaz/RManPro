@@ -47,6 +47,7 @@ async function listAudit(req, res) {
     return res.status(e.status || 400).json({ error: { code: "validation_error", message: e.message } });
   }
   const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit, 10) || 100));
+  const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
 
   const { action, entity_type, entity_id, actor_id, actor_role, search } = req.query;
   const params = [req.restaurant_id];
@@ -100,7 +101,8 @@ async function listAudit(req, res) {
   }
 
   params.push(limit);
-  query += ` ORDER BY a.created_at DESC, a.id DESC LIMIT $${params.length}`;
+  params.push(offset);
+  query += ` ORDER BY a.created_at DESC, a.id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`;
 
   const result = await pool.query(query, params);
   if (req.query.format === "csv") {

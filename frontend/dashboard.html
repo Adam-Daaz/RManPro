@@ -121,15 +121,18 @@
       <div class="report-cols">
         <div>
           <h3 data-i18n="top_items">أفضل الأصناف مبيعاً</h3>
+          <button class="btn btn-sm" type="button" id="topItemsDownloadBtn" data-i18n="download_csv">تنزيل CSV</button>
           <div id="topItemsList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
         </div>
         <div>
           <h3 data-i18n="payment_breakdown">توزيع طرق الدفع</h3>
+          <button class="btn btn-sm" type="button" id="paymentDownloadBtn" data-i18n="download_csv">تنزيل CSV</button>
           <div id="paymentBreakdownList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
         </div>
       </div>
 
       <h3 style="font-size:0.95rem;margin:0 0 0.5rem" data-i18n="daily_sales">المبيعات اليومية</h3>
+      <button class="btn btn-sm" type="button" id="salesDownloadBtn" data-i18n="download_csv">تنزيل CSV</button>
       <div id="salesList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
 
       <h3 style="font-size:0.95rem;margin:1.4rem 0 0.3rem" data-i18n="menu_engineering">هندسة القائمة</h3>
@@ -139,16 +142,20 @@
       <div id="menuEngineeringList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
 
       <h3 style="font-size:0.95rem;margin:1.4rem 0 0.3rem" data-i18n="sla_heading">تقارير زمن الخدمة (SLA)</h3>
+      <button class="btn btn-sm" type="button" id="slaDownloadBtn" data-i18n="download_csv">تنزيل CSV</button>
       <p class="muted" style="font-size:0.8rem;margin:0 0 0.5rem" data-i18n="sla_help">
         زمن التجهيز والتقديم من سجل حالات الطلب، مع نسبة الالتزام بالهدف.
       </p>
       <div id="slaSummary"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
 
       <h3 style="font-size:0.95rem;margin:1.4rem 0 0.3rem" data-i18n="kitchen_perf_heading">أداء المطبخ (حسب الصنف/المحطة)</h3>
+      <button class="btn btn-sm" type="button" id="kpDownloadBtn" data-i18n="download_csv">تنزيل CSV</button>
       <p class="muted" style="font-size:0.8rem;margin:0 0 0.5rem" data-i18n="kitchen_perf_help">
         زمن التجهيز مجمّعاً حسب الصنف والمحطة، للعثور على الأصناف/المحطات البطيئة.
       </p>
       <div id="kitchenPerformanceList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
+      <h4 style="font-size:0.9rem;margin:1rem 0 0.3rem" data-i18n="kp_trend">اتجاه زمن التجهيز (يومي)</h4>
+      <div id="kitchenTrendList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
 
       <h3 style="font-size:0.95rem;margin:1.4rem 0 0.3rem" data-i18n="ledger_heading">الدفتر (الحسابات)</h3>
       <p class="muted" style="font-size:0.8rem;margin:0 0 0.5rem" data-i18n="ledger_help">
@@ -158,6 +165,11 @@
         <button class="btn" type="button" id="ledgerDownloadBtn" data-i18n="ledger_download">تنزيل CSV</button>
       </div>
       <div id="ledgerPreview"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
+      <div class="form-row" id="ledgerPager" style="margin-top:0.5rem">
+        <button class="btn btn-sm" type="button" id="ledgerPrevBtn" data-i18n="prev">السابق</button>
+        <span id="ledgerPageInfo" class="muted" style="font-size:0.85rem"></span>
+        <button class="btn btn-sm" type="button" id="ledgerNextBtn" data-i18n="next">التالي</button>
+      </div>
     </div>
 
     <!-- budgets -->

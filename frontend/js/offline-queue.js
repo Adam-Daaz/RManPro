@@ -30,6 +30,7 @@ class OfflineQueue {
     this.batchProcessor = null;
     this.syncing = false;
     this.backoffMs = options.backoffMs || 5000;
+    this.maxBackoffMs = options.maxBackoffMs || 60000;
     this.pending = [];
     this.failed = [];
     this.load();
@@ -124,9 +125,19 @@ class OfflineQueue {
     const [entry] = this.failed.splice(index, 1);
     entry.status = "pending";
     entry.next_attempt_at = 0;
+    entry.attempts = 0;
     this.pending.push(entry);
     this.save();
     return true;
+  }
+
+  retryAll() {
+    for (const entry of this.pending) {
+      entry.next_attempt_at = 0;
+      entry.status = "pending";
+    }
+    this.save();
+    return this.pending.length;
   }
 
   removeFailed(id) {
@@ -159,7 +170,8 @@ class OfflineQueue {
               failed += 1;
             } else {
               entry.attempts = (entry.attempts || 0) + 1;
-              entry.next_attempt_at = Date.now() + this.backoffMs;
+              const delay = Math.min(this.maxBackoffMs, this.backoffMs * Math.pow(2, Math.max(0, entry.attempts - 1)));
+              entry.next_attempt_at = Date.now() + delay;
               entry.status = "pending";
             }
           }
@@ -168,7 +180,8 @@ class OfflineQueue {
         } catch (err) {
           for (const entry of due) {
             entry.attempts = (entry.attempts || 0) + 1;
-            entry.next_attempt_at = Date.now() + this.backoffMs;
+            const delay = Math.min(this.maxBackoffMs, this.backoffMs * Math.pow(2, Math.max(0, entry.attempts - 1)));
+            entry.next_attempt_at = Date.now() + delay;
           }
           this.save();
           return { synced: 0, failed: 0 };
@@ -191,7 +204,8 @@ class OfflineQueue {
               this.failed.push({ ...entry, last_error: (err && err.message) || "failed" });
               failed += 1;
             } else {
-              entry.next_attempt_at = Date.now() + this.backoffMs;
+              const delay = Math.min(this.maxBackoffMs, this.backoffMs * Math.pow(2, Math.max(0, entry.attempts - 1)));
+              entry.next_attempt_at = Date.now() + delay;
               entry.status = "pending";
             }
           }

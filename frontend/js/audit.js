@@ -3,6 +3,7 @@
 const UI = window.AdminUI;
 
 let lastQuery = "";
+let auditOffset = 0;
 
 function queryFromForm() {
   const form = document.getElementById("filterForm");
@@ -11,6 +12,7 @@ function queryFromForm() {
   for (const key of ["action", "entity_type", "entity_id", "actor_id", "actor_role", "search", "from", "to", "limit"]) {
     if (data[key]) params.set(key, data[key]);
   }
+  params.set("offset", String(auditOffset));
   return params.toString();
 }
 
@@ -41,11 +43,24 @@ async function loadAudit() {
   lastQuery = queryFromForm();
   const result = await UI.api("GET", `/api/audit?${lastQuery}`);
   if (!result.ok) return UI.showMsg("msg", result.error, true);
-  render(result.data.entries || []);
+  const entries = result.data.entries || [];
+  render(entries);
+  const limit = Number(new URLSearchParams(lastQuery).get("limit") || 100);
+  const info = document.getElementById("auditPageInfo");
+  if (info) {
+    const from = entries.length ? auditOffset + 1 : 0;
+    const to = auditOffset + entries.length;
+    info.textContent = `${from}-${to}`;
+  }
+  const prevBtn = document.getElementById("auditPrevBtn");
+  const nextBtn = document.getElementById("auditNextBtn");
+  if (prevBtn) prevBtn.disabled = auditOffset === 0;
+  if (nextBtn) nextBtn.disabled = entries.length < limit;
 }
 
 document.getElementById("filterForm").addEventListener("submit", (event) => {
   event.preventDefault();
+  auditOffset = 0;
   loadAudit();
 });
 
@@ -55,8 +70,26 @@ document.getElementById("clearBtn").addEventListener("click", () => {
     if (el.name === "limit") el.value = "100";
     else if (el.type !== "submit" && el.type !== "button") el.value = "";
   }
+  auditOffset = 0;
   loadAudit();
 });
+
+const auditPrevBtn = document.getElementById("auditPrevBtn");
+if (auditPrevBtn) {
+  auditPrevBtn.addEventListener("click", () => {
+    const limit = Number(new URLSearchParams(lastQuery).get("limit") || 100);
+    auditOffset = Math.max(0, auditOffset - limit);
+    loadAudit();
+  });
+}
+const auditNextBtn = document.getElementById("auditNextBtn");
+if (auditNextBtn) {
+  auditNextBtn.addEventListener("click", () => {
+    const limit = Number(new URLSearchParams(lastQuery).get("limit") || 100);
+    auditOffset += limit;
+    loadAudit();
+  });
+}
 
 document.getElementById("exportBtn").addEventListener("click", async () => {
   const params = new URLSearchParams(lastQuery || queryFromForm());

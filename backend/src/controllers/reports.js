@@ -1110,4 +1110,53 @@ async function ledger(req, res) {
   }
 }
 
-module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, kitchenPerformance, ledger, periodRange, toCsv };
+async function kitchenPerformanceTrend(req, res) {
+  const { from, to } = reportRange(req);
+  const branch = await resolveBranch(req, res);
+  if (!branch.valid) return;
+  const stationFilter = req.query.station ? String(req.query.station) : null;
+  try {
+    const result = await pool.query(
+      `WITH firsts AS (
+         SELECT o.id, o.branch_id,
+                (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date AS d,
+                MIN(l.created_at) FILTER (WHERE l.to_status = 'confirmed') AS confirmed_at,
+                MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS ready_at
+           FROM orders o
+           LEFT JOIN order_status_log l ON l.order_id = o.id
+          WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+            AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+          GROUP BY o.id, o.branch_id, (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date
+       ),
+       joined AS (
+         SELECT f.d,
+                COALESCE(c.station, 'kitchen') AS station,
+                f.ready_at, f.confirmed_at, f.created_at
+           FROM firsts f
+           LEFT JOIN order_items oi ON oi.order_id = f.id
+           LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id
+           LEFT JOIN categories c ON c.id = mi.category_id
+       )
+       SELECT d, station,
+              COUNT(*) FILTER (WHERE ready_at IS NOT NULL)::int AS orders,
+              COALESCE(AVG(GREATEST(0, EXTRACT(EPOCH FROM (ready_at - COALESCE(confirmed_at, created_at)))))) FILTER (WHERE ready_at IS NOT NULL), 0) AS avg_seconds
+         FROM joined
+        WHERE ($5::text IS NULL OR station = $5::text)
+        GROUP BY d, station
+        ORDER BY d, station`,
+      [req.restaurant_id, from, to, branch.branchId, stationFilter]
+    );
+    const rows = result.rows.map((r) => ({
+      date: r.d,
+      station: r.station,
+      orders: Number(r.orders),
+      avg_seconds: Math.round(Number(r.avg_seconds)),
+    }));
+    res.json({ from, to, rows });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, kitchenPerformance, kitchenPerformanceTrend, ledger, periodRange, toCsv };

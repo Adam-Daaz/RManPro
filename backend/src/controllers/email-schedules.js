@@ -86,11 +86,17 @@ async function runSchedule(schedule, now = new Date()) {
   const { from, to } = reports.periodRange(schedule.period || "day");
   const { columns, rows } = await fetchReportData(schedule.restaurant_id, schedule.report, from, to);
   const csv = reports.toCsv(rows, columns);
+  // Build a short HTML summary for mobile readability.
+  const topRows = rows.slice(0, 5);
+  const summaryLines = topRows.map((r) => `<li>${Object.values(r).map((v) => String(v)).join(" — ")}</li>`).join("");
+  const html = `<h3>${schedule.report} report</h3><p>Period: ${from} to ${to}. Total rows: ${rows.length}.</p>${rows.length ? `<ul>${summaryLines}</ul>` : "<p>No data.</p>"}`;
+  const text = `Attached is the ${schedule.report} report for ${from} to ${to}.\nTotal rows: ${rows.length}.`;
   const smtp = await getSmtp(schedule.restaurant_id);
   const result = await sendEmail(smtp, {
     to: schedule.recipient_email,
     subject: `RMan report: ${schedule.report} (${from} to ${to})`,
-    text: `Attached is the ${schedule.report} report for ${from} to ${to}.`,
+    text,
+    html,
     attachments: [{ filename: `${schedule.report}.csv`, content: csv, contentType: "text/csv" }],
   });
   if (result.ok) {

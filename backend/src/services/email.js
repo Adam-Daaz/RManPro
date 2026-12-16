@@ -59,24 +59,78 @@ function headerValue(value) {
   return `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`;
 }
 
-function buildMime({ from, to, subject, text, attachments }) {
+function buildMime({ from, to, subject, text, html, attachments }) {
+  const hasAttachments = Array.isArray(attachments) && attachments.length > 0;
+  const hasHtml = typeof html === "string" && html.trim() !== "";
+
+  let altBoundary = null;
+  let bodyPart = null;
+  if (hasHtml) {
+    altBoundary = "rman-alt-" + Date.now().toString(16);
+    bodyPart =
+      "Content-Type: multipart/alternative; boundary=\"" + altBoundary + "\"\r\n\r\n" +
+      "--" + altBoundary + "\r\n" +
+      'Content-Type: text/plain; charset="utf-8"\r\n' +
+      "Content-Transfer-Encoding: 8bit\r\n\r\n" +
+      (text || "") + "\r\n" +
+      "--" + altBoundary + "\r\n" +
+      'Content-Type: text/html; charset="utf-8"\r\n' +
+      "Content-Transfer-Encoding: 8bit\r\n\r\n" +
+      html + "\r\n" +
+      "--" + altBoundary + "--\r\n";
+  } else {
+    bodyPart = 'Content-Type: text/plain; charset="utf-8"\r\nContent-Transfer-Encoding: 8bit\r\n\r\n' + (text || "");
+  }
+
+  if (!hasAttachments) {
+    if (hasHtml) {
+      const headers = [
+        "From: " + headerValue(from),
+        "To: " + headerValue(to),
+        "Subject: " + headerValue(subject),
+        "MIME-Version: 1.0",
+        'Content-Type: multipart/alternative; boundary="' + altBoundary + '"',
+        "",
+      ].join("\r\n");
+      return headers + "\r\n" +
+        "--" + altBoundary + "\r\n" +
+        'Content-Type: text/plain; charset="utf-8"\r\n' +
+        "Content-Transfer-Encoding: 8bit\r\n\r\n" +
+        (text || "") + "\r\n" +
+        "--" + altBoundary + "\r\n" +
+        'Content-Type: text/html; charset="utf-8"\r\n' +
+        "Content-Transfer-Encoding: 8bit\r\n\r\n" +
+        html + "\r\n" +
+        "--" + altBoundary + "--\r\n";
+    }
+    const headers = [
+      "From: " + headerValue(from),
+      "To: " + headerValue(to),
+      "Subject: " + headerValue(subject),
+      "MIME-Version: 1.0",
+      'Content-Type: text/plain; charset="utf-8"',
+      "",
+    ].join("\r\n");
+    return headers + "\r\n" + (text || "") + "\r\n";
+  }
+
   const boundary = "rman-" + Date.now().toString(16);
-  const parts = [`--${boundary}`, 'Content-Type: text/plain; charset="utf-8"', "Content-Transfer-Encoding: 8bit", "", text || ""];
-  for (const att of attachments || []) {
-    parts.push(`--${boundary}`);
-    parts.push(`Content-Type: ${att.contentType || "application/octet-stream"}; name="${att.filename}"`);
-    parts.push(`Content-Disposition: attachment; filename="${att.filename}"`);
+  const parts = ["--" + boundary, bodyPart];
+  for (const att of attachments) {
+    parts.push("--" + boundary);
+    parts.push("Content-Type: " + (att.contentType || "application/octet-stream") + '; name="' + att.filename + '"');
+    parts.push('Content-Disposition: attachment; filename="' + att.filename + '"');
     parts.push("Content-Transfer-Encoding: base64");
     parts.push("");
     parts.push(Buffer.from(att.content).toString("base64").replace(/(.{76})/g, "$1\n"));
   }
-  parts.push(`--${boundary}--`);
+  parts.push("--" + boundary + "--");
   const headers = [
-    `From: ${headerValue(from)}`,
-    `To: ${headerValue(to)}`,
-    `Subject: ${headerValue(subject)}`,
+    "From: " + headerValue(from),
+    "To: " + headerValue(to),
+    "Subject: " + headerValue(subject),
     "MIME-Version: 1.0",
-    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    'Content-Type: multipart/mixed; boundary="' + boundary + '"',
     "",
   ].join("\r\n");
   return headers + "\r\n" + parts.join("\r\n") + "\r\n";
@@ -109,8 +163,8 @@ async function sendEmail(smtp, message) {
   const cfg = getSmtpConfig(smtp);
   if (!cfg.host) return { ok: false, skipped: true, reason: "smtp not configured" };
 
-  const { to, subject, text, attachments } = message || {};
-  const mime = buildMime({ from: cfg.from, to, subject, text, attachments });
+  const { to, subject, text, html, attachments } = message || {};
+  const mime = buildMime({ from: cfg.from, to, subject, text, html, attachments });
 
   let socket = await connectSocket(cfg);
   socket.setMaxListeners(50);
