@@ -110,6 +110,7 @@ MIGRATIONS="
 62_demo_recovery_seed.sql
 63_inventory_lots_fifo.sql
 64_inventory_lots_fix.sql
+65_raw_materials_model.sql
 "
 
 psql_run() {

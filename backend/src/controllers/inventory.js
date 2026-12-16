@@ -409,10 +409,51 @@ async function listInventory(req, res) {
   }
 
   await expireExpiredLots(pool, restaurantId, branch, null).catch(() => {});
-  const where = "WHERE i.restaurant_id = $1 AND i.is_active";
+
+  // Filters for raw-materials management.
+  const status = req.query.status ? String(req.query.status).trim() : "";
+  const materialType = req.query.material_type ? String(req.query.material_type).trim() : "";
+  const categoryId = req.query.category_id ? String(req.query.category_id).trim() : "";
+  const alert = req.query.alert ? String(req.query.alert).trim() : "";
+  const search = (req.query.q || req.query.search) ? String(req.query.q || req.query.search).trim() : "";
+  const sort = req.query.sort ? String(req.query.sort).trim() : "";
+  const order = req.query.order === "desc" ? "DESC" : "ASC";
+
+  const conditions = ["i.restaurant_id = $1"];
+  const params = [restaurantId];
+  if (status && status !== "all") {
+    params.push(status);
+    conditions.push(`i.status = $${params.length}`);
+  } else if (!status) {
+    conditions.push(`i.is_active = TRUE`);
+  }
+  if (materialType) {
+    params.push(materialType);
+    conditions.push(`i.material_type = $${params.length}`);
+  }
+  if (categoryId) {
+    if (!isUuid(categoryId)) {
+      return res.status(400).json({ error: { code: "validation_error", message: "invalid category_id" } });
+    }
+    params.push(categoryId);
+    conditions.push(`i.category_id = $${params.length}`);
+  }
+  if (search) {
+    params.push(`%${search}%`);
+    conditions.push(`(i.name ILIKE $${params.length} OR COALESCE(i.sku, '') ILIKE $${params.length})`);
+  }
+  if (alert === "low") {
+    conditions.push(`i.quantity <= i.min_quantity`);
+  } else if (alert === "zero") {
+    conditions.push(`i.quantity = 0`);
+  }
+
+  const where = "WHERE " + conditions.join(" AND ");
+  const joinCat = "LEFT JOIN inventory_categories c ON c.id = i.category_id";
+
   const countResult = await pool.query(
-    `SELECT COUNT(*)::int AS c FROM inventory_items i ${where}`,
-    [restaurantId]
+    `SELECT COUNT(*)::int AS c FROM inventory_items i ${joinCat} ${where}`,
+    params
   );
   const total = countResult.rows[0].c;
 
@@ -429,6 +470,18 @@ async function listInventory(req, res) {
     if (Number.isFinite(n) && n >= 0) offset = n;
   }
 
+  const sortMap = {
+    name: "i.name",
+    material_type: "i.material_type",
+    category: "c.name",
+    stock: "i.quantity",
+    unit_cost: "i.unit_cost",
+    usage_cost: "(i.unit_cost / NULLIF(i.conversion_factor, 0) / NULLIF(i.yield_pct / 100.0, 0))",
+    status: "i.status",
+  };
+  const sortCol = sortMap[sort] || "i.name";
+  const orderBy = `ORDER BY ${sortCol} ${order}, i.name`;
+
   const stockJson = `COALESCE((
       SELECT json_agg(json_build_object(
         'branch_id', s.branch_id,
@@ -441,31 +494,37 @@ async function listInventory(req, res) {
        WHERE s.inventory_item_id = i.id
    ), '[]'::json) AS stocks`;
 
-  const params = [restaurantId];
   let q;
   if (branch) {
     params.push(branch);
-    q = `SELECT i.id, i.name, i.unit,
+    q = `SELECT i.id, i.name, i.sku, i.unit, i.material_type, i.status,
+                i.category_id, c.name AS category_name,
                 COALESCE(s.quantity, 0) AS current_stock,
                 COALESCE(s.min_quantity, 0) AS minimum_stock,
                 $${params.length}::uuid AS branch_id,
                 i.unit_cost, i.yield_pct, i.purchase_unit, i.conversion_factor,
+                i.supplier, i.estimated_monthly_usage, i.reorder_point, i.reorder_qty,
                 (COALESCE(s.quantity, 0) <= COALESCE(s.min_quantity, 0)) AS is_low,
                 ${stockJson}
            FROM inventory_items i
+           ${joinCat}
            LEFT JOIN inventory_stock s
              ON s.inventory_item_id = i.id AND s.branch_id = $${params.length}
           ${where}
-          ORDER BY i.name`;
+          ${orderBy}`;
   } else {
-    q = `SELECT i.id, i.name, i.unit, i.quantity AS current_stock,
+    q = `SELECT i.id, i.name, i.sku, i.unit, i.material_type, i.status,
+                i.category_id, c.name AS category_name,
+                i.quantity AS current_stock,
                 i.min_quantity AS minimum_stock, i.branch_id, i.unit_cost,
                 i.yield_pct, i.purchase_unit, i.conversion_factor,
+                i.supplier, i.estimated_monthly_usage, i.reorder_point, i.reorder_qty,
                 (i.quantity <= i.min_quantity) AS is_low,
                 ${stockJson}
            FROM inventory_items i
+           ${joinCat}
           ${where}
-          ORDER BY i.name`;
+          ${orderBy}`;
   }
   if (limit != null) {
     params.push(limit, offset);
@@ -1330,7 +1389,7 @@ async function receivePurchaseOrder(req, res) {
 /* Create a shared inventory item. Initial stock (optional) is an opening movement. */
 async function createInventoryItem(req, res) {
   const restaurantId = req.restaurant_id;
-  const { name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, purchase_unit, conversion_factor, supplier, branch_id, branch, expiry_date, batch_no, reorder_point, reorder_qty } = req.body || {};
+  const { name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, purchase_unit, conversion_factor, supplier, branch_id, branch, expiry_date, batch_no, reorder_point, reorder_qty, material_type, category_id, status, estimated_monthly_usage } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: { code: "validation_error", message: "name is required" } });
   }
@@ -1367,6 +1426,20 @@ async function createInventoryItem(req, res) {
   if (conversion_factor != null && (typeof conversion_factor !== "number" || conversion_factor <= 0 || !Number.isFinite(conversion_factor))) {
     return res.status(400).json({ error: { code: "validation_error", message: "conversion_factor must be a positive number" } });
   }
+  const allowedMaterialTypes = new Set(["food", "packaging"]);
+  if (material_type != null && material_type !== "" && !allowedMaterialTypes.has(String(material_type).trim())) {
+    return res.status(400).json({ error: { code: "validation_error", message: "material_type must be one of: food, packaging" } });
+  }
+  const allowedStatuses = new Set(["active", "archived", "suspended"]);
+  if (status != null && status !== "" && !allowedStatuses.has(String(status).trim())) {
+    return res.status(400).json({ error: { code: "validation_error", message: "status must be one of: active, archived, suspended" } });
+  }
+  if (category_id != null && category_id !== "" && !isUuid(category_id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid category_id" } });
+  }
+  if (estimated_monthly_usage != null && (typeof estimated_monthly_usage !== "number" || estimated_monthly_usage < 0 || !Number.isFinite(estimated_monthly_usage))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "estimated_monthly_usage must be a non-negative number" } });
+  }
   if (typeof reorder_point === "number" && (reorder_point < 0 || !Number.isFinite(reorder_point))) {
     return res.status(400).json({ error: { code: "validation_error", message: "reorder_point must be a non-negative number" } });
   }
@@ -1377,6 +1450,15 @@ async function createInventoryItem(req, res) {
   const initialQty = typeof quantity === "number" ? quantity : 0;
   const minQty = typeof min_quantity === "number" ? min_quantity : 0;
 
+  // Reject duplicate name within the restaurant.
+  const dupName = await pool.query(
+    `SELECT 1 FROM inventory_items WHERE restaurant_id = $1 AND LOWER(name) = LOWER($2) LIMIT 1`,
+    [restaurantId, String(name).trim()]
+  );
+  if (dupName.rows.length) {
+    return res.status(409).json({ error: { code: "conflict", message: "an item with this name already exists" } });
+  }
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -1386,9 +1468,10 @@ async function createInventoryItem(req, res) {
       `INSERT INTO inventory_items
          (restaurant_id, name, sku, unit, quantity, min_quantity, unit_cost, yield_pct,
           purchase_unit, conversion_factor, supplier, branch_id, expiry_date, batch_no,
-          reorder_point, reorder_qty)
-       VALUES ($1,$2,$3,$4,0,0,$5,$6,$7,$8,$9,NULL,$10,$11,$12,$13)
-       RETURNING id, name, sku, unit, unit_cost, branch_id, created_at, expiry_date, batch_no`,
+          reorder_point, reorder_qty, material_type, category_id, status, estimated_monthly_usage)
+       VALUES ($1,$2,$3,$4,0,0,$5,$6,$7,$8,$9,NULL,$10,$11,$12,$13,$14,$15,$16,$17)
+       RETURNING id, name, sku, unit, unit_cost, branch_id, created_at, expiry_date, batch_no,
+                 material_type, category_id, status, estimated_monthly_usage`,
       [
         restaurantId,
         String(name).trim(),
@@ -1403,6 +1486,10 @@ async function createInventoryItem(req, res) {
         batch_no ? String(batch_no).trim() : null,
         typeof reorder_point === "number" ? reorder_point : 0,
         typeof reorder_qty === "number" ? reorder_qty : 0,
+        material_type ? String(material_type).trim() : "food",
+        category_id ? String(category_id).trim() : null,
+        status ? String(status).trim() : "active",
+        typeof estimated_monthly_usage === "number" ? estimated_monthly_usage : null,
       ]
     );
     const item = result.rows[0];
@@ -2080,7 +2167,7 @@ async function updateInventoryItem(req, res) {
   if (!isUuid(id)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
   }
-  const { unit_cost, yield_pct, purchase_unit, conversion_factor } = req.body || {};
+  const { unit_cost, yield_pct, purchase_unit, conversion_factor, name, sku, unit, min_quantity, supplier, reorder_point, reorder_qty, material_type, category_id, status, estimated_monthly_usage } = req.body || {};
   if (unit_cost != null && (typeof unit_cost !== "number" || unit_cost < 0 || !Number.isFinite(unit_cost))) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid unit_cost" } });
   }
@@ -2096,6 +2183,20 @@ async function updateInventoryItem(req, res) {
   if (conversion_factor != null && (typeof conversion_factor !== "number" || conversion_factor <= 0 || !Number.isFinite(conversion_factor))) {
     return res.status(400).json({ error: { code: "validation_error", message: "conversion_factor must be a positive number" } });
   }
+  const allowedMaterialTypes = new Set(["food", "packaging"]);
+  if (material_type != null && material_type !== "" && !allowedMaterialTypes.has(String(material_type).trim())) {
+    return res.status(400).json({ error: { code: "validation_error", message: "material_type must be one of: food, packaging" } });
+  }
+  const allowedStatuses = new Set(["active", "archived", "suspended"]);
+  if (status != null && status !== "" && !allowedStatuses.has(String(status).trim())) {
+    return res.status(400).json({ error: { code: "validation_error", message: "status must be one of: active, archived, suspended" } });
+  }
+  if (category_id != null && category_id !== "" && !isUuid(category_id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid category_id" } });
+  }
+  if (estimated_monthly_usage != null && (typeof estimated_monthly_usage !== "number" || estimated_monthly_usage < 0 || !Number.isFinite(estimated_monthly_usage))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "estimated_monthly_usage must be a non-negative number" } });
+  }
   try {
     const existing = await pool.query(
       "SELECT id, quantity FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
@@ -2103,6 +2204,31 @@ async function updateInventoryItem(req, res) {
     );
     if (existing.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
+    }
+    if (status !== undefined && String(status).trim() === "archived") {
+      const stockRes = await pool.query(
+        "SELECT quantity FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+        [id, restaurantId]
+      );
+      if (Number(stockRes.rows[0]?.quantity || 0) > 0) {
+        return res.status(409).json({ error: { code: "conflict", message: "cannot archive an item with stock on hand" } });
+      }
+      const usageRes = await pool.query(
+        "SELECT COUNT(*)::int AS c FROM inventory_usage WHERE inventory_item_id = $1",
+        [id]
+      );
+      if (usageRes.rows[0].c > 0) {
+        return res.status(409).json({ error: { code: "conflict", message: "cannot archive an item used in a recipe" } });
+      }
+    }
+    if (name !== undefined && name !== null && String(name).trim() !== "") {
+      const dup = await pool.query(
+        `SELECT 1 FROM inventory_items WHERE restaurant_id = $1 AND LOWER(name) = LOWER($2) AND id <> $3 LIMIT 1`,
+        [restaurantId, String(name).trim(), id]
+      );
+      if (dup.rows.length) {
+        return res.status(409).json({ error: { code: "conflict", message: "an item with this name already exists" } });
+      }
     }
     const stock = Number(existing.rows[0].quantity);
     if (stock > 0 && (purchase_unit !== undefined || conversion_factor !== undefined)) {
@@ -2125,6 +2251,50 @@ async function updateInventoryItem(req, res) {
     if (conversion_factor !== undefined) {
       params.push(conversion_factor != null ? conversion_factor : 1);
       sets.push(`conversion_factor = $${params.length}`);
+    }
+    if (name !== undefined) {
+      params.push(name != null ? String(name).trim() : null);
+      sets.push(`name = $${params.length}`);
+    }
+    if (sku !== undefined) {
+      params.push(sku != null && String(sku).trim() !== "" ? String(sku).trim() : null);
+      sets.push(`sku = $${params.length}`);
+    }
+    if (unit !== undefined) {
+      params.push(unit != null && String(unit).trim() !== "" ? String(unit).trim() : "pcs");
+      sets.push(`unit = $${params.length}`);
+    }
+    if (supplier !== undefined) {
+      params.push(supplier != null && String(supplier).trim() !== "" ? String(supplier).trim() : null);
+      sets.push(`supplier = $${params.length}`);
+    }
+    if (min_quantity !== undefined) {
+      params.push(typeof min_quantity === "number" ? min_quantity : 0);
+      sets.push(`min_quantity = $${params.length}`);
+    }
+    if (reorder_point !== undefined) {
+      params.push(typeof reorder_point === "number" ? reorder_point : 0);
+      sets.push(`reorder_point = $${params.length}`);
+    }
+    if (reorder_qty !== undefined) {
+      params.push(typeof reorder_qty === "number" ? reorder_qty : 0);
+      sets.push(`reorder_qty = $${params.length}`);
+    }
+    if (material_type !== undefined) {
+      params.push(material_type != null && String(material_type).trim() !== "" ? String(material_type).trim() : "food");
+      sets.push(`material_type = $${params.length}`);
+    }
+    if (category_id !== undefined) {
+      params.push(category_id != null && String(category_id).trim() !== "" ? String(category_id).trim() : null);
+      sets.push(`category_id = $${params.length}`);
+    }
+    if (status !== undefined) {
+      params.push(status != null && String(status).trim() !== "" ? String(status).trim() : "active");
+      sets.push(`status = $${params.length}`);
+    }
+    if (estimated_monthly_usage !== undefined) {
+      params.push(typeof estimated_monthly_usage === "number" ? estimated_monthly_usage : null);
+      sets.push(`estimated_monthly_usage = $${params.length}`);
     }
     if (sets.length === 0) {
       return res.json({ ok: true });
@@ -2569,6 +2739,107 @@ async function expireLots(req, res) {
   }
 }
 
+async function materialsKpi(req, res) {
+  const restaurantId = req.restaurant_id;
+  try {
+    const result = await pool.query(
+      `SELECT
+         COUNT(*)::int AS total,
+         COUNT(*) FILTER (WHERE status = 'active')::int AS active,
+         COUNT(*) FILTER (WHERE status = 'archived')::int AS archived,
+         COUNT(*) FILTER (WHERE status = 'suspended')::int AS suspended,
+         COUNT(*) FILTER (WHERE quantity <= min_quantity)::int AS low_stock,
+         COUNT(*) FILTER (WHERE quantity = 0)::int AS zero_stock,
+         COALESCE(SUM(quantity * COALESCE(unit_cost, 0) / NULLIF(conversion_factor, 0)), 0)::numeric AS total_value
+       FROM inventory_items
+      WHERE restaurant_id = $1`,
+      [restaurantId]
+    );
+    const r = result.rows[0];
+    res.json({
+      total: r.total,
+      active: r.active,
+      archived: r.archived,
+      suspended: r.suspended,
+      low_stock: r.low_stock,
+      zero_stock: r.zero_stock,
+      total_value: Number(r.total_value),
+    });
+  } catch (err) {
+    sendError(res, req, err);
+  }
+}
+
+async function listInventoryCategories(req, res) {
+  const restaurantId = req.restaurant_id;
+  try {
+    const result = await pool.query(
+      `SELECT id, name, material_type, sort_order, created_at
+         FROM inventory_categories
+        WHERE restaurant_id = $1
+        ORDER BY material_type, sort_order, name`,
+      [restaurantId]
+    );
+    res.json({ categories: result.rows });
+  } catch (err) {
+    sendError(res, req, err);
+  }
+}
+
+async function createInventoryCategory(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { name, material_type, sort_order } = req.body || {};
+  if (!name || !String(name).trim()) {
+    return res.status(400).json({ error: { code: "validation_error", message: "name is required" } });
+  }
+  const mt = material_type ? String(material_type).trim() : "food";
+  if (!new Set(["food", "packaging"]).has(mt)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "material_type must be one of: food, packaging" } });
+  }
+  try {
+    const result = await pool.query(
+      `INSERT INTO inventory_categories (restaurant_id, name, material_type, sort_order)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, name, material_type, sort_order, created_at`,
+      [restaurantId, String(name).trim(), mt, typeof sort_order === "number" ? sort_order : 0]
+    );
+    res.status(201).json({ category: result.rows[0] });
+  } catch (err) {
+    if (err && err.code === "23505") {
+      return res.status(409).json({ error: { code: "conflict", message: "category already exists" } });
+    }
+    sendError(res, req, err);
+  }
+}
+
+async function deleteInventoryCategory(req, res) {
+  const restaurantId = req.restaurant_id;
+  const id = String(req.params.id || "").trim();
+  if (!isUuid(id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  }
+  try {
+    // Prevent deleting a category in use.
+    const inUse = await pool.query(
+      `SELECT COUNT(*)::int AS c FROM inventory_items WHERE restaurant_id = $1 AND category_id = $2`,
+      [restaurantId, id]
+    );
+    if (inUse.rows[0].c > 0) {
+      return res.status(409).json({ error: { code: "conflict", message: "category is in use" } });
+    }
+    const result = await pool.query(
+      `DELETE FROM inventory_categories WHERE id = $1 AND restaurant_id = $2 RETURNING id`,
+      [id, restaurantId]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "category not found" } });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    sendError(res, req, err);
+  }
+}
+
 async function runExpirySweep() {
   try {
     const restaurants = await pool.query("SELECT id FROM restaurants");
@@ -2619,4 +2890,8 @@ module.exports = {
   expireLots,
   expireExpiredLots,
   runExpirySweep,
+  materialsKpi,
+  listInventoryCategories,
+  createInventoryCategory,
+  deleteInventoryCategory,
 };

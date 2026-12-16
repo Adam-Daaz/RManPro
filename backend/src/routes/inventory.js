@@ -38,6 +38,10 @@ const {
   createSuggestionsOrder,
   listLots,
   expireLots,
+  materialsKpi,
+  listInventoryCategories,
+  createInventoryCategory,
+  deleteInventoryCategory,
 } = require("../controllers/inventory");
 
 const router = express.Router();
@@ -195,6 +199,19 @@ router.get("/supplier-performance", ...guard, async (req, res) => {
 });
 
 // PATCH /api/inventory/:id - update an inventory item (unit_cost, ...)
+router.get("/materials/kpi", ...guard, async (req, res) => {
+  await materialsKpi(req, res);
+});
+router.get("/categories", ...guard, async (req, res) => {
+  await listInventoryCategories(req, res);
+});
+router.post("/categories", ...guard, async (req, res) => {
+  await createInventoryCategory(req, res);
+});
+router.delete("/categories/:id", ...guard, async (req, res) => {
+  await deleteInventoryCategory(req, res);
+});
+
 router.patch("/:id", ...guard, async (req, res) => {
   await updateInventoryItem(req, res);
 });
