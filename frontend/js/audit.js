@@ -14,6 +14,11 @@ function queryFromForm() {
   return params.toString();
 }
 
+function formatDateTime(value) {
+  if (window.RManUI && window.RManUI.formatDateTime) return window.RManUI.formatDateTime(value);
+  return String(value || "").slice(0, 16).replace("T", " ");
+}
+
 function render(entries) {
   const body = document.getElementById("auditBody");
   if (!body) return;
@@ -21,7 +26,7 @@ function render(entries) {
     ? entries
         .map(
           (entry) => `<tr>
-            <td data-label="${escapeHtml(t("date"))}">${escapeHtml(String(entry.created_at || "").slice(0, 16).replace("T", " "))}</td>
+            <td data-label="${escapeHtml(t("date"))}">${escapeHtml(formatDateTime(entry.created_at))}</td>
             <td data-label="${escapeHtml(t("audit_actor"))}">${escapeHtml(entry.actor_name || entry.actor_role || "—")}</td>
             <td data-label="${escapeHtml(t("audit_action"))}"><code>${escapeHtml(entry.action)}</code></td>
             <td data-label="${escapeHtml(t("audit_entity"))}">${escapeHtml(entry.entity_type || "")}<br><code>${escapeHtml(entry.entity_id || "")}</code></td>
