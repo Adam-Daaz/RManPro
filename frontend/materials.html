@@ -56,10 +56,13 @@
     <div id="msg" class="alert"></div>
 
     <div style="display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap">
-      <button class="btn btn-secondary" id="btnImport" type="button">استيراد Excel</button>
+      <button class="btn btn-secondary" id="btnImport" type="button">استيراد CSV/Excel</button>
+      <button class="btn btn-secondary" id="btnTemplate" type="button">تحميل القالب</button>
       <button class="btn btn-secondary" id="btnPurchases" type="button">المشتريات</button>
       <button class="btn" id="btnAdd" type="button">إضافة خامة</button>
     </div>
+    <input type="file" id="importFile" accept=".csv,text/csv" style="display:none">
+    <div id="importPreview" class="section hidden"></div>
 
     <div class="kpis" id="kpiCards"></div>
 

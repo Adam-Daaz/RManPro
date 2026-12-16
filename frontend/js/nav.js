@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.117",
+      ar: "المرحلة 20: استيراد CSV/Excel للخامات with قالب ومعاينة.",
+      en: "Stage 20: materials CSV/Excel import with template and preview.",
+    },
+    {
       version: "0.777.116",
       ar: "المرحلة 19: كثافة زيت الخضار L→g (0.921) with علامة تقريبي.",
       en: "Stage 19: vegetable oil L-to-g density (0.921) with approximate flag.",

@@ -314,7 +314,89 @@ document.querySelectorAll("th[data-sort]").forEach((th) => {
   });
 });
 
-$("btnImport").addEventListener("click", () => { showMsg("استيراد Excel: قيد التطوير", "error"); });
+function parseCsv(text) {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
+  if (!lines.length) return [];
+  const header = lines[0].split(",").map((h) => h.trim().replace(/^"|"$/g, ""));
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
+    const obj = {};
+    header.forEach((h, idx) => { obj[h] = cols[idx] != null ? cols[idx] : ""; });
+    rows.push(obj);
+  }
+  return rows;
+}
+
+function toNumber(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+
+async function commitImport(rows) {
+  let okCount = 0, failCount = 0;
+  for (const r of rows) {
+    const payload = {
+      name: (r.name || r.Name || "").trim(),
+      sku: (r.sku || r.SKU || "").trim() || null,
+      material_type: (r.material_type || r.type || "food").trim() || "food",
+      unit: (r.unit || "pcs").trim() || "pcs",
+      purchase_unit: (r.purchase_unit || "").trim() || null,
+      unit_cost: toNumber(r.unit_cost),
+      conversion_factor: toNumber(r.conversion_factor) || 1,
+      yield_pct: toNumber(r.yield_pct) || 100,
+      status: (r.status || "active").trim() || "active",
+      estimated_monthly_usage: toNumber(r.estimated_monthly_usage),
+      supplier: (r.supplier || "").trim() || null,
+    };
+    if (!payload.name) { failCount++; continue; }
+    try {
+      const res = await AdminUI.api("POST", "/api/inventory", payload);
+      if (res.ok) okCount++; else failCount++;
+    } catch (e) { failCount++; }
+  }
+  showMsg(`استيراد: ${okCount} نجح، ${failCount} فشل`, failCount ? "error" : "success");
+  await loadMaterials();
+  await loadKpi();
+}
+
+$("btnTemplate").addEventListener("click", () => {
+  const header = ["name", "sku", "material_type", "unit", "purchase_unit", "unit_cost", "conversion_factor", "yield_pct", "status", "estimated_monthly_usage", "supplier"];
+  const sample = ["مثال خامة", "SKU1", "food", "kg", "kg", "10", "1", "100", "active", "5", "مورد"];
+  const csv = header.join(",") + "\n" + sample.join(",") + "\n";
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "materials-template.csv";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+$("btnImport").addEventListener("click", () => { $("importFile").click(); });
+$("importFile").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  const rows = parseCsv(text);
+  if (!rows.length) { showMsg("الملف فارغ", "error"); e.target.value = ""; return; }
+  const preview = $("importPreview");
+  preview.classList.remove("hidden");
+  preview.innerHTML = `<h2>معاينة (${rows.length} صف)</h2>
+    <table><thead><tr>${Object.keys(rows[0]).map((k) => `<th>${escapeHtml(k)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.slice(0, 10).map((r) => `<tr>${Object.values(r).map((v) => `<td>${escapeHtml(String(v))}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    <div style="margin-top:0.5rem;display:flex;gap:0.5rem">
+      <button class="btn" id="confirmImport">تأكيد الاستيراد</button>
+      <button class="btn btn-secondary" id="cancelImport">إلغاء</button>
+    </div>`;
+  document.getElementById("confirmImport").addEventListener("click", async () => {
+    preview.classList.add("hidden");
+    await commitImport(rows);
+  });
+  document.getElementById("cancelImport").addEventListener("click", () => {
+    preview.classList.add("hidden");
+  });
+  e.target.value = "";
+});
 $("btnPurchases").addEventListener("click", () => { window.location.href = "/purchases.html"; });
 $("btnAdd").addEventListener("click", () => { document.getElementById("materialForm").scrollIntoView({ behavior: "smooth" }); });
 
