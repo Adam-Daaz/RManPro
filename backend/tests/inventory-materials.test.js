@@ -115,6 +115,32 @@ describe("inventory materials endpoints", () => {
     expect(typeof res.body.total_value).toBe("number");
   });
 
+  test("PAR option A: monthly usage alone does not mark low stock", async () => {
+    const suffix = Date.now();
+    const create = await request(app)
+      .post("/api/inventory")
+      .set(auth())
+      .send({
+        name: "ParA " + suffix,
+        unit: "kg",
+        quantity: 5,
+        min_quantity: 0,
+        estimated_monthly_usage: 7,
+        branch_id: branchId,
+      });
+    expect(create.status).toBe(201);
+    const id = create.body.item.id;
+
+    const list = await request(app)
+      .get("/api/inventory?alert=low")
+      .set(auth());
+    expect(list.status).toBe(200);
+    const found = (list.body.items || []).some((x) => x.id === id);
+    expect(found).toBe(false);
+
+    await cleanupItem(id, null);
+  });
+
   test("category CRUD", async () => {
     const suffix = Date.now();
     const create = await request(app)

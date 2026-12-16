@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.114",
+      ar: "المرحلة 17: PAR خيار A (الحد الأدنى للمخزون فقط)؛ العملة افتراضياً SAR with قراءة من قاعدة البيانات.",
+      en: "Stage 17: PAR option A (minimum stock level only); currency defaults to SAR read from the database.",
+    },
+    {
       version: "0.777.112",
       ar: "المرحلة 16: اختبارات focused للتحققات and تقرير الهدر؛ تنظيف dead code and i18n.",
       en: "Stage 16: focused tests for validations and waste report; dead-code and i18n cleanup.",

@@ -177,12 +177,16 @@ async function login(req, res) {
   // The till shows the order total before the server ever sees it, so it needs
   // the same VAT settings the order will be created with.
   const settings = await pool.query(
-    "SELECT tax_mode, tax_rate FROM restaurants WHERE id = $1",
+    "SELECT tax_mode, tax_rate, currency FROM restaurants WHERE id = $1",
     [user.restaurant_id]
   );
   safeUser.restaurant = settings.rows[0]
-    ? { tax_mode: settings.rows[0].tax_mode, tax_rate: Number(settings.rows[0].tax_rate) }
-    : null;
+    ? {
+        tax_mode: settings.rows[0].tax_mode,
+        tax_rate: Number(settings.rows[0].tax_rate),
+        currency: settings.rows[0].currency || "SAR",
+      }
+    : { currency: "SAR" };
   res.json({
     access_token: accessToken,
     refresh_token: refreshToken,
@@ -198,7 +202,7 @@ async function login(req, res) {
 async function me(req, res) {
   const result = await pool.query(
     `SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.phone, s.theme,
-            r.tax_mode, r.tax_rate
+            r.tax_mode, r.tax_rate, r.currency
        FROM staff s
        JOIN restaurants r ON r.id = s.restaurant_id
       WHERE s.id = $1 AND s.is_active = TRUE`,
@@ -211,11 +215,11 @@ async function me(req, res) {
     });
   }
 
-  const { tax_mode, tax_rate, ...user } = result.rows[0];
+  const { tax_mode, tax_rate, currency, ...user } = result.rows[0];
   res.json({
     user: {
       ...user,
-      restaurant: { tax_mode, tax_rate: Number(tax_rate) },
+      restaurant: { tax_mode, tax_rate: Number(tax_rate), currency: currency || "SAR" },
     },
   });
 }
