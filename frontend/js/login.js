@@ -3,6 +3,20 @@
 const form = document.getElementById("loginForm");
 const msg = document.getElementById("msg");
 
+// The version lives in backend/package.json and is read from /api/version.
+async function loadVersion() {
+  try {
+    const res = await fetch("/api/version");
+    if (!res.ok) return;
+    const data = await res.json();
+    const el = document.getElementById("appVersion");
+    if (el && data.version) el.textContent = `v${data.version}`;
+  } catch (err) {
+    /* the login form still works without the version label */
+  }
+}
+loadVersion();
+
 
 // Where each role lands after a successful login.
 const HOME_BY_ROLE = {

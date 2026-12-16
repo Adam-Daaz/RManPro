@@ -14,6 +14,8 @@
  * warning), so a deployment that sets the two required values always boots.
  */
 
+const packageJson = require("../package.json");
+
 const isProduction = process.env.NODE_ENV === "production";
 
 const DEV_DATABASE_URL = "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant";
@@ -48,6 +50,9 @@ if (isProduction && jwtRefreshSecret === jwtSecret) {
 
 const config = {
   isProduction,
+  // One source for the app version: backend/package.json. The frontend reads
+  // it from /api/version and the API docs use it too.
+  version: packageJson.version,
   demoMode: process.env.DEMO_MODE === "true",
   port: Number(process.env.PORT || 3000),
   host: process.env.HOST || "0.0.0.0",

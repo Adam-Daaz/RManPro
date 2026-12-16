@@ -30,6 +30,29 @@
     }
   }
 
+  // A 429 tells the user when to try again instead of showing "too many
+  // requests" from the server. Retry-After is seconds; the draft-8 RateLimit
+  // header carries reset=<seconds>.
+  function retryAfterSeconds(res) {
+    if (!res || !res.headers || !res.headers.get) return null;
+    const retry = res.headers.get("retry-after");
+    if (retry !== null && retry !== "" && Number.isFinite(Number(retry))) {
+      return Math.max(0, Math.ceil(Number(retry)));
+    }
+    const draft = res.headers.get("ratelimit");
+    if (draft) {
+      const match = draft.match(/reset=(\d+)/);
+      if (match) return Number(match[1]);
+    }
+    return null;
+  }
+
+  function rateLimitError(res) {
+    const seconds = retryAfterSeconds(res);
+    if (seconds !== null && seconds > 0) return t("rate_limited_wait", { seconds });
+    return t("rate_limited_try_later");
+  }
+
   async function api(method, path, body) {
     let res;
     try {
@@ -42,6 +65,9 @@
       return { ok: false, error: err.message };
     }
     if (handleUnauthorized(res)) return { ok: false, unauthorized: true };
+    if (res.status === 429) {
+      return { ok: false, error: rateLimitError(res), code: "rate_limited", rateLimited: true };
+    }
     if (res.status === 204) return { ok: res.ok, data: {} };
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -88,5 +114,15 @@
     if (el) el.textContent = value == null ? "" : String(value);
   }
 
-  window.AdminUI = { authHeaders, handleUnauthorized, currentUser, api, showMsg, money, fillSelect, text };
+  window.AdminUI = {
+    authHeaders,
+    handleUnauthorized,
+    currentUser,
+    api,
+    rateLimitError,
+    showMsg,
+    money,
+    fillSelect,
+    text,
+  };
 })();

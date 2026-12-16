@@ -64,7 +64,10 @@ document.getElementById("exportBtn").addEventListener("click", async () => {
   try {
     const res = await fetch(`/api/audit?${params.toString()}`, { headers: UI.authHeaders() });
     if (UI.handleUnauthorized(res)) return;
-    if (!res.ok) return UI.showMsg("msg", t("audit_export_fail"), true);
+    if (!res.ok) {
+      const text = res.status === 429 ? UI.rateLimitError(res) : t("audit_export_fail");
+      return UI.showMsg("msg", text, true);
+    }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

@@ -1419,7 +1419,7 @@ async function lockOrder(req, res) {
     }
     return res.json({ locked_by: req.user.sub, locked_by_name: name, locked_at: new Date().toISOString() });
   } catch (err) {
-    try { await client.query("ROLLBACK"); } catch (_) {}
+    try { await client.query("ROLLBACK"); } catch (_) { /* ignore rollback error */ }
     return res.status(500).json({ error: { code: "server_error", message: err.message } });
   } finally {
     client.release();
@@ -1461,7 +1461,7 @@ async function unlockOrder(req, res) {
     }
     return res.json({ ok: true });
   } catch (err) {
-    try { await client.query("ROLLBACK"); } catch (_) {}
+    try { await client.query("ROLLBACK"); } catch (_) { /* ignore rollback error */ }
     return res.status(500).json({ error: { code: "server_error", message: err.message } });
   } finally {
     client.release();

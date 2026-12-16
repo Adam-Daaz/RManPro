@@ -12,8 +12,9 @@
  * before the page's own script. The guard works even without the #appNav node.
  */
 (function () {
-  // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.96";
+  // The server owns the version (backend/package.json -> /api/version), so a
+  // release bump happens in one place.
+  let APP_VERSION = "";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -201,7 +202,6 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
-      version: "0.777.96",
       ar: "المرحلة 8: اقتراحات الشراء من الاستهلاك والرصيد وأوامر الشراء المفتوحة مع إنشاء مسودات أوامر الشراء، واسترداد الطباعة للمهام الفاشلة والمتوقفة وإعادة المحاولة مرة واحدة.",
       en: "Stage 8: purchase suggestions from usage, stock and open purchase orders with draft order creation, plus print recovery for failed and stuck jobs and one-click retry.",
     },
@@ -478,13 +478,13 @@
     const lang = uiLang();
     dialog.querySelector(".rman-modal-title").textContent = t("whats_new_title");
     const body = dialog.querySelector(".rman-modal-body");
-    body.innerHTML = CHANGELOG.map(
-      (entry) =>
-        `<div class="changelog-item">
-          <span class="changelog-version">v${escapeHtml(entry.version)}</span>
+    body.innerHTML = CHANGELOG.map((entry) => {
+      const entryVersion = entry.version || APP_VERSION;
+      return `<div class="changelog-item">
+          <span class="changelog-version">${entryVersion ? `v${escapeHtml(entryVersion)}` : ""}</span>
           <p>${escapeHtml(lang === "en" ? entry.en : entry.ar)}</p>
-        </div>`
-    ).join("");
+        </div>`;
+    }).join("");
     backdrop.classList.add("open");
     dialog.classList.add("open");
     document.body.style.overflow = "hidden";
@@ -493,6 +493,22 @@
   }
 
   window.RManUI = { formatDateTime, formatTime, relativeTime, toast, openChangelog, CHANGELOG };
+
+  async function loadVersion() {
+    try {
+      const res = await fetch("/api/version");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.version) return;
+      APP_VERSION = String(data.version);
+      document.querySelectorAll(".rman-version").forEach((el) => {
+        el.textContent = `v${APP_VERSION}`;
+        el.title = `RMan Beam v${APP_VERSION}`;
+      });
+    } catch (err) {
+      /* the nav still works when the version call fails */
+    }
+  }
 
   async function logout() {
     const token = getToken();
@@ -571,8 +587,8 @@
     // Version stays a sibling, so changing the language does not erase it.
     const version = document.createElement("span");
     version.className = "rman-version";
-    version.textContent = `v${APP_VERSION}`;
-    version.title = `RMan Beam v${APP_VERSION}`;
+    version.textContent = APP_VERSION ? `v${APP_VERSION}` : "";
+    version.title = APP_VERSION ? `RMan Beam v${APP_VERSION}` : "RMan Beam";
     root.appendChild(version);
 
     const changelogBtn = document.createElement("button");
@@ -696,8 +712,11 @@
       injectStyles();
       render(root, user);
     }
+    loadVersion();
     if (window.RManI18n && window.RManI18n.applyLanguage) {
-      window.RManI18n.applyLanguage();
+      window.RManI18n.applyLanguage(
+        window.RManI18n.getLang ? window.RManI18n.getLang() : undefined
+      );
     }
   }
 

@@ -11,7 +11,9 @@ const compression = require("compression");
 const rateLimit = require("express-rate-limit");
 const pinoHttp = require("pino-http");
 const pino = require("pino");
+const jwt = require("jsonwebtoken");
 
+const config = require("./config");
 const { checkDatabase } = require("./db/pool");
 const docsRouter = require("./docs/swagger");
 
@@ -97,9 +99,24 @@ app.use(express.json({ limit: "1mb" }));
 // role in one run. Garbage in the env must not disable the limiter.
 const apiLimit = Number(process.env.API_RATE_LIMIT_MAX);
 
+// A signed admin token skips the shared API burst ceiling. The role is read
+// from a verified token, not a header the caller can write. The login limiter
+// still protects sign-in.
+function isSignedInAdmin(req) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) return false;
+  try {
+    const payload = jwt.verify(header.slice(7), config.jwtSecret);
+    return Boolean(payload && payload.role === "admin");
+  } catch (err) {
+    return false;
+  }
+}
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: Number.isFinite(apiLimit) && apiLimit > 0 ? apiLimit : 300,
+  skip: isSignedInAdmin,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { error: { code: "rate_limited", message: "too many requests" } },
@@ -108,6 +125,7 @@ const apiLimiter = rateLimit({
 // ── Health (بلا مصادقة، قبل أي ملف ثابت) ─────────────────────────────────────
 app.get("/health", async (req, res) => {
   const base = {
+    version: config.version,
     uptime_s: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
   };
@@ -131,6 +149,11 @@ app.get("/health", async (req, res) => {
 
 // ── API docs ─────────────────────────────────────────────────────────────────
 app.use("/api/docs", docsRouter);
+
+// ── App version (public, before the limiter) ─────────────────────────────────
+app.get("/api/version", (req, res) => {
+  res.json({ version: config.version });
+});
 
 // ── API rate limit (applies to all /api/* routes) ─────────────────────────────
 app.use("/api", apiLimiter);

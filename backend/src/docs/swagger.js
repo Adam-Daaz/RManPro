@@ -4,15 +4,21 @@
  * Swagger UI على /api/docs من ../docs/openapi.yaml (§13).
  * المواصفة تُخدَم كما هي ويقرأها المتصفح، فلا حاجة لمحلّل YAML في الخادم.
  */
+const fs = require("node:fs");
 const path = require("node:path");
 const express = require("express");
 const swaggerUi = require("swagger-ui-express");
+const config = require("../config");
 
 const specPath = path.join(__dirname, "openapi.yaml");
 const router = express.Router();
 
 router.get("/openapi.yaml", (req, res) => {
-  res.type("application/yaml").sendFile(specPath);
+  // The spec's info.version follows the app version from package.json.
+  const spec = fs
+    .readFileSync(specPath, "utf8")
+    .replace(/^(\s*version:\s*).*$/m, `$1${config.version}`);
+  res.type("application/yaml").send(spec);
 });
 
 router.use(swaggerUi.serve);
