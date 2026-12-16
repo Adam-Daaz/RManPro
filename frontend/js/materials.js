@@ -102,6 +102,7 @@ async function loadMaterials() {
   $("materialsBody").innerHTML = items.map((it) => {
     const tags = [];
     if (it.sku) tags.push(`<span class="badge">${escapeHtml(it.sku)}</span>`);
+    if (it.material_type) tags.push(`<span class="badge">${escapeHtml(it.material_type)}</span>`);
     const catName = categories.find((c) => c.id === it.category_id)?.name || "—";
     const statusBadge = it.status === "archived" ? "مؤرشفة" : it.status === "suspended" ? "موقوفة" : "نشطة";
     const stock = (it.total_stock != null ? it.total_stock : 0);
@@ -109,7 +110,6 @@ async function loadMaterials() {
     const dot = stock <= 0 ? '<span class="dot dot-red" title="رصيد صفر" aria-label="رصيد صفر"></span>' : (it.min_quantity > 0 && stock <= it.min_quantity ? '<span class="dot dot-amber" title="أقل من الحد" aria-label="أقل من الحد"></span>' : "");
     return `<tr class="${rowClass}">
       <td>${dot}${escapeHtml(it.name)} ${tags.join("")}</td>
-      <td>${escapeHtml(it.material_type || "—")}</td>
       <td>${escapeHtml(catName)}</td>
       <td>${escapeHtml(it.purchase_unit || "—")}</td>
       <td>${AdminUI.money(it.purchase_price ?? it.unit_cost)}</td>
