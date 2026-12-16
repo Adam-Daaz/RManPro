@@ -3,6 +3,7 @@
 const { handleError } = require("../lib/http-error");
 
 const { pool } = require("../db/pool");
+const config = require("../config");
 
 // Optional branch filter shared by the report endpoints. A branch that does
 // not belong to the caller's restaurant is rejected instead of silently
@@ -26,7 +27,7 @@ async function resolveBranch(req, res) {
 // The restaurant operates on Asia/Riyadh time: a sale at 01:00 local belongs to
 // that local day, not to the previous UTC day. Period boundaries are therefore
 // computed in the restaurant's timezone, never from the server's UTC clock.
-const REPORT_TIME_ZONE = process.env.REPORT_TIME_ZONE || "Asia/Riyadh";
+const REPORT_TIME_ZONE = config.reportTimeZone;
 
 function todayInZone() {
   return new Intl.DateTimeFormat("en-CA", {

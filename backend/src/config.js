@@ -60,6 +60,10 @@ const config = {
   jwtSecret,
   jwtRefreshSecret,
   pgPoolMax: Number(process.env.PG_POOL_MAX || 10),
+  // Restaurant reporting timezone. Used to convert UTC timestamps to local dates.
+  reportTimeZone: (process.env.REPORT_TIME_ZONE && process.env.REPORT_TIME_ZONE.trim() !== "")
+    ? process.env.REPORT_TIME_ZONE.trim()
+    : "Asia/Riyadh",
 };
 
 module.exports = config;

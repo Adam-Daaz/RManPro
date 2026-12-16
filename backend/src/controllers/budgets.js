@@ -2,6 +2,7 @@
 
 const { handleError } = require("../lib/http-error");
 const { pool } = require("../db/pool");
+const config = require("../config");
 
 async function listBudgets(req, res) {
   const restaurantId = req.restaurant_id;
@@ -86,7 +87,7 @@ async function budgetVariance(req, res) {
       `SELECT COALESCE(SUM(o.grand_total),0) AS v
          FROM orders o
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-          AND to_char(o.created_at AT TIME ZONE 'Asia/Riyadh', 'YYYY-MM') = $2${branchFilter}`,
+          AND to_char(o.created_at AT TIME ZONE '${config.reportTimeZone}', 'YYYY-MM') = $2${branchFilter}`,
       params
     );
     const revenueActual = Number(revRes.rows[0].v);
@@ -98,7 +99,7 @@ async function budgetVariance(req, res) {
          JOIN menu_items mi ON mi.id = oi.menu_item_id
          LEFT JOIN v_menu_item_cost v ON v.menu_item_id = mi.id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-          AND to_char(o.created_at AT TIME ZONE 'Asia/Riyadh', 'YYYY-MM') = $2${branchFilter}`,
+          AND to_char(o.created_at AT TIME ZONE '${config.reportTimeZone}', 'YYYY-MM') = $2${branchFilter}`,
       params
     );
     const foodActual = Number(foodRes.rows[0].v);
@@ -108,7 +109,7 @@ async function budgetVariance(req, res) {
          FROM order_items oi JOIN orders o ON o.id = oi.order_id
          JOIN menu_items mi ON mi.id = oi.menu_item_id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-          AND to_char(o.created_at AT TIME ZONE 'Asia/Riyadh', 'YYYY-MM') = $2${branchFilter}`,
+          AND to_char(o.created_at AT TIME ZONE '${config.reportTimeZone}', 'YYYY-MM') = $2${branchFilter}`,
       params
     );
     const laborActual = Number(laborRes.rows[0].v);
@@ -118,7 +119,7 @@ async function budgetVariance(req, res) {
          FROM order_items oi JOIN orders o ON o.id = oi.order_id
          JOIN menu_items mi ON mi.id = oi.menu_item_id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-          AND to_char(o.created_at AT TIME ZONE 'Asia/Riyadh', 'YYYY-MM') = $2${branchFilter}`,
+          AND to_char(o.created_at AT TIME ZONE '${config.reportTimeZone}', 'YYYY-MM') = $2${branchFilter}`,
       params
     );
     const overheadActual = Number(ohRes.rows[0].v);
