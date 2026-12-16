@@ -1477,6 +1477,16 @@ async function createInventoryItem(req, res) {
     return res.status(409).json({ error: { code: "conflict", message: "an item with this name already exists" } });
   }
 
+  if (sku && String(sku).trim()) {
+    const dupSku = await pool.query(
+      `SELECT 1 FROM inventory_items WHERE restaurant_id = $1 AND LOWER(sku) = LOWER($2) LIMIT 1`,
+      [restaurantId, String(sku).trim()]
+    );
+    if (dupSku.rows.length) {
+      return res.status(409).json({ error: { code: "conflict", message: "an item with this sku already exists" } });
+    }
+  }
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -2246,6 +2256,15 @@ async function updateInventoryItem(req, res) {
       );
       if (dup.rows.length) {
         return res.status(409).json({ error: { code: "conflict", message: "an item with this name already exists" } });
+      }
+    }
+    if (sku !== undefined && sku != null && String(sku).trim() !== "") {
+      const dupSku = await pool.query(
+        `SELECT 1 FROM inventory_items WHERE restaurant_id = $1 AND LOWER(sku) = LOWER($2) AND id <> $3 LIMIT 1`,
+        [restaurantId, String(sku).trim(), id]
+      );
+      if (dupSku.rows.length) {
+        return res.status(409).json({ error: { code: "conflict", message: "an item with this sku already exists" } });
       }
     }
     const stock = Number(existing.rows[0].quantity);

@@ -198,6 +198,15 @@ async function createRecipe(req, res) {
   const extraLabor = typeof body.extra_labor === "number" ? body.extra_labor : 0;
   const extraOverhead = typeof body.extra_overhead === "number" ? body.extra_overhead : 0;
 
+  // Reject duplicate name within the restaurant.
+  const dupName = await pool.query(
+    `SELECT 1 FROM menu_items WHERE restaurant_id = $1 AND LOWER(name) = LOWER($2) LIMIT 1`,
+    [restaurantId, name]
+  );
+  if (dupName.rows.length) {
+    return res.status(409).json({ error: { code: "conflict", message: "a recipe with this name already exists" } });
+  }
+
   try {
     const result = await pool.query(
       `INSERT INTO menu_items
@@ -306,7 +315,15 @@ async function updateRecipe(req, res) {
     if (!String(body.name).trim()) {
       return res.status(400).json({ error: { code: "validation_error", message: "name is required" } });
     }
-    params.push(String(body.name).trim());
+    const newName = String(body.name).trim();
+    const dup = await pool.query(
+      `SELECT 1 FROM menu_items WHERE restaurant_id = $1 AND LOWER(name) = LOWER($2) AND id <> $3 LIMIT 1`,
+      [restaurantId, newName, id]
+    );
+    if (dup.rows.length) {
+      return res.status(409).json({ error: { code: "conflict", message: "a recipe with this name already exists" } });
+    }
+    params.push(newName);
     sets.push(`name = $${params.length}`);
   }
   if (body.name_en !== undefined) {
@@ -346,6 +363,20 @@ async function updateRecipe(req, res) {
     const st = String(body.status).trim();
     if (!VALID_RECIPE_STATUSES.has(st)) {
       return res.status(400).json({ error: { code: "validation_error", message: "invalid status" } });
+    }
+    if (st === "suspended" || st === "archived") {
+      const used = await pool.query(
+        `SELECT COUNT(*)::int AS c
+           FROM inventory_usage u
+           JOIN menu_items m ON m.id = u.menu_item_id
+          WHERE u.sub_menu_item_id = $1
+            AND u.restaurant_id = $2
+            AND m.recipe_status = 'active'`,
+        [id, restaurantId]
+      );
+      if (used.rows[0].c > 0) {
+        return res.status(409).json({ error: { code: "conflict", message: "cannot archive a recipe used in an active recipe" } });
+      }
     }
     params.push(st);
     sets.push(`recipe_status = $${params.length}`);

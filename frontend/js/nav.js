@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.110",
+      ar: "المرحلة 14: تحققات Phase 5: أسماء/SKU مكررة، حظر أرشفة/إيقاف عند استخدام في وصفة نشطة، and yield 1–100.",
+      en: "Stage 14: Phase 5 validations: duplicate names/SKUs, block archive/suspend when used in active recipe, yield 1–100.",
+    },
+    {
       version: "0.777.109",
       ar: "المرحلة 13: إعادة تصميم صفحة الوصفات (فلاتر، إضافة/تعديل/أرشفة، تفكيك تكلفة، أهداف، سعر مقترح).",
       en: "Stage 13: recipes page redesign (filters, add/edit/archive, cost breakdown, targets, suggested price).",
