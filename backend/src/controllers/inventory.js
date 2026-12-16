@@ -1000,11 +1000,14 @@ async function createInventoryUsage(req, res) {
   // verify inventory item ownership
   if (inventory_item_id) {
     const itemCheck = await pool.query(
-      "SELECT id FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+      "SELECT id, status FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
       [inventory_item_id.trim(), restaurantId]
     );
     if (itemCheck.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
+    }
+    if (itemCheck.rows[0].status !== "active") {
+      return res.status(409).json({ error: { code: "conflict", message: "paused or archived materials cannot be added to recipes" } });
     }
   }
 
@@ -1370,10 +1373,25 @@ async function receivePurchaseOrder(req, res) {
         lotPoItemId: row.id,
       });
 
+      // weighted-average unit cost on receive
+      const oldStockRes = await client.query(
+        "SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1",
+        [row.inventory_item_id]
+      );
+      const oldQty = Number(oldStockRes.rows[0].q);
+      const oldCostRes = await client.query(
+        "SELECT unit_cost FROM inventory_items WHERE id = $1",
+        [row.inventory_item_id]
+      );
+      const oldCost = Number(oldCostRes.rows[0].unit_cost || 0);
+      const newCost = it.unit_cost != null ? Number(it.unit_cost) : Number(row.unit_cost || 0);
+      const totalQty = oldQty + Number(qty);
+      const avgCost = totalQty > 0 ? ((oldQty * oldCost) + (Number(qty) * newCost)) / totalQty : newCost;
+
       // item metadata only; quantity comes from inventory_stock
       await client.query(
-        "UPDATE inventory_items SET expiry_date = COALESCE($1, expiry_date), batch_no = COALESCE($2, batch_no), unit_cost = COALESCE($3, unit_cost) WHERE id = $4",
-        [it.expiry_date || row.expiry_date || null, it.batch_no ? String(it.batch_no).trim() : row.batch_no, it.unit_cost != null ? it.unit_cost : null, row.inventory_item_id]
+        "UPDATE inventory_items SET expiry_date = COALESCE($1, expiry_date), batch_no = COALESCE($2, batch_no), unit_cost = $3 WHERE id = $4",
+        [it.expiry_date || row.expiry_date || null, it.batch_no ? String(it.batch_no).trim() : row.batch_no, avgCost, row.inventory_item_id]
       );
     }
 
@@ -2785,7 +2803,7 @@ async function materialsKpi(req, res) {
          COUNT(*) FILTER (WHERE status = 'active')::int AS active,
          COUNT(*) FILTER (WHERE status = 'archived')::int AS archived,
          COUNT(*) FILTER (WHERE status = 'suspended')::int AS suspended,
-         COUNT(*) FILTER (WHERE quantity <= min_quantity)::int AS low_stock,
+         COUNT(*) FILTER (WHERE min_quantity > 0 AND quantity > 0 AND quantity <= min_quantity)::int AS low_stock,
          COUNT(*) FILTER (WHERE quantity = 0)::int AS zero_stock,
          COALESCE(SUM(quantity * COALESCE(unit_cost, 0) / NULLIF(conversion_factor, 0)), 0)::numeric AS total_value
        FROM inventory_items
@@ -2927,6 +2945,32 @@ async function wasteReport(req, res) {
 }
 
 
+async function deleteInventoryItem(req, res) {
+  const restaurantId = req.restaurant_id;
+  const id = String(req.params.id || "").trim();
+  if (!isUuid(id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  try {
+    const stock = await pool.query("SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1", [id]);
+    if (Number(stock.rows[0].q) > 0) {
+      return res.status(409).json({ error: { code: "conflict", message: "cannot delete an item with stock on hand" } });
+    }
+    const usage = await pool.query("SELECT COUNT(*)::int AS c FROM inventory_usage WHERE inventory_item_id = $1", [id]);
+    if (usage.rows[0].c > 0) {
+      return res.status(409).json({ error: { code: "conflict", message: "cannot delete an item used in a recipe" } });
+    }
+    const tx = await pool.query("SELECT COUNT(*)::int AS c FROM inventory_transactions WHERE inventory_item_id = $1", [id]);
+    if (tx.rows[0].c > 0) {
+      return res.status(409).json({ error: { code: "conflict", message: "cannot delete an item with movement history" } });
+    }
+    const r = await pool.query("DELETE FROM inventory_items WHERE id = $1 AND restaurant_id = $2", [id, restaurantId]);
+    if (r.rowCount === 0) return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+
 module.exports = {
   updateInventoryItem,
   listInventory,
@@ -2967,6 +3011,7 @@ module.exports = {
   expireExpiredLots,
   runExpirySweep,
   materialsKpi,
+  deleteInventoryItem,
   wasteReport,
   listInventoryCategories,
   createInventoryCategory,
