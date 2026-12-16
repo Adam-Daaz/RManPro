@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <style id="rman-no-hscroll">html,body{max-width:100%;overflow-x:hidden}@supports (overflow-x:clip){html,body{overflow-x:clip}}</style>
+  <meta charset="utf-8">
+  <title data-i18n="materials_title">الخامات — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+  <style>
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
+    .max{max-width:1200px;margin:auto}
+    .section{background:var(--surface);padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .section h2{margin:0 0 0.8rem;font-size:1.05rem;padding-bottom:0.5rem;border-bottom:2px solid var(--border)}
+    .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
+    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.8rem;color:var(--muted)}
+    .field input,.field select{padding:0.4rem;border:1px solid var(--border);border-radius:4px;font-family:inherit;font-size:0.9rem}
+    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:var(--accent);color:var(--accent-on);cursor:pointer;font-size:0.85rem;font-family:inherit}
+    .btn-sm{padding:0.25rem 0.6rem;font-size:0.75rem}
+    .btn-secondary{background:var(--surface-2);color:var(--text)}
+    table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;width:100%;border-collapse:collapse;font-size:0.85rem}
+    th,td{padding:0.45rem;border-bottom:1px solid var(--border);text-align:start}
+    th{background:var(--surface-2);font-weight:600}
+    .badge{display:inline-block;padding:0.1rem 0.5rem;border-radius:10px;font-size:0.7rem;background:var(--surface-2);margin-inline-end:0.2rem}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.6rem;margin-bottom:1rem}
+    .kpi{background:var(--surface);padding:0.7rem;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .kpi .label{font-size:0.75rem;color:var(--muted)}
+    .kpi .value{font-size:1.1rem;font-weight:700}
+    .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
+    .alert.show{display:block}
+    .alert-error{background:var(--danger-soft);color:var(--danger)}
+    .alert-success{background:var(--ok-soft);color:var(--ok)}
+    .empty{padding:0.8rem;color:var(--muted);text-align:center}
+    .hidden{display:none!important}
+  </style>
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+    <div id="msg" class="alert"></div>
+
+    <div class="kpis" id="kpiCards"></div>
+
+    <div class="section">
+      <h2 data-i18n="materials_filters">فلاتر</h2>
+      <div class="form-row">
+        <label class="field"><span data-i18n="search">بحث</span><input id="fSearch" style="width:180px"></label>
+        <label class="field"><span data-i18n="materials_type">النوع</span>
+          <select id="fType"><option value="">الكل</option><option value="food">طعام</option><option value="packaging">تغليف</option></select>
+        </label>
+        <label class="field"><span data-i18n="status">الحالة</span>
+          <select id="fStatus"><option value="">النشطة</option><option value="all">الكل</option><option value="active">نشطة</option><option value="archived">مؤرشفة</option><option value="suspended">موقوفة</option></select>
+        </label>
+        <label class="field"><span data-i18n="materials_category">التصنيف</span><select id="fCategory"></select></label>
+        <label class="field"><span data-i18n="materials_alert">تنبيه</span>
+          <select id="fAlert"><option value="">الكل</option><option value="low">أقل من الحد</option><option value="zero">رصيد صفر</option></select>
+        </label>
+        <label class="field"><span data-i18n="sort">ترتيب</span>
+          <select id="fSort"><option value="name">الاسم</option><option value="stock">الرصيد</option><option value="unit_cost">سعر الشراء</option><option value="usage_cost">تكلفة الاستخدام</option><option value="status">الحالة</option></select>
+        </label>
+        <label class="field"><span data-i18n="order">الترتيب</span>
+          <select id="fOrder"><option value="asc">تصاعدي</option><option value="desc">تنازلي</option></select>
+        </label>
+        <button class="btn btn-sm" id="applyFilters" type="button" data-i18n="apply">تطبيق</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="materials_list">الخامات</h2>
+      <table>
+        <thead><tr>
+          <th data-i18n="name">الاسم</th>
+          <th data-i18n="materials_type">النوع</th>
+          <th data-i18n="materials_category">التصنيف</th>
+          <th data-i18n="inv_purchase_unit">وحدة الشراء</th>
+          <th data-i18n="inv_unit_cost">سعر الشراء</th>
+          <th data-i18n="inv_unit">وحدة الاستخدام</th>
+          <th data-i18n="materials_usage_cost">تكلفة الاستخدام</th>
+          <th data-i18n="inv_yield">المردود %</th>
+          <th data-i18n="status">الحالة</th>
+          <th data-i18n="inv_qty">الرصيد</th>
+          <th data-i18n="materials_monthly">الاستهلاك الشهري</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="materialsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="materials_add">إضافة/تعديل خامة</h2>
+      <form id="materialForm" class="form-row">
+        <input type="hidden" name="id">
+        <label class="field"><span data-i18n="name">الاسم</span><input name="name" required maxlength="100"></label>
+        <label class="field"><span data-i18n="inv_sku">الكود</span><input name="sku" maxlength="60"></label>
+        <label class="field"><span data-i18n="materials_type">النوع</span>
+          <select name="material_type"><option value="food">طعام</option><option value="packaging">تغليف</option></select>
+        </label>
+        <label class="field"><span data-i18n="materials_category">التصنيف</span><select name="category_id" id="formCategory"></select></label>
+        <label class="field"><span data-i18n="inv_unit">وحدة الاستخدام</span>
+          <select name="unit"><option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option><option value="l">l</option><option value="ml">ml</option></select>
+        </label>
+        <label class="field"><span data-i18n="inv_purchase_unit">وحدة الشراء</span>
+          <select name="purchase_unit"><option value="">—</option><option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option><option value="l">l</option><option value="ml">ml</option></select>
+        </label>
+        <label class="field"><span data-i18n="inv_unit_cost">سعر الشراء</span><input name="unit_cost" type="number" min="0" step="0.01" style="width:110px"></label>
+        <label class="field"><span data-i18n="inv_conversion_factor">معامل التحويل</span><input name="conversion_factor" type="number" min="0.000001" step="any" value="1" style="width:110px"></label>
+        <label class="field"><span data-i18n="inv_yield">المردود %</span><input name="yield_pct" type="number" min="1" max="100" step="1" value="100" style="width:90px"></label>
+        <label class="field"><span data-i18n="status">الحالة</span>
+          <select name="status"><option value="active">نشطة</option><option value="suspended">موقوفة</option><option value="archived">مؤرشفة</option></select>
+        </label>
+        <label class="field"><span data-i18n="materials_monthly">الاستهلاك الشهري</span><input name="estimated_monthly_usage" type="number" min="0" step="0.01" style="width:120px"></label>
+        <label class="field"><span data-i18n="supplier">المورد</span><input name="supplier" maxlength="120"></label>
+        <button class="btn" type="submit" data-i18n="save">حفظ</button>
+        <button class="btn btn-secondary" type="button" id="resetForm" data-i18n="cancel">إلغاء</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/admin-common.js" defer></script>
+  <script src="/js/materials.js" defer></script>
+</body>
+</html>

@@ -51,6 +51,7 @@
     { href: "/kds.html", label: "المطبخ", i18nKey: "nav_kds", roles: ["admin", "manager", "chef"] },
     { href: "/driver.html", label: "السائق", i18nKey: "nav_driver", roles: ["admin", "manager", "driver"] },
     { href: "/menu-admin.html", label: "إدارة المنيو", i18nKey: "nav_menu", roles: ["admin", "manager"] },
+    { href: "/materials.html", label: "الخامات", i18nKey: "nav_materials", roles: ["admin", "manager"] },
     { href: "/inventory.html", label: "المخزون", i18nKey: "nav_inventory", roles: ["admin", "manager"] },
     { href: "/recipes.html", label: "الوصفات", i18nKey: "nav_recipes", roles: ["admin", "manager"] },
     {
@@ -201,6 +202,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.107",
+      ar: "المرحلة 11: إصلاح scoping التصنيفات وكود ميت في backend للوصفات؛ واجهة إدارة الخامات (KPI، فلاتر، إضافة/تعديل/أرشفة).",
+      en: "Stage 11: recipe category scoping and dead-code cleanup; raw-materials management UI (KPI, filters, add/edit/archive).",
+    },
     {
       version: "0.777.106",
       ar: "المرحلة 10: APIs تكلفة الوصفات: إنشاء/تعديل/أرشفة، تفكيك التكلفة (طعام/تغليف/هدر/إضافي)، Food Cost% و Total Cost%، سعر بيع مقترح وهامش، والأهداف.",

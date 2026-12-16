@@ -115,8 +115,6 @@ async function listRecipes(req, res) {
   const where = "WHERE " + conditions.join(" AND ");
 
   // unused detection
-  const unusedSub = `(NOT EXISTS (SELECT 1 FROM inventory_usage u2 WHERE u2.sub_menu_item_id = m.id))`;
-
   const result = await pool.query(
     `SELECT m.id, m.name, m.name_en, m.code, m.category_id, c.name AS category_name,
             m.recipe_type, m.recipe_status, m.price, m.waste_rate_pct,
@@ -178,6 +176,15 @@ async function createRecipe(req, res) {
   const categoryId = body.category_id ? String(body.category_id).trim() : null;
   if (categoryId && !/^[0-9a-f-]{36}$/i.test(categoryId)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid category_id" } });
+  }
+  if (categoryId) {
+    const cat = await pool.query(
+      "SELECT 1 FROM categories WHERE id = $1 AND restaurant_id = $2 LIMIT 1",
+      [categoryId, restaurantId]
+    );
+    if (cat.rows.length === 0) {
+      return res.status(400).json({ error: { code: "validation_error", message: "category not found for this restaurant" } });
+    }
   }
   const waste = typeof body.waste_rate_pct === "number" ? body.waste_rate_pct : 0;
   if (waste < 0 || waste > 100) {
@@ -314,6 +321,15 @@ async function updateRecipe(req, res) {
     const cid = body.category_id ? String(body.category_id).trim() : null;
     if (cid && !/^[0-9a-f-]{36}$/i.test(cid)) {
       return res.status(400).json({ error: { code: "validation_error", message: "invalid category_id" } });
+    }
+    if (cid) {
+      const cat = await pool.query(
+        "SELECT 1 FROM categories WHERE id = $1 AND restaurant_id = $2 LIMIT 1",
+        [cid, restaurantId]
+      );
+      if (cat.rows.length === 0) {
+        return res.status(400).json({ error: { code: "validation_error", message: "category not found for this restaurant" } });
+      }
     }
     params.push(cid);
     sets.push(`category_id = $${params.length}`);
@@ -507,7 +523,20 @@ async function updateRecipeTargets(req, res) {
   }
 }
 
+async function getRecipeTargets(req, res) {
+  const restaurantId = req.restaurant_id;
+  try {
+    const r = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [restaurantId]);
+    const s = (r.rows[0] && r.rows[0].settings) || {};
+    const t = s.recipe_targets || {};
+    res.json({ targets: { fc_pct: Number(t.fc_pct) || 30, tc_pct: Number(t.tc_pct) || 35 } });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 module.exports = {
+  getRecipeTargets,
   listRecipes,
   createRecipe,
   getRecipe,
