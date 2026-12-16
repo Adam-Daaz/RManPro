@@ -8,6 +8,8 @@ const {
   getAlertSettings,
   updateAlertSettings,
   sendTestAlertEmail,
+  getCurrencySettings,
+  updateCurrencySettings,
 } = require("../controllers/settings");
 
 const router = express.Router();
@@ -29,6 +31,19 @@ router.post(
   authenticateToken,
   authorizeRoles("admin", "manager"),
   sendTestAlertEmail
+);
+
+router.get(
+  "/currency",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  getCurrencySettings
+);
+router.patch(
+  "/currency",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  updateCurrencySettings
 );
 
 module.exports = router;

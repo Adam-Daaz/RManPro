@@ -211,3 +211,56 @@ loadAlerts();
 })();
 
 loadSettings();
+// ---------------------------------------------------------------------------
+// Currency: default SAR, changeable here.
+// ---------------------------------------------------------------------------
+const currencyForm = document.getElementById("currencyForm");
+const currencyMsg = document.getElementById("currencyMsg");
+function showCurrencyMsg(key, isError, rawText) {
+  currencyMsg.textContent = rawText || t(key);
+  currencyMsg.className = "alert " + (isError ? "alert-error" : "alert-success");
+  currencyMsg.style.display = "block";
+}
+async function loadCurrency() {
+  try {
+    const res = await fetch("/api/settings/currency", { headers: authHeaders() });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) return;
+    const data = await res.json();
+    if (currencyForm && data.currency) {
+      const opt = Array.from(currencyForm.elements.currency.options).find((o) => o.value === data.currency);
+      if (opt) currencyForm.elements.currency.value = data.currency;
+      else {
+        const o = document.createElement("option");
+        o.value = data.currency;
+        o.textContent = data.currency;
+        currencyForm.elements.currency.appendChild(o);
+        currencyForm.elements.currency.value = data.currency;
+      }
+    }
+  } catch (err) {
+    /* ignore */
+  }
+}
+if (currencyForm) {
+  currencyForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const res = await fetch("/api/settings/currency", {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ currency: currencyForm.elements.currency.value }),
+      });
+      if (handleUnauthorized(res)) return;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showCurrencyMsg("conn_error", true, data.error && data.error.message);
+        return;
+      }
+      showCurrencyMsg("smtp_saved", false);
+    } catch (err) {
+      showCurrencyMsg("conn_error", true);
+    }
+  });
+  loadCurrency();
+}

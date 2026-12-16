@@ -171,10 +171,48 @@ async function sendTestAlertEmail(req, res) {
   }
 }
 
+async function getCurrencySettings(req, res) {
+  try {
+    const result = await pool.query(
+      "SELECT currency FROM restaurants WHERE id = $1",
+      [req.restaurant_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "restaurant not found" } });
+    }
+    res.json({ currency: result.rows[0].currency || "SAR" });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function updateCurrencySettings(req, res) {
+  const currency = String((req.body || {}).currency || "").trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "currency must be a 3-letter code" },
+    });
+  }
+  try {
+    const result = await pool.query(
+      "UPDATE restaurants SET currency = $1, updated_at = now() WHERE id = $2 RETURNING currency",
+      [currency, req.restaurant_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "restaurant not found" } });
+    }
+    res.json({ currency: result.rows[0].currency });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 module.exports = {
   getSmtpSettings,
   updateSmtpSettings,
   getAlertSettings,
   updateAlertSettings,
   sendTestAlertEmail,
+  getCurrencySettings,
+  updateCurrencySettings,
 };

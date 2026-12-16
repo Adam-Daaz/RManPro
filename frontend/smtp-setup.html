@@ -120,6 +120,24 @@
         </div>
       </form>
     </div>
+
+    <div class="card">
+      <h2>العملة</h2>
+      <div id="currencyMsg" class="alert" role="status" aria-live="polite" style="display:none"></div>
+      <form id="currencyForm">
+        <label class="field"><span>رمز العملة (ISO-4217)</span>
+          <select name="currency">
+            <option value="SAR">SAR — ريال سعودي</option>
+            <option value="AED">AED — درهم إماراتي</option>
+            <option value="USD">USD — دولار أمريكي</option>
+            <option value="EUR">EUR — يورو</option>
+          </select>
+        </label>
+        <div class="form-row">
+          <button class="btn" type="submit">حفظ</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script src="/js/i18n.js" defer></script>
