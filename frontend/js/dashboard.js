@@ -737,8 +737,8 @@ async function loadLedgerPreview() {
     withPeriod(`/api/reports/ledger?limit=${LEDGER_PAGE_SIZE}&offset=${ledgerOffset}`)
   );
   const ledgerContainer = document.getElementById("ledgerPreview");
+  const entries = (ledgerData && ledgerData.entries) || [];
   if (ledgerContainer) {
-    const entries = (ledgerData && ledgerData.entries) || [];
     ledgerContainer.innerHTML = entries.length
       ? `<table>
           <thead><tr>
