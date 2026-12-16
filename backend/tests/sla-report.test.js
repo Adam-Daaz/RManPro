@@ -100,7 +100,12 @@ describe("SLA service-time report", () => {
     expect(s.total.compliance_pct).toBe(50);
     expect(s.targets).toEqual({ prep_min: 15, serve_min: 5 });
 
+    // Confirm timing covers the three confirmed orders (A, B, D); D is still
+    // open, so it has no prep time but is not counted as an instant confirm.
+    expect(s.confirm.count).toBe(3);
+
     expect(Array.isArray(res.body.days)).toBe(true);
+    expect(res.body.days.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.day))).toBe(true);
     expect(res.body.days.reduce((sum, d) => sum + d.orders_count, 0)).toBe(3);
   });
 

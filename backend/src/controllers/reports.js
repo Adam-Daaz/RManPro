@@ -451,31 +451,10 @@ async function exportReport(req, res) {
       columns = ["id", "order_type", "status", "payment_status", "grand_total", "created_at", "customer_name"];
       rows = result.rows;
     } else if (report === "sla") {
-      const result = await pool.query(
-        `WITH firsts AS (
-           SELECT o.id, o.order_type, o.created_at,
-                  MIN(l.created_at) FILTER (WHERE l.to_status = 'confirmed') AS confirmed_at,
-                  MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS ready_at,
-                  MIN(l.created_at) FILTER (WHERE l.to_status = 'served') AS served_at
-             FROM orders o
-             LEFT JOIN order_status_log l ON l.order_id = o.id
-            WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-              AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
-              AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
-            GROUP BY o.id, o.order_type, o.created_at
-         )
-         SELECT id, order_type,
-                (created_at AT TIME ZONE 'Asia/Riyadh')::date AS day,
-                ROUND(GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(confirmed_at, created_at) - created_at))))::int AS confirm_seconds,
-                ROUND(GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(ready_at, served_at) - COALESCE(confirmed_at, created_at)))))::int AS prep_seconds,
-                ROUND(GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(served_at, ready_at) - created_at))))::int AS total_seconds
-           FROM firsts
-          WHERE COALESCE(served_at, ready_at) IS NOT NULL
-          ORDER BY created_at`,
-        [req.restaurant_id, from, to, branch.branchId]
+      rows = (await slaRows(req.restaurant_id, from, to, branch.branchId)).filter(
+        (r) => r.total_seconds !== null
       );
       columns = ["id", "order_type", "day", "confirm_seconds", "prep_seconds", "total_seconds"];
-      rows = result.rows;
     } else {
       return res.status(400).json({ error: { code: "validation_error", message: "unknown report" } });
     }
@@ -623,15 +602,13 @@ function summarize(values, targetSeconds) {
     return { count: 0, avg_seconds: null, median_seconds: null, p90_seconds: null, within_target: 0, compliance_pct: null };
   }
   const sum = list.reduce((acc, v) => acc + v, 0);
-  const mid = Math.floor(list.length / 2);
-  const median = list.length % 2 ? list[mid] : (list[mid - 1] + list[mid]) / 2;
   // Nearest-rank p90: the worst value that still sits inside the top 10%.
   const p90 = list[Math.max(0, Math.ceil(0.9 * list.length) - 1)];
   const within = list.filter((v) => v <= targetSeconds).length;
   return {
     count: list.length,
     avg_seconds: Math.round(sum / list.length),
-    median_seconds: Math.round(median),
+    median_seconds: Math.round(median(list)),
     p90_seconds: Math.round(p90),
     within_target: within,
     compliance_pct: Math.round((within / list.length) * 1000) / 10,
@@ -651,6 +628,46 @@ function slaTimings(req, res) {
   return { ok: true, prepTarget, serveTarget };
 }
 
+// One row per order with timings in seconds. A timing is null when its status
+// was never logged, so an order still in progress is not counted as instant.
+async function slaRows(restaurantId, from, to, branchId) {
+  const result = await pool.query(
+    `WITH firsts AS (
+       SELECT o.id, o.order_type, o.created_at,
+              MIN(l.created_at) FILTER (WHERE l.to_status = 'confirmed') AS confirmed_at,
+              MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS ready_at,
+              MIN(l.created_at) FILTER (WHERE l.to_status = 'served') AS served_at
+         FROM orders o
+         LEFT JOIN order_status_log l ON l.order_id = o.id
+        WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+          AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+          AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+        GROUP BY o.id, o.order_type, o.created_at
+     ), timed AS (
+       SELECT id, order_type, created_at,
+              CASE WHEN confirmed_at IS NOT NULL THEN
+                GREATEST(0, EXTRACT(EPOCH FROM (confirmed_at - created_at)))
+              END AS confirm_seconds,
+              CASE WHEN COALESCE(ready_at, served_at) IS NOT NULL THEN
+                GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(ready_at, served_at) - COALESCE(confirmed_at, created_at))))
+              END AS prep_seconds,
+              CASE WHEN served_at IS NOT NULL THEN
+                GREATEST(0, EXTRACT(EPOCH FROM (served_at - COALESCE(ready_at, confirmed_at, created_at))))
+              END AS serve_seconds,
+              CASE WHEN COALESCE(served_at, ready_at) IS NOT NULL THEN
+                GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(served_at, ready_at) - created_at)))
+              END AS total_seconds,
+              (created_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day
+         FROM firsts
+     )
+     SELECT id, order_type, day, confirm_seconds, prep_seconds, serve_seconds, total_seconds
+       FROM timed
+      ORDER BY created_at`,
+    [restaurantId, from, to, branchId]
+  );
+  return result.rows;
+}
+
 async function sla(req, res) {
   const timings = slaTimings(req, res);
   if (!timings.ok) return;
@@ -658,43 +675,7 @@ async function sla(req, res) {
   const branch = await resolveBranch(req, res);
   if (!branch.valid) return;
   try {
-    const result = await pool.query(
-      `WITH firsts AS (
-         SELECT o.id, o.order_type, o.created_at,
-                MIN(l.created_at) FILTER (WHERE l.to_status = 'confirmed') AS confirmed_at,
-                MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS ready_at,
-                MIN(l.created_at) FILTER (WHERE l.to_status = 'served') AS served_at
-           FROM orders o
-           LEFT JOIN order_status_log l ON l.order_id = o.id
-          WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-            AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
-            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
-          GROUP BY o.id, o.order_type, o.created_at
-       ), timed AS (
-         SELECT id, order_type, created_at,
-                EXTRACT(EPOCH FROM (COALESCE(confirmed_at, created_at) - created_at))::numeric AS confirm_seconds,
-                CASE WHEN COALESCE(ready_at, served_at) IS NOT NULL THEN
-                  EXTRACT(EPOCH FROM (COALESCE(ready_at, served_at) - COALESCE(confirmed_at, created_at)))::numeric
-                END AS prep_seconds,
-                CASE WHEN served_at IS NOT NULL THEN
-                  EXTRACT(EPOCH FROM (served_at - COALESCE(ready_at, confirmed_at, created_at)))::numeric
-                END AS serve_seconds,
-                CASE WHEN COALESCE(served_at, ready_at) IS NOT NULL THEN
-                  EXTRACT(EPOCH FROM (COALESCE(served_at, ready_at) - created_at))::numeric
-                END AS total_seconds,
-                (created_at AT TIME ZONE 'Asia/Riyadh')::date AS day
-           FROM firsts
-       )
-       SELECT id, order_type, day,
-              GREATEST(0, COALESCE(confirm_seconds, 0)) AS confirm_seconds,
-              CASE WHEN prep_seconds IS NULL THEN NULL ELSE GREATEST(0, prep_seconds) END AS prep_seconds,
-              CASE WHEN serve_seconds IS NULL THEN NULL ELSE GREATEST(0, serve_seconds) END AS serve_seconds,
-              CASE WHEN total_seconds IS NULL THEN NULL ELSE GREATEST(0, total_seconds) END AS total_seconds
-         FROM timed
-        ORDER BY created_at`,
-      [req.restaurant_id, from, to, branch.branchId]
-    );
-    const rows = result.rows;
+    const rows = await slaRows(req.restaurant_id, from, to, branch.branchId);
     const pick = (key) => rows.map((r) => secondsOrNull(r[key]));
     const prepTargetSec = timings.prepTarget * 60;
     const serveTargetSec = timings.serveTarget * 60;
@@ -711,7 +692,7 @@ async function sla(req, res) {
 
     const byDay = new Map();
     for (const r of rows) {
-      const key = String(r.day).slice(0, 10);
+      const key = String(r.day);
       if (!byDay.has(key)) byDay.set(key, []);
       byDay.get(key).push(r);
     }

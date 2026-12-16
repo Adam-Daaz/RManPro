@@ -68,7 +68,7 @@ describe("print recovery", () => {
   it("requeues failed and stuck jobs together and resets exhausted attempts", async () => {
     const failed = await insertJob({ status: "failed", attempts: 5, minutesAgo: 30, error: "printer offline" });
     const partial = await insertJob({ status: "failed", attempts: 2, minutesAgo: 20, error: "paper out" });
-    const stuck = await insertJob({ status: "printing", attempts: 1, minutesAgo: 15 });
+    const stuck = await insertJob({ status: "printing", attempts: 1, minutesAgo: 10 });
     const fresh = await insertJob({ status: "printing", attempts: 1, minutesAgo: 1 });
 
     const res = await request(app)
@@ -79,8 +79,8 @@ describe("print recovery", () => {
     expect(res.body.recovered).toBe(3);
 
     expect(await jobRow(failed)).toMatchObject({ status: "queued", attempts: 0 });
-    expect(await jobRow(partial)).toMatchObject({ status: "queued", attempts: 2 });
-    expect(await jobRow(stuck)).toMatchObject({ status: "queued", attempts: 1 });
+    expect(await jobRow(partial)).toMatchObject({ status: "queued", attempts: 3 });
+    expect(await jobRow(stuck)).toMatchObject({ status: "queued", attempts: 0 });
     expect((await jobRow(fresh)).status).toBe("printing");
   });
 
@@ -100,5 +100,15 @@ describe("print recovery", () => {
     const res = await request(app).post("/api/print/recovery").set(auth()).send({ stale_minutes: 999 });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("validation_error");
+  });
+
+  it("rejects an empty or malformed ids filter instead of recovering everything", async () => {
+    const failed = await insertJob({ status: "failed", attempts: 5, minutesAgo: 30, error: "offline" });
+    for (const ids of [[], ["not-a-uuid"], [123]]) {
+      const res = await request(app).post("/api/print/recovery").set(auth()).send({ ids });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_error");
+    }
+    expect((await jobRow(failed)).status).toBe("failed");
   });
 });

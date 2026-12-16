@@ -11,6 +11,10 @@ const VALID_STATUSES = ["queued", "printing", "printed", "failed", "cancelled"];
 // A job stuck in "printing" longer than this lost its worker (crash, restart)
 // and must be put back in the queue instead of blocking forever.
 const STALE_PRINTING_MINUTES = 5;
+// The print agent stops retrying after this many failed attempts.
+const MAX_PRINT_ATTEMPTS = 5;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RECOVERY_COLUMNS = "id, type, station, order_id, status, attempts, last_error, created_at, updated_at, reprint_count";
 
 async function createPrintJob(req, res) {
   const { type, station, order_id, payload } = req.body;
@@ -223,26 +227,24 @@ async function listPrintRecovery(req, res) {
   if (minutes === null) {
     return res.status(400).json({ error: { code: "validation_error", message: "stale_minutes must be 1 to 120" } });
   }
-  const failed = await pool.query(
-    `SELECT id, type, station, order_id, status, attempts, last_error, created_at, updated_at, reprint_count
-       FROM print_jobs WHERE restaurant_id = $1 AND status = 'failed'
-      ORDER BY created_at ASC LIMIT 100`,
-    [req.restaurant_id]
-  );
-  const stuck = await pool.query(
-    `SELECT id, type, station, order_id, status, attempts, last_error, created_at, updated_at, reprint_count
-       FROM print_jobs
-      WHERE restaurant_id = $1 AND status = 'printing'
-        AND updated_at < now() - ($2 || ' minutes')::interval
-      ORDER BY created_at ASC LIMIT 100`,
-    [req.restaurant_id, minutes]
-  );
-  res.json({
-    stale_minutes: minutes,
-    failed: failed.rows,
-    stuck: stuck.rows,
-    counts: { failed: failed.rows.length, stuck: stuck.rows.length },
-  });
+  try {
+    const failed = await pool.query(
+      `SELECT ${RECOVERY_COLUMNS} FROM print_jobs
+        WHERE restaurant_id = $1 AND status = 'failed'
+        ORDER BY created_at ASC LIMIT 100`,
+      [req.restaurant_id]
+    );
+    const stuck = await pool.query(
+      `SELECT ${RECOVERY_COLUMNS} FROM print_jobs
+        WHERE restaurant_id = $1 AND status = 'printing'
+          AND updated_at < now() - ($2 || ' minutes')::interval
+        ORDER BY created_at ASC LIMIT 100`,
+      [req.restaurant_id, minutes]
+    );
+    res.json({ stale_minutes: minutes, failed: failed.rows, stuck: stuck.rows });
+  } catch (err) {
+    handleError(res, err, req);
+  }
 }
 
 /**
@@ -251,24 +253,33 @@ async function listPrintRecovery(req, res) {
  * their attempt budget back, and the worker prints them on the next poll.
  */
 async function recoverPrintJobs(req, res) {
-  const minutes = staleMinutes(req.body && req.body.stale_minutes);
+  const body = req.body || {};
+  const minutes = staleMinutes(body.stale_minutes);
   if (minutes === null) {
     return res.status(400).json({ error: { code: "validation_error", message: "stale_minutes must be 1 to 120" } });
   }
-  const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.filter((x) => typeof x === "string") : null;
+  let ids = null;
+  if (body.ids !== undefined) {
+    if (!Array.isArray(body.ids) || body.ids.length === 0 || !body.ids.every((x) => typeof x === "string" && UUID_RE.test(x))) {
+      return res.status(400).json({ error: { code: "validation_error", message: "ids must be a non-empty list of job ids" } });
+    }
+    ids = body.ids;
+  }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const params = [req.restaurant_id, minutes];
+    const params = [req.restaurant_id, minutes, MAX_PRINT_ATTEMPTS];
     let extra = "";
-    if (ids && ids.length) {
+    if (ids) {
       params.push(ids);
       extra = ` AND id = ANY($${params.length}::uuid[])`;
     }
     const result = await client.query(
+      // Same attempt rule as a single retry: exhausted or stuck jobs get a
+      // fresh budget, other failed jobs spend one attempt.
       `UPDATE print_jobs
           SET status = 'queued',
-              attempts = CASE WHEN attempts >= 5 THEN 0 ELSE attempts END,
+              attempts = CASE WHEN attempts >= $3 OR status = 'printing' THEN 0 ELSE attempts + 1 END,
               last_error = NULL, alerted_at = NULL, next_attempt_at = now(), updated_at = now()
         WHERE restaurant_id = $1
           AND (
@@ -315,7 +326,7 @@ async function retryPrintJob(req, res) {
     // the print:job_failed alert is about: the manager fixed the printer and is
     // retrying by hand, so the attempt budget starts over and the alert marker
     // is cleared (a new failure must be announced again).
-    const exhausted = job.attempts >= 5 || Boolean(job.stale);
+    const exhausted = job.attempts >= MAX_PRINT_ATTEMPTS || Boolean(job.stale);
     const result = await client.query(
       // next_attempt_at reset: a manual retry must not sit out the backoff.
       `UPDATE print_jobs SET status = 'queued', last_error = NULL,

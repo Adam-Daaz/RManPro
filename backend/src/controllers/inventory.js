@@ -2136,22 +2136,21 @@ async function inventoryForecast(req, res) {
  * daily usage. Open (draft/ordered) purchase orders count as incoming stock,
  * so the same shortage is not ordered twice.
  */
-async function computeSuggestions(restaurantId, branchId, coverDays) {
+async function computeSuggestions(restaurantId, branchId, coverDays, db = pool) {
   const params = [restaurantId];
   let branchWhere = "";
   if (branchId) {
     params.push(branchId);
     branchWhere = ` AND s.branch_id = $${params.length}`;
   }
-  const result = await pool.query(
-    `SELECT i.id, i.name, i.unit, i.reorder_point, i.reorder_qty, i.supplier, i.unit_cost,
+  const result = await db.query(
+    `SELECT i.id, i.name, i.unit, i.reorder_point, i.supplier, i.unit_cost,
             s.branch_id, b.name AS branch_name, s.quantity AS current_stock,
-            s.min_quantity AS minimum_stock,
             COALESCE(u.usage_qty, 0) / 30.0 AS avg_daily_usage,
             COALESCE(po.on_order, 0) AS on_order
        FROM inventory_items i
        JOIN inventory_stock s ON s.inventory_item_id = i.id AND s.restaurant_id = i.restaurant_id
-       JOIN branches b ON b.id = s.branch_id
+       JOIN branches b ON b.id = s.branch_id AND b.is_active = TRUE
        LEFT JOIN (
          SELECT inventory_item_id, branch_id, SUM(ABS(qty_change)) AS usage_qty
            FROM inventory_transactions
@@ -2174,16 +2173,14 @@ async function computeSuggestions(restaurantId, branchId, coverDays) {
   for (const r of result.rows) {
     const stock = Number(r.current_stock);
     const reorderPoint = Number(r.reorder_point) || 0;
-    const minStock = Number(r.minimum_stock) || 0;
     const avgDaily = Number(r.avg_daily_usage) || 0;
     const onOrder = Number(r.on_order) || 0;
     const target = Math.max(reorderPoint, avgDaily * coverDays);
-    const suggested = Math.max(0, Math.ceil(target - stock - onOrder));
+    // Round before ceil so a decimal artifact (0.1 * 10 = 1.0000000000000002)
+    // does not add one extra unit to an exact boundary.
+    const suggested = Math.max(0, Math.ceil(Number((target - stock - onOrder).toFixed(6))));
     if (suggested <= 0) continue;
     const daysRemaining = avgDaily > 0 ? Math.round((stock / avgDaily) * 10) / 10 : null;
-    const low = stock <= reorderPoint || stock <= minStock;
-    const soon = daysRemaining !== null && daysRemaining <= coverDays;
-    if (!low && !soon) continue;
     const priority = stock <= 0 || (daysRemaining !== null && daysRemaining <= 2) ? "high" : "normal";
     items.push({
       id: r.id,
@@ -2192,13 +2189,10 @@ async function computeSuggestions(restaurantId, branchId, coverDays) {
       branch_id: r.branch_id,
       branch_name: r.branch_name,
       current_stock: stock,
-      minimum_stock: minStock,
       reorder_point: reorderPoint,
-      reorder_qty: Number(r.reorder_qty) || 0,
       avg_daily_usage: Math.round(avgDaily * 100) / 100,
       days_remaining: daysRemaining,
       on_order: onOrder,
-      target_stock: Math.round(target * 100) / 100,
       suggested_qty: suggested,
       supplier: r.supplier,
       unit_cost: Number(r.unit_cost) || 0,
@@ -2265,7 +2259,8 @@ async function createSuggestionsOrder(req, res) {
   if (!query) return;
   const client = await pool.connect();
   try {
-    const items = await computeSuggestions(req.restaurant_id, query.branchId, query.coverDays);
+    await client.query("BEGIN");
+    const items = await computeSuggestions(req.restaurant_id, query.branchId, query.coverDays, client);
     const groups = new Map();
     for (const it of items) {
       const key = `${it.supplier || ""}|${it.branch_id}`;
@@ -2274,7 +2269,6 @@ async function createSuggestionsOrder(req, res) {
     }
     const created = [];
     const skipped = [];
-    await client.query("BEGIN");
     for (const group of groups.values()) {
       const existing = await client.query(
         `SELECT id FROM purchase_orders
