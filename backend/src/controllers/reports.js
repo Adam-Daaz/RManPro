@@ -455,6 +455,102 @@ async function exportReport(req, res) {
         (r) => r.total_seconds !== null
       );
       columns = ["id", "order_type", "day", "confirm_seconds", "prep_seconds", "total_seconds"];
+    } else if (report === "kitchen-performance") {
+      // Re-run the aggregation to get flat rows for CSV.
+      const kp = await pool.query(
+        `WITH firsts AS (
+           SELECT o.id,
+                  MIN(l.created_at) FILTER (WHERE l.to_status = 'confirmed') AS confirmed_at,
+                  MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS ready_at,
+                  o.created_at
+             FROM orders o
+             LEFT JOIN order_status_log l ON l.order_id = o.id
+            WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+              AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+            GROUP BY o.id, o.created_at
+         ),
+         timed AS (
+           SELECT id,
+                  CASE WHEN ready_at IS NOT NULL THEN
+                    GREATEST(0, EXTRACT(EPOCH FROM (ready_at - COALESCE(confirmed_at, created_at))))
+                  END AS prep_seconds
+             FROM firsts
+         )
+         SELECT mi.name AS item, COALESCE(c.station, 'kitchen') AS station,
+                COUNT(*)::int AS orders,
+                COALESCE(AVG(t.prep_seconds), 0)::int AS avg_prep_seconds
+           FROM timed t
+           JOIN order_items oi ON oi.order_id = t.id
+           JOIN menu_items mi ON mi.id = oi.menu_item_id
+           LEFT JOIN categories c ON c.id = mi.category_id
+          WHERE t.prep_seconds IS NOT NULL
+          GROUP BY mi.name, COALESCE(c.station, 'kitchen')
+          ORDER BY avg_prep_seconds DESC`,
+        [req.restaurant_id, from, to, branch.branchId]
+      );
+      columns = ["item", "station", "orders", "avg_prep_seconds"];
+      rows = kp.rows;
+    } else if (report === "ledger") {
+      const lr = await pool.query(
+        `WITH pay AS (
+           SELECT p.id, p.created_at, 'payment'::text AS entry_type,
+                  o.order_number::text AS reference, p.method AS method,
+                  p.amount AS amount, o.branch_id AS branch_id,
+                  p.shift_id AS shift_id, COALESCE(s.name, '') AS staff_name
+             FROM payments p JOIN orders o ON o.id = p.order_id
+             LEFT JOIN staff s ON s.id = p.received_by
+            WHERE p.restaurant_id = $1
+              AND (p.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+         ),
+         ref AS (
+           SELECT r.id, COALESCE(r.approved_at, r.created_at) AS created_at,
+                  'refund'::text AS entry_type, o.order_number::text AS reference,
+                  r.refund_method AS method, (-r.amount) AS amount,
+                  o.branch_id AS branch_id, r.shift_id AS shift_id,
+                  COALESCE(sa.name, sr.name, '') AS staff_name
+             FROM refunds r JOIN orders o ON o.id = r.order_id
+             LEFT JOIN staff sa ON sa.id = r.approved_by
+             LEFT JOIN staff sr ON sr.id = r.requested_by
+            WHERE r.restaurant_id = $1 AND r.status = 'approved'
+              AND (COALESCE(r.approved_at, r.created_at) AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+         ),
+         cm AS (
+           SELECT cm.id, cm.created_at, 'cash_movement'::text AS entry_type,
+                  cm.reason_code AS reference, cm.kind AS method,
+                  (-cm.amount) AS amount, st.staff_branch AS branch_id,
+                  cm.shift_id AS shift_id, COALESCE(s.name, '') AS staff_name
+             FROM cash_movements cm
+             LEFT JOIN shifts sh ON sh.id = cm.shift_id
+             LEFT JOIN staff s ON s.id = cm.created_by
+             LEFT JOIN (SELECT id, branch_id AS staff_branch FROM staff) st ON st.id = sh.staff_id
+            WHERE cm.restaurant_id = $1
+              AND (cm.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR st.staff_branch = $4::uuid)
+         ),
+         oc AS (
+           SELECT sh.id, sh.opened_at AS created_at, 'opening_cash'::text AS entry_type,
+                  sh.id::text AS reference, 'cash'::text AS method,
+                  sh.opening_cash AS amount, st.staff_branch AS branch_id,
+                  sh.id AS shift_id, COALESCE(s.name, '') AS staff_name
+             FROM shifts sh
+             LEFT JOIN staff s ON s.id = sh.staff_id
+             LEFT JOIN (SELECT id, branch_id AS staff_branch FROM staff) st ON st.id = sh.staff_id
+            WHERE sh.restaurant_id = $1
+              AND (sh.opened_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR st.staff_branch = $4::uuid)
+         ),
+         all_entries AS (
+           SELECT * FROM pay UNION ALL SELECT * FROM ref UNION ALL SELECT * FROM cm UNION ALL SELECT * FROM oc
+         )
+         SELECT created_at, entry_type, reference, method, amount, staff_name, shift_id, branch_id
+           FROM all_entries ORDER BY created_at ASC, id ASC`,
+        [req.restaurant_id, from, to, branch.branchId]
+      );
+      columns = ["created_at", "entry_type", "reference", "method", "amount", "staff_name", "shift_id"];
+      rows = lr.rows;
     } else {
       return res.status(400).json({ error: { code: "validation_error", message: "unknown report" } });
     }
@@ -716,4 +812,241 @@ async function sla(req, res) {
   }
 }
 
-module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, periodRange, toCsv };
+// Kitchen performance: preparation time broken down by menu item and by
+// kitchen station. Reuses the SLA timing logic but groups by item/station so
+// slow items and stations stand out.
+async function kitchenPerformance(req, res) {
+  let prepTarget;
+  try {
+    prepTarget = parseTarget(req.query.prep_target_min, 15);
+  } catch (e) {
+    return res.status(400).json({ error: { code: "validation_error", message: e.message } });
+  }
+  const { from, to } = reportRange(req);
+  const branch = await resolveBranch(req, res);
+  if (!branch.valid) return;
+  const stationFilter = req.query.station ? String(req.query.station) : null;
+  try {
+    const result = await pool.query(
+      `WITH firsts AS (
+         SELECT o.id, o.branch_id,
+                o.created_at,
+                MIN(l.created_at) FILTER (WHERE l.to_status = 'confirmed') AS confirmed_at,
+                MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS ready_at
+           FROM orders o
+           LEFT JOIN order_status_log l ON l.order_id = o.id
+          WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+            AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+          GROUP BY o.id, o.branch_id, o.created_at
+       ),
+       timed AS (
+         SELECT id, branch_id,
+                CASE WHEN COALESCE(ready_at, NULL) IS NOT NULL THEN
+                  GREATEST(0, EXTRACT(EPOCH FROM (ready_at - COALESCE(confirmed_at, created_at))))
+                END AS prep_seconds
+           FROM firsts
+       )
+       SELECT t.id AS order_id, t.prep_seconds,
+              mi.id AS item_id, mi.name AS item_name,
+              COALESCE(c.station, 'kitchen') AS station
+         FROM timed t
+         JOIN order_items oi ON oi.order_id = t.id
+         JOIN menu_items mi ON mi.id = oi.menu_item_id
+         LEFT JOIN categories c ON c.id = mi.category_id
+        WHERE t.prep_seconds IS NOT NULL
+          AND ($5::text IS NULL OR COALESCE(c.station, 'kitchen') = $5::text)`,
+      [req.restaurant_id, from, to, branch.branchId, stationFilter]
+    );
+
+    // Group prep seconds by item.
+    const byItem = new Map();
+    const byStation = new Map();
+    for (const r of result.rows) {
+      const ps = Number(r.prep_seconds);
+      if (!byItem.has(r.item_id)) {
+        byItem.set(r.item_id, { id: r.item_id, name: r.item_name, station: r.station, values: [] });
+      }
+      byItem.get(r.item_id).values.push(ps);
+      if (!byStation.has(r.station)) {
+        byStation.set(r.station, { station: r.station, values: [] });
+      }
+      byStation.get(r.station).values.push(ps);
+    }
+
+    const prepTargetSec = prepTarget * 60;
+    const items = Array.from(byItem.values())
+      .map((b) => {
+        const s = summarize(b.values, prepTargetSec);
+        return {
+          id: b.id,
+          name: b.name,
+          station: b.station,
+          orders_count: s.count,
+          avg_seconds: s.avg_seconds,
+          median_seconds: s.median_seconds,
+          p90_seconds: s.p90_seconds,
+          within_target: s.within_target,
+          compliance_pct: s.compliance_pct,
+        };
+      })
+      .sort((a, b) => (b.avg_seconds || 0) - (a.avg_seconds || 0) || b.orders_count - a.orders_count);
+
+    const stations = Array.from(byStation.values())
+      .map((b) => {
+        const s = summarize(b.values, prepTargetSec);
+        return {
+          station: b.station,
+          orders_count: s.count,
+          avg_seconds: s.avg_seconds,
+          median_seconds: s.median_seconds,
+          p90_seconds: s.p90_seconds,
+          within_target: s.within_target,
+          compliance_pct: s.compliance_pct,
+        };
+      })
+      .sort((a, b) => (b.avg_seconds || 0) - (a.avg_seconds || 0));
+
+    res.json({ from, to, target_min: prepTarget, items, stations });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+// Accounting ledger: money in (payments) and money out (refunds, cash
+// movements) plus opening cash per shift, with a running balance.
+async function ledger(req, res) {
+  const { from, to } = reportRange(req);
+  const branch = await resolveBranch(req, res);
+  if (!branch.valid) return;
+  const limit = Math.min(2000, Math.max(1, parseInt(req.query.limit, 10) || 500));
+  const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+  try {
+    const result = await pool.query(
+      `WITH pay AS (
+         SELECT p.id, p.created_at, 'payment'::text AS entry_type,
+                o.order_number::text AS reference,
+                p.method AS method,
+                p.amount AS amount,
+                o.branch_id AS branch_id,
+                p.shift_id AS shift_id,
+                COALESCE(s.name, '') AS staff_name,
+                COALESCE(p.reference, '') AS notes
+           FROM payments p
+           JOIN orders o ON o.id = p.order_id
+           LEFT JOIN staff s ON s.id = p.received_by
+          WHERE p.restaurant_id = $1
+            AND (p.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+       ),
+       ref AS (
+         SELECT r.id, COALESCE(r.approved_at, r.created_at) AS created_at,
+                'refund'::text AS entry_type,
+                o.order_number::text AS reference,
+                r.refund_method AS method,
+                (-r.amount) AS amount,
+                o.branch_id AS branch_id,
+                r.shift_id AS shift_id,
+                COALESCE(sa.name, sr.name, '') AS staff_name,
+                COALESCE(r.notes, r.reason_code) AS notes
+           FROM refunds r
+           JOIN orders o ON o.id = r.order_id
+           LEFT JOIN staff sa ON sa.id = r.approved_by
+           LEFT JOIN staff sr ON sr.id = r.requested_by
+          WHERE r.restaurant_id = $1 AND r.status = 'approved'
+            AND (COALESCE(r.approved_at, r.created_at) AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+       ),
+       cm AS (
+         SELECT cm.id, cm.created_at, 'cash_movement'::text AS entry_type,
+                cm.reason_code AS reference,
+                cm.kind AS method,
+                (-cm.amount) AS amount,
+                st.staff_branch AS branch_id,
+                cm.shift_id AS shift_id,
+                COALESCE(s.name, '') AS staff_name,
+                COALESCE(cm.notes, cm.reason_code) AS notes
+           FROM cash_movements cm
+           LEFT JOIN shifts sh ON sh.id = cm.shift_id
+           LEFT JOIN staff s ON s.id = cm.created_by
+           LEFT JOIN (SELECT id, branch_id AS staff_branch FROM staff) st ON st.id = sh.staff_id
+          WHERE cm.restaurant_id = $1
+            AND (cm.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR st.staff_branch = $4::uuid)
+       ),
+       oc AS (
+         SELECT sh.id, sh.opened_at AS created_at, 'opening_cash'::text AS entry_type,
+                sh.id::text AS reference,
+                'cash'::text AS method,
+                sh.opening_cash AS amount,
+                st.staff_branch AS branch_id,
+                sh.id AS shift_id,
+                COALESCE(s.name, '') AS staff_name,
+                'opening cash' AS notes
+           FROM shifts sh
+           LEFT JOIN staff s ON s.id = sh.staff_id
+           LEFT JOIN (SELECT id, branch_id AS staff_branch FROM staff) st ON st.id = sh.staff_id
+          WHERE sh.restaurant_id = $1
+            AND (sh.opened_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR st.staff_branch = $4::uuid)
+       ),
+       all_entries AS (
+         SELECT * FROM pay
+         UNION ALL SELECT * FROM ref
+         UNION ALL SELECT * FROM cm
+         UNION ALL SELECT * FROM oc
+       ),
+       numbered AS (
+         SELECT ae.*,
+                ROW_NUMBER() OVER (ORDER BY ae.created_at ASC, ae.id ASC) AS rn,
+                COALESCE(SUM(ae.amount) OVER (ORDER BY ae.created_at ASC, ae.id ASC
+                  ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS prior_balance,
+                COUNT(*) OVER () AS total_count
+           FROM all_entries ae
+       )
+       SELECT * FROM numbered
+        WHERE rn > $5 AND rn <= ($5 + $6)
+        ORDER BY rn ASC`,
+      [req.restaurant_id, from, to, branch.branchId, offset, limit]
+    );
+
+    // Running balance continues from the sum of all entries before this page,
+    // so paginated pages keep a correct cumulative balance.
+    const openingBalance = result.rows.length ? Number(result.rows[0].prior_balance || 0) : 0;
+    const totalCount = result.rows.length ? Number(result.rows[0].total_count || 0) : 0;
+    let balance = openingBalance;
+    const entries = result.rows.map((r) => {
+      balance += Number(r.amount || 0);
+      return {
+        id: r.id,
+        created_at: r.created_at,
+        entry_type: r.entry_type,
+        reference: r.reference,
+        method: r.method,
+        amount: Number(r.amount),
+        branch_id: r.branch_id,
+        shift_id: r.shift_id,
+        staff_name: r.staff_name,
+        notes: r.notes,
+        balance: Math.round(balance * 100) / 100,
+      };
+    });
+
+    res.json({
+      from,
+      to,
+      entries,
+      total: entries.length,
+      total_count: totalCount,
+      offset,
+      limit,
+      has_more: offset + entries.length < totalCount,
+      opening_balance: Math.round(openingBalance * 100) / 100,
+      balance: Math.round(balance * 100) / 100,
+    });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, kitchenPerformance, ledger, periodRange, toCsv };

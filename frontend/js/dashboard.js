@@ -523,7 +523,7 @@ async function loadReports() {
   // period only to the KPIs used to show all-time top items under a daily header.
   const withPeriod = (url) =>
     withBranch(`${url}${url.includes("?") ? "&" : "?"}period=${encodeURIComponent(period)}`);
-  const [kpiData, topData, payData, salesData, menuEngData, slaData] = await Promise.all([
+  const [kpiData, topData, payData, salesData, menuEngData, slaData, kp, ledgerData] = await Promise.all([
     fetchJson(withBranch(`/api/reports/kpis?period=${period}`)),
     fetchJson(withPeriod("/api/reports/top-items?limit=5")),
     fetchJson(withPeriod("/api/reports/payment-breakdown")),
@@ -531,6 +531,8 @@ async function loadReports() {
     fetchJson(withBranch("/api/reports/sales?group=day")),
     fetchJson(withPeriod("/api/reports/menu-engineering")),
     fetchJson(withPeriod("/api/reports/sla")),
+    fetchJson(withPeriod("/api/reports/kitchen-performance")),
+    fetchJson(withPeriod("/api/reports/ledger?limit=20")),
   ]);
 
   const k = kpiData && kpiData.kpis;
@@ -664,6 +666,65 @@ async function loadReports() {
           <tbody>${dayRows}</tbody>
         </table>` : ""}`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("sla_no_data"))}</div>`;
+  }
+
+  // Kitchen performance: prep time per item/station.
+  const kpContainer = document.getElementById("kitchenPerformanceList");
+  if (kpContainer) {
+    const items = (kp && kp.items) || [];
+    const mins = (sec) => (sec === null || sec === undefined ? "—" : (Number(sec) / 60).toFixed(1));
+    kpContainer.innerHTML = items.length
+      ? `<table>
+          <thead><tr>
+            <th>${escapeHtml(t("kp_item"))}</th>
+            <th>${escapeHtml(t("kp_station"))}</th>
+            <th>${escapeHtml(t("kp_orders"))}</th>
+            <th>${escapeHtml(t("kp_avg_prep"))}</th>
+            <th>${escapeHtml(t("kp_compliance"))}</th>
+          </tr></thead>
+          <tbody>${items
+            .map(
+              (r) => `<tr>
+                <td>${escapeHtml(r.name)}</td>
+                <td>${escapeHtml(r.station)}</td>
+                <td>${Number(r.orders_count || 0)}</td>
+                <td>${escapeHtml(mins(r.avg_seconds))}</td>
+                <td>${r.compliance_pct == null ? "—" : `${Number(r.compliance_pct).toFixed(1)}%`}</td>
+              </tr>`
+            )
+            .join("")}</tbody>
+        </table>`
+      : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("kp_no_data"))}</div>`;
+  }
+
+  // Ledger preview (last 20 entries).
+  const ledgerContainer = document.getElementById("ledgerPreview");
+  if (ledgerContainer) {
+    const entries = (ledgerData && ledgerData.entries) || [];
+    ledgerContainer.innerHTML = entries.length
+      ? `<table>
+          <thead><tr>
+            <th>${escapeHtml(t("ledger_date"))}</th>
+            <th>${escapeHtml(t("ledger_type"))}</th>
+            <th>${escapeHtml(t("ledger_ref"))}</th>
+            <th>${escapeHtml(t("ledger_method"))}</th>
+            <th>${escapeHtml(t("ledger_amount"))}</th>
+            <th>${escapeHtml(t("ledger_balance"))}</th>
+          </tr></thead>
+          <tbody>${entries
+            .map(
+              (e) => `<tr>
+                <td>${escapeHtml(String(e.created_at).slice(0, 16).replace("T", " "))}</td>
+                <td>${escapeHtml(e.entry_type)}</td>
+                <td>${escapeHtml(String(e.reference || ""))}</td>
+                <td>${escapeHtml(e.method || "")}</td>
+                <td>${Number(e.amount).toFixed(2)}</td>
+                <td>${Number(e.balance).toFixed(2)}</td>
+              </tr>`
+            )
+            .join("")}</tbody>
+        </table>`
+      : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("ledger_no_data"))}</div>`;
   }
 
   const salesContainer = document.getElementById("salesList");
@@ -1187,6 +1248,18 @@ async function initBudgets() {
 // Initial load
 loadDashboard();
 loadReports();
+
+const ledgerBtn = document.getElementById("ledgerDownloadBtn");
+if (ledgerBtn) {
+  ledgerBtn.addEventListener("click", () => {
+    const period = document.getElementById("reportPeriod").value;
+    const branchSelect = document.getElementById("reportBranch");
+    const branchId = branchSelect && branchSelect.value;
+    const params = new URLSearchParams({ report: "ledger", format: "csv", period });
+    if (branchId) params.set("branch_id", branchId);
+    window.location.href = `/api/reports/export?${params.toString()}`;
+  });
+}
 document.getElementById("reportPeriod").addEventListener("change", loadReports);
 
 const user = currentUser();

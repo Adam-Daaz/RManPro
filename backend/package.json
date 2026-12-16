@@ -1,6 +1,6 @@
 {
   "name": "rman-backend",
-  "version": "0.777.96",
+  "version": "0.777.97",
   "private": true,
   "description": "RMan — Restaurant Management API (Express + PostgreSQL + WebSocket)",
   "main": "src/index.js",
