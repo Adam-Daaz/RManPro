@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.119",
+      ar: "المرحلة 22: تنبيه فشل الطابعة في KDS يظهر من جديد عند تغير عدد الفشل أو تجاوز الانتظار دقيقتين.",
+      en: "Stage 22: KDS printer failure warning returns when the failure count or the long-wait state changes.",
+    },
+    {
       version: "0.777.118",
       ar: "المرحلة 21: تنسيق العملة في الواجهة (رمز/كود العملة from الإعدادات) و Phase 6: حقل حجم العبوة (pack_size) مع تحقق can/carton.",
       en: "Stage 21: currency formatting in the UI (currency code from settings) and Phase 6: pack_size field with can/carton validation.",

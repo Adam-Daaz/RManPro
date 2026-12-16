@@ -798,7 +798,7 @@ connectWs();
 
 // Printer health: a ticket that never left the queue must be visible on the
 // line, not only in the database.
-let dismissedPrintFailed = null;
+let dismissedPrintSignature = null;
 
 async function refreshPrintHealth() {
   try {
@@ -808,11 +808,12 @@ async function refreshPrintHealth() {
     let box = document.getElementById("printWarning");
     if (!health.needs_attention) {
       if (box) box.remove();
-      dismissedPrintFailed = null;
+      dismissedPrintSignature = null;
       return;
     }
     // Respect a manual dismiss until the failure count changes.
-    if (dismissedPrintFailed === health.failed) {
+    const signature = `${health.failed}|${health.oldest_queued_age_s > 120 ? 1 : 0}`;
+    if (dismissedPrintSignature === signature) {
       if (box) box.style.display = "none";
       return;
     }
@@ -836,7 +837,7 @@ async function refreshPrintHealth() {
       `<div id="printWarnDetailBox" style="display:none;margin-top:8px;font-size:12px;max-height:180px;overflow:auto;background:rgba(0,0,0,.15);padding:6px;border-radius:4px"></div>`;
 
     box.querySelector("#printWarnClose").addEventListener("click", () => {
-      dismissedPrintFailed = health.failed;
+      dismissedPrintSignature = signature;
       box.style.display = "none";
     });
     box.querySelector("#printWarnDetails").addEventListener("click", async () => {
