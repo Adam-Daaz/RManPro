@@ -2888,6 +2888,45 @@ async function runExpirySweep() {
   }
 }
 
+async function wasteReport(req, res) {
+  const restaurantId = req.restaurant_id;
+  const from = req.query.from ? String(req.query.from).trim() : null;
+  const to = req.query.to ? String(req.query.to).trim() : null;
+  const branchId = req.query.branch_id ? String(req.query.branch_id).trim() : null;
+  try {
+    const conditions = ["it.restaurant_id = $1", "it.type = 'waste'"];
+    const params = [restaurantId];
+    if (from) {
+      params.push(from);
+      conditions.push(`it.created_at >= $${params.length}::date`);
+    }
+    if (to) {
+      params.push(to);
+      conditions.push(`it.created_at < ($${params.length}::date + INTERVAL '1 day')`);
+    }
+    if (branchId && /^[0-9a-f-]{36}$/i.test(branchId)) {
+      params.push(branchId);
+      conditions.push(`it.branch_id = $${params.length}`);
+    }
+    const result = await pool.query(
+      `SELECT i.id AS item_id, i.name AS item_name, i.unit,
+              DATE(it.created_at) AS day,
+              SUM(ABS(it.qty_change))::numeric AS qty,
+              SUM(ABS(it.qty_change) * COALESCE(i.unit_cost,0))::numeric AS cost
+         FROM inventory_transactions it
+         JOIN inventory_items i ON i.id = it.inventory_item_id
+        WHERE ${conditions.join(" AND ")}
+        GROUP BY i.id, i.name, i.unit, DATE(it.created_at)
+        ORDER BY day DESC, i.name`,
+      params
+    );
+    res.json({ waste: result.rows });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+
 module.exports = {
   updateInventoryItem,
   listInventory,
@@ -2928,6 +2967,7 @@ module.exports = {
   expireExpiredLots,
   runExpirySweep,
   materialsKpi,
+  wasteReport,
   listInventoryCategories,
   createInventoryCategory,
   deleteInventoryCategory,

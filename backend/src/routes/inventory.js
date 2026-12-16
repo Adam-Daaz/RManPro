@@ -39,6 +39,7 @@ const {
   listLots,
   expireLots,
   materialsKpi,
+  wasteReport,
   listInventoryCategories,
   createInventoryCategory,
   deleteInventoryCategory,
@@ -201,6 +202,9 @@ router.get("/supplier-performance", ...guard, async (req, res) => {
 // PATCH /api/inventory/:id - update an inventory item (unit_cost, ...)
 router.get("/materials/kpi", ...guard, async (req, res) => {
   await materialsKpi(req, res);
+});
+router.get("/waste/report", ...guard, async (req, res) => {
+  await wasteReport(req, res);
 });
 router.get("/categories", ...guard, async (req, res) => {
   await listInventoryCategories(req, res);

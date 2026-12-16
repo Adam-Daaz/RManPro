@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.111",
+      ar: "المرحلة 15: Phase 6: تقرير الهدر (endpoint)، and polish (mobile scroll, accessibility).",
+      en: "Stage 15: Phase 6: waste report endpoint and polish (mobile scroll, accessibility).",
+    },
+    {
       version: "0.777.110",
       ar: "المرحلة 14: تحققات Phase 5: أسماء/SKU مكررة، حظر أرشفة/إيقاف عند استخدام في وصفة نشطة، and yield 1–100.",
       en: "Stage 14: Phase 5 validations: duplicate names/SKUs, block archive/suspend when used in active recipe, yield 1–100.",
