@@ -73,7 +73,8 @@ function reportRange(req) {
 
 async function kpis(req, res) {
   const { period = "today" } = req.query;
-  const { from, to } = periodRange(period);
+  const { from, to } =
+    req.query.from || req.query.to ? reportRange(req) : periodRange(period);
   const branch = await resolveBranch(req, res);
   if (!branch.valid) return;
   try {
@@ -83,27 +84,27 @@ async function kpis(req, res) {
       `SELECT
          (SELECT COALESCE(SUM(grand_total), 0) FROM orders
            WHERE restaurant_id = $1 AND status <> 'cancelled'
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR branch_id = $4::uuid)) AS invoiced,
          (SELECT COUNT(*) FROM orders
            WHERE restaurant_id = $1 AND status <> 'cancelled'
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR branch_id = $4::uuid))::int AS orders_count,
          (SELECT COALESCE(SUM(amount), 0) FROM payments
            WHERE restaurant_id = $1
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $4::uuid))) AS collected,
          (SELECT COALESCE(SUM(amount), 0) FROM refunds
            WHERE restaurant_id = $1 AND status = 'approved'
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = refunds.order_id AND o.branch_id = $4::uuid))) AS refunded`,
       [req.restaurant_id, from, to, branch.branchId]
     );
     const newCustomersResult = await pool.query(
       `SELECT COUNT(*)::int AS c FROM customers
-        WHERE restaurant_id = $1 AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date`,
+        WHERE restaurant_id = $1 AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date`,
       [req.restaurant_id, from, to]
     );
     const profitResult = await pool.query(
@@ -116,7 +117,7 @@ async function kpis(req, res) {
          JOIN menu_items mi ON mi.id = oi.menu_item_id
          LEFT JOIN v_menu_item_cost v ON v.menu_item_id = mi.id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-          AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+          AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
           AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)`,
       [req.restaurant_id, from, to, branch.branchId]
     );
@@ -160,14 +161,14 @@ async function sales(req, res) {
                 0::numeric AS refunded
            FROM orders
           WHERE restaurant_id = $1 AND status <> 'cancelled'
-            AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
             AND ($5::uuid IS NULL OR branch_id = $5::uuid)
           GROUP BY 1
          UNION ALL
          SELECT date_trunc($4, created_at)::date, 0, 0, SUM(amount), 0
            FROM payments
           WHERE restaurant_id = $1
-            AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
             AND ($5::uuid IS NULL OR EXISTS (
               SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $5::uuid))
           GROUP BY 1
@@ -175,7 +176,7 @@ async function sales(req, res) {
          SELECT date_trunc($4, created_at)::date, 0, 0, 0, SUM(amount)
            FROM refunds
           WHERE restaurant_id = $1 AND status = 'approved'
-            AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
             AND ($5::uuid IS NULL OR EXISTS (
               SELECT 1 FROM orders o WHERE o.id = refunds.order_id AND o.branch_id = $5::uuid))
           GROUP BY 1
@@ -206,7 +207,7 @@ async function topItems(req, res) {
          JOIN orders o ON o.id = oi.order_id
          JOIN menu_items mi ON mi.id = oi.menu_item_id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-          AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $4::date AND $5::date
+          AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $4::date AND $5::date
           AND ($3::uuid IS NULL OR o.branch_id = $3::uuid)
         GROUP BY mi.id, mi.name
         ORDER BY qty_sold DESC
@@ -228,13 +229,13 @@ async function paymentBreakdown(req, res) {
       `WITH flows AS (
          SELECT method, amount, 0::numeric AS refunded, 1 AS is_payment
            FROM payments WHERE restaurant_id = $1
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $3::date AND $4::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $3::date AND $4::date
              AND ($2::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $2::uuid))
          UNION ALL
          SELECT refund_method AS method, 0::numeric, amount, 0
            FROM refunds WHERE restaurant_id = $1 AND status = 'approved'
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $3::date AND $4::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $3::date AND $4::date
              AND ($2::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = refunds.order_id AND o.branch_id = $2::uuid))
        )
@@ -280,7 +281,7 @@ async function orderTypes(req, res) {
       `SELECT order_type, COUNT(*)::int AS count, COALESCE(SUM(grand_total), 0) AS revenue
          FROM orders
         WHERE restaurant_id = $1 AND status <> 'cancelled'
-          AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $3::date AND $4::date
+          AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $3::date AND $4::date
           AND ($2::uuid IS NULL OR branch_id = $2::uuid)
         GROUP BY order_type`,
       [req.restaurant_id, branch.branchId, from, to]
@@ -302,16 +303,16 @@ async function reconciliation(req, res) {
       `SELECT
          (SELECT COALESCE(SUM(grand_total),0) FROM orders
            WHERE restaurant_id=$1 AND status <> 'cancelled'
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR branch_id = $4::uuid)) AS invoiced,
          (SELECT COALESCE(SUM(amount),0) FROM payments
            WHERE restaurant_id=$1
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $4::uuid))) AS collected,
          (SELECT COALESCE(SUM(amount),0) FROM refunds
            WHERE restaurant_id=$1 AND status='approved'
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = refunds.order_id AND o.branch_id = $4::uuid))) AS refunded`,
       [req.restaurant_id, f, t, branch.branchId]
@@ -319,7 +320,7 @@ async function reconciliation(req, res) {
     const byMethodRes = await pool.query(
       `SELECT method, COALESCE(SUM(amount),0) AS collected
          FROM payments
-        WHERE restaurant_id=$1 AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+        WHERE restaurant_id=$1 AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
           AND ($4::uuid IS NULL OR EXISTS (
             SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $4::uuid))
         GROUP BY method ORDER BY method`,
@@ -397,7 +398,7 @@ async function exportReport(req, res) {
       const result = await pool.query(
         `SELECT created_at::date AS date, COUNT(*)::int AS orders_count, COALESCE(SUM(grand_total),0) AS invoiced
            FROM orders WHERE restaurant_id = $1 AND status <> 'cancelled'
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR branch_id = $4::uuid)
            GROUP BY created_at::date ORDER BY created_at::date`,
         [req.restaurant_id, from, to, branch.branchId]
@@ -409,7 +410,7 @@ async function exportReport(req, res) {
         `SELECT mi.name, SUM(oi.qty)::int AS qty_sold, COALESCE(SUM(oi.line_total),0) AS revenue
            FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN menu_items mi ON mi.id = oi.menu_item_id
           WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-            AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
             AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
           GROUP BY mi.name ORDER BY qty_sold DESC`,
         [req.restaurant_id, from, to, branch.branchId]
@@ -419,7 +420,7 @@ async function exportReport(req, res) {
     } else if (report === "payment-breakdown") {
       const result = await pool.query(
         `SELECT method, COUNT(*)::int AS count, COALESCE(SUM(amount),0) AS total
-           FROM payments WHERE restaurant_id = $1 AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+           FROM payments WHERE restaurant_id = $1 AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR EXISTS (
                SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $4::uuid))
            GROUP BY method ORDER BY total DESC`,
@@ -431,7 +432,7 @@ async function exportReport(req, res) {
       const result = await pool.query(
         `SELECT created_at::date AS date, COALESCE(SUM(grand_total),0) AS invoiced
            FROM orders WHERE restaurant_id = $1 AND status <> 'cancelled'
-             AND (created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
              AND ($4::uuid IS NULL OR branch_id = $4::uuid)
            GROUP BY created_at::date ORDER BY created_at::date`,
         [req.restaurant_id, from, to, branch.branchId]
@@ -443,7 +444,7 @@ async function exportReport(req, res) {
         `SELECT o.id, o.order_type, o.status, o.payment_status, o.grand_total, o.created_at,
                 c.name AS customer_name
            FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
-          WHERE o.restaurant_id = $1 AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+          WHERE o.restaurant_id = $1 AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
             AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
           ORDER BY o.created_at DESC`,
         [req.restaurant_id, from, to, branch.branchId]
@@ -466,7 +467,7 @@ async function exportReport(req, res) {
              FROM orders o
              LEFT JOIN order_status_log l ON l.order_id = o.id
             WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-              AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
               AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
             GROUP BY o.id, o.created_at
          ),
@@ -501,7 +502,7 @@ async function exportReport(req, res) {
              FROM payments p JOIN orders o ON o.id = p.order_id
              LEFT JOIN staff s ON s.id = p.received_by
             WHERE p.restaurant_id = $1
-              AND (p.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND (p.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
               AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
          ),
          ref AS (
@@ -514,7 +515,7 @@ async function exportReport(req, res) {
              LEFT JOIN staff sa ON sa.id = r.approved_by
              LEFT JOIN staff sr ON sr.id = r.requested_by
             WHERE r.restaurant_id = $1 AND r.status = 'approved'
-              AND (COALESCE(r.approved_at, r.created_at) AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND (COALESCE(r.approved_at, r.created_at) AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
               AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
          ),
          cm AS (
@@ -527,7 +528,7 @@ async function exportReport(req, res) {
              LEFT JOIN staff s ON s.id = cm.created_by
              LEFT JOIN (SELECT id, branch_id AS staff_branch FROM staff) st ON st.id = sh.staff_id
             WHERE cm.restaurant_id = $1
-              AND (cm.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND (cm.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
               AND ($4::uuid IS NULL OR st.staff_branch = $4::uuid)
          ),
          oc AS (
@@ -539,7 +540,7 @@ async function exportReport(req, res) {
              LEFT JOIN staff s ON s.id = sh.staff_id
              LEFT JOIN (SELECT id, branch_id AS staff_branch FROM staff) st ON st.id = sh.staff_id
             WHERE sh.restaurant_id = $1
-              AND (sh.opened_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND (sh.opened_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
               AND ($4::uuid IS NULL OR st.staff_branch = $4::uuid)
          ),
          all_entries AS (
@@ -614,7 +615,7 @@ async function menuEngineering(req, res) {
          JOIN menu_items mi ON mi.id = oi.menu_item_id
          LEFT JOIN v_menu_item_cost v ON v.menu_item_id = mi.id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-          AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+          AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
           AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
         GROUP BY mi.id, mi.name, mi.price, v.ingredient_cost, mi.cost, mi.waste_rate_pct, mi.extra_labor, mi.extra_overhead`,
       [req.restaurant_id, from, to, branch.branchId]
@@ -736,7 +737,7 @@ async function slaRows(restaurantId, from, to, branchId) {
          FROM orders o
          LEFT JOIN order_status_log l ON l.order_id = o.id
         WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-          AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+          AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
           AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
         GROUP BY o.id, o.order_type, o.created_at
      ), timed AS (
@@ -753,7 +754,7 @@ async function slaRows(restaurantId, from, to, branchId) {
               CASE WHEN COALESCE(served_at, ready_at) IS NOT NULL THEN
                 GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(served_at, ready_at) - created_at)))
               END AS total_seconds,
-              (created_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day
+              (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date::text AS day
          FROM firsts
      )
      SELECT id, order_type, day, confirm_seconds, prep_seconds, serve_seconds, total_seconds
@@ -836,7 +837,7 @@ async function kitchenPerformance(req, res) {
            FROM orders o
            LEFT JOIN order_status_log l ON l.order_id = o.id
           WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
-            AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
             AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
           GROUP BY o.id, o.branch_id, o.created_at
        ),
@@ -936,7 +937,7 @@ async function ledger(req, res) {
            JOIN orders o ON o.id = p.order_id
            LEFT JOIN staff s ON s.id = p.received_by
           WHERE p.restaurant_id = $1
-            AND (p.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND (p.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
             AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
        ),
        ref AS (
@@ -954,7 +955,7 @@ async function ledger(req, res) {
            LEFT JOIN staff sa ON sa.id = r.approved_by
            LEFT JOIN staff sr ON sr.id = r.requested_by
           WHERE r.restaurant_id = $1 AND r.status = 'approved'
-            AND (COALESCE(r.approved_at, r.created_at) AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND (COALESCE(r.approved_at, r.created_at) AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
             AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
        ),
        cm AS (
@@ -971,7 +972,7 @@ async function ledger(req, res) {
            LEFT JOIN staff s ON s.id = cm.created_by
            LEFT JOIN (SELECT id, branch_id AS staff_branch FROM staff) st ON st.id = sh.staff_id
           WHERE cm.restaurant_id = $1
-            AND (cm.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND (cm.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
             AND ($4::uuid IS NULL OR st.staff_branch = $4::uuid)
        ),
        oc AS (
@@ -987,7 +988,7 @@ async function ledger(req, res) {
            LEFT JOIN staff s ON s.id = sh.staff_id
            LEFT JOIN (SELECT id, branch_id AS staff_branch FROM staff) st ON st.id = sh.staff_id
           WHERE sh.restaurant_id = $1
-            AND (sh.opened_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND (sh.opened_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
             AND ($4::uuid IS NULL OR st.staff_branch = $4::uuid)
        ),
        all_entries AS (
@@ -1012,8 +1013,67 @@ async function ledger(req, res) {
 
     // Running balance continues from the sum of all entries before this page,
     // so paginated pages keep a correct cumulative balance.
-    const openingBalance = result.rows.length ? Number(result.rows[0].prior_balance || 0) : 0;
-    const totalCount = result.rows.length ? Number(result.rows[0].total_count || 0) : 0;
+    // On a non-empty page the first row already carries the window values.
+    // On an empty page (offset beyond the data) the first row is missing, so
+    // fetch the metadata separately to keep total_count and opening_balance
+    // correct instead of silently returning zero.
+    let openingBalance;
+    let totalCount;
+    if (result.rows.length > 0) {
+      openingBalance = Number(result.rows[0].prior_balance || 0);
+      totalCount = Number(result.rows[0].total_count || 0);
+    } else {
+      const meta = await pool.query(
+        `WITH          pay AS (
+           SELECT p.id, p.created_at, p.amount, o.branch_id AS branch_id
+             FROM payments p JOIN orders o ON o.id = p.order_id
+            WHERE p.restaurant_id = $1
+              AND (p.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+         ),
+         ref AS (
+           SELECT r.id, COALESCE(r.approved_at, r.created_at) AS created_at, (-r.amount) AS amount, o.branch_id AS branch_id
+             FROM refunds r JOIN orders o ON o.id = r.order_id
+            WHERE r.restaurant_id = $1 AND r.status = 'approved'
+              AND (COALESCE(r.approved_at, r.created_at) AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+         ),
+         cm AS (
+           SELECT cm.id, cm.created_at, (-cm.amount) AS amount, st.staff_branch AS branch_id
+             FROM cash_movements cm
+             LEFT JOIN shifts sh ON sh.id = cm.shift_id
+             LEFT JOIN (SELECT id, branch_id AS staff_branch FROM staff) st ON st.id = sh.staff_id
+            WHERE cm.restaurant_id = $1
+              AND (cm.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR st.staff_branch = $4::uuid)
+         ),
+         oc AS (
+           SELECT sh.id, sh.opened_at AS created_at, sh.opening_cash AS amount, st.staff_branch AS branch_id
+             FROM shifts sh
+             LEFT JOIN (SELECT id, branch_id AS staff_branch FROM staff) st ON st.id = sh.staff_id
+            WHERE sh.restaurant_id = $1
+              AND (sh.opened_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR st.staff_branch = $4::uuid)
+         ),
+         all_entries AS (
+           SELECT id, created_at, amount, branch_id FROM pay
+           UNION ALL SELECT id, created_at, amount, branch_id FROM ref
+           UNION ALL SELECT id, created_at, amount, branch_id FROM cm
+           UNION ALL SELECT id, created_at, amount, branch_id FROM oc
+         ),
+         numbered AS (
+           SELECT amount,
+                  ROW_NUMBER() OVER (ORDER BY created_at ASC, id ASC) AS rn
+             FROM all_entries
+         )
+         SELECT COUNT(*)::int AS total_count,
+                COALESCE(SUM(amount) FILTER (WHERE rn <= $5), 0) AS opening_balance
+           FROM numbered`,
+        [req.restaurant_id, from, to, branch.branchId, offset]
+      );
+      totalCount = Number(meta.rows[0].total_count || 0);
+      openingBalance = Number(meta.rows[0].opening_balance || 0);
+    }
     let balance = openingBalance;
     const entries = result.rows.map((r) => {
       balance += Number(r.amount || 0);

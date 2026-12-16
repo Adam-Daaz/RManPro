@@ -110,4 +110,30 @@ describe("accounting ledger", () => {
     const res = await request(app).get("/api/reports/ledger").set(auth(cashierToken));
     expect(res.status).toBe(403);
   });
+
+  it("reports correct metadata on an empty page", async () => {
+    const res = await request(app)
+      .get(`/api/reports/ledger?branch_id=${branchA}&limit=1&offset=99999`)
+      .set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body.entries).toHaveLength(0);
+    expect(res.body.total_count).toBeGreaterThan(0);
+    expect(res.body.has_more).toBe(false);
+    expect(res.body.opening_balance).toBe(res.body.balance);
+  });
+
+  it("keeps a continuous running balance across pages", async () => {
+    const first = await request(app)
+      .get(`/api/reports/ledger?branch_id=${branchA}&limit=2&offset=0`)
+      .set(auth());
+    const second = await request(app)
+      .get(`/api/reports/ledger?branch_id=${branchA}&limit=2&offset=2`)
+      .set(auth());
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    if (second.body.entries.length > 0) {
+      expect(second.body.opening_balance).toBe(first.body.balance);
+    }
+    expect(first.body.has_more).toBe(first.body.total_count > first.body.entries.length);
+  });
 });

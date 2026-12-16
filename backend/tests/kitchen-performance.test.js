@@ -113,4 +113,28 @@ describe("kitchen performance report", () => {
     const res = await request(app).get("/api/reports/kitchen-performance").set(auth(cashierToken));
     expect(res.status).toBe(403);
   });
+
+  it("returns empty items for a station that has no orders", async () => {
+    const res = await request(app)
+      .get(`/api/reports/kitchen-performance?period=today&branch_id=${branchA}&station=nonexistent-station`)
+      .set(auth());
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.items)).toBe(true);
+    expect(res.body.items).toHaveLength(0);
+    expect(Array.isArray(res.body.stations)).toBe(true);
+  });
+
+  it("returns empty items for a branch with no orders", async () => {
+    const stamp = Date.now();
+    const b = await request(app).post("/api/branches").set(auth()).send({ name: `Empty KP ${stamp}` });
+    expect(b.status).toBe(201);
+    const emptyBranch = b.body.branch.id;
+    const res = await request(app)
+      .get(`/api/reports/kitchen-performance?period=today&branch_id=${emptyBranch}`)
+      .set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(0);
+    // cleanup
+    await pool.query("DELETE FROM branches WHERE id = $1", [emptyBranch]);
+  });
 });

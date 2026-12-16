@@ -96,7 +96,7 @@ describe("audit page (Stage 7)", () => {
     return (url, init = {}) => {
       const u = String(url);
       calls.push({ url: u, method: (init.method || "GET").toUpperCase(), init });
-      if (u === "/api/version") return ok({ version: "0.777.97" });
+      if (u === "/api/version") return ok({ version: "0.777.98" });
       if (u.startsWith("/api/audit")) {
         if (u.includes("format=csv")) {
           return Promise.resolve({
@@ -209,7 +209,7 @@ describe("dashboard SLA report (Stage 7)", () => {
     };
     return (url) => {
       const u = String(url);
-      if (u === "/api/version") return ok({ version: "0.777.97" });
+      if (u === "/api/version") return ok({ version: "0.777.98" });
       if (u.startsWith("/api/reports/sla")) return ok(emptySla ? slaEmpty : slaFull);
       if (u.startsWith("/api/dashboard/overview")) {
         return ok({ metrics: {}, low_stock_alerts: [], shifts: [] });
@@ -287,7 +287,7 @@ describe("inventory purchase suggestions (Stage 8)", () => {
       const u = String(url);
       const method = (init.method || "GET").toUpperCase();
       calls.push({ url: u, method, init });
-      if (u === "/api/version") return ok({ version: "0.777.97" });
+      if (u === "/api/version") return ok({ version: "0.777.98" });
       if (u.startsWith("/api/inventory/suggestions/order") && method === "POST") {
         return postResponse
           ? postResponse(u)
@@ -386,7 +386,7 @@ describe("orders print recovery (Stage 8)", () => {
       const u = String(url);
       const method = (init.method || "GET").toUpperCase();
       calls.push({ url: u, method, init });
-      if (u === "/api/version") return ok({ version: "0.777.97" });
+      if (u === "/api/version") return ok({ version: "0.777.98" });
       if (u.startsWith("/api/orders") && method === "GET") return ok({ orders: [], total: 0 });
       if (u.startsWith("/api/refunds")) return ok({ refunds: [] });
       if (u === "/api/print/recovery" && method === "GET") {

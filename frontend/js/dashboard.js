@@ -513,28 +513,29 @@ function setMetric(id, value) {
   document.getElementById(id).querySelector(".metric-value").textContent = value;
 }
 
-async function loadReports() {
-  const period = document.getElementById("reportPeriod").value;
-  const branchSelect = document.getElementById("reportBranch");
-  const branchId = branchSelect && branchSelect.value;
-  const withBranch = (url) =>
-    branchId ? `${url}${url.includes("?") ? "&" : "?"}branch_id=${encodeURIComponent(branchId)}` : url;
-  // Every report on this page must follow the same selected period; sending the
-  // period only to the KPIs used to show all-time top items under a daily header.
-  const withPeriod = (url) =>
-    withBranch(`${url}${url.includes("?") ? "&" : "?"}period=${encodeURIComponent(period)}`);
-  const [kpiData, topData, payData, salesData, menuEngData, slaData, kp, ledgerData] = await Promise.all([
-    fetchJson(withBranch(`/api/reports/kpis?period=${period}`)),
-    fetchJson(withPeriod("/api/reports/top-items?limit=5")),
-    fetchJson(withPeriod("/api/reports/payment-breakdown")),
-    // The trend panel shows the last days regardless of the selected period.
-    fetchJson(withBranch("/api/reports/sales?group=day")),
-    fetchJson(withPeriod("/api/reports/menu-engineering")),
-    fetchJson(withPeriod("/api/reports/sla")),
-    fetchJson(withPeriod("/api/reports/kitchen-performance")),
-    fetchJson(withPeriod("/api/reports/ledger?limit=20")),
-  ]);
+function reportPeriod() {
+  return document.getElementById("reportPeriod").value;
+}
 
+function reportBranchId() {
+  const s = document.getElementById("reportBranch");
+  return s && s.value;
+}
+
+function withBranch(url) {
+  const branchId = reportBranchId();
+  return branchId
+    ? `${url}${url.includes("?") ? "&" : "?"}branch_id=${encodeURIComponent(branchId)}`
+    : url;
+}
+
+function withPeriod(url) {
+  const period = reportPeriod();
+  return withBranch(`${url}${url.includes("?") ? "&" : "?"}period=${encodeURIComponent(period)}`);
+}
+
+async function loadKpis() {
+  const kpiData = await fetchJson(withBranch(`/api/reports/kpis?period=${reportPeriod()}`));
   const k = kpiData && kpiData.kpis;
   if (k) {
     setMetric("reportRevenue", Number(k.revenue).toFixed(2));
@@ -547,7 +548,10 @@ async function loadReports() {
       to: kpiData.to,
     });
   }
+}
 
+async function loadTopItems() {
+  const topData = await fetchJson(withPeriod("/api/reports/top-items?limit=5"));
   const topContainer = document.getElementById("topItemsList");
   const topItems = (topData && topData.items) || [];
   topContainer.innerHTML = topItems.length
@@ -560,7 +564,10 @@ async function loadReports() {
         )
         .join("")
     : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
+}
 
+async function loadPaymentBreakdown() {
+  const payData = await fetchJson(withPeriod("/api/reports/payment-breakdown"));
   const payContainer = document.getElementById("paymentBreakdownList");
   const breakdown = (payData && payData.breakdown) || [];
   payContainer.innerHTML = breakdown.length
@@ -573,8 +580,28 @@ async function loadReports() {
         )
         .join("")
     : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_payments"))}</div>`;
+}
 
-  // Menu engineering: popularity vs contribution margin per item.
+async function loadSales() {
+  const salesData = await fetchJson(withBranch("/api/reports/sales?group=day"));
+  const salesContainer = document.getElementById("salesList");
+  const series = ((salesData && salesData.series) || []).slice(-10).reverse();
+  salesContainer.innerHTML = series.length
+    ? series
+        .map(
+          (row) => `<div class="list-row">
+            <span>${escapeHtml(String(row.bucket).slice(0, 10))}</span>
+            <span class="muted">${escapeHtml(
+              t("by_branch_line", { orders: row.orders_count, revenue: Number(row.revenue).toFixed(2) })
+            )}</span>
+          </div>`
+        )
+        .join("")
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
+}
+
+async function loadMenuEngineering() {
+  const menuEngData = await fetchJson(withPeriod("/api/reports/menu-engineering"));
   const meContainer = document.getElementById("menuEngineeringList");
   const meItems = (menuEngData && menuEngData.items) || [];
   const quadLabel = {
@@ -613,8 +640,10 @@ async function loadReports() {
         </table>`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
   }
+}
 
-  // Service-level timing: preparation and serving against the target.
+async function loadSla() {
+  const slaData = await fetchJson(withPeriod("/api/reports/sla"));
   const slaContainer = document.getElementById("slaSummary");
   if (slaContainer && slaData && slaData.summary) {
     const s = slaData.summary;
@@ -667,8 +696,10 @@ async function loadReports() {
         </table>` : ""}`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("sla_no_data"))}</div>`;
   }
+}
 
-  // Kitchen performance: prep time per item/station.
+async function loadKitchenPerformance() {
+  const kp = await fetchJson(withPeriod("/api/reports/kitchen-performance"));
   const kpContainer = document.getElementById("kitchenPerformanceList");
   if (kpContainer) {
     const items = (kp && kp.items) || [];
@@ -696,8 +727,10 @@ async function loadReports() {
         </table>`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("kp_no_data"))}</div>`;
   }
+}
 
-  // Ledger preview (last 20 entries).
+async function loadLedgerPreview() {
+  const ledgerData = await fetchJson(withPeriod("/api/reports/ledger?limit=20"));
   const ledgerContainer = document.getElementById("ledgerPreview");
   if (ledgerContainer) {
     const entries = (ledgerData && ledgerData.entries) || [];
@@ -726,21 +759,19 @@ async function loadReports() {
         </table>`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("ledger_no_data"))}</div>`;
   }
+}
 
-  const salesContainer = document.getElementById("salesList");
-  const series = ((salesData && salesData.series) || []).slice(-10).reverse();
-  salesContainer.innerHTML = series.length
-    ? series
-        .map(
-          (row) => `<div class="list-row">
-            <span>${escapeHtml(String(row.bucket).slice(0, 10))}</span>
-            <span class="muted">${escapeHtml(
-              t("by_branch_line", { orders: row.orders_count, revenue: Number(row.revenue).toFixed(2) })
-            )}</span>
-          </div>`
-        )
-        .join("")
-    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
+async function loadReports() {
+  await Promise.all([
+    loadKpis(),
+    loadTopItems(),
+    loadPaymentBreakdown(),
+    loadSales(),
+    loadMenuEngineering(),
+    loadSla(),
+    loadKitchenPerformance(),
+    loadLedgerPreview(),
+  ]);
 }
 
 // ---- staff ----
@@ -1249,15 +1280,43 @@ async function initBudgets() {
 loadDashboard();
 loadReports();
 
+async function downloadCsv(report, params = {}) {
+  const url = new URL("/api/reports/export", location.origin);
+  url.searchParams.set("report", report);
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      url.searchParams.set(key, value);
+    }
+  });
+  try {
+    const res = await fetch(url.toString(), { headers: authHeaders() });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) {
+      if (window.RManUI) window.RManUI.toast(t("ledger_export_fail"), "error");
+      return;
+    }
+    const blob = await res.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = `${report}-export.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+  } catch (err) {
+    if (window.RManUI) window.RManUI.toast(t("ledger_export_fail"), "error");
+  }
+}
+
 const ledgerBtn = document.getElementById("ledgerDownloadBtn");
 if (ledgerBtn) {
   ledgerBtn.addEventListener("click", () => {
-    const period = document.getElementById("reportPeriod").value;
-    const branchSelect = document.getElementById("reportBranch");
-    const branchId = branchSelect && branchSelect.value;
-    const params = new URLSearchParams({ report: "ledger", format: "csv", period });
-    if (branchId) params.set("branch_id", branchId);
-    window.location.href = `/api/reports/export?${params.toString()}`;
+    downloadCsv("ledger", {
+      format: "csv",
+      period: reportPeriod(),
+      branch_id: reportBranchId(),
+    });
   });
 }
 document.getElementById("reportPeriod").addEventListener("change", loadReports);
