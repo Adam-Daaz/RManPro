@@ -1,224 +1,266 @@
 "use strict";
 
-const UI = window.AdminUI;
+const AdminUI = window.AdminUI;
+const $ = (id) => document.getElementById(id);
 
-let items = [];
+let recipes = [];
+let categories = [];
 let inventory = [];
-let usage = [];
+let targets = { fc_pct: 30, tc_pct: 35 };
+let selectedId = null;
 
-function flatItems() {
-  return items.flatMap((category) =>
-    (category.items || []).map((item) => ({ ...item, category_name: category.name }))
-  );
+function showMsg(text, kind) {
+  const el = $("msg");
+  el.textContent = text;
+  el.className = "alert show " + (kind === "error" ? "alert-error" : "alert-success");
+  setTimeout(() => (el.className = "alert"), 3000);
 }
 
-function fillSelects() {
-  UI.fillSelect(
-    document.getElementById("recipeItem"),
-    flatItems().map((item) => ({ value: item.id, label: item.name }))
-  );
-  UI.fillSelect(
-    document.getElementById("recipeSubItem"),
-    [{ value: "", label: "—" }].concat(
-      flatItems().map((item) => ({ value: item.id, label: item.name }))
-    )
-  );
-  UI.fillSelect(
-    document.getElementById("recipeIngredient"),
-    [{ value: "", label: "—" }].concat(
-      inventory.map((item) => ({ value: item.id, label: `${item.name} (${item.unit})` }))
-    )
-  );
+async function loadCategories() {
+  const res = await AdminUI.api("GET", "/api/menu");
+  categories = (res.data && res.data.categories) || [];
+  const opts = categories.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+  $("formCategory").innerHTML = `<option value="">—</option>${opts}`;
 }
 
-function selectedItem() {
-  const select = document.getElementById("recipeItem");
-  return flatItems().find((item) => item.id === select.value) || null;
-}
-
-// Cost of one usage unit: the price of one purchase unit, divided by the
-// conversion factor and by the yield (same rule as v_menu_item_cost).
-function effectiveUnitCost(unitCost, conversionFactor, yieldPct) {
-  const price = Number(unitCost) || 0;
-  const factor = Number(conversionFactor) || 1;
-  const yieldRate = (Number(yieldPct) || 100) / 100;
-  return price / factor / yieldRate;
-}
-
-function unitCostFor(row) {
-  if (row.unit_cost != null && row.unit_cost !== "") {
-    return effectiveUnitCost(row.unit_cost, row.conversion_factor, row.yield_pct);
-  }
-  const inv = inventory.find((i) => i.id === row.inventory_item_id);
-  return inv && inv.unit_cost != null
-    ? effectiveUnitCost(inv.unit_cost, inv.conversion_factor, inv.yield_pct)
-    : 0;
-}
-
-function renderUsage() {
-  const body = document.getElementById("usageBody");
-  if (!body) return;
-  const item = selectedItem();
-  const rows = item ? usage.filter((row) => row.menu_item_id === item.id) : [];
-
-  let missingCost = false;
-  body.innerHTML = rows.length
-    ? rows
-        .map((row) => {
-          const isSub = Boolean(row.sub_menu_item_id);
-          const sub = isSub ? flatItems().find((i) => i.id === row.sub_menu_item_id) : null;
-          const uc = isSub ? Number(sub && sub.computed_cost ? sub.computed_cost : 0) : unitCostFor(row);
-          const inv = inventory.find((i) => i.id === row.inventory_item_id);
-          const hasCost = isSub
-            ? Boolean(sub && Number(sub.computed_cost) > 0)
-            : (row.unit_cost != null && row.unit_cost !== "") || (inv && inv.unit_cost != null && inv.unit_cost !== "");
-          if (!hasCost) missingCost = true;
-          const lineCost = Number(row.qty_per_unit || 0) * uc;
-          const name = isSub ? `${t("recipes_sub_row")}: ${row.sub_menu_item_name || ""}` : row.inventory_item_name;
-          const unitLabel = isSub ? t("recipes_portion") : row.unit;
-          return `<tr>
-            <td data-label="${escapeHtml(t("recipes_ingredient"))}">${escapeHtml(name)}</td>
-            <td data-label="${escapeHtml(t("recipes_qty"))}">${UI.money(row.qty_per_unit)}</td>
-            <td data-label="${escapeHtml(t("inv_unit"))}">${escapeHtml(unitLabel)}</td>
-            <td data-label="${escapeHtml(t("recipes_unit_cost"))}">${uc ? UI.money(uc) : "—"}</td>
-            <td data-label="${escapeHtml(t("recipes_line_cost"))}">${uc ? UI.money(lineCost) : "—"}</td>
-            <td><button class="btn btn-sm btn-danger" data-delete-usage="${escapeHtml(row.id)}">${escapeHtml(t("delete"))}</button></td>
-          </tr>`;
-        })
-        .join("")
-    : `<tr><td colspan="6" class="empty">${escapeHtml(t("recipes_empty"))}</td></tr>`;
-
-  const cost = item ? Number(item.computed_cost || 0) : 0;
-  UI.text("recipeCost", UI.money(cost));
-  UI.text("recipeFoodCost", item ? UI.money(item.food_cost) : "—");
-  UI.text("recipePackCost", item ? UI.money(item.pack_cost) : "—");
-  UI.text(
-    "recipeExtras",
-    item ? UI.money(Number(item.extra_labor || 0) + Number(item.extra_overhead || 0)) : "—"
-  );
-  const wasteEl = document.querySelector("#recipeMetaForm [name=waste_rate_pct]");
-  if (wasteEl) wasteEl.value = item ? Number(item.waste_rate_pct || 0) : "";
-  const price = item ? Number(item.price || 0) : 0;
-  UI.text("recipePrice", price ? UI.money(price) : "—");
-  const profit = price - cost;
-  // A negative number in an RTL page moves the minus sign to the wrong end.
-  // Isolate the value left-to-right so "-7.60" and "-253.3%" read correctly.
-  const ltr = (text) => "\u2066" + text + "\u2069";
-  UI.text("recipeProfit", (price || cost) ? ltr(UI.money(profit)) : "—");
-  const margin = price > 0 ? (profit / price) * 100 : 0;
-  UI.text("recipeMargin", price > 0 ? ltr(margin.toFixed(1) + "%") : "—");
-
-  const warn = document.getElementById("recipeCostWarn");
-  if (warn) {
-    if (missingCost && rows.length) {
-      warn.textContent = t("recipes_missing_cost");
-      warn.style.display = "block";
-    } else {
-      warn.style.display = "none";
-    }
+async function loadTargets() {
+  const res = await AdminUI.api("GET", "/api/recipes/targets");
+  if (res.ok && res.data && res.data.targets) {
+    targets = res.data.targets;
+    const f = $("targetsForm");
+    f.fc_pct.value = targets.fc_pct;
+    f.tc_pct.value = targets.tc_pct;
   }
 }
 
-async function loadAll() {
-  const [menuResult, inventoryResult, usageResult] = await Promise.all([
-    UI.api("GET", "/api/menu"),
-    UI.api("GET", "/api/inventory"),
-    UI.api("GET", "/api/inventory/usage"),
-  ]);
-  items = (menuResult.ok && menuResult.data.categories) || [];
-  inventory = (inventoryResult.ok && inventoryResult.data.items) || [];
-  usage = (usageResult.ok && usageResult.data.usage) || [];
-
-  const current = document.getElementById("recipeItem").value;
-  fillSelects();
-  if (current) document.getElementById("recipeItem").value = current;
-  renderUsage();
+async function loadInventory() {
+  const res = await AdminUI.api("GET", "/api/inventory");
+  inventory = (res.data && res.data.items) || [];
+  const opts = inventory.map((i) => `<option value="${i.id}">${escapeHtml(i.name)} (${escapeHtml(i.unit)})</option>`).join("");
+  $("usageIngredient").innerHTML = `<option value="">—</option>${opts}`;
 }
 
-document.getElementById("recipeItem").addEventListener("change", renderUsage);
+async function loadRecipes() {
+  const params = new URLSearchParams();
+  const q = $("fSearch").value.trim();
+  if (q) params.set("q", q);
+  const type = $("fType").value;
+  if (type) params.set("type", type);
+  const status = $("fStatus").value;
+  if (status) params.set("status", status);
+  const alert = $("fAlert").value;
+  if (alert) params.set("alert", alert);
 
-document.getElementById("usageForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const data = Object.fromEntries(new FormData(event.target).entries());
-  const subId = data.sub_menu_item_id || "";
+  const res = await AdminUI.api("GET", "/api/recipes?" + params.toString());
+  recipes = (res.data && res.data.recipes) || [];
+  if (res.data && res.data.targets) targets = res.data.targets;
+  renderRecipes();
+}
+
+function renderRecipes() {
+  const body = $("recipesBody");
+  if (!recipes.length) {
+    body.innerHTML = `<tr><td colspan="11" class="empty">لا توجد وصفات</td></tr>`;
+    return;
+  }
+  body.innerHTML = recipes.map((r) => {
+    const typeLabel = r.recipe_type === "prep" ? "تحضير" : "مبيعة";
+    const statusLabel = r.status === "archived" ? "مؤرشفة" : r.status === "suspended" ? "موقوفة" : "نشطة";
+    return `<tr data-id="${r.id}">
+      <td>${escapeHtml(r.name)}</td>
+      <td>${typeLabel}</td>
+      <td>${statusLabel}</td>
+      <td>${AdminUI.money(r.price)}</td>
+      <td>${AdminUI.money(r.food_cost)}</td>
+      <td>${AdminUI.money(r.pack_cost)}</td>
+      <td>${AdminUI.money(r.computed_cost)}</td>
+      <td>${r.fc_pct}%</td>
+      <td>${r.tc_pct}%</td>
+      <td>${AdminUI.money(r.margin)}</td>
+      <td>
+        <button class="btn btn-sm btn-secondary" data-edit="${r.id}">تعديل</button>
+        <button class="btn btn-sm" data-cost="${r.id}">تكلفة</button>
+        ${r.status !== "archived" ? `<button class="btn btn-sm" data-archive="${r.id}">أرشفة</button>` : ""}
+      </td>
+    </tr>`;
+  }).join("");
+
+  body.querySelectorAll("[data-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => startEdit(btn.getAttribute("data-edit")));
+  });
+  body.querySelectorAll("[data-cost]").forEach((btn) => {
+    btn.addEventListener("click", () => selectRecipe(btn.getAttribute("data-cost")));
+  });
+  body.querySelectorAll("[data-archive]").forEach((btn) => {
+    btn.addEventListener("click", () => archiveRecipe(btn.getAttribute("data-archive")));
+  });
+}
+
+function startEdit(id) {
+  const r = recipes.find((x) => x.id === id);
+  if (!r) return;
+  const f = $("recipeForm");
+  f.id.value = id;
+  f.name.value = r.name || "";
+  f.recipe_type.value = r.recipe_type || "sold";
+  f.category_id.value = r.category_id || "";
+  f.price.value = r.price || 0;
+  f.waste_rate_pct.value = r.waste_rate_pct || 0;
+  f.extra_labor.value = r.extra_labor || 0;
+  f.extra_overhead.value = r.extra_overhead || 0;
+  f.status.value = r.status || "active";
+  showMsg("تعديل: " + r.name, "success");
+}
+
+async function archiveRecipe(id) {
+  if (!confirm("أرشفة هذه الوصفة؟")) return;
+  const res = await AdminUI.api("DELETE", `/api/recipes/${id}`);
+  if (!res.ok) return showMsg(res.error || "فشل", "error");
+  showMsg("تمت الأرشفة", "success");
+  if (selectedId === id) selectedId = null;
+  await loadRecipes();
+}
+
+$("recipeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const payload = {
+    name: f.name.value.trim(),
+    recipe_type: f.recipe_type.value,
+    category_id: f.category_id.value || null,
+    price: Number(f.price.value) || 0,
+    waste_rate_pct: Number(f.waste_rate_pct.value) || 0,
+    extra_labor: Number(f.extra_labor.value) || 0,
+    extra_overhead: Number(f.extra_overhead.value) || 0,
+    status: f.status.value,
+  };
+  let res;
+  if (f.id.value) {
+    res = await AdminUI.api("PATCH", `/api/recipes/${f.id.value}`, payload);
+  } else {
+    res = await AdminUI.api("POST", "/api/recipes", payload);
+  }
+  if (!res.ok) return showMsg(res.error || "فشل", "error");
+  showMsg("تم الحفظ", "success");
+  f.reset();
+  f.id.value = "";
+  await loadRecipes();
+  if (res.data && res.data.recipe) {
+    selectedId = res.data.recipe.id;
+    await selectRecipe(selectedId);
+  }
+});
+
+$("resetRecipeForm").addEventListener("click", () => {
+  const f = $("recipeForm");
+  f.reset();
+  f.id.value = "";
+});
+
+$("targetsForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const res = await AdminUI.api("PATCH", "/api/recipes/targets", {
+    fc_pct: Number(f.fc_pct.value),
+    tc_pct: Number(f.tc_pct.value),
+  });
+  if (!res.ok) return showMsg(res.error || "فشل", "error");
+  showMsg("تم حفظ الأهداف", "success");
+  await loadTargets();
+  await loadRecipes();
+});
+
+$("applyFilters").addEventListener("click", loadRecipes);
+
+async function selectRecipe(id) {
+  selectedId = id;
+  $("usageMenuItem").value = id;
+  // sub-recipe options: all recipes except selected
+  const opts = recipes
+    .filter((r) => r.id !== id)
+    .map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`)
+    .join("");
+  $("usageSub").innerHTML = `<option value="">—</option>${opts}`;
+
+  const res = await AdminUI.api("GET", `/api/recipes/${id}/cost`);
+  if (!res.ok) return showMsg(res.error || "فشل", "error");
+  const cost = res.data.cost;
+  const t = res.data.targets || targets;
+  targets = t;
+  $("costKpis").innerHTML = `
+    <div class="kpi"><div class="label">تكلفة الطعام</div><div class="value">${AdminUI.money(cost.food_cost)}</div></div>
+    <div class="kpi"><div class="label">التغليف</div><div class="value">${AdminUI.money(cost.pack_cost)}</div></div>
+    <div class="kpi"><div class="label">الهدر+إضافي</div><div class="value">${AdminUI.money(cost.extras)}</div></div>
+    <div class="kpi"><div class="label">التكلفة</div><div class="value">${AdminUI.money(cost.computed_cost)}</div></div>
+    <div class="kpi"><div class="label">Food Cost %</div><div class="value">${cost.fc_pct}% (هدف ${t.fc_pct}%)</div></div>
+    <div class="kpi"><div class="label">Total Cost %</div><div class="value">${cost.tc_pct}% (هدف ${t.tc_pct}%)</div></div>
+    <div class="kpi"><div class="label">الربح</div><div class="value">${AdminUI.money(cost.margin)}</div></div>
+    <div class="kpi"><div class="label">سعر مقترح (FC)</div><div class="value">${cost.suggested_price_fc ? AdminUI.money(cost.suggested_price_fc) : "—"}</div></div>
+    <div class="kpi"><div class="label">سعر مقترح (TC)</div><div class="value">${cost.suggested_price_tc ? AdminUI.money(cost.suggested_price_tc) : "—"}</div></div>
+  `;
+  // used in
+  const detail = await AdminUI.api("GET", `/api/recipes/${id}`);
+  if (detail.ok && detail.data.recipe && detail.data.recipe.used_in) {
+    const names = detail.data.recipe.used_in.map((u) => escapeHtml(u.name)).join("، ");
+    $("usedIn").textContent = names ? "مستخدمة في: " + names : "غير مستخدمة في وصفات أخرى.";
+  }
+  // lines
+  const lines = (detail.ok && detail.data.recipe && detail.data.recipe.lines) || [];
+  const body = $("usageBody");
+  body.innerHTML = lines.length
+    ? lines.map((l) => `<tr>
+        <td>${escapeHtml(l.name)}</td>
+        <td>${AdminUI.money(l.qty_per_unit)}</td>
+        <td>${escapeHtml(l.unit || "—")}</td>
+        <td>—</td>
+        <td>—</td>
+        <td><button class="btn btn-sm btn-danger" data-del="${l.id}">حذف</button></td>
+      </tr>`).join("")
+    : `<tr><td colspan="6" class="empty">لا توجد مكونات</td></tr>`;
+
+  body.querySelectorAll("[data-del]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("حذف هذا المكون؟")) return;
+      const r = await AdminUI.api("DELETE", `/api/inventory/usage/${btn.getAttribute("data-del")}`);
+      if (!r.ok) return showMsg(r.error || "فشل", "error");
+      showMsg("تم الحذف", "success");
+      await selectRecipe(id);
+      await loadRecipes();
+    });
+  });
+}
+
+$("usageForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target).entries());
   const invId = data.inventory_item_id || "";
+  const subId = data.sub_menu_item_id || "";
   if (!data.menu_item_id || (!invId && !subId) || (invId && subId)) {
-    return UI.showMsg("msg", t("recipes_choose"), true);
+    return showMsg("اختر مكونًا أو وصفة فرعية", "error");
   }
   const qty = Number(data.qty_per_unit);
   if (!Number.isFinite(qty) || qty <= 0) {
-    return UI.showMsg("msg", t("recipes_qty_invalid"), true);
+    return showMsg("كمية غير صالحة", "error");
   }
-  const payload = { menu_item_id: data.menu_item_id, qty_per_unit: qty };
-  if (data.group_type === "pack") payload.group_type = "pack";
+  const payload = { menu_item_id: data.menu_item_id, qty_per_unit: qty, group_type: data.group_type || "food" };
   if (subId) payload.sub_menu_item_id = subId;
   else payload.inventory_item_id = invId;
-  const result = await UI.api("POST", "/api/inventory/usage", payload);
-  if (!result.ok) return UI.showMsg("msg", result.error, true);
-  UI.showMsg("msg", t("recipes_saved"));
-  event.target.reset();
-  // Keep the dish the user just edited; reset() would jump to the first item.
-  document.getElementById("recipeItem").value = data.menu_item_id;
-  loadAll();
+  const res = await AdminUI.api("POST", "/api/inventory/usage", payload);
+  if (!res.ok) return showMsg(res.error || "فشل", "error");
+  showMsg("تم الإضافة", "success");
+  e.target.reset();
+  $("usageMenuItem").value = selectedId;
+  await selectRecipe(selectedId);
+  await loadRecipes();
 });
 
-document.getElementById("recipeMetaForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const item = selectedItem();
-  if (!item) return UI.showMsg("msg", t("recipes_choose"), true);
-  const raw = event.target.elements.waste_rate_pct.value;
-  const waste = Number(raw);
-  if (!Number.isFinite(waste) || waste < 0 || waste > 100) {
-    return UI.showMsg("msg", t("recipes_waste_invalid"), true);
-  }
-  const result = await UI.api("PATCH", `/api/menu/items/${item.id}`, { waste_rate_pct: waste });
-  if (!result.ok) return UI.showMsg("msg", result.error, true);
-  UI.showMsg("msg", t("recipes_waste_saved"));
-  loadAll();
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadCategories();
+  await loadTargets();
+  await loadInventory();
+  await loadRecipes();
 });
 
-document.getElementById("usageBody").addEventListener("click", async (event) => {
-  const button = event.target.closest("[data-delete-usage]");
-  if (!button) return;
-  if (!confirm(t("recipes_delete_confirm"))) return;
-  const result = await UI.api("DELETE", `/api/inventory/usage/${button.dataset.deleteUsage}`);
-  if (!result.ok) return UI.showMsg("msg", result.error, true);
-  UI.showMsg("msg", t("recipes_deleted"));
-  loadAll();
-});
-
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && UI.currentUser()) {
-    loadAll();
-  }
-});
-
-// Live refresh across tabs when unit_cost changes in inventory.
-try {
-  if (typeof BroadcastChannel !== "undefined") {
-    const bc = new BroadcastChannel("rman-inventory");
-    bc.onmessage = (e) => {
-      if (e && e.data && e.data.type === "unit_cost_changed" && UI.currentUser()) {
-        loadAll();
-      }
-    };
-  }
-} catch (e) {}
-
-// Fallback for browsers without BroadcastChannel: storage event.
 window.addEventListener("storage", (e) => {
-  if (e.key === "rman-inv-unit-cost" && UI.currentUser()) loadAll();
+  if (e.key === "rman-inv-unit-cost") loadRecipes();
 });
-
-if (!UI.currentUser()) {
-  window.location.href = "/login.html";
-} else {
-  loadAll();
-}
-
-if (window.RManI18n && window.RManI18n.onChange) {
-  window.RManI18n.onChange(() => {
-    renderUsage();
-    loadAll();
-  });
-}

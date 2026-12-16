@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.109",
+      ar: "المرحلة 13: إعادة تصميم صفحة الوصفات (فلاتر، إضافة/تعديل/أرشفة، تفكيك تكلفة، أهداف، سعر مقترح).",
+      en: "Stage 13: recipes page redesign (filters, add/edit/archive, cost breakdown, targets, suggested price).",
+    },
+    {
       version: "0.777.108",
       ar: "المرحلة 12: إصلاح UI.esc في materials.js، تحقق end-to-end لـ KPI/فلاتر/إضافة/تعديل/أرشفة، وإضافة مفاتيح i18n.",
       en: "Stage 12: fix UI.esc in materials.js, end-to-end check of KPI/filters/add/edit/archive, and i18n keys.",

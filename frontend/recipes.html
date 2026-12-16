@@ -9,6 +9,32 @@
   <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
+  <style>
+    body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
+    .max{max-width:1200px;margin:auto}
+    .section{background:var(--surface);padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .section h2{margin:0 0 0.8rem;font-size:1.05rem;padding-bottom:0.5rem;border-bottom:2px solid var(--border)}
+    .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
+    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.8rem;color:var(--muted)}
+    .field input,.field select{padding:0.4rem;border:1px solid var(--border);border-radius:4px;font-family:inherit;font-size:0.9rem}
+    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:var(--accent);color:var(--accent-on);cursor:pointer;font-size:0.85rem;font-family:inherit}
+    .btn-sm{padding:0.25rem 0.6rem;font-size:0.75rem}
+    .btn-secondary{background:var(--surface-2);color:var(--text)}
+    table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;width:100%;border-collapse:collapse;font-size:0.85rem}
+    th,td{padding:0.45rem;border-bottom:1px solid var(--border);text-align:start}
+    th{background:var(--surface-2);font-weight:600}
+    .badge{display:inline-block;padding:0.1rem 0.5rem;border-radius:10px;font-size:0.7rem;background:var(--surface-2);margin-inline-end:0.2rem}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.6rem;margin-bottom:1rem}
+    .kpi{background:var(--surface);padding:0.7rem;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+    .kpi .label{font-size:0.75rem;color:var(--muted)}
+    .kpi .value{font-size:1.1rem;font-weight:700}
+    .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
+    .alert.show{display:block}
+    .alert-error{background:var(--danger-soft);color:var(--danger)}
+    .alert-success{background:var(--ok-soft);color:var(--ok)}
+    .empty{padding:0.8rem;color:var(--muted);text-align:center}
+    .hidden{display:none!important}
+  </style>
 </head>
 <body>
   <div class="max" id="main-content" role="main" tabindex="-1">
@@ -16,57 +42,94 @@
     <div id="msg" class="alert"></div>
 
     <div class="section">
-      <h2 data-i18n="recipes_heading">وصفة الصنف</h2>
-      <p class="muted" data-i18n="recipes_help">اربط كل صنف بالمكونات التي يستهلكها. عند تأكيد الطلب يُخصم المخزون تلقائيًا.</p>
-      <form id="usageForm" class="form-row">
-        <label class="field"><span data-i18n="recipes_item">الصنف</span>
-          <select name="menu_item_id" id="recipeItem" required></select>
-        </label>
-        <label class="field"><span data-i18n="recipes_ingredient">المكوّن</span>
-          <select name="inventory_item_id" id="recipeIngredient"></select>
-        </label>
-        <label class="field"><span data-i18n="recipes_sub">وصفة فرعية (اختياري)</span>
-          <select name="sub_menu_item_id" id="recipeSubItem"></select>
-        </label>
-        <label class="field"><span data-i18n="recipes_group">النوع</span>
-          <select name="group_type">
-            <option value="food" data-i18n="recipes_group_food">طعام</option>
-            <option value="pack" data-i18n="recipes_group_pack">تغليف</option>
-          </select>
-        </label>
-        <label class="field"><span data-i18n="recipes_qty">الكمية لكل وحدة</span>
-          <input name="qty_per_unit" type="number" min="0.001" step="0.001" required style="width:130px">
-        </label>
-        <button class="btn" type="submit" data-i18n="recipes_add">إضافة مكوّن</button>
-      </form>
-      <p class="muted" data-i18n="recipes_sub_hint">اختر مكوّنًا من المخزون أو وصفة فرعية</p>
-      <div class="kpis" style="margin:0.6rem 0">
-        <div class="kpi"><span data-i18n="recipes_food_cost">تكلفة الطعام</span><strong id="recipeFoodCost">0.00</strong></div>
-        <div class="kpi"><span data-i18n="recipes_pack_cost">تكلفة التغليف</span><strong id="recipePackCost">0.00</strong></div>
-        <div class="kpi"><span data-i18n="recipes_extras">عمالة ومصاريف</span><strong id="recipeExtras">0.00</strong></div>
-        <div class="kpi"><span data-i18n="recipes_cost">التكلفة المحسوبة للصنف</span><strong id="recipeCost">0.00</strong></div>
-        <div class="kpi"><span data-i18n="recipes_price">سعر البيع</span><strong id="recipePrice">—</strong></div>
-        <div class="kpi"><span data-i18n="recipes_profit">الربح الإجمالي</span><strong id="recipeProfit">—</strong></div>
-        <div class="kpi"><span data-i18n="recipes_margin">هامش الربح</span><strong id="recipeMargin">—</strong></div>
-      </div>
-      <p class="muted" id="recipeCostWarn" style="display:none;color:var(--warn)"></p>
-      <form id="recipeMetaForm" class="form-row" style="margin-top:0.6rem">
-        <label class="field"><span data-i18n="recipes_waste">هدر الوصفة %</span>
-          <input name="waste_rate_pct" type="number" min="0" max="100" step="0.1" style="width:100px">
-        </label>
-        <button class="btn" type="submit" data-i18n="recipes_save_waste">حفظ</button>
+      <h2 data-i18n="recipes_targets">أهداف التكلفة</h2>
+      <form id="targetsForm" class="form-row">
+        <label class="field"><span data-i18n="recipes_fc_target">هدف Food Cost %</span><input name="fc_pct" type="number" min="1" max="100" step="0.1" style="width:110px"></label>
+        <label class="field"><span data-i18n="recipes_tc_target">هدف Total Cost %</span><input name="tc_pct" type="number" min="1" max="100" step="0.1" style="width:110px"></label>
+        <button class="btn" type="submit" data-i18n="save">حفظ</button>
       </form>
     </div>
 
     <div class="section">
-      <h2 data-i18n="recipes_lines">مكونات الصنف</h2>
+      <h2 data-i18n="materials_filters">فلاتر</h2>
+      <div class="form-row">
+        <label class="field"><span data-i18n="search">بحث</span><input id="fSearch" style="width:180px"></label>
+        <label class="field"><span data-i18n="recipes_type">النوع</span>
+          <select id="fType"><option value="">الكل</option><option value="sold">مبيعة</option><option value="prep">تحضير</option></select>
+        </label>
+        <label class="field"><span data-i18n="status">الحالة</span>
+          <select id="fStatus"><option value="">النشطة</option><option value="all">الكل</option><option value="active">نشطة</option><option value="archived">مؤرشفة</option><option value="suspended">موقوفة</option></select>
+        </label>
+        <label class="field"><span data-i18n="recipes_alert">تنبيه</span>
+          <select id="fAlert"><option value="">الكل</option><option value="high_fc">Food Cost مرتفع</option><option value="high_tc">Total Cost مرتفع</option><option value="unused">غير مستخدمة</option></select>
+        </label>
+        <button class="btn btn-sm" id="applyFilters" type="button" data-i18n="apply">تطبيق</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="recipes_list">الوصفات</h2>
+      <table>
+        <thead><tr>
+          <th data-i18n="name">الاسم</th>
+          <th data-i18n="recipes_type">النوع</th>
+          <th data-i18n="status">الحالة</th>
+          <th data-i18n="recipes_price">سعر البيع</th>
+          <th data-i18n="recipes_food_cost">تكلفة الطعام</th>
+          <th data-i18n="recipes_pack_cost">التغليف</th>
+          <th data-i18n="recipes_cost">التكلفة</th>
+          <th>FC%</th>
+          <th>TC%</th>
+          <th data-i18n="recipes_profit">الربح</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="recipesBody"></tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="recipes_add">إضافة/تعديل وصفة</h2>
+      <form id="recipeForm" class="form-row">
+        <input type="hidden" name="id">
+        <label class="field"><span data-i18n="name">الاسم</span><input name="name" required maxlength="120"></label>
+        <label class="field"><span data-i18n="recipes_type">النوع</span>
+          <select name="recipe_type"><option value="sold">مبيعة</option><option value="prep">تحضير</option></select>
+        </label>
+        <label class="field"><span data-i18n="materials_category">التصنيف</span><select name="category_id" id="formCategory"></select></label>
+        <label class="field"><span data-i18n="recipes_price">سعر البيع</span><input name="price" type="number" min="0" step="0.01" style="width:110px"></label>
+        <label class="field"><span data-i18n="recipes_waste">هدر %</span><input name="waste_rate_pct" type="number" min="0" max="100" step="0.1" value="0" style="width:90px"></label>
+        <label class="field"><span data-i18n="recipes_extras">عمالة</span><input name="extra_labor" type="number" min="0" step="0.01" value="0" style="width:100px"></label>
+        <label class="field"><span data-i18n="recipes_extras">مصاريف</span><input name="extra_overhead" type="number" min="0" step="0.01" value="0" style="width:100px"></label>
+        <label class="field"><span data-i18n="status">الحالة</span>
+          <select name="status"><option value="active">نشطة</option><option value="suspended">موقوفة</option><option value="archived">مؤرشفة</option></select>
+        </label>
+        <button class="btn" type="submit" data-i18n="save">حفظ</button>
+        <button class="btn btn-secondary" type="button" id="resetRecipeForm" data-i18n="cancel">إلغاء</button>
+      </form>
+    </div>
+
+    <div class="section" id="costSection">
+      <h2 data-i18n="recipes_cost_detail">تفكيك التكلفة</h2>
+      <div class="kpis" id="costKpis"></div>
+      <p class="muted" id="usedIn"></p>
+      <h3 data-i18n="recipes_lines">المكونات</h3>
+      <form id="usageForm" class="form-row">
+        <input type="hidden" name="menu_item_id" id="usageMenuItem">
+        <label class="field"><span data-i18n="recipes_ingredient">المكوّن</span><select name="inventory_item_id" id="usageIngredient"></select></label>
+        <label class="field"><span data-i18n="recipes_sub">وصفة فرعية</span><select name="sub_menu_item_id" id="usageSub"></select></label>
+        <label class="field"><span data-i18n="recipes_group">النوع</span>
+          <select name="group_type"><option value="food">طعام</option><option value="pack">تغليف</option></select>
+        </label>
+        <label class="field"><span data-i18n="recipes_qty">الكمية</span><input name="qty_per_unit" type="number" min="0.001" step="0.001" required style="width:120px"></label>
+        <button class="btn" type="submit" data-i18n="recipes_add">إضافة</button>
+      </form>
       <table>
         <thead><tr>
           <th data-i18n="recipes_ingredient">المكوّن</th>
-          <th data-i18n="recipes_qty">الكمية لكل وحدة</th>
+          <th data-i18n="recipes_qty">الكمية</th>
           <th data-i18n="inv_unit">الوحدة</th>
           <th data-i18n="recipes_unit_cost">سعر الوحدة</th>
-          <th data-i18n="recipes_line_cost">تكلفة المكوّن</th>
+          <th data-i18n="recipes_line_cost">التكلفة</th>
           <th></th>
         </tr></thead>
         <tbody id="usageBody"></tbody>

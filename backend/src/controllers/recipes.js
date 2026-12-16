@@ -11,8 +11,8 @@ async function getTargets(restaurantId) {
   const s = (r.rows[0] && r.rows[0].settings) || {};
   const t = s.recipe_targets || {};
   return {
-    fc: Number(t.fc_pct) > 0 ? Number(t.fc_pct) : 30,
-    tc: Number(t.tc_pct) > 0 ? Number(t.tc_pct) : 35,
+    fc_pct: Number(t.fc_pct) > 0 ? Number(t.fc_pct) : 30,
+    tc_pct: Number(t.tc_pct) > 0 ? Number(t.tc_pct) : 35,
   };
 }
 
@@ -28,8 +28,8 @@ function costRowToRecipe(row, targets) {
   const fcPct = price > 0 ? (food / price) * 100 : 0;
   const tcPct = price > 0 ? (total / price) * 100 : 0;
   const margin = price - total;
-  const suggestedFc = targets.fc > 0 && food > 0 ? food / (targets.fc / 100) : null;
-  const suggestedTc = targets.tc > 0 && total > 0 ? total / (targets.tc / 100) : null;
+  const suggestedFc = targets.fc_pct > 0 && food > 0 ? food / (targets.fc_pct / 100) : null;
+  const suggestedTc = targets.tc_pct > 0 && total > 0 ? total / (targets.tc_pct / 100) : null;
   return {
     id: row.id,
     name: row.name,
@@ -134,9 +134,9 @@ async function listRecipes(req, res) {
 
   let items = result.rows.map((r) => costRowToRecipe(r, targets));
   if (alert === "high_fc") {
-    items = items.filter((i) => i.fc_pct > targets.fc && i.price > 0);
+    items = items.filter((i) => i.fc_pct > targets.fc_pct && i.price > 0);
   } else if (alert === "high_tc") {
-    items = items.filter((i) => i.tc_pct > targets.tc && i.price > 0);
+    items = items.filter((i) => i.tc_pct > targets.tc_pct && i.price > 0);
   } else if (alert === "unused") {
     // mark unused based on sub-recipe references
     const refs = await pool.query(
