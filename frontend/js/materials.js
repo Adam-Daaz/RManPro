@@ -208,13 +208,37 @@ async function deleteItem(id) {
   }
 }
 
+function isVegetableOil(name) {
+  const n = String(name || "").toLowerCase();
+  return /زيت|oil/.test(n);
+}
+
+function oilDensityApplies(form) {
+  const pu = form.purchase_unit.value || form.unit.value;
+  const u = form.unit.value;
+  return isVegetableOil(form.name.value) && pu === "l" && u === "g";
+}
+
+function maybeOilDensity() {
+  const form = $("materialForm");
+  if (!oilDensityApplies(form)) return;
+  const cur = Number(form.conversion_factor.value);
+  if (!cur || cur === 1) {
+    form.conversion_factor.value = 921;
+  }
+}
+
 function updatePreview() {
   const form = $("materialForm");
   const pu = form.purchase_unit.value || form.unit.value;
   const cf = Number(form.conversion_factor.value) || 1;
   const cost = Number(form.unit_cost.value) || 0;
   const usagePrice = cf > 0 ? cost / cf : 0;
-  $("preview").textContent = `معامل التحويل: ${cf} ${pu} → ${form.unit.value} | تكلفة الاستخدام: ${usagePrice.toFixed(4)}`;
+  let text = `معامل التحويل: ${cf} ${pu} → ${form.unit.value} | تكلفة الاستخدام: ${usagePrice.toFixed(4)}`;
+  if (oilDensityApplies(form)) {
+    text += " (تقريبي: كثافة 0.921)";
+  }
+  $("preview").textContent = text;
 }
 
 $("materialForm").addEventListener("submit", async (e) => {
@@ -275,8 +299,9 @@ document.querySelector('[name="material_type"]').addEventListener("change", () =
   renderFormCategories();
   updatePreview();
 });
-document.querySelector('[name="unit"]').addEventListener("change", updatePreview);
-document.querySelector('[name="purchase_unit"]').addEventListener("change", updatePreview);
+document.querySelector('[name="name"]').addEventListener("input", () => { maybeOilDensity(); updatePreview(); });
+document.querySelector('[name="unit"]').addEventListener("change", () => { maybeOilDensity(); updatePreview(); });
+document.querySelector('[name="purchase_unit"]').addEventListener("change", () => { maybeOilDensity(); updatePreview(); });
 document.querySelector('[name="conversion_factor"]').addEventListener("input", updatePreview);
 document.querySelector('[name="unit_cost"]').addEventListener("input", updatePreview);
 
