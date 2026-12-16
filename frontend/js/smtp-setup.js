@@ -227,6 +227,9 @@ async function loadCurrency() {
     if (handleUnauthorized(res)) return;
     if (!res.ok) return;
     const data = await res.json();
+    if (data.currency && window.RManI18n && window.RManI18n.setCurrency) {
+      window.RManI18n.setCurrency(data.currency);
+    }
     if (currencyForm && data.currency) {
       const opt = Array.from(currencyForm.elements.currency.options).find((o) => o.value === data.currency);
       if (opt) currencyForm.elements.currency.value = data.currency;
@@ -256,6 +259,9 @@ if (currencyForm) {
       if (!res.ok) {
         showCurrencyMsg("conn_error", true, data.error && data.error.message);
         return;
+      }
+      if (data.currency && window.RManI18n && window.RManI18n.setCurrency) {
+        window.RManI18n.setCurrency(data.currency);
       }
       showCurrencyMsg("smtp_saved", false);
     } catch (err) {

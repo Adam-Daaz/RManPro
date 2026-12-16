@@ -501,6 +501,7 @@ const DICT = {
     no_data: "لا توجد بيانات",
     refresh: "تحديث",
     save: "حفظ",
+    cancel: "إلغاء",
     delete: "حذف",
     activate: "تفعيل",
     deactivate: "تعطيل",
@@ -589,7 +590,7 @@ const DICT = {
     pos_add_order_fail: "فشل إرسال الطلب للمطبخ: {error}",
     pos_add_order_pending: "الطلب موجود بالفعل — أكمل الدفع أو راجعه من صفحة الطلبات.",
     pos_branch_first: "اختر الفرع أولاً.",
-    pos_open_order_loaded: "تم تحميل طلب الطاولة غير المدفوع ({total} ريال). أضف أصنافاً أو أكمل الدفع.",
+    pos_open_order_loaded: "تم تحميل طلب الطاولة غير المدفوع ({total} {currency}). أضف أصنافاً أو أكمل الدفع.",
     pos_open_order_tag: "طلب محفوظ",
     pos_empty_hint: "اختر طاولة ثم أضف أصنافاً. إن كان للطاولة طلب غير مدفوع، يظهر هنا جاهزاً للدفع.",
     pos_refresh: "تحديث",
@@ -598,8 +599,8 @@ const DICT = {
     branch_none: "لا توجد فروع متاحة — تواصل مع المدير",
     table_option: "طاولة {number} — {capacity} مقاعد",
     sold_out_line: "{name} — نفدت",
-    price_line: "{name} — {price} ريال",
-    line_total: "{name} × {qty} = {total} ريال",
+    price_line: "{name} — {price} {currency}",
+    line_total: "{name} × {qty} = {total} {currency}",
     remove: "حذف",
     pos_load_tables_fail: "فشل تحميل الطاولات: {error}",
     pos_load_menu_fail: "فشل تحميل القائمة: {error}",
@@ -1372,6 +1373,7 @@ const DICT = {
     no_data: "No data",
     refresh: "Refresh",
     save: "Save",
+    cancel: "Cancel",
     delete: "Delete",
     activate: "Activate",
     deactivate: "Deactivate",
@@ -1469,8 +1471,8 @@ const DICT = {
     branch_none: "No branches available — contact your manager",
     table_option: "Table {number} — {capacity} seats",
     sold_out_line: "{name} — sold out",
-    price_line: "{name} — {price} SAR",
-    line_total: "{name} × {qty} = {total} SAR",
+    price_line: "{name} — {price} {currency}",
+    line_total: "{name} × {qty} = {total} {currency}",
     remove: "Remove",
     pos_load_tables_fail: "Could not load tables: {error}",
     pos_load_menu_fail: "Could not load the menu: {error}",
@@ -1775,6 +1777,48 @@ function getLang() {
   return v === "en" ? "en" : "ar";
 }
 
+// Currency comes from the restaurant settings (saved at login / settings page).
+// SAR is the default until the app config loads a different code.
+const CURRENCY_KEY = "rman-currency";
+
+function getCurrency() {
+  let v = null;
+  try {
+    v = localStorage.getItem(CURRENCY_KEY);
+  } catch (e) {
+    v = null;
+  }
+  const code = String(v || "").trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : "SAR";
+}
+
+function setCurrency(code) {
+  const next = String(code || "").trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(next)) return;
+  try {
+    localStorage.setItem(CURRENCY_KEY, next);
+  } catch (e) {
+    /* ignore */
+  }
+  if (
+    typeof document !== "undefined" &&
+    typeof document.dispatchEvent === "function" &&
+    typeof CustomEvent === "function"
+  ) {
+    document.dispatchEvent(new CustomEvent("rman:currencychange", { detail: { currency: next } }));
+  }
+}
+
+function currencyLabel() {
+  const code = getCurrency();
+  return getLang() === "ar" && code === "SAR" ? "ريال" : code;
+}
+
+function formatMoney(value) {
+  const n = Number(value);
+  return (Number.isFinite(n) ? n : 0).toFixed(2) + " " + currencyLabel();
+}
+
 function has(key) {
   return (
     (DICT.ar && Object.prototype.hasOwnProperty.call(DICT.ar, key)) ||
@@ -1792,9 +1836,10 @@ function t(key, params) {
   } else {
     value = key;
   }
-  if (params && typeof value === "string") {
+  if (typeof value === "string") {
+    const merged = { currency: currencyLabel(), ...(params || {}) };
     value = value.replace(/\{(\w+)\}/g, (match, name) =>
-      params[name] !== undefined && params[name] !== null ? params[name] : match
+      merged[name] !== undefined && merged[name] !== null ? merged[name] : match
     );
   }
   return value;
@@ -1896,7 +1941,12 @@ if (typeof document !== "undefined" && typeof document.addEventListener === "fun
 const RManI18n = {
   LANG_KEY,
   DICT,
+  CURRENCY_KEY,
   getLang,
+  getCurrency,
+  setCurrency,
+  currencyLabel,
+  formatMoney,
   has,
   t,
   escapeHtml,

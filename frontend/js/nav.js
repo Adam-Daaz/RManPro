@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.118",
+      ar: "المرحلة 21: تنسيق العملة في الواجهة (رمز/كود العملة from الإعدادات) و Phase 6: حقل حجم العبوة (pack_size) مع تحقق can/carton.",
+      en: "Stage 21: currency formatting in the UI (currency code from settings) and Phase 6: pack_size field with can/carton validation.",
+    },
+    {
       version: "0.777.117",
       ar: "المرحلة 20: استيراد CSV/Excel للخامات with قالب ومعاينة.",
       en: "Stage 20: materials CSV/Excel import with template and preview.",
@@ -761,6 +766,10 @@
         goToLogin();
         return;
       }
+    }
+
+    if (user && user.restaurant && user.restaurant.currency && window.RManI18n && window.RManI18n.setCurrency) {
+      window.RManI18n.setCurrency(user.restaurant.currency);
     }
 
     // A saved per-user theme wins when this device has no local choice yet.

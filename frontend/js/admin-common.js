@@ -95,6 +95,13 @@
     return Number(value || 0).toFixed(2);
   }
 
+  function formatMoney(value) {
+    if (window.RManI18n && typeof window.RManI18n.formatMoney === "function") {
+      return window.RManI18n.formatMoney(value);
+    }
+    return money(value);
+  }
+
   // Rebuild a <select> from [{value,label}] while keeping a valid selection.
   function fillSelect(select, choices, { placeholder, selected } = {}) {
     if (!select) return;
@@ -122,6 +129,7 @@
     rateLimitError,
     showMsg,
     money,
+    formatMoney,
     fillSelect,
     text,
   };

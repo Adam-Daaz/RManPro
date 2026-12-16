@@ -520,7 +520,7 @@ async function listInventory(req, res) {
                 COALESCE(s.quantity, 0) AS current_stock,
                 COALESCE(s.min_quantity, 0) AS minimum_stock,
                 $${params.length}::uuid AS branch_id,
-                i.unit_cost, i.yield_pct, i.purchase_unit, i.conversion_factor,
+                i.unit_cost, i.yield_pct, i.purchase_unit, i.pack_size, i.conversion_factor,
                 i.supplier, i.estimated_monthly_usage, i.reorder_point, i.reorder_qty,
                 (COALESCE(s.quantity, 0) <= COALESCE(s.min_quantity, 0)) AS is_low,
                 ${stockJson}
@@ -535,7 +535,7 @@ async function listInventory(req, res) {
                 i.category_id, c.name AS category_name,
                 i.quantity AS current_stock,
                 i.min_quantity AS minimum_stock, i.branch_id, i.unit_cost,
-                i.yield_pct, i.purchase_unit, i.conversion_factor,
+                i.yield_pct, i.purchase_unit, i.pack_size, i.conversion_factor,
                 i.supplier, i.estimated_monthly_usage, i.reorder_point, i.reorder_qty,
                 (i.quantity <= i.min_quantity) AS is_low,
                 ${stockJson}
@@ -951,7 +951,7 @@ async function listInventoryUsage(req, res) {
   const result = await pool.query(
     `SELECT u.id, u.restaurant_id, u.menu_item_id, m.name AS menu_item_name,
             u.modifier_id, u.inventory_item_id, i.name AS inventory_item_name,
-            i.unit, i.unit_cost, i.purchase_unit, i.conversion_factor, i.yield_pct,
+            i.unit, i.unit_cost, i.purchase_unit, i.pack_size, i.conversion_factor, i.yield_pct,
             u.qty_per_unit,
             u.sub_menu_item_id, s.name AS sub_menu_item_name,
             u.group_type, u.created_at
@@ -1425,7 +1425,7 @@ async function receivePurchaseOrder(req, res) {
 /* Create a shared inventory item. Initial stock (optional) is an opening movement. */
 async function createInventoryItem(req, res) {
   const restaurantId = req.restaurant_id;
-  const { name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, purchase_unit, conversion_factor, supplier, branch_id, branch, expiry_date, batch_no, reorder_point, reorder_qty, material_type, category_id, status, estimated_monthly_usage } = req.body || {};
+  const { name, sku, unit, quantity, min_quantity, unit_cost, yield_pct, purchase_unit, pack_size, conversion_factor, supplier, branch_id, branch, expiry_date, batch_no, reorder_point, reorder_qty, material_type, category_id, status, estimated_monthly_usage } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: { code: "validation_error", message: "name is required" } });
   }
@@ -1435,11 +1435,11 @@ async function createInventoryItem(req, res) {
   if (branch != null && branch !== "" && !isUuid(branch)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
   }
-  const allowedUnits = new Set(["kg", "g", "l", "ml", "pcs"]);
+  const allowedUnits = new Set(["kg", "g", "l", "ml", "pcs", "can", "carton"]);
   const normalizedUnit =
     unit == null || unit === "" ? null : String(unit).trim();
   if (normalizedUnit != null && !allowedUnits.has(normalizedUnit)) {
-    return res.status(400).json({ error: { code: "validation_error", message: "unit must be one of: kg, g, l, ml, pcs" } });
+    return res.status(400).json({ error: { code: "validation_error", message: "unit must be one of: kg, g, l, ml, pcs, can, carton" } });
   }
   if (typeof quantity === "number" && (quantity < 0 || !Number.isFinite(quantity))) {
     return res.status(400).json({ error: { code: "validation_error", message: "quantity must be a non-negative number" } });
@@ -1453,11 +1453,18 @@ async function createInventoryItem(req, res) {
   if (yield_pct != null && (typeof yield_pct !== "number" || yield_pct <= 0 || yield_pct > 100 || !Number.isFinite(yield_pct))) {
     return res.status(400).json({ error: { code: "validation_error", message: "yield_pct must be between 1 and 100" } });
   }
-  const allowedPurchaseUnits = new Set(["kg", "g", "l", "ml", "pcs"]);
+  const allowedPurchaseUnits = new Set(["kg", "g", "l", "ml", "pcs", "can", "carton"]);
   const normalizedPurchaseUnit =
     purchase_unit == null || purchase_unit === "" ? null : String(purchase_unit).trim();
   if (normalizedPurchaseUnit != null && !allowedPurchaseUnits.has(normalizedPurchaseUnit)) {
-    return res.status(400).json({ error: { code: "validation_error", message: "purchase_unit must be one of: kg, g, l, ml, pcs" } });
+    return res.status(400).json({ error: { code: "validation_error", message: "purchase_unit must be one of: kg, g, l, ml, pcs, can, carton" } });
+  }
+  if (pack_size != null && (typeof pack_size !== "number" || pack_size <= 0 || !Number.isFinite(pack_size))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "pack_size must be a positive number" } });
+  }
+  const effectivePurchaseUnit = normalizedPurchaseUnit || normalizedUnit || "pcs";
+  if ((effectivePurchaseUnit === "can" || effectivePurchaseUnit === "carton") && !(typeof pack_size === "number" && pack_size > 0)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "pack_size is required when purchase_unit is can or carton" } });
   }
   if (conversion_factor != null && (typeof conversion_factor !== "number" || conversion_factor <= 0 || !Number.isFinite(conversion_factor))) {
     return res.status(400).json({ error: { code: "validation_error", message: "conversion_factor must be a positive number" } });
@@ -1513,11 +1520,11 @@ async function createInventoryItem(req, res) {
     const result = await client.query(
       `INSERT INTO inventory_items
          (restaurant_id, name, sku, unit, quantity, min_quantity, unit_cost, yield_pct,
-          purchase_unit, conversion_factor, supplier, branch_id, expiry_date, batch_no,
+          purchase_unit, pack_size, conversion_factor, supplier, branch_id, expiry_date, batch_no,
           reorder_point, reorder_qty, material_type, category_id, status, estimated_monthly_usage)
-       VALUES ($1,$2,$3,$4,0,0,$5,$6,$7,$8,$9,NULL,$10,$11,$12,$13,$14,$15,$16,$17)
+       VALUES ($1,$2,$3,$4,0,0,$5,$6,$7,$8,$9,$10,NULL,$11,$12,$13,$14,$15,$16,$17,$18)
        RETURNING id, name, sku, unit, unit_cost, branch_id, created_at, expiry_date, batch_no,
-                 material_type, category_id, status, estimated_monthly_usage`,
+                 material_type, category_id, status, estimated_monthly_usage, purchase_unit, pack_size`,
       [
         restaurantId,
         String(name).trim(),
@@ -1525,7 +1532,8 @@ async function createInventoryItem(req, res) {
         normalizedUnit || "pcs",
         unit_cost != null ? unit_cost : null,
         typeof yield_pct === "number" ? yield_pct : 100,
-        normalizedPurchaseUnit || (normalizedUnit || "pcs"),
+        effectivePurchaseUnit,
+        typeof pack_size === "number" ? pack_size : null,
         typeof conversion_factor === "number" ? conversion_factor : 1,
         supplier ? String(supplier).trim() : null,
         expiry_date || null,
@@ -2213,18 +2221,21 @@ async function updateInventoryItem(req, res) {
   if (!isUuid(id)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
   }
-  const { unit_cost, yield_pct, purchase_unit, conversion_factor, name, sku, unit, min_quantity, supplier, reorder_point, reorder_qty, material_type, category_id, status, estimated_monthly_usage } = req.body || {};
+  const { unit_cost, yield_pct, purchase_unit, pack_size, conversion_factor, name, sku, unit, min_quantity, supplier, reorder_point, reorder_qty, material_type, category_id, status, estimated_monthly_usage } = req.body || {};
   if (unit_cost != null && (typeof unit_cost !== "number" || unit_cost < 0 || !Number.isFinite(unit_cost))) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid unit_cost" } });
   }
   if (yield_pct != null && (typeof yield_pct !== "number" || yield_pct <= 0 || yield_pct > 100 || !Number.isFinite(yield_pct))) {
     return res.status(400).json({ error: { code: "validation_error", message: "yield_pct must be between 1 and 100" } });
   }
-  const allowedUnits = new Set(["kg", "g", "l", "ml", "pcs"]);
+  const allowedUnits = new Set(["kg", "g", "l", "ml", "pcs", "can", "carton"]);
   const normalizedPurchaseUnit =
     purchase_unit == null || purchase_unit === "" ? null : String(purchase_unit).trim();
   if (normalizedPurchaseUnit != null && !allowedUnits.has(normalizedPurchaseUnit)) {
-    return res.status(400).json({ error: { code: "validation_error", message: "purchase_unit must be one of: kg, g, l, ml, pcs" } });
+    return res.status(400).json({ error: { code: "validation_error", message: "purchase_unit must be one of: kg, g, l, ml, pcs, can, carton" } });
+  }
+  if (pack_size != null && (typeof pack_size !== "number" || pack_size <= 0 || !Number.isFinite(pack_size))) {
+    return res.status(400).json({ error: { code: "validation_error", message: "pack_size must be a positive number" } });
   }
   if (conversion_factor != null && (typeof conversion_factor !== "number" || conversion_factor <= 0 || !Number.isFinite(conversion_factor))) {
     return res.status(400).json({ error: { code: "validation_error", message: "conversion_factor must be a positive number" } });
@@ -2245,7 +2256,7 @@ async function updateInventoryItem(req, res) {
   }
   try {
     const existing = await pool.query(
-      "SELECT id, quantity, status FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+      "SELECT id, quantity, status, unit, purchase_unit, pack_size FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
       [id, restaurantId]
     );
     if (existing.rows.length === 0) {
@@ -2285,6 +2296,11 @@ async function updateInventoryItem(req, res) {
         return res.status(409).json({ error: { code: "conflict", message: "an item with this sku already exists" } });
       }
     }
+    const effectivePurchaseUnit = normalizedPurchaseUnit || existing.rows[0].purchase_unit || unit || existing.rows[0].unit || "pcs";
+    const nextPackSize = pack_size !== undefined ? pack_size : existing.rows[0].pack_size;
+    if ((effectivePurchaseUnit === "can" || effectivePurchaseUnit === "carton") && !(Number(nextPackSize) > 0)) {
+      return res.status(400).json({ error: { code: "validation_error", message: "pack_size is required when purchase_unit is can or carton" } });
+    }
     const stock = Number(existing.rows[0].quantity);
     if (stock > 0 && (purchase_unit !== undefined || conversion_factor !== undefined)) {
       return res.status(409).json({ error: { code: "conflict", message: "cannot change purchase_unit or conversion_factor while stock exists" } });
@@ -2302,6 +2318,10 @@ async function updateInventoryItem(req, res) {
     if (purchase_unit !== undefined) {
       params.push(normalizedPurchaseUnit);
       sets.push(`purchase_unit = $${params.length}`);
+    }
+    if (pack_size !== undefined) {
+      params.push(pack_size != null ? pack_size : null);
+      sets.push(`pack_size = $${params.length}`);
     }
     if (conversion_factor !== undefined) {
       params.push(conversion_factor != null ? conversion_factor : 1);

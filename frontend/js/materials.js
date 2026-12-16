@@ -41,7 +41,7 @@ async function loadKpi() {
     ["نشطة", k.active, "active"],
     ["أقل من الحد", k.low_stock, "low"],
     ["رصيد صفر", k.zero_stock, "zero"],
-    ["قيمة المخزون", Number(k.total_value || 0).toFixed(2), "value"],
+    ["قيمة المخزون", AdminUI.formatMoney(k.total_value), "value"],
   ];
   $("kpiCards").innerHTML = cards.map(([l, v, key]) => {
     const cls = key === "value" ? "kpi display-only" : "kpi";
@@ -111,8 +111,8 @@ async function loadMaterials() {
     return `<tr class="${rowClass}">
       <td>${dot}${escapeHtml(it.name)} ${tags.join("")}</td>
       <td>${escapeHtml(catName)}</td>
-      <td>${escapeHtml(it.purchase_unit || "—")}</td>
-      <td>${AdminUI.money(it.purchase_price ?? it.unit_cost)}</td>
+      <td>${escapeHtml(it.purchase_unit || "—")}${it.pack_size ? ` ×${escapeHtml(String(it.pack_size))}` : ""}</td>
+      <td>${AdminUI.formatMoney(it.purchase_price ?? it.unit_cost)}</td>
       <td>${escapeHtml(it.unit)}</td>
       <td>${Number(it.usage_unit_cost || 0).toFixed(4)}</td>
       <td>${escapeHtml(String(it.yield_pct))}</td>
@@ -172,6 +172,7 @@ function startEdit(id, items) {
   form.category_id.value = it.category_id || "";
   form.unit.value = it.unit || "pcs";
   form.purchase_unit.value = it.purchase_unit || "";
+  form.pack_size.value = it.pack_size || "";
   form.unit_cost.value = it.purchase_price ?? it.unit_cost ?? 0;
   form.conversion_factor.value = it.conversion_factor || 1;
   form.yield_pct.value = it.yield_pct || 100;
@@ -244,6 +245,11 @@ function updatePreview() {
 $("materialForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const form = e.target;
+  const purchaseUnit = form.purchase_unit.value || form.unit.value;
+  if ((purchaseUnit === "can" || purchaseUnit === "carton") && !(Number(form.pack_size.value) > 0)) {
+    showMsg("حجم العبوة (pack size) مطلوب ويجب أن يكون أكبر من صفر لوحدة الشراء can/carton", "error");
+    return;
+  }
   const payload = {
     name: form.name.value.trim(),
     sku: form.sku.value.trim() || null,
@@ -251,6 +257,7 @@ $("materialForm").addEventListener("submit", async (e) => {
     category_id: form.category_id.value || null,
     unit: form.unit.value,
     purchase_unit: form.purchase_unit.value || null,
+    pack_size: Number(form.pack_size.value) > 0 ? Number(form.pack_size.value) : null,
     unit_cost: Number(form.unit_cost.value) || 0,
     conversion_factor: Number(form.conversion_factor.value) || 1,
     yield_pct: Number(form.yield_pct.value) || 100,
@@ -339,6 +346,7 @@ async function commitImport(rows) {
       material_type: (r.material_type || r.type || "food").trim() || "food",
       unit: (r.unit || "pcs").trim() || "pcs",
       purchase_unit: (r.purchase_unit || "").trim() || null,
+      pack_size: toNumber(r.pack_size) > 0 ? toNumber(r.pack_size) : null,
       unit_cost: toNumber(r.unit_cost),
       conversion_factor: toNumber(r.conversion_factor) || 1,
       yield_pct: toNumber(r.yield_pct) || 100,
@@ -358,8 +366,8 @@ async function commitImport(rows) {
 }
 
 $("btnTemplate").addEventListener("click", () => {
-  const header = ["name", "sku", "material_type", "unit", "purchase_unit", "unit_cost", "conversion_factor", "yield_pct", "status", "estimated_monthly_usage", "supplier"];
-  const sample = ["مثال خامة", "SKU1", "food", "kg", "kg", "10", "1", "100", "active", "5", "مورد"];
+  const header = ["name", "sku", "material_type", "unit", "purchase_unit", "pack_size", "unit_cost", "conversion_factor", "yield_pct", "status", "estimated_monthly_usage", "supplier"];
+  const sample = ["مثال خامة", "SKU1", "food", "kg", "kg", "", "10", "1", "100", "active", "5", "مورد"];
   const csv = header.join(",") + "\n" + sample.join(",") + "\n";
   const blob = new Blob([csv], { type: "text/csv" });
   const url = URL.createObjectURL(blob);

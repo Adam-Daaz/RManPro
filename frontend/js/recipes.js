@@ -70,13 +70,13 @@ function renderRecipes() {
       <td>${escapeHtml(r.name)}</td>
       <td>${typeLabel}</td>
       <td>${statusLabel}</td>
-      <td>${AdminUI.money(r.price)}</td>
-      <td>${AdminUI.money(r.food_cost)}</td>
-      <td>${AdminUI.money(r.pack_cost)}</td>
-      <td>${AdminUI.money(r.computed_cost)}</td>
+      <td>${AdminUI.formatMoney(r.price)}</td>
+      <td>${AdminUI.formatMoney(r.food_cost)}</td>
+      <td>${AdminUI.formatMoney(r.pack_cost)}</td>
+      <td>${AdminUI.formatMoney(r.computed_cost)}</td>
       <td>${r.fc_pct}%</td>
       <td>${r.tc_pct}%</td>
-      <td>${AdminUI.money(r.margin)}</td>
+      <td>${AdminUI.formatMoney(r.margin)}</td>
       <td>
         <button class="btn btn-sm btn-secondary" data-edit="${r.id}">تعديل</button>
         <button class="btn btn-sm" data-cost="${r.id}">تكلفة</button>
@@ -188,15 +188,15 @@ async function selectRecipe(id) {
   const t = res.data.targets || targets;
   targets = t;
   $("costKpis").innerHTML = `
-    <div class="kpi"><div class="label">تكلفة الطعام</div><div class="value">${AdminUI.money(cost.food_cost)}</div></div>
-    <div class="kpi"><div class="label">التغليف</div><div class="value">${AdminUI.money(cost.pack_cost)}</div></div>
-    <div class="kpi"><div class="label">الهدر والإضافي</div><div class="value">${AdminUI.money(cost.extras)}</div></div>
-    <div class="kpi"><div class="label">التكلفة</div><div class="value">${AdminUI.money(cost.computed_cost)}</div></div>
+    <div class="kpi"><div class="label">تكلفة الطعام</div><div class="value">${AdminUI.formatMoney(cost.food_cost)}</div></div>
+    <div class="kpi"><div class="label">التغليف</div><div class="value">${AdminUI.formatMoney(cost.pack_cost)}</div></div>
+    <div class="kpi"><div class="label">الهدر والإضافي</div><div class="value">${AdminUI.formatMoney(cost.extras)}</div></div>
+    <div class="kpi"><div class="label">التكلفة</div><div class="value">${AdminUI.formatMoney(cost.computed_cost)}</div></div>
     <div class="kpi"><div class="label">Food Cost %</div><div class="value">${cost.fc_pct}% (هدف ${t.fc_pct}%)</div></div>
     <div class="kpi"><div class="label">Total Cost %</div><div class="value">${cost.tc_pct}% (هدف ${t.tc_pct}%)</div></div>
-    <div class="kpi"><div class="label">الربح</div><div class="value">${AdminUI.money(cost.margin)}</div></div>
-    <div class="kpi"><div class="label">سعر مقترح (FC)</div><div class="value">${cost.suggested_price_fc ? AdminUI.money(cost.suggested_price_fc) : "—"}</div></div>
-    <div class="kpi"><div class="label">سعر مقترح (TC)</div><div class="value">${cost.suggested_price_tc ? AdminUI.money(cost.suggested_price_tc) : "—"}</div></div>
+    <div class="kpi"><div class="label">الربح</div><div class="value">${AdminUI.formatMoney(cost.margin)}</div></div>
+    <div class="kpi"><div class="label">سعر مقترح (FC)</div><div class="value">${cost.suggested_price_fc ? AdminUI.formatMoney(cost.suggested_price_fc) : "—"}</div></div>
+    <div class="kpi"><div class="label">سعر مقترح (TC)</div><div class="value">${cost.suggested_price_tc ? AdminUI.formatMoney(cost.suggested_price_tc) : "—"}</div></div>
   `;
   // used in
   const detail = await AdminUI.api("GET", `/api/recipes/${id}`);

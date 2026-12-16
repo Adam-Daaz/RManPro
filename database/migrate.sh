@@ -112,6 +112,7 @@ MIGRATIONS="
 64_inventory_lots_fix.sql
 65_raw_materials_model.sql
 66_recipes_model.sql
+67_pack_size.sql
 "
 
 psql_run() {

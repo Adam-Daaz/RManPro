@@ -45,6 +45,9 @@ form.addEventListener("submit", async (e) => {
       localStorage.setItem("access_token", data.access_token);
       localStorage.setItem("refresh_token", data.refresh_token);
       localStorage.setItem("user", JSON.stringify(data.user || {}));
+      if (data.user && data.user.restaurant && data.user.restaurant.currency && window.RManI18n && window.RManI18n.setCurrency) {
+        window.RManI18n.setCurrency(data.user.restaurant.currency);
+      }
       // The saved per-user theme wins over the device default.
       if (data.user && (data.user.theme === "light" || data.user.theme === "dark")) {
         localStorage.setItem("rman-theme", data.user.theme);

@@ -141,6 +141,37 @@ describe("inventory materials endpoints", () => {
     await cleanupItem(id, null);
   });
 
+  test("pack size is required when purchase unit is can or carton", async () => {
+    const suffix = Date.now();
+    const missing = await request(app)
+      .post("/api/inventory")
+      .set(auth())
+      .send({ name: "CanNoPack " + suffix, unit: "pcs", purchase_unit: "can", quantity: 0, branch_id: branchId });
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.message).toContain("pack_size");
+
+    const bad = await request(app)
+      .post("/api/inventory")
+      .set(auth())
+      .send({ name: "CartonBadPack " + suffix, unit: "pcs", purchase_unit: "carton", pack_size: 0, quantity: 0, branch_id: branchId });
+    expect(bad.status).toBe(400);
+
+    const ok = await request(app)
+      .post("/api/inventory")
+      .set(auth())
+      .send({ name: "CartonOk " + suffix, unit: "pcs", purchase_unit: "carton", pack_size: 24, quantity: 0, branch_id: branchId });
+    expect(ok.status).toBe(201);
+    expect(Number(ok.body.item.pack_size)).toBe(24);
+
+    const cleared = await request(app)
+      .patch(`/api/inventory/${ok.body.item.id}`)
+      .set(auth())
+      .send({ pack_size: null });
+    expect(cleared.status).toBe(400);
+
+    await cleanupItem(ok.body.item.id, null);
+  });
+
   test("category CRUD", async () => {
     const suffix = Date.now();
     const create = await request(app)
