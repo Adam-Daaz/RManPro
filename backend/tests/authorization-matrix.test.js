@@ -159,6 +159,8 @@ const ROUTES = [
   { method: "get", path: `/api/print/jobs/${MISSING_ID}`, roles: ["admin", "manager", "cashier", "chef"] },
   { method: "patch", path: `/api/print/jobs/${MISSING_ID}`, roles: MONEY },
   { method: "post", path: `/api/print/jobs/${MISSING_ID}/retry`, roles: MONEY },
+  { method: "get", path: "/api/print/recovery", roles: ["admin", "manager", "cashier", "chef"] },
+  { method: "post", path: "/api/print/recovery", roles: MONEY },
 
   { method: "get", path: "/api/reports/kpis", roles: MGMT },
   { method: "get", path: "/api/reports/sales", roles: MGMT },
@@ -223,6 +225,10 @@ const ROUTES = [
 
   { method: "get", path: "/api/inventory", roles: MGMT },
   { method: "get", path: "/api/inventory/alerts", roles: MGMT },
+  { method: "get", path: "/api/inventory/reorder", roles: MGMT },
+  { method: "get", path: "/api/inventory/forecast", roles: MGMT },
+  { method: "get", path: "/api/inventory/suggestions", roles: MGMT },
+  { method: "post", path: "/api/inventory/suggestions/order", roles: MGMT },
   { method: "get", path: "/api/inventory/transactions", roles: MGMT },
   { method: "post", path: "/api/inventory/transactions", roles: MGMT },
   { method: "get", path: "/api/inventory/usage", roles: MGMT },

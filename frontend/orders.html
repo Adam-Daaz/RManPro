@@ -114,6 +114,23 @@
         <tbody id="pendingRefundsBody"></tbody>
       </table>
     </div>
+    <div class="section">
+      <h2 data-i18n="print_rec_heading">استرداد الطباعة</h2>
+      <p class="muted" style="font-size:0.82rem;margin:0 0 0.6rem" data-i18n="print_rec_help">
+        مهام الطباعة الفاشلة والمتوقفة في حالة الطباعة. أعد المحاولة لكل مهمة أو استرد الكل.
+      </p>
+      <button class="btn" id="printRecoverAllBtn" type="button" data-i18n="print_rec_all">استرداد الكل</button>
+      <table style="margin-top:0.6rem">
+        <thead><tr>
+          <th data-i18n="print_rec_job">المهمة</th>
+          <th data-i18n="print_rec_state">الحالة</th>
+          <th data-i18n="print_rec_attempts">المحاولات</th>
+          <th data-i18n="print_rec_error">آخر خطأ</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="printRecoveryBody"></tbody>
+      </table>
+    </div>
   </div>
 
   <script src="/js/i18n.js" defer></script>

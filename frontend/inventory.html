@@ -253,6 +253,28 @@
     </div>
 
     <div class="section">
+      <h2 data-i18n="inv_sug_heading">اقتراحات الشراء</h2>
+      <p class="muted" style="font-size:0.82rem;margin:0 0 0.6rem" data-i18n="inv_sug_help">
+        الكمية المقترحة تغطي الاستهلاك اليومي وتخصم الكميات الموجودة في أوامر الشراء المفتوحة.
+      </p>
+      <button class="btn" id="suggestOrderBtn" type="button" data-i18n="inv_sug_create">إنشاء مسودة أوامر شراء من الاقتراحات</button>
+      <table style="margin-top:0.6rem">
+        <thead><tr>
+          <th data-i18n="name">الاسم</th>
+          <th data-i18n="inv_branch">الفرع</th>
+          <th data-i18n="inv_qty">الكمية</th>
+          <th data-i18n="inv_sug_avg">متوسط يومي</th>
+          <th data-i18n="inv_days_left">الأيام المتبقية</th>
+          <th data-i18n="inv_sug_on_order">قيد الطلب</th>
+          <th data-i18n="inv_sug_qty">الكمية المقترحة</th>
+          <th data-i18n="inv_supplier">المورد</th>
+          <th data-i18n="inv_sug_priority">الأولوية</th>
+        </tr></thead>
+        <tbody id="suggestionsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="section">
       <h2>توقع نفاد المخزون</h2>
       <table>
         <thead><tr>

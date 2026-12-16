@@ -280,6 +280,28 @@ function renderSuppliers(rows) {
     : `<tr><td colspan="6" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
 }
 
+function renderSuggestions(rows) {
+  const body = document.getElementById("suggestionsBody");
+  if (!body) return;
+  body.innerHTML = rows.length
+    ? rows
+        .map(
+          (row) => `<tr>
+            <td data-label="${escapeHtml(t("name"))}">${escapeHtml(row.name)}</td>
+            <td data-label="${escapeHtml(t("inv_branch"))}">${escapeHtml(row.branch_name || branchName(row.branch_id))}</td>
+            <td data-label="${escapeHtml(t("inv_qty"))}">${UI.money(row.current_stock)}</td>
+            <td data-label="${escapeHtml(t("inv_sug_avg"))}">${UI.money(row.avg_daily_usage)}</td>
+            <td data-label="${escapeHtml(t("inv_days_left"))}">${row.days_remaining == null ? "—" : escapeHtml(String(row.days_remaining))}</td>
+            <td data-label="${escapeHtml(t("inv_sug_on_order"))}">${UI.money(row.on_order)}</td>
+            <td data-label="${escapeHtml(t("inv_sug_qty"))}"><strong>${escapeHtml(String(row.suggested_qty))}</strong> ${escapeHtml(row.unit || "")}</td>
+            <td data-label="${escapeHtml(t("inv_supplier"))}">${escapeHtml(row.supplier || "—")}</td>
+            <td data-label="${escapeHtml(t("inv_sug_priority"))}">${escapeHtml(t(row.priority === "high" ? "inv_sug_high" : "inv_sug_normal"))}</td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="9" class="empty">${escapeHtml(t("inv_sug_none"))}</td></tr>`;
+}
+
 function renderForecast(rows) {
   const body = document.getElementById("forecastBody");
   if (!body) return;
@@ -396,7 +418,7 @@ function fillStaticSelects() {
 }
 
 async function loadAll() {
-  const [inventory, stock, transactions, countRes, purchaseOrders, branchList, alerts, reorder, expiring, suppliers, forecast] =
+  const [inventory, stock, transactions, countRes, purchaseOrders, branchList, alerts, reorder, expiring, suppliers, forecast, suggestions] =
     await Promise.all([
       UI.api("GET", "/api/inventory?limit=1000"),
       UI.api("GET", "/api/inventory/stock"),
@@ -409,6 +431,7 @@ async function loadAll() {
       UI.api("GET", "/api/inventory/expiring?days=30"),
       UI.api("GET", "/api/inventory/supplier-performance"),
       UI.api("GET", "/api/inventory/forecast"),
+      UI.api("GET", "/api/inventory/suggestions"),
     ]);
   items = (inventory.ok && inventory.data.items) || [];
   stockRows = (stock.ok && stock.data.stock) || [];
@@ -433,12 +456,24 @@ async function loadAll() {
   renderPurchaseOrders((purchaseOrders.ok && purchaseOrders.data.purchase_orders) || []);
   renderSuppliers((suppliers.ok && suppliers.data.suppliers) || []);
   renderForecast((forecast.ok && forecast.data.items) || []);
+  renderSuggestions((suggestions.ok && suggestions.data.items) || []);
   renderInsights(
     (alerts.ok && alerts.data.alerts) || [],
     (reorder.ok && reorder.data.items) || [],
     (expiring.ok && expiring.data.items) || []
   );
   await loadStock();
+}
+
+const suggestOrderBtn = document.getElementById("suggestOrderBtn");
+if (suggestOrderBtn) {
+  suggestOrderBtn.addEventListener("click", async () => {
+    const result = await UI.api("POST", "/api/inventory/suggestions/order", {});
+    if (!result.ok) return UI.showMsg("msg", result.error, true);
+    const created = (result.data.created || []).length;
+    UI.showMsg("msg", t("inv_sug_created", { count: created }));
+    loadAll();
+  });
 }
 
 document.getElementById("itemForm").addEventListener("submit", async (event) => {

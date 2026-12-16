@@ -160,6 +160,7 @@ document.getElementById("refreshBtn").addEventListener("click", () => {
   loadOrders();
   loadPendingRefunds();
   if (selectedId) loadSelected();
+  loadPrintRecovery();
 });
 
 document.getElementById("ordersBody").addEventListener("click", (event) => {
@@ -254,11 +255,52 @@ document.getElementById("pendingRefundsBody").addEventListener("click", async (e
   if (selectedId) loadSelected();
 });
 
+async function loadPrintRecovery() {
+  const body = document.getElementById("printRecoveryBody");
+  if (!body) return;
+  const result = await UI.api("GET", "/api/print/recovery");
+  const data = result.ok ? result.data : {};
+  const rows = [
+    ...((data.failed || []).map((j) => ({ ...j, group: "failed" }))),
+    ...((data.stuck || []).map((j) => ({ ...j, group: "stuck" }))),
+  ];
+  body.innerHTML = rows.length
+    ? rows
+        .map(
+          (job) => `<tr>
+            <td data-label="${escapeHtml(t("print_rec_job"))}"><code>${escapeHtml(String(job.id).slice(0, 8))}</code> ${escapeHtml(job.type || "")} / ${escapeHtml(job.station || "")}</td>
+            <td data-label="${escapeHtml(t("print_rec_state"))}">${escapeHtml(t(job.group === "stuck" ? "print_rec_stuck" : "print_rec_failed"))}</td>
+            <td data-label="${escapeHtml(t("print_rec_attempts"))}">${Number(job.attempts || 0)}</td>
+            <td data-label="${escapeHtml(t("print_rec_error"))}">${escapeHtml(job.last_error || "—")}</td>
+            <td><button class="btn btn-sm" data-print-retry="${escapeHtml(job.id)}">${escapeHtml(t("print_rec_retry"))}</button></td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="5" class="empty">${escapeHtml(t("print_rec_none"))}</td></tr>`;
+}
+
+document.getElementById("printRecoveryBody").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-print-retry]");
+  if (!button) return;
+  const result = await UI.api("POST", `/api/print/jobs/${button.dataset.printRetry}/retry`);
+  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  UI.showMsg("msg", t("print_rec_done"));
+  loadPrintRecovery();
+});
+
+document.getElementById("printRecoverAllBtn").addEventListener("click", async () => {
+  const result = await UI.api("POST", "/api/print/recovery", {});
+  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  UI.showMsg("msg", t("print_rec_all_done", { count: result.data.recovered || 0 }));
+  loadPrintRecovery();
+});
+
 if (!UI.currentUser()) {
   window.location.href = "/login.html";
 } else {
   loadOrders();
   loadPendingRefunds();
+  loadPrintRecovery();
 }
 
 if (window.RManI18n && window.RManI18n.onChange) {

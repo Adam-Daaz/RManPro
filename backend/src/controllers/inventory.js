@@ -2130,6 +2130,187 @@ async function inventoryForecast(req, res) {
   }
 }
 
+/**
+ * Internal: suggested purchase quantities per item and branch.
+ * Target stock = the larger of the reorder point and cover_days of average
+ * daily usage. Open (draft/ordered) purchase orders count as incoming stock,
+ * so the same shortage is not ordered twice.
+ */
+async function computeSuggestions(restaurantId, branchId, coverDays) {
+  const params = [restaurantId];
+  let branchWhere = "";
+  if (branchId) {
+    params.push(branchId);
+    branchWhere = ` AND s.branch_id = $${params.length}`;
+  }
+  const result = await pool.query(
+    `SELECT i.id, i.name, i.unit, i.reorder_point, i.reorder_qty, i.supplier, i.unit_cost,
+            s.branch_id, b.name AS branch_name, s.quantity AS current_stock,
+            s.min_quantity AS minimum_stock,
+            COALESCE(u.usage_qty, 0) / 30.0 AS avg_daily_usage,
+            COALESCE(po.on_order, 0) AS on_order
+       FROM inventory_items i
+       JOIN inventory_stock s ON s.inventory_item_id = i.id AND s.restaurant_id = i.restaurant_id
+       JOIN branches b ON b.id = s.branch_id
+       LEFT JOIN (
+         SELECT inventory_item_id, branch_id, SUM(ABS(qty_change)) AS usage_qty
+           FROM inventory_transactions
+          WHERE restaurant_id = $1 AND type = 'usage'
+            AND created_at >= now() - interval '30 days'
+          GROUP BY inventory_item_id, branch_id
+       ) u ON u.inventory_item_id = i.id AND u.branch_id = s.branch_id
+       LEFT JOIN (
+         SELECT poi.inventory_item_id, po.branch_id, SUM(poi.quantity) AS on_order
+           FROM purchase_order_items poi
+           JOIN purchase_orders po ON po.id = poi.purchase_order_id
+          WHERE po.restaurant_id = $1 AND po.status IN ('draft', 'ordered')
+          GROUP BY poi.inventory_item_id, po.branch_id
+       ) po ON po.inventory_item_id = i.id AND po.branch_id = s.branch_id
+      WHERE i.restaurant_id = $1 AND i.is_active = TRUE${branchWhere}
+      ORDER BY i.name, b.name`,
+    params
+  );
+  const items = [];
+  for (const r of result.rows) {
+    const stock = Number(r.current_stock);
+    const reorderPoint = Number(r.reorder_point) || 0;
+    const minStock = Number(r.minimum_stock) || 0;
+    const avgDaily = Number(r.avg_daily_usage) || 0;
+    const onOrder = Number(r.on_order) || 0;
+    const target = Math.max(reorderPoint, avgDaily * coverDays);
+    const suggested = Math.max(0, Math.ceil(target - stock - onOrder));
+    if (suggested <= 0) continue;
+    const daysRemaining = avgDaily > 0 ? Math.round((stock / avgDaily) * 10) / 10 : null;
+    const low = stock <= reorderPoint || stock <= minStock;
+    const soon = daysRemaining !== null && daysRemaining <= coverDays;
+    if (!low && !soon) continue;
+    const priority = stock <= 0 || (daysRemaining !== null && daysRemaining <= 2) ? "high" : "normal";
+    items.push({
+      id: r.id,
+      name: r.name,
+      unit: r.unit,
+      branch_id: r.branch_id,
+      branch_name: r.branch_name,
+      current_stock: stock,
+      minimum_stock: minStock,
+      reorder_point: reorderPoint,
+      reorder_qty: Number(r.reorder_qty) || 0,
+      avg_daily_usage: Math.round(avgDaily * 100) / 100,
+      days_remaining: daysRemaining,
+      on_order: onOrder,
+      target_stock: Math.round(target * 100) / 100,
+      suggested_qty: suggested,
+      supplier: r.supplier,
+      unit_cost: Number(r.unit_cost) || 0,
+      estimated_cost: Math.round(suggested * (Number(r.unit_cost) || 0) * 100) / 100,
+      priority,
+    });
+  }
+  items.sort((a, b) => {
+    if (a.priority !== b.priority) return a.priority === "high" ? -1 : 1;
+    const da = a.days_remaining === null ? Infinity : a.days_remaining;
+    const db = b.days_remaining === null ? Infinity : b.days_remaining;
+    return da - db || a.name.localeCompare(b.name);
+  });
+  return items;
+}
+
+async function parseSuggestionQuery(req, res, allowBody) {
+  const src = allowBody ? { ...(req.query || {}), ...(req.body || {}) } : req.query || {};
+  const rawsBranch = src.branch_id || src.branch;
+  const branchId = rawsBranch ? String(rawsBranch).trim() : null;
+  if (branchId && !isUuid(branchId)) {
+    res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
+    return null;
+  }
+  if (branchId && !(await branchBelongsToRestaurant(req.restaurant_id, branchId))) {
+    res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+    return null;
+  }
+  const rawDays = src.cover_days;
+  let coverDays = 7;
+  if (rawDays !== undefined && rawDays !== "") {
+    const n = Number(rawDays);
+    if (!Number.isInteger(n) || n < 1 || n > 90) {
+      res.status(400).json({ error: { code: "validation_error", message: "cover_days must be 1 to 90" } });
+      return null;
+    }
+    coverDays = n;
+  }
+  return { branchId, coverDays };
+}
+
+/**
+ * GET /api/inventory/suggestions - what to buy now, and how much.
+ */
+async function inventorySuggestions(req, res) {
+  const query = await parseSuggestionQuery(req, res, false);
+  if (!query) return;
+  try {
+    const items = await computeSuggestions(req.restaurant_id, query.branchId, query.coverDays);
+    const total = Math.round(items.reduce((sum, it) => sum + it.estimated_cost, 0) * 100) / 100;
+    res.json({ cover_days: query.coverDays, items, total_estimated_cost: total });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+/**
+ * POST /api/inventory/suggestions/order - turn the suggestions into draft POs,
+ * grouped by supplier and branch. Skips a group that already has an open PO
+ * from the last 24 hours, so double clicks do not duplicate orders.
+ */
+async function createSuggestionsOrder(req, res) {
+  const query = await parseSuggestionQuery(req, res, true);
+  if (!query) return;
+  const client = await pool.connect();
+  try {
+    const items = await computeSuggestions(req.restaurant_id, query.branchId, query.coverDays);
+    const groups = new Map();
+    for (const it of items) {
+      const key = `${it.supplier || ""}|${it.branch_id}`;
+      if (!groups.has(key)) groups.set(key, { supplier: it.supplier || null, branch_id: it.branch_id, items: [] });
+      groups.get(key).items.push(it);
+    }
+    const created = [];
+    const skipped = [];
+    await client.query("BEGIN");
+    for (const group of groups.values()) {
+      const existing = await client.query(
+        `SELECT id FROM purchase_orders
+          WHERE restaurant_id = $1 AND supplier IS NOT DISTINCT FROM $2 AND branch_id = $3
+            AND status IN ('draft','ordered') AND created_at > now() - interval '24 hours'`,
+        [req.restaurant_id, group.supplier, group.branch_id]
+      );
+      if (existing.rows.length > 0) {
+        skipped.push({ supplier: group.supplier, branch_id: group.branch_id, po_id: existing.rows[0].id });
+        continue;
+      }
+      const po = await client.query(
+        `INSERT INTO purchase_orders (restaurant_id, supplier, status, notes, created_by, branch_id)
+         VALUES ($1, $2, 'draft', $3, $4, $5) RETURNING id`,
+        [req.restaurant_id, group.supplier, "From stock suggestions", req.user ? req.user.sub : null, group.branch_id]
+      );
+      const poId = po.rows[0].id;
+      for (const it of group.items) {
+        await client.query(
+          `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost)
+           VALUES ($1, $2, $3, $4)`,
+          [poId, it.id, it.suggested_qty, it.unit_cost]
+        );
+      }
+      created.push({ id: poId, supplier: group.supplier, branch_id: group.branch_id, item_count: group.items.length });
+    }
+    await client.query("COMMIT");
+    res.status(created.length ? 201 : 200).json({ created, skipped });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    handleError(res, err, req);
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   updateInventoryItem,
   listInventory,
@@ -2163,4 +2344,6 @@ module.exports = {
   runReorderCheck,
   createReorderDrafts,
   inventoryForecast,
+  inventorySuggestions,
+  createSuggestionsOrder,
 };

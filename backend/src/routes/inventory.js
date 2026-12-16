@@ -34,6 +34,8 @@ const {
   cancelInventoryCount,
   runReorderCheck,
   inventoryForecast,
+  inventorySuggestions,
+  createSuggestionsOrder,
 } = require("../controllers/inventory");
 
 const router = express.Router();
@@ -151,6 +153,14 @@ router.post("/reorder/run", ...guard, async (req, res) => {
 
 router.get("/forecast", ...guard, async (req, res) => {
   await inventoryForecast(req, res);
+});
+
+// Suggested purchase quantities from usage, stock and open purchase orders.
+router.get("/suggestions", ...guard, async (req, res) => {
+  await inventorySuggestions(req, res);
+});
+router.post("/suggestions/order", ...guard, async (req, res) => {
+  await createSuggestionsOrder(req, res);
 });
 
 // Purchase orders

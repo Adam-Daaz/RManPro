@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.95";
+  const APP_VERSION = "0.777.96";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.96",
+      ar: "المرحلة 8: اقتراحات الشراء من الاستهلاك والرصيد وأوامر الشراء المفتوحة مع إنشاء مسودات أوامر الشراء، واسترداد الطباعة للمهام الفاشلة والمتوقفة وإعادة المحاولة مرة واحدة.",
+      en: "Stage 8: purchase suggestions from usage, stock and open purchase orders with draft order creation, plus print recovery for failed and stuck jobs and one-click retry.",
+    },
     {
       version: "0.777.95",
       ar: "المرحلة 7: تصفية سجل التدقيق بالبحث النصي والدور ونطاق التاريخ اليومي، وتقرير زمن الخدمة (SLA) لزمن التجهيز والتقديم ونسبة الالتزام بالهدف.",

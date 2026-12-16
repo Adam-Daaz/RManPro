@@ -9,6 +9,8 @@ const {
   getPrintJob,
   updatePrintJob,
   retryPrintJob,
+  listPrintRecovery,
+  recoverPrintJobs,
 } = require("../controllers/print");
 
 const router = express.Router();
@@ -30,6 +32,26 @@ router.get(
   authorizeRoles("admin", "manager", "cashier", "chef"),
   async (req, res) => {
     await printHealth(req, res);
+  }
+);
+
+// GET /api/print/recovery - failed and stuck print jobs that can be recovered
+router.get(
+  "/recovery",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "chef"),
+  async (req, res) => {
+    await listPrintRecovery(req, res);
+  }
+);
+
+// POST /api/print/recovery - requeue all failed and stuck print jobs
+router.post(
+  "/recovery",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier"),
+  async (req, res) => {
+    await recoverPrintJobs(req, res);
   }
 );
 
