@@ -523,13 +523,14 @@ async function loadReports() {
   // period only to the KPIs used to show all-time top items under a daily header.
   const withPeriod = (url) =>
     withBranch(`${url}${url.includes("?") ? "&" : "?"}period=${encodeURIComponent(period)}`);
-  const [kpiData, topData, payData, salesData, menuEngData] = await Promise.all([
+  const [kpiData, topData, payData, salesData, menuEngData, slaData] = await Promise.all([
     fetchJson(withBranch(`/api/reports/kpis?period=${period}`)),
     fetchJson(withPeriod("/api/reports/top-items?limit=5")),
     fetchJson(withPeriod("/api/reports/payment-breakdown")),
     // The trend panel shows the last days regardless of the selected period.
     fetchJson(withBranch("/api/reports/sales?group=day")),
     fetchJson(withPeriod("/api/reports/menu-engineering")),
+    fetchJson(withPeriod("/api/reports/sla")),
   ]);
 
   const k = kpiData && kpiData.kpis;
@@ -609,6 +610,60 @@ async function loadReports() {
             .join("")}</tbody>
         </table>`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
+  }
+
+  // Service-level timing: preparation and serving against the target.
+  const slaContainer = document.getElementById("slaSummary");
+  if (slaContainer && slaData && slaData.summary) {
+    const s = slaData.summary;
+    const mins = (sec) => (sec === null || sec === undefined ? "—" : t("sla_minutes", { value: (Number(sec) / 60).toFixed(1) }));
+    const pct = (v) => (v === null || v === undefined ? "—" : `${Number(v).toFixed(1)}%`);
+    const line = (labelKey, bucket, targetMin) => `<tr>
+      <td>${escapeHtml(t(labelKey))}</td>
+      <td>${escapeHtml(mins(bucket.avg_seconds))}</td>
+      <td>${escapeHtml(mins(bucket.median_seconds))}</td>
+      <td>${escapeHtml(mins(bucket.p90_seconds))}</td>
+      <td>${escapeHtml(t("sla_minutes", { value: targetMin }))}</td>
+      <td>${escapeHtml(pct(bucket.compliance_pct))}</td>
+    </tr>`;
+    const dayRows = ((slaData.days) || [])
+      .slice()
+      .reverse()
+      .map((d) => `<tr>
+        <td>${escapeHtml(d.day)}</td>
+        <td>${Number(d.orders_count || 0)}</td>
+        <td>${escapeHtml(mins(d.avg_prep_seconds))}</td>
+        <td>${escapeHtml(mins(d.avg_serve_seconds))}</td>
+        <td>${escapeHtml(mins(d.avg_total_seconds))}</td>
+      </tr>`)
+      .join("");
+    slaContainer.innerHTML = s.orders_total
+      ? `<table>
+          <thead><tr>
+            <th>${escapeHtml(t("sla_metric"))}</th>
+            <th>${escapeHtml(t("sla_avg"))}</th>
+            <th>${escapeHtml(t("sla_median"))}</th>
+            <th>${escapeHtml(t("sla_p90"))}</th>
+            <th>${escapeHtml(t("sla_target"))}</th>
+            <th>${escapeHtml(t("sla_compliance"))}</th>
+          </tr></thead>
+          <tbody>
+            ${line("sla_prep", s.prep, s.targets.prep_min)}
+            ${line("sla_serve", s.serve, s.targets.serve_min)}
+            ${line("sla_total", s.total, s.targets.prep_min + s.targets.serve_min)}
+          </tbody>
+        </table>
+        ${dayRows ? `<table style="margin-top:0.8rem">
+          <thead><tr>
+            <th>${escapeHtml(t("sla_day"))}</th>
+            <th>${escapeHtml(t("sla_orders"))}</th>
+            <th>${escapeHtml(t("sla_prep"))}</th>
+            <th>${escapeHtml(t("sla_serve"))}</th>
+            <th>${escapeHtml(t("sla_total"))}</th>
+          </tr></thead>
+          <tbody>${dayRows}</tbody>
+        </table>` : ""}`
+      : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("sla_no_data"))}</div>`;
   }
 
   const salesContainer = document.getElementById("salesList");

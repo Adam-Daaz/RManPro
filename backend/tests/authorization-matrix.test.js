@@ -181,6 +181,7 @@ const ROUTES = [
   { method: "post", path: "/api/branches", roles: ["admin"] },
   { method: "patch", path: `/api/branches/${MISSING_ID}`, roles: MGMT },
   { method: "get", path: "/api/reports/by-branch", roles: MGMT },
+  { method: "get", path: "/api/reports/sla", roles: MGMT },
   { method: "get", path: "/api/audit", roles: ["admin", "manager"] },
   // The catalog is menu data: every signed-in role reads it, like /api/menu.
   { method: "get", path: "/api/sync/catalog", roles: ALL_ROLES },

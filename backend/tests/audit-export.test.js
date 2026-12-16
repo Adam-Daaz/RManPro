@@ -76,3 +76,64 @@ describe("audit export", () => {
     expect(res.body.entries.length).toBeLessThanOrEqual(1);
   });
 });
+
+describe("audit filters", () => {
+  const ids = [];
+
+  beforeAll(async () => {
+    const rows = [
+      // 20:30 UTC on Jan 15 is 23:30 in Riyadh: still Jan 15 locally.
+      // 21:30 UTC on Jan 15 is 00:30 on Jan 16 in Riyadh: belongs to Jan 16.
+      ["test.filter.night", "manager", "2026-01-15T20:30:00Z", { note: "search-needle" }],
+      ["test.filter.nextday", "manager", "2026-01-15T21:30:00Z", { note: "other" }],
+      ["test.filter.cashier", "cashier", "2026-01-15T10:00:00Z", { note: "needle-second" }],
+    ];
+    for (const [action, role, createdAt, details] of rows) {
+      const r = await pool.query(
+        `INSERT INTO audit_log (restaurant_id, actor_id, actor_role, action, entity_type, entity_id, details, created_at)
+         VALUES ($1,$2,$3,$4,'order',gen_random_uuid(),$5,$6::timestamptz) RETURNING id`,
+        [restaurantId, staffId, role, action, JSON.stringify(details), createdAt]
+      );
+      ids.push(r.rows[0].id);
+    }
+  });
+
+  afterAll(async () => {
+    if (ids.length) await pool.query("DELETE FROM audit_log WHERE id = ANY($1)", [ids]);
+  });
+
+  it("treats a date-only range as full local days in Riyadh", async () => {
+    const res = await request(app)
+      .get("/api/audit?from=2026-01-15&to=2026-01-15&action=test.filter.night")
+      .set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body.entries.map((e) => e.action)).toEqual(["test.filter.night"]);
+
+    // The 00:30 Riyadh event is on Jan 16 locally, so it is excluded on Jan 15.
+    const next = await request(app)
+      .get("/api/audit?from=2026-01-15&to=2026-01-15&action=test.filter.nextday")
+      .set(auth());
+    expect(next.status).toBe(200);
+    expect(next.body.entries).toHaveLength(0);
+
+    const included = await request(app)
+      .get("/api/audit?from=2026-01-16&to=2026-01-16&action=test.filter.nextday")
+      .set(auth());
+    expect(included.body.entries).toHaveLength(1);
+  });
+
+  it("searches action, entity and details text", async () => {
+    const res = await request(app).get("/api/audit?search=search-needle").set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body.entries.some((e) => e.action === "test.filter.night")).toBe(true);
+  });
+
+  it("filters by actor role", async () => {
+    const res = await request(app)
+      .get("/api/audit?actor_role=cashier&from=2026-01-15&to=2026-01-15&search=test.filter")
+      .set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body.entries.every((e) => e.actor_role === "cashier")).toBe(true);
+    expect(res.body.entries.some((e) => e.action === "test.filter.nextday")).toBe(false);
+  });
+});

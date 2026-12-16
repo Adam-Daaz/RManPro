@@ -44,10 +44,23 @@
         <label class="field"><span data-i18n="audit_entity">الكيان</span><input name="entity_type" placeholder="order" maxlength="60"></label>
         <label class="field"><span data-i18n="audit_entity_id">معرّف الكيان</span><input name="entity_id" placeholder="order id" maxlength="80"></label>
         <label class="field"><span data-i18n="audit_actor">المستخدم</span><input name="actor_id" placeholder="staff id" maxlength="80"></label>
+        <label class="field"><span data-i18n="audit_role">الدور</span>
+          <select name="actor_role">
+            <option value="" data-i18n="audit_role_all">كل الأدوار</option>
+            <option value="admin" data-i18n="role_admin">مدير النظام</option>
+            <option value="manager" data-i18n="role_manager">مدير</option>
+            <option value="cashier" data-i18n="role_cashier">كاشير</option>
+            <option value="waiter" data-i18n="role_waiter">نادل</option>
+            <option value="chef" data-i18n="role_chef">طاهٍ</option>
+            <option value="driver" data-i18n="role_driver">سائق</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="audit_search">بحث</span><input name="search" placeholder="action, entity, details" maxlength="120"></label>
         <label class="field"><span data-i18n="from">من</span><input name="from" type="date"></label>
         <label class="field"><span data-i18n="to">إلى</span><input name="to" type="date"></label>
         <label class="field"><span data-i18n="audit_limit">الحد</span><input name="limit" type="number" min="1" max="1000" value="100" style="width:90px"></label>
         <button class="btn" type="submit" data-i18n="search">بحث</button>
+        <button class="btn btn-secondary" id="clearBtn" type="button" data-i18n="audit_clear">مسح الفلاتر</button>
       </form>
       <button class="btn btn-secondary" id="exportBtn" type="button" data-i18n="audit_export">تصدير CSV</button>
       <table style="margin-top:0.8rem">

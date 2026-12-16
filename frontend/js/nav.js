@@ -13,7 +13,7 @@
  */
 (function () {
   // Bump this with every release. The nav shows it next to the project name.
-  const APP_VERSION = "0.777.94";
+  const APP_VERSION = "0.777.95";
 
   const ROLE_LABELS = {
     admin: "مدير النظام",
@@ -200,6 +200,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.777.95",
+      ar: "المرحلة 7: تصفية سجل التدقيق بالبحث النصي والدور ونطاق التاريخ اليومي، وتقرير زمن الخدمة (SLA) لزمن التجهيز والتقديم ونسبة الالتزام بالهدف.",
+      en: "Stage 7: audit log filters with text search, role and full-day date range, plus a service-time (SLA) report for preparation and serving time and target compliance.",
+    },
     {
       version: "0.777.94",
       ar: "المرحلة 6: عرض حالة المزامنة في شاشة المطبخ مع الإجراءات المرفوضة، وإمكانية إعادة المحاولة أو الحذف لكل إجراء.",

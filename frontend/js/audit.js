@@ -8,7 +8,7 @@ function queryFromForm() {
   const form = document.getElementById("filterForm");
   const data = Object.fromEntries(new FormData(form).entries());
   const params = new URLSearchParams();
-  for (const key of ["action", "entity_type", "entity_id", "actor_id", "from", "to", "limit"]) {
+  for (const key of ["action", "entity_type", "entity_id", "actor_id", "actor_role", "search", "from", "to", "limit"]) {
     if (data[key]) params.set(key, data[key]);
   }
   return params.toString();
@@ -41,6 +41,15 @@ async function loadAudit() {
 
 document.getElementById("filterForm").addEventListener("submit", (event) => {
   event.preventDefault();
+  loadAudit();
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  const form = document.getElementById("filterForm");
+  for (const el of form.elements) {
+    if (el.name === "limit") el.value = "100";
+    else if (el.type !== "submit" && el.type !== "button") el.value = "";
+  }
   loadAudit();
 });
 

@@ -4,10 +4,23 @@ const { pool } = require("../db/pool");
 
 /**
  * GET /api/audit - who did what, scoped to the caller's restaurant.
- * Filters: action, entity_type, entity_id, actor_id, from, to, limit.
+ * Filters: action, entity_type, entity_id, actor_id, actor_role, search,
+ * from, to, limit.
  */
-function parseDate(value, label) {
+function parseDate(value, label, boundary = "start") {
   if (!value) return null;
+  // A date input sends YYYY-MM-DD. The filter covers the whole local day in
+  // the restaurant timezone (Asia/Riyadh, UTC+3 all year), so "to = today"
+  // includes events from today instead of stopping at UTC midnight.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const check = new Date(`${value}T00:00:00Z`);
+    if (Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== value) {
+      const err = new Error(`invalid ${label}`);
+      err.status = 400;
+      throw err;
+    }
+    return boundary === "end" ? `${value}T23:59:59.999+03:00` : `${value}T00:00:00+03:00`;
+  }
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) {
     const err = new Error(`invalid ${label}`);
@@ -28,14 +41,14 @@ async function listAudit(req, res) {
   let fromIso;
   let toIso;
   try {
-    fromIso = parseDate(req.query.from, "from");
-    toIso = parseDate(req.query.to, "to");
+    fromIso = parseDate(req.query.from, "from", "start");
+    toIso = parseDate(req.query.to, "to", "end");
   } catch (e) {
     return res.status(e.status || 400).json({ error: { code: "validation_error", message: e.message } });
   }
   const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit, 10) || 100));
 
-  const { action, entity_type, entity_id, actor_id } = req.query;
+  const { action, entity_type, entity_id, actor_id, actor_role, search } = req.query;
   const params = [req.restaurant_id];
   let query = `
     SELECT a.id, a.actor_id, s.name AS actor_name, a.actor_role, a.action,
@@ -59,6 +72,23 @@ async function listAudit(req, res) {
   if (actor_id) {
     params.push(actor_id);
     query += ` AND a.actor_id = $${params.length}`;
+  }
+  if (actor_role) {
+    params.push(actor_role);
+    query += ` AND a.actor_role = $${params.length}`;
+  }
+  if (search) {
+    // Free-text search over the fields an investigator actually reads: the
+    // action, entity, actor name/role and the JSON snapshot.
+    const term = String(search).replace(/[\\%_]/g, "\\$&");
+    params.push(`%${term}%`);
+    const p = `$${params.length}`;
+    query += ` AND (a.action ILIKE ${p} ESCAPE '\\'
+              OR a.entity_type ILIKE ${p} ESCAPE '\\'
+              OR COALESCE(a.entity_id::text, '') ILIKE ${p} ESCAPE '\\'
+              OR COALESCE(a.actor_role, '') ILIKE ${p} ESCAPE '\\'
+              OR COALESCE(s.name, '') ILIKE ${p} ESCAPE '\\'
+              OR a.details::text ILIKE ${p} ESCAPE '\\')`;
   }
   if (fromIso) {
     params.push(fromIso);

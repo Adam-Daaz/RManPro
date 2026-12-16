@@ -450,6 +450,32 @@ async function exportReport(req, res) {
       );
       columns = ["id", "order_type", "status", "payment_status", "grand_total", "created_at", "customer_name"];
       rows = result.rows;
+    } else if (report === "sla") {
+      const result = await pool.query(
+        `WITH firsts AS (
+           SELECT o.id, o.order_type, o.created_at,
+                  MIN(l.created_at) FILTER (WHERE l.to_status = 'confirmed') AS confirmed_at,
+                  MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS ready_at,
+                  MIN(l.created_at) FILTER (WHERE l.to_status = 'served') AS served_at
+             FROM orders o
+             LEFT JOIN order_status_log l ON l.order_id = o.id
+            WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+              AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+            GROUP BY o.id, o.order_type, o.created_at
+         )
+         SELECT id, order_type,
+                (created_at AT TIME ZONE 'Asia/Riyadh')::date AS day,
+                ROUND(GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(confirmed_at, created_at) - created_at))))::int AS confirm_seconds,
+                ROUND(GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(ready_at, served_at) - COALESCE(confirmed_at, created_at)))))::int AS prep_seconds,
+                ROUND(GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(served_at, ready_at) - created_at))))::int AS total_seconds
+           FROM firsts
+          WHERE COALESCE(served_at, ready_at) IS NOT NULL
+          ORDER BY created_at`,
+        [req.restaurant_id, from, to, branch.branchId]
+      );
+      columns = ["id", "order_type", "day", "confirm_seconds", "prep_seconds", "total_seconds"];
+      rows = result.rows;
     } else {
       return res.status(400).json({ error: { code: "validation_error", message: "unknown report" } });
     }
@@ -572,4 +598,141 @@ async function menuEngineering(req, res) {
   }
 }
 
-module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, periodRange, toCsv };
+// Service-level timing from the order status log: how long an order takes to
+// be accepted, prepared and served, and how many orders meet the target.
+// A target is in minutes; the defaults match a normal kitchen (15 min to
+// prepare, 5 min to serve).
+function parseTarget(value, fallback) {
+  if (value === undefined || value === "") return fallback;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0 || n > 240) {
+    const err = new Error("invalid SLA target");
+    err.status = 400;
+    throw err;
+  }
+  return n;
+}
+
+function secondsOrNull(v) {
+  return v === null || v === undefined ? null : Math.round(Number(v));
+}
+
+function summarize(values, targetSeconds) {
+  const list = values.filter((v) => v !== null).sort((a, b) => a - b);
+  if (!list.length) {
+    return { count: 0, avg_seconds: null, median_seconds: null, p90_seconds: null, within_target: 0, compliance_pct: null };
+  }
+  const sum = list.reduce((acc, v) => acc + v, 0);
+  const mid = Math.floor(list.length / 2);
+  const median = list.length % 2 ? list[mid] : (list[mid - 1] + list[mid]) / 2;
+  // Nearest-rank p90: the worst value that still sits inside the top 10%.
+  const p90 = list[Math.max(0, Math.ceil(0.9 * list.length) - 1)];
+  const within = list.filter((v) => v <= targetSeconds).length;
+  return {
+    count: list.length,
+    avg_seconds: Math.round(sum / list.length),
+    median_seconds: Math.round(median),
+    p90_seconds: Math.round(p90),
+    within_target: within,
+    compliance_pct: Math.round((within / list.length) * 1000) / 10,
+  };
+}
+
+function slaTimings(req, res) {
+  let prepTarget;
+  let serveTarget;
+  try {
+    prepTarget = parseTarget(req.query.prep_target_min, 15);
+    serveTarget = parseTarget(req.query.serve_target_min, 5);
+  } catch (e) {
+    res.status(400).json({ error: { code: "validation_error", message: e.message } });
+    return { ok: false };
+  }
+  return { ok: true, prepTarget, serveTarget };
+}
+
+async function sla(req, res) {
+  const timings = slaTimings(req, res);
+  if (!timings.ok) return;
+  const { from, to } = reportRange(req);
+  const branch = await resolveBranch(req, res);
+  if (!branch.valid) return;
+  try {
+    const result = await pool.query(
+      `WITH firsts AS (
+         SELECT o.id, o.order_type, o.created_at,
+                MIN(l.created_at) FILTER (WHERE l.to_status = 'confirmed') AS confirmed_at,
+                MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS ready_at,
+                MIN(l.created_at) FILTER (WHERE l.to_status = 'served') AS served_at
+           FROM orders o
+           LEFT JOIN order_status_log l ON l.order_id = o.id
+          WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+            AND (o.created_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+          GROUP BY o.id, o.order_type, o.created_at
+       ), timed AS (
+         SELECT id, order_type, created_at,
+                EXTRACT(EPOCH FROM (COALESCE(confirmed_at, created_at) - created_at))::numeric AS confirm_seconds,
+                CASE WHEN COALESCE(ready_at, served_at) IS NOT NULL THEN
+                  EXTRACT(EPOCH FROM (COALESCE(ready_at, served_at) - COALESCE(confirmed_at, created_at)))::numeric
+                END AS prep_seconds,
+                CASE WHEN served_at IS NOT NULL THEN
+                  EXTRACT(EPOCH FROM (served_at - COALESCE(ready_at, confirmed_at, created_at)))::numeric
+                END AS serve_seconds,
+                CASE WHEN COALESCE(served_at, ready_at) IS NOT NULL THEN
+                  EXTRACT(EPOCH FROM (COALESCE(served_at, ready_at) - created_at))::numeric
+                END AS total_seconds,
+                (created_at AT TIME ZONE 'Asia/Riyadh')::date AS day
+           FROM firsts
+       )
+       SELECT id, order_type, day,
+              GREATEST(0, COALESCE(confirm_seconds, 0)) AS confirm_seconds,
+              CASE WHEN prep_seconds IS NULL THEN NULL ELSE GREATEST(0, prep_seconds) END AS prep_seconds,
+              CASE WHEN serve_seconds IS NULL THEN NULL ELSE GREATEST(0, serve_seconds) END AS serve_seconds,
+              CASE WHEN total_seconds IS NULL THEN NULL ELSE GREATEST(0, total_seconds) END AS total_seconds
+         FROM timed
+        ORDER BY created_at`,
+      [req.restaurant_id, from, to, branch.branchId]
+    );
+    const rows = result.rows;
+    const pick = (key) => rows.map((r) => secondsOrNull(r[key]));
+    const prepTargetSec = timings.prepTarget * 60;
+    const serveTargetSec = timings.serveTarget * 60;
+
+    const summary = {
+      orders_total: rows.length,
+      completed: rows.filter((r) => r.total_seconds !== null).length,
+      confirm: summarize(pick("confirm_seconds"), 120),
+      prep: summarize(pick("prep_seconds"), prepTargetSec),
+      serve: summarize(pick("serve_seconds"), serveTargetSec),
+      total: summarize(pick("total_seconds"), prepTargetSec + serveTargetSec),
+      targets: { prep_min: timings.prepTarget, serve_min: timings.serveTarget },
+    };
+
+    const byDay = new Map();
+    for (const r of rows) {
+      const key = String(r.day).slice(0, 10);
+      if (!byDay.has(key)) byDay.set(key, []);
+      byDay.get(key).push(r);
+    }
+    const days = Array.from(byDay.entries()).map(([day, list]) => {
+      const avg = (key) => {
+        const vals = list.map((r) => secondsOrNull(r[key])).filter((v) => v !== null);
+        return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+      };
+      return {
+        day,
+        orders_count: list.length,
+        avg_prep_seconds: avg("prep_seconds"),
+        avg_serve_seconds: avg("serve_seconds"),
+        avg_total_seconds: avg("total_seconds"),
+      };
+    });
+
+    res.json({ from, to, summary, days });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, periodRange, toCsv };
