@@ -730,32 +730,6 @@ async function loadKitchenPerformance() {
         </table>`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("kp_no_data"))}</div>`;
   }
-  // daily trend
-  const trend = await fetchJson(withPeriod("/api/reports/kitchen-performance-trend"));
-  const trendContainer = document.getElementById("kitchenTrendList");
-  if (trendContainer) {
-    const rows = (trend && trend.rows) || [];
-    trendContainer.innerHTML = rows.length
-      ? `<table>
-          <thead><tr>
-            <th>${escapeHtml(t("ledger_date"))}</th>
-            <th>${escapeHtml(t("kp_station"))}</th>
-            <th>${escapeHtml(t("kp_orders"))}</th>
-            <th>${escapeHtml(t("kp_avg_prep"))}</th>
-          </tr></thead>
-          <tbody>${rows
-            .map(
-              (r) => `<tr>
-                <td>${escapeHtml(String(r.date).slice(0, 10))}</td>
-                <td>${escapeHtml(r.station)}</td>
-                <td>${Number(r.orders || 0)}</td>
-                <td>${escapeHtml((Number(r.avg_seconds || 0) / 60).toFixed(1))}</td>
-              </tr>`
-            )
-            .join("")}</tbody>
-        </table>`
-      : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("kp_no_data"))}</div>`;
-  }
 }
 
 async function loadLedgerPreview() {

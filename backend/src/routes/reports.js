@@ -2,7 +2,7 @@
 
 const express = require("express");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
-const { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, kitchenPerformance, kitchenPerformanceTrend, ledger } = require("../controllers/reports");
+const { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, kitchenPerformance, ledger } = require("../controllers/reports");
 
 const router = express.Router();
 
@@ -20,7 +20,6 @@ router.get("/by-branch", authenticateToken, mgmt, async (req, res) => { await by
 router.get("/menu-engineering", authenticateToken, mgmt, async (req, res) => { await menuEngineering(req, res); });
 router.get("/sla", authenticateToken, mgmt, async (req, res) => { await sla(req, res); });
 router.get("/kitchen-performance", authenticateToken, mgmt, async (req, res) => { await kitchenPerformance(req, res); });
-router.get("/kitchen-performance-trend", authenticateToken, mgmt, async (req, res) => { await kitchenPerformanceTrend(req, res); });
 router.get("/ledger", authenticateToken, mgmt, async (req, res) => { await ledger(req, res); });
 router.get("/export", authenticateToken, mgmt, async (req, res) => { await exportReport(req, res); });
 
