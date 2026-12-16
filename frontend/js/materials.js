@@ -6,9 +6,9 @@ let categories = [];
 let editingId = null;
 
 async function loadCategories() {
-  const res = await UI.api("GET", "/api/inventory/categories");
+  const res = await AdminUI.api("GET", "/api/inventory/categories");
   categories = (res.data && res.data.categories) || [];
-  const opts = categories.map((c) => `<option value="${c.id}">${UI.esc(c.name)}</option>`).join("");
+  const opts = categories.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
   $("fCategory").innerHTML = `<option value="">الكل</option>${opts}`;
   $("formCategory").innerHTML = `<option value="">—</option>${opts}`;
 }
@@ -21,18 +21,18 @@ function showMsg(text, kind) {
 }
 
 async function loadKpi() {
-  const res = await UI.api("GET", "/api/inventory/materials/kpi");
-  const k = (res.data && res.data.kpi) || {};
+  const res = await AdminUI.api("GET", "/api/inventory/materials/kpi");
+  const k = (res.data) || {};
   const cards = [
     ["إجمالي", k.total],
     ["نشطة", k.active],
     ["مؤرشفة", k.archived],
     ["موقوفة", k.suspended],
-    ["أقل من الحد", k.low],
-    ["رصيد صفر", k.zero],
+    ["أقل من الحد", k.low_stock],
+    ["رصيد صفر", k.zero_stock],
     ["قيمة المخزون", (k.total_value || 0).toFixed(2)],
   ];
-  $("kpiCards").innerHTML = cards.map(([l, v]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${UI.esc(String(v))}</div></div>`).join("");
+  $("kpiCards").innerHTML = cards.map(([l, v]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${escapeHtml(String(v))}</div></div>`).join("");
 }
 
 async function loadMaterials() {
@@ -52,7 +52,7 @@ async function loadMaterials() {
   const order = $("fOrder").value;
   if (order) params.set("order", order);
 
-  const res = await UI.api("GET", "/api/inventory?" + params.toString());
+  const res = await AdminUI.api("GET", "/api/inventory?" + params.toString());
   const items = (res.data && res.data.items) || [];
   if (!items.length) {
     $("materialsBody").innerHTML = `<tr><td colspan="12" class="empty">لا توجد خامات</td></tr>`;
@@ -60,23 +60,23 @@ async function loadMaterials() {
   }
   $("materialsBody").innerHTML = items.map((it) => {
     const tags = [];
-    if (it.sku) tags.push(`<span class="badge">${UI.esc(it.sku)}</span>`);
-    if (it.material_type) tags.push(`<span class="badge">${UI.esc(it.material_type)}</span>`);
+    if (it.sku) tags.push(`<span class="badge">${escapeHtml(it.sku)}</span>`);
+    if (it.material_type) tags.push(`<span class="badge">${escapeHtml(it.material_type)}</span>`);
     const catName = categories.find((c) => c.id === it.category_id)?.name || "—";
     const statusBadge = it.status === "archived" ? "مؤرشفة" : it.status === "suspended" ? "موقوفة" : "نشطة";
     const stock = (it.total_stock != null ? it.total_stock : 0);
     return `<tr>
-      <td>${UI.esc(it.name)} ${tags.join("")}</td>
-      <td>${UI.esc(it.material_type || "—")}</td>
-      <td>${UI.esc(catName)}</td>
-      <td>${UI.esc(it.purchase_unit || "—")}</td>
-      <td>${UI.money(it.purchase_price)}</td>
-      <td>${UI.esc(it.unit)}</td>
-      <td>${UI.money(it.usage_unit_cost)}</td>
-      <td>${UI.esc(String(it.yield_pct))}</td>
+      <td>${escapeHtml(it.name)} ${tags.join("")}</td>
+      <td>${escapeHtml(it.material_type || "—")}</td>
+      <td>${escapeHtml(catName)}</td>
+      <td>${escapeHtml(it.purchase_unit || "—")}</td>
+      <td>${AdminUI.money(it.purchase_price)}</td>
+      <td>${escapeHtml(it.unit)}</td>
+      <td>${AdminUI.money(it.usage_unit_cost)}</td>
+      <td>${escapeHtml(String(it.yield_pct))}</td>
       <td>${statusBadge}</td>
-      <td>${UI.esc(String(stock))}</td>
-      <td>${UI.esc(String(it.estimated_monthly_usage || 0))}</td>
+      <td>${escapeHtml(String(stock))}</td>
+      <td>${escapeHtml(String(it.estimated_monthly_usage || 0))}</td>
       <td>
         <button class="btn btn-sm btn-secondary" data-edit="${it.id}">تعديل</button>
         ${it.status !== "archived" ? `<button class="btn btn-sm" data-archive="${it.id}">أرشفة</button>` : ""}
@@ -116,7 +116,7 @@ function startEdit(id, items) {
 async function archiveItem(id) {
   if (!confirm("أرشفة هذه الخامة؟")) return;
   try {
-    const r = await UI.api("PATCH", `/api/inventory/${id}`, { status: "archived" });
+    const r = await AdminUI.api("PATCH", `/api/inventory/${id}`, { status: "archived" });
     if (!r.ok) throw new Error(r.error);
     showMsg("تمت الأرشفة", "success");
     await loadMaterials();
@@ -146,11 +146,11 @@ $("materialForm").addEventListener("submit", async (e) => {
   try {
     let r;
     if (form.id.value) {
-      r = await UI.api("PATCH", `/api/inventory/${form.id.value}`, payload);
+      r = await AdminUI.api("PATCH", `/api/inventory/${form.id.value}`, payload);
       if (!r.ok) throw new Error(r.error);
       showMsg("تم التحديث", "success");
     } else {
-      r = await UI.api("POST", "/api/inventory", payload);
+      r = await AdminUI.api("POST", "/api/inventory", payload);
       if (!r.ok) throw new Error(r.error);
       showMsg("تم الإضافة", "success");
     }

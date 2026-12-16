@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.108",
+      ar: "المرحلة 12: إصلاح UI.esc في materials.js، تحقق end-to-end لـ KPI/فلاتر/إضافة/تعديل/أرشفة، وإضافة مفاتيح i18n.",
+      en: "Stage 12: fix UI.esc in materials.js, end-to-end check of KPI/filters/add/edit/archive, and i18n keys.",
+    },
+    {
       version: "0.777.107",
       ar: "المرحلة 11: إصلاح scoping التصنيفات وكود ميت في backend للوصفات؛ واجهة إدارة الخامات (KPI، فلاتر، إضافة/تعديل/أرشفة).",
       en: "Stage 11: recipe category scoping and dead-code cleanup; raw-materials management UI (KPI, filters, add/edit/archive).",
