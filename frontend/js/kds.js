@@ -798,24 +798,76 @@ connectWs();
 
 // Printer health: a ticket that never left the queue must be visible on the
 // line, not only in the database.
+let dismissedPrintFailed = null;
+
 async function refreshPrintHealth() {
   try {
     const res = await fetch("/api/print/health", { headers: authHeaders() });
     if (!res.ok) return;
     const health = await res.json();
-    let banner = document.getElementById("printWarning");
+    let box = document.getElementById("printWarning");
     if (!health.needs_attention) {
-      if (banner) banner.remove();
+      if (box) box.remove();
+      dismissedPrintFailed = null;
       return;
     }
-    if (!banner) {
-      banner = document.createElement("div");
-      banner.id = "printWarning";
-      banner.style.cssText =
-        "position:fixed;left:0;right:0;top:0;z-index:9999;background:#b91c1c;color:#fff;padding:8px 12px;font:600 14px system-ui,sans-serif;text-align:center";
-      document.body.prepend(banner);
+    // Respect a manual dismiss until the failure count changes.
+    if (dismissedPrintFailed === health.failed) {
+      if (box) box.style.display = "none";
+      return;
     }
-    banner.textContent = t("print_alert_kds", { failed: health.failed });
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "printWarning";
+      box.style.cssText =
+        "position:fixed;right:16px;bottom:16px;max-width:360px;z-index:9999;" +
+        "background:#b91c1c;color:#fff;padding:10px 12px;border-radius:8px;" +
+        "font:600 13px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)";
+      document.body.appendChild(box);
+    }
+    box.style.display = "";
+    box.innerHTML =
+      `<div style="display:flex;align-items:center;gap:8px;justify-content:space-between">` +
+      `<span>${escapeHtml(t("print_alert_kds", { failed: health.failed }))}</span>` +
+      `<span style="display:flex;gap:6px">` +
+      `<button id="printWarnDetails" style="background:#fff;color:#b91c1c;border:0;border-radius:4px;padding:2px 8px;cursor:pointer;font:600 12px system-ui,sans-serif">${escapeHtml(t("print_warn_details"))}</button>` +
+      `<button id="printWarnClose" style="background:transparent;color:#fff;border:0;cursor:pointer;font:700 16px system-ui,sans-serif;line-height:1">×</button>` +
+      `</span></div>` +
+      `<div id="printWarnDetailBox" style="display:none;margin-top:8px;font-size:12px;max-height:180px;overflow:auto;background:rgba(0,0,0,.15);padding:6px;border-radius:4px"></div>`;
+
+    box.querySelector("#printWarnClose").addEventListener("click", () => {
+      dismissedPrintFailed = health.failed;
+      box.style.display = "none";
+    });
+    box.querySelector("#printWarnDetails").addEventListener("click", async () => {
+      const detail = box.querySelector("#printWarnDetailBox");
+      if (detail.style.display === "block") {
+        detail.style.display = "none";
+        return;
+      }
+      detail.style.display = "block";
+      detail.textContent = t("loading");
+      try {
+        const r = await fetch("/api/print/recovery", { headers: authHeaders() });
+        const data = await r.json();
+        const jobs = [...(data.failed || []), ...(data.stuck || [])];
+        if (!jobs.length) {
+          detail.textContent = t("print_rec_none");
+          return;
+        }
+        detail.innerHTML = jobs
+          .map(
+            (j) =>
+              `<div style="margin-bottom:6px">` +
+              `<strong>${escapeHtml(String(j.id).slice(0, 8))}</strong> ${escapeHtml(j.type || "")} / ${escapeHtml(j.station || "")}` +
+              `<br><span style="opacity:.9">${escapeHtml(j.last_error || "—")}</span>` +
+              `</div>`
+          )
+          .join("");
+      } catch (e) {
+        detail.textContent = t("print_warn_load_failed");
+      }
+    });
   } catch (err) {
     /* offline: the order list already shows its own state */
   }

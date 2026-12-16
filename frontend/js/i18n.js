@@ -767,6 +767,8 @@ const DICT = {
     item_fallback: "صنف",
     item_unit: "{qty} وحدة",
     print_alert_kds: "تعذر طباعة {failed} مهمة — راجع الطابعة قبل أن تفوتك تذكرة",
+    print_warn_details: "تفاصيل",
+    print_warn_load_failed: "تعذر تحميل التفاصيل",
 
     driver_title: "واجهة السائق — RMan",
     driver_heading: "طلبات التوصيل المعيّنة لي",
@@ -1619,6 +1621,8 @@ const DICT = {
     item_fallback: "Item",
     item_unit: "{qty} unit(s)",
     print_alert_kds: "Could not print {failed} job(s) — check the printer before a ticket is lost",
+    print_warn_details: "Details",
+    print_warn_load_failed: "Could not load details",
 
     driver_title: "Driver — RMan",
     driver_heading: "Delivery orders assigned to me",
