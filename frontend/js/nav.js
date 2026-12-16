@@ -202,6 +202,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.105",
+      ar: "المرحلة 9: إدارة الخامات (البيانات + APIs): categories، فلاتر/ترتيب، KPI، تحديث العناصر المؤرشفة، وتحسين تنبيه طباعة KDS (قابل للإغلاق + تفاصيل).",
+      en: "Stage 9: raw-materials management (data model + APIs): categories, filters/sort, KPI, updating archived items, and improved KDS print warning (dismissible + details).",
+    },
+    {
       ar: "المرحلة 8: اقتراحات الشراء من الاستهلاك والرصيد وأوامر الشراء المفتوحة مع إنشاء مسودات أوامر الشراء، واسترداد الطباعة للمهام الفاشلة والمتوقفة وإعادة المحاولة مرة واحدة.",
       en: "Stage 8: purchase suggestions from usage, stock and open purchase orders with draft order creation, plus print recovery for failed and stuck jobs and one-click retry.",
     },

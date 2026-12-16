@@ -417,7 +417,25 @@ async function listInventory(req, res) {
   const alert = req.query.alert ? String(req.query.alert).trim() : "";
   const search = (req.query.q || req.query.search) ? String(req.query.q || req.query.search).trim() : "";
   const sort = req.query.sort ? String(req.query.sort).trim() : "";
-  const order = req.query.order === "desc" ? "DESC" : "ASC";
+  const orderRaw = req.query.order ? String(req.query.order).trim() : "";
+  const order = orderRaw === "desc" ? "DESC" : "ASC";
+
+  // Validate filter values.
+  if (status && status !== "all" && !["active", "archived", "suspended"].includes(status)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid status filter" } });
+  }
+  if (materialType && !["food", "packaging"].includes(materialType)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid material_type filter" } });
+  }
+  if (alert && !["low", "zero"].includes(alert)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid alert filter" } });
+  }
+  if (sort && !["name", "material_type", "category", "stock", "unit_cost", "usage_cost", "status"].includes(sort)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid sort field" } });
+  }
+  if (orderRaw && !["asc", "desc"].includes(orderRaw)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid order value" } });
+  }
 
   const conditions = ["i.restaurant_id = $1"];
   const params = [restaurantId];
@@ -2199,7 +2217,7 @@ async function updateInventoryItem(req, res) {
   }
   try {
     const existing = await pool.query(
-      "SELECT id, quantity FROM inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+      "SELECT id, quantity, status FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
       [id, restaurantId]
     );
     if (existing.rows.length === 0) {
