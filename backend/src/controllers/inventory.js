@@ -111,6 +111,196 @@ async function lockStock(client, restaurantId, itemId, branchId) {
 }
 
 /**
+ * Create a new lot (batch) for an inbound quantity.
+ */
+async function createLot(client, opts) {
+  const {
+    restaurantId,
+    itemId,
+    branchId,
+    qty,
+    expiry = null,
+    batch = null,
+    unitCost = null,
+    poItemId = null,
+  } = opts;
+  if (!qty || qty <= 0) return;
+  let m = {};
+  if (expiry == null || batch == null || unitCost == null) {
+    const meta = await client.query(
+      "SELECT expiry_date, batch_no, unit_cost FROM inventory_items WHERE id = $1",
+      [itemId]
+    );
+    m = meta.rows[0] || {};
+  }
+  await client.query(
+    `INSERT INTO inventory_lots
+       (restaurant_id, inventory_item_id, branch_id, batch_no, expiry_date,
+        received_qty, remaining_qty, unit_cost, purchase_order_item_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8)`,
+    [
+      restaurantId,
+      itemId,
+      branchId,
+      batch != null ? batch : m.batch_no || null,
+      expiry != null ? expiry : m.expiry_date || null,
+      qty,
+      unitCost != null ? unitCost : m.unit_cost || null,
+      poItemId,
+    ]
+  );
+}
+
+/**
+ * Consume lots FIFO by expiry for an outbound quantity. Returns consumed batches.
+ */
+async function consumeLotsFifo(client, itemId, branchId, qty) {
+  const consumed = [];
+  if (!qty || qty <= 0) return consumed;
+  let need = qty;
+  const lots = await client.query(
+    `SELECT id, batch_no, expiry_date, unit_cost, remaining_qty
+       FROM inventory_lots
+      WHERE inventory_item_id = $1 AND branch_id = $2 AND remaining_qty > 0
+      ORDER BY expiry_date ASC NULLS LAST, created_at ASC
+      FOR UPDATE`,
+    [itemId, branchId]
+  );
+  for (const lot of lots.rows) {
+    if (need <= 0) break;
+    const take = Math.min(Number(lot.remaining_qty), need);
+    await client.query(
+      `UPDATE inventory_lots SET remaining_qty = remaining_qty - $1, updated_at = now()
+        WHERE id = $2`,
+      [take, lot.id]
+    );
+    consumed.push({
+      batch_no: lot.batch_no,
+      expiry_date: lot.expiry_date,
+      unit_cost: lot.unit_cost,
+      qty: take,
+    });
+    need -= take;
+  }
+  // If stock existed but no lots covered it, nothing to consume; caller keeps
+  // aggregate behaviour. Synthetic consumption is intentionally not created.
+  return consumed;
+}
+
+/**
+ * Move `qty` of an item between branches preserving lot expiry/batch.
+ */
+async function transferLots(client, opts) {
+  const {
+    restaurantId,
+    itemId,
+    fromBranch,
+    toBranch,
+    qty,
+    unitCost = null,
+    staffId = null,
+    transferId = null,
+    noteOut = null,
+    noteIn = null,
+  } = opts;
+  if (!(qty > 0)) return;
+  const consumed = await consumeLotsFifo(client, itemId, fromBranch, qty);
+  const srcAfter = await client.query(
+    "SELECT inventory_apply_stock_delta($1, $2, $3) AS q",
+    [itemId, fromBranch, -qty]
+  );
+  const dstAfter = await client.query(
+    "SELECT inventory_apply_stock_delta($1, $2, $3) AS q",
+    [itemId, toBranch, qty]
+  );
+  if (consumed.length === 0) {
+    await createLot(client, {
+      restaurantId,
+      itemId,
+      branchId: toBranch,
+      qty,
+      unitCost,
+    });
+  } else {
+    for (const c of consumed) {
+      await createLot(client, {
+        restaurantId,
+        itemId,
+        branchId: toBranch,
+        qty: c.qty,
+        expiry: c.expiry_date,
+        batch: c.batch_no,
+        unitCost: c.unit_cost != null ? c.unit_cost : unitCost,
+      });
+    }
+  }
+  const srcVal = Number(srcAfter.rows[0].q);
+  const dstVal = Number(dstAfter.rows[0].q);
+  await client.query(
+    `INSERT INTO inventory_transactions
+       (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost,
+        staff_id, note, branch_id, transfer_id)
+     VALUES ($1, $2, 'transfer', $3, $4, $5, $6, $7, $8, $9)`,
+    [restaurantId, itemId, -qty, srcVal, unitCost, staffId, noteOut, fromBranch, transferId]
+  );
+  await client.query(
+    `INSERT INTO inventory_transactions
+       (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost,
+        staff_id, note, branch_id, transfer_id)
+     VALUES ($1, $2, 'transfer', $3, $4, $5, $6, $7, $8, $9)`,
+    [restaurantId, itemId, qty, dstVal, unitCost, staffId, noteIn, toBranch, transferId]
+  );
+}
+
+/**
+ * Expire all lots whose expiry_date is in the past for a restaurant/branch.
+ * Returns { expired_lots, wasted_quantity }.
+ */
+async function expireExpiredLots(client, restaurantId, branchId, staffId) {
+  const params = [restaurantId];
+  let where = `WHERE l.restaurant_id = $1 AND l.remaining_qty > 0 AND l.expiry_date IS NOT NULL AND l.expiry_date < CURRENT_DATE`;
+  if (branchId) {
+    params.push(branchId);
+    where += ` AND l.branch_id = $${params.length}`;
+  }
+  const expired = await client.query(
+    `SELECT l.id, l.inventory_item_id, l.branch_id, l.remaining_qty, l.unit_cost
+       FROM inventory_lots l
+      ${where}
+      FOR UPDATE`,
+    params
+  );
+  let wastedCount = 0;
+  let wastedQty = 0;
+  for (const lot of expired.rows) {
+    const qty = Number(lot.remaining_qty);
+    await client.query(
+      `UPDATE inventory_stock SET quantity = quantity - $1, updated_at = now()
+        WHERE inventory_item_id = $2 AND branch_id = $3`,
+      [qty, lot.inventory_item_id, lot.branch_id]
+    );
+    await client.query(
+      `UPDATE inventory_lots SET remaining_qty = 0, updated_at = now() WHERE id = $1`,
+      [lot.id]
+    );
+    const stock = await client.query(
+      `SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2`,
+      [lot.inventory_item_id, lot.branch_id]
+    );
+    const newQty = stock.rows.length ? Number(stock.rows[0].quantity) : 0;
+    await client.query(
+      `INSERT INTO inventory_transactions
+         (restaurant_id, inventory_item_id, type, qty_change, qty_after, unit_cost, staff_id, note, branch_id)
+       VALUES ($1, $2, 'waste', $3, $4, $5, $6, $7, $8)`,
+      [restaurantId, lot.inventory_item_id, -qty, newQty, lot.unit_cost, staffId, `expired lot ${lot.id}`, lot.branch_id]
+    );
+    wastedCount += 1;
+    wastedQty += qty;
+  }
+  return { expired_lots: wastedCount, wasted_quantity: wastedQty };
+}
+
+/**
  * Apply one movement to one branch stock row and write the movement log.
  * Returns the log row and the new branch balance.
  */
@@ -130,6 +320,9 @@ async function recordMovement(client, opts) {
     countId = null,
     idempotencyKey = null,
     allowNegative = false,
+    lotExpiry = null,
+    lotBatch = null,
+    lotPoItemId = null,
   } = opts;
 
   const qty = directionQty(type, Number(rawQty));
@@ -144,6 +337,22 @@ async function recordMovement(client, opts) {
       WHERE inventory_item_id = $2 AND branch_id = $3`,
     [newQty, itemId, branchId]
   );
+
+  // Lot (batch) tracking for FIFO consumption and expiry waste.
+  if (qty > 0) {
+    await createLot(client, {
+      restaurantId,
+      itemId,
+      branchId,
+      qty,
+      expiry: lotExpiry,
+      batch: lotBatch,
+      unitCost,
+      poItemId: lotPoItemId,
+    });
+  } else if (qty < 0) {
+    await consumeLotsFifo(client, itemId, branchId, -qty);
+  }
 
   const key = idempotencyKey || crypto.randomUUID();
   const tx = await client.query(
@@ -199,6 +408,7 @@ async function listInventory(req, res) {
     branch = branchId.trim();
   }
 
+  await expireExpiredLots(pool, restaurantId, branch, null).catch(() => {});
   const where = "WHERE i.restaurant_id = $1 AND i.is_active";
   const countResult = await pool.query(
     `SELECT COUNT(*)::int AS c FROM inventory_items i ${where}`,
@@ -281,6 +491,7 @@ async function listStock(req, res) {
   if (itemId && !isUuid(itemId)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid item_id" } });
   }
+  await expireExpiredLots(pool, restaurantId, branchId ? branchId.trim() : null, null).catch(() => {});
   const params = [restaurantId];
   let where = "WHERE i.restaurant_id = $1 AND i.is_active";
   if (branchId) {
@@ -1077,6 +1288,9 @@ async function receivePurchaseOrder(req, res) {
         unitCost: it.unit_cost != null ? it.unit_cost : row.unit_cost,
         staffId: req.user ? req.user.sub : null,
         note: `PO receive ${id}`,
+        lotExpiry: it.expiry_date || row.expiry_date || null,
+        lotBatch: it.batch_no ? String(it.batch_no).trim() : (row.batch_no ? String(row.batch_no).trim() : null),
+        lotPoItemId: row.id,
       });
 
       // item metadata only; quantity comes from inventory_stock
@@ -1383,27 +1597,17 @@ async function createInventoryTransfer(req, res) {
       });
 
       if (immediate) {
-        await recordMovement(client, {
+        await transferLots(client, {
           restaurantId,
           itemId,
-          branchId: fromId,
-          type: "transfer",
-          rawQty: -qty,
+          fromBranch: fromId,
+          toBranch: toId,
+          qty,
           unitCost: it.unit_cost != null ? it.unit_cost : srcRow.unit_cost,
           staffId: req.user ? req.user.sub : null,
-          note: `Transfer ${transferId} out`,
           transferId,
-        });
-        await recordMovement(client, {
-          restaurantId,
-          itemId,
-          branchId: toId,
-          type: "transfer",
-          rawQty: qty,
-          unitCost: it.unit_cost != null ? it.unit_cost : srcRow.unit_cost,
-          staffId: req.user ? req.user.sub : null,
-          note: `Transfer ${transferId} in`,
-          transferId,
+          noteOut: `Transfer ${transferId} out`,
+          noteIn: `Transfer ${transferId} in`,
         });
       }
     }
@@ -1479,27 +1683,17 @@ async function receiveInventoryTransfer(req, res) {
       );
       const unitCost = it.unit_cost != null ? it.unit_cost : (item.rows[0] ? item.rows[0].unit_cost : null);
 
-      await recordMovement(client, {
+      await transferLots(client, {
         restaurantId,
         itemId,
-        branchId: transfer.from_branch_id,
-        type: "transfer",
-        rawQty: -qty,
+        fromBranch: transfer.from_branch_id,
+        toBranch: transfer.to_branch_id,
+        qty,
         unitCost,
         staffId: req.user ? req.user.sub : null,
-        note: `Transfer ${id} out`,
         transferId: id.trim(),
-      });
-      await recordMovement(client, {
-        restaurantId,
-        itemId,
-        branchId: transfer.to_branch_id,
-        type: "transfer",
-        rawQty: qty,
-        unitCost,
-        staffId: req.user ? req.user.sub : null,
-        note: `Transfer ${id} in`,
-        transferId: id.trim(),
+        noteOut: `Transfer ${id} out`,
+        noteIn: `Transfer ${id} in`,
       });
       await client.query(
         "UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2",
@@ -2305,6 +2499,87 @@ async function createSuggestionsOrder(req, res) {
   }
 }
 
+/**
+ * GET /api/inventory/lots - list lots (batches) with remaining stock
+ */
+async function listLots(req, res) {
+  const restaurantId = req.restaurant_id;
+  const branchFilter = req.query.branch_id || req.query.branch;
+  await expireExpiredLots(pool, restaurantId, branchFilter ? branchFilter.trim() : null, null).catch(() => {});
+  const { item_id, branch_id, branch } = req.query;
+  const includeEmpty = req.query.include_empty === "true";
+  const params = [restaurantId];
+  let where = "WHERE l.restaurant_id = $1";
+  if (item_id) {
+    if (!isUuid(item_id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid item_id" } });
+    params.push(item_id.trim());
+    where += ` AND l.inventory_item_id = $${params.length}`;
+  }
+  if (branch_id || branch) {
+    const b = (branch_id || branch).trim();
+    if (!isUuid(b)) return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
+    params.push(b);
+    where += ` AND l.branch_id = $${params.length}`;
+  }
+  if (!includeEmpty) where += " AND l.remaining_qty > 0";
+  const result = await pool.query(
+    `SELECT l.id, l.inventory_item_id, i.name AS item_name, i.unit,
+            l.branch_id, b.name AS branch_name,
+            l.batch_no, l.expiry_date,
+            l.received_qty, l.remaining_qty, l.unit_cost,
+            (l.expiry_date IS NOT NULL AND l.expiry_date < CURRENT_DATE) AS is_expired,
+            l.created_at
+       FROM inventory_lots l
+       JOIN inventory_items i ON i.id = l.inventory_item_id AND i.restaurant_id = l.restaurant_id
+       JOIN branches b ON b.id = l.branch_id
+      ${where}
+      ORDER BY l.expiry_date ASC NULLS LAST, l.created_at ASC`,
+    params
+  );
+  res.json({ lots: result.rows });
+}
+
+/**
+ * POST /api/inventory/expire - waste all expired lots (remaining -> 0) for a branch.
+ */
+async function expireLots(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { branch_id, branch } = req.body || {};
+  const rawBranch = branch_id || branch;
+  let branchId = null;
+  if (rawBranch) {
+    if (!isUuid(rawBranch)) return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
+    if (!(await branchBelongsToRestaurant(restaurantId, rawBranch.trim()))) {
+      return res.status(400).json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+    }
+    branchId = rawBranch.trim();
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await expireExpiredLots(client, restaurantId, branchId, req.user ? req.user.sub : null);
+    await client.query("COMMIT");
+    res.json(result);
+  } catch (err) {
+    await client.query("ROLLBACK");
+    sendError(res, req, err);
+  } finally {
+    client.release();
+  }
+}
+
+async function runExpirySweep() {
+  try {
+    const restaurants = await pool.query("SELECT id FROM restaurants");
+    for (const r of restaurants.rows) {
+      await expireExpiredLots(pool, r.id, null, null).catch(() => {});
+    }
+  } catch (err) {
+    // best-effort
+  }
+}
+
 module.exports = {
   updateInventoryItem,
   listInventory,
@@ -2340,4 +2615,8 @@ module.exports = {
   inventoryForecast,
   inventorySuggestions,
   createSuggestionsOrder,
+  listLots,
+  expireLots,
+  expireExpiredLots,
+  runExpirySweep,
 };

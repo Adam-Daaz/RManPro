@@ -108,6 +108,8 @@ MIGRATIONS="
 60_order_ticket_lock.sql
 61_order_updated_at.sql
 62_demo_recovery_seed.sql
+63_inventory_lots_fifo.sql
+64_inventory_lots_fix.sql
 "
 
 psql_run() {

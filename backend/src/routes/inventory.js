@@ -36,6 +36,8 @@ const {
   inventoryForecast,
   inventorySuggestions,
   createSuggestionsOrder,
+  listLots,
+  expireLots,
 } = require("../controllers/inventory");
 
 const router = express.Router();
@@ -140,6 +142,16 @@ router.delete("/usage/:id", ...guard, async (req, res) => {
 // GET /api/inventory/expiring - items expiring within ?days
 router.get("/expiring", ...guard, async (req, res) => {
   await listExpiringItems(req, res);
+});
+
+// GET /api/inventory/lots - list batches (lots) with remaining stock
+router.get("/lots", ...guard, async (req, res) => {
+  await listLots(req, res);
+});
+
+// POST /api/inventory/expire - waste expired lots
+router.post("/expire", ...guard, async (req, res) => {
+  await expireLots(req, res);
 });
 
 // GET /api/inventory/reorder - items at or below reorder point

@@ -93,6 +93,15 @@ server.listen(PORT, HOST, () => {
     }, Number(process.env.ZATCA_RETRY_INTERVAL_MS) || 60000);
     interval.unref();
   }
+
+  // Automatic expiry waste (FIFO lots). Disable with EXPIRY_WASTE_WORKER=false.
+  if (process.env.EXPIRY_WASTE_WORKER !== "false") {
+    const { runExpirySweep } = require("./controllers/inventory");
+    const run = () => runExpirySweep().catch((err) => console.error(`expiry waste worker: ${err.message}`));
+    run();
+    const interval = setInterval(run, Number(process.env.EXPIRY_WASTE_INTERVAL_MS) || 300000);
+    interval.unref();
+  }
 });
 
 let shuttingDown = false;
