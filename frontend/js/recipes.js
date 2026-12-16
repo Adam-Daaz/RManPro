@@ -190,7 +190,7 @@ async function selectRecipe(id) {
   $("costKpis").innerHTML = `
     <div class="kpi"><div class="label">تكلفة الطعام</div><div class="value">${AdminUI.money(cost.food_cost)}</div></div>
     <div class="kpi"><div class="label">التغليف</div><div class="value">${AdminUI.money(cost.pack_cost)}</div></div>
-    <div class="kpi"><div class="label">الهدر+إضافي</div><div class="value">${AdminUI.money(cost.extras)}</div></div>
+    <div class="kpi"><div class="label">الهدر والإضافي</div><div class="value">${AdminUI.money(cost.extras)}</div></div>
     <div class="kpi"><div class="label">التكلفة</div><div class="value">${AdminUI.money(cost.computed_cost)}</div></div>
     <div class="kpi"><div class="label">Food Cost %</div><div class="value">${cost.fc_pct}% (هدف ${t.fc_pct}%)</div></div>
     <div class="kpi"><div class="label">Total Cost %</div><div class="value">${cost.tc_pct}% (هدف ${t.tc_pct}%)</div></div>

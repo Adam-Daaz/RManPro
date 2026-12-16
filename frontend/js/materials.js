@@ -3,7 +3,6 @@
 const $ = (id) => document.getElementById(id);
 
 let categories = [];
-let editingId = null;
 
 async function loadCategories() {
   const res = await AdminUI.api("GET", "/api/inventory/categories");
@@ -95,7 +94,6 @@ async function loadMaterials() {
 function startEdit(id, items) {
   const it = items.find((x) => x.id === id);
   if (!it) return;
-  editingId = id;
   const form = $("materialForm");
   form.id.value = id;
   form.name.value = it.name || "";
@@ -156,8 +154,7 @@ $("materialForm").addEventListener("submit", async (e) => {
     }
     form.reset();
     form.id.value = "";
-    editingId = null;
-    await loadMaterials();
+      await loadMaterials();
     await loadKpi();
   } catch (err) {
     showMsg(err.message || "فشل", "error");
@@ -168,7 +165,6 @@ $("resetForm").addEventListener("click", () => {
   const form = $("materialForm");
   form.reset();
   form.id.value = "";
-  editingId = null;
 });
 
 $("applyFilters").addEventListener("click", loadMaterials);

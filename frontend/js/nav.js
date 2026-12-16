@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.112",
+      ar: "المرحلة 16: اختبارات focused للتحققات and تقرير الهدر؛ تنظيف dead code and i18n.",
+      en: "Stage 16: focused tests for validations and waste report; dead-code and i18n cleanup.",
+    },
+    {
       version: "0.777.111",
       ar: "المرحلة 15: Phase 6: تقرير الهدر (endpoint)، and polish (mobile scroll, accessibility).",
       en: "Stage 15: Phase 6: waste report endpoint and polish (mobile scroll, accessibility).",
