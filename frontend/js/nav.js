@@ -202,6 +202,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.106",
+      ar: "المرحلة 10: APIs تكلفة الوصفات: إنشاء/تعديل/أرشفة، تفكيك التكلفة (طعام/تغليف/هدر/إضافي)، Food Cost% و Total Cost%، سعر بيع مقترح وهامش، والأهداف.",
+      en: "Stage 10: recipe costing APIs: create/edit/archive, cost breakdown (food/pack/waste/extra), Food Cost% and Total Cost%, suggested price and margin, and targets.",
+    },
+    {
       version: "0.777.105",
       ar: "المرحلة 9: إدارة الخامات (البيانات + APIs): categories، فلاتر/ترتيب، KPI، تحديث العناصر المؤرشفة، وتحسين تنبيه طباعة KDS (قابل للإغلاق + تفاصيل).",
       en: "Stage 9: raw-materials management (data model + APIs): categories, filters/sort, KPI, updating archived items, and improved KDS print warning (dismissible + details).",
