@@ -2256,7 +2256,7 @@ async function updateInventoryItem(req, res) {
   }
   try {
     const existing = await pool.query(
-      "SELECT id, quantity, status, unit, purchase_unit, pack_size FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+      "SELECT id, quantity, status, unit, purchase_unit, pack_size, conversion_factor FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
       [id, restaurantId]
     );
     if (existing.rows.length === 0) {
@@ -2302,8 +2302,28 @@ async function updateInventoryItem(req, res) {
       return res.status(400).json({ error: { code: "validation_error", message: "pack_size is required when purchase_unit is can or carton" } });
     }
     const stock = Number(existing.rows[0].quantity);
-    if (stock > 0 && (purchase_unit !== undefined || conversion_factor !== undefined)) {
-      return res.status(409).json({ error: { code: "conflict", message: "cannot change purchase_unit or conversion_factor while stock exists" } });
+    if (stock > 0) {
+      const current = existing.rows[0];
+      const currentUnit = current.unit || "pcs";
+      const nextUnit = unit !== undefined
+        ? (unit != null && String(unit).trim() !== "" ? String(unit).trim() : "pcs")
+        : currentUnit;
+      const nextPurchaseUnit = purchase_unit !== undefined ? normalizedPurchaseUnit : current.purchase_unit;
+      const nextConversionFactor = conversion_factor !== undefined
+        ? (conversion_factor != null ? conversion_factor : 1)
+        : Number(current.conversion_factor);
+      const changed = [];
+      if (nextUnit !== currentUnit) changed.push("unit");
+      if ((nextPurchaseUnit || null) !== (current.purchase_unit || null)) changed.push("purchase_unit");
+      if (Number(nextConversionFactor) !== Number(current.conversion_factor)) changed.push("conversion_factor");
+      if (changed.length > 0) {
+        return res.status(409).json({
+          error: {
+            code: "conflict",
+            message: `cannot change ${changed.join(", ")} while stock exists`,
+          },
+        });
+      }
     }
     const sets = [];
     const params = [];

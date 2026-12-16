@@ -172,6 +172,65 @@ describe("inventory materials endpoints", () => {
     await cleanupItem(ok.body.item.id, null);
   });
 
+  test("unit and conversion factor are locked when stock exists", async () => {
+    const suffix = Date.now();
+    const create = await request(app)
+      .post("/api/inventory")
+      .set(auth())
+      .send({
+        name: "LockStock " + suffix,
+        unit: "kg",
+        purchase_unit: "kg",
+        conversion_factor: 1,
+        quantity: 5,
+        branch_id: branchId,
+      });
+    expect(create.status).toBe(201);
+    const id = create.body.item.id;
+
+    const unitChange = await request(app)
+      .patch(`/api/inventory/${id}`)
+      .set(auth())
+      .send({ unit: "g" });
+    expect(unitChange.status).toBe(409);
+    expect(unitChange.body.error.message).toContain("unit");
+
+    const factorChange = await request(app)
+      .patch(`/api/inventory/${id}`)
+      .set(auth())
+      .send({ conversion_factor: 2 });
+    expect(factorChange.status).toBe(409);
+
+    const purchaseChange = await request(app)
+      .patch(`/api/inventory/${id}`)
+      .set(auth())
+      .send({ purchase_unit: "g" });
+    expect(purchaseChange.status).toBe(409);
+
+    // Same unit values (as the edit form sends) must not block other edits.
+    const sameValues = await request(app)
+      .patch(`/api/inventory/${id}`)
+      .set(auth())
+      .send({ name: "LockStockEdit " + suffix, unit: "kg", purchase_unit: "kg", conversion_factor: 1 });
+    expect(sameValues.status).toBe(200);
+
+    await cleanupItem(id, null);
+
+    // With zero stock the unit can change.
+    const empty = await request(app)
+      .post("/api/inventory")
+      .set(auth())
+      .send({ name: "NoStock " + suffix, unit: "kg", purchase_unit: "kg", conversion_factor: 1, quantity: 0, branch_id: branchId });
+    expect(empty.status).toBe(201);
+    const emptyChange = await request(app)
+      .patch(`/api/inventory/${empty.body.item.id}`)
+      .set(auth())
+      .send({ unit: "g", conversion_factor: 2 });
+    expect(emptyChange.status).toBe(200);
+
+    await cleanupItem(empty.body.item.id, null);
+  });
+
   test("category CRUD", async () => {
     const suffix = Date.now();
     const create = await request(app)

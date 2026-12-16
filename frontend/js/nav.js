@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.120",
+      ar: "المرحلة 23: منع تغيير وحدة الاستخدام أو معامل التحويل (أو وحدة الشراء) عند وجود رصيد للخامة.",
+      en: "Stage 23: block changing the usage unit, conversion factor or purchase unit when the item has stock.",
+    },
+    {
       version: "0.777.119",
       ar: "المرحلة 22: تنبيه فشل الطابعة في KDS يظهر من جديد عند تغير عدد الفشل أو تجاوز الانتظار دقيقتين.",
       en: "Stage 22: KDS printer failure warning returns when the failure count or the long-wait state changes.",

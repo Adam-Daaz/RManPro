@@ -160,10 +160,19 @@ async function loadMaterials() {
   });
 }
 
+function setUnitFieldsLocked(locked) {
+  const form = $("materialForm");
+  ["unit", "purchase_unit", "conversion_factor"].forEach((name) => {
+    form[name].disabled = locked;
+  });
+}
+
 function startEdit(id, items) {
   const it = items.find((x) => x.id === id);
   if (!it) return;
   const form = $("materialForm");
+  const hasStock = Number(it.current_stock ?? it.quantity ?? 0) > 0;
+  setUnitFieldsLocked(hasStock);
   form.id.value = id;
   form.name.value = it.name || "";
   form.sku.value = it.sku || "";
@@ -239,6 +248,9 @@ function updatePreview() {
   if (oilDensityApplies(form)) {
     text += " (تقريبي: كثافة 0.921)";
   }
+  if (form.unit.disabled) {
+    text += " — لا يمكن تغيير الوحدة أو معامل التحويل مع وجود رصيد";
+  }
   $("preview").textContent = text;
 }
 
@@ -278,6 +290,7 @@ $("materialForm").addEventListener("submit", async (e) => {
     }
     form.reset();
     form.id.value = "";
+    setUnitFieldsLocked(false);
     renderFormCategories();
     updatePreview();
     await loadMaterials();
@@ -291,6 +304,7 @@ $("resetForm").addEventListener("click", () => {
   const form = $("materialForm");
   form.reset();
   form.id.value = "";
+  setUnitFieldsLocked(false);
   renderFormCategories();
   updatePreview();
 });
