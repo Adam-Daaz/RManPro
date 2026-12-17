@@ -155,7 +155,24 @@ async function listRecipes(req, res) {
   const usedSet = new Set(refs.rows.map((r) => r.sub_menu_item_id));
   items = items.map((i) => ({ ...i, unused: !usedSet.has(i.id) }));
 
-  res.json({ recipes: items, targets });
+  const facetRes = await pool.query(
+    `SELECT recipe_type, recipe_status, category_id
+       FROM menu_items
+      WHERE restaurant_id = $1`,
+    [restaurantId]
+  );
+  const facets = {
+    type: { sold: 0, prep: 0 },
+    status: { active: 0, archived: 0, suspended: 0 },
+    categories: {},
+  };
+  for (const row of facetRes.rows) {
+    if (facets.type[row.recipe_type] != null) facets.type[row.recipe_type] += 1;
+    if (facets.status[row.recipe_status] != null) facets.status[row.recipe_status] += 1;
+    if (row.category_id) facets.categories[row.category_id] = (facets.categories[row.category_id] || 0) + 1;
+  }
+
+  res.json({ recipes: items, targets, facets });
 }
 
 async function createRecipe(req, res) {
@@ -478,6 +495,99 @@ async function deleteRecipe(req, res) {
   }
 }
 
+async function exportRecipePdf(req, res) {
+  const restaurantId = req.restaurant_id;
+  const id = String(req.params.id || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  }
+  try {
+    const targets = await getTargets(restaurantId);
+    const result = await pool.query(
+      `SELECT m.id, m.name, m.name_en, m.code, m.category_id, c.name AS category_name,
+              m.recipe_type, m.recipe_status, m.price, m.waste_rate_pct,
+              m.extra_labor, m.extra_overhead, m.is_available, m.sort_order,
+              COALESCE(v.ingredient_count, 0)::int AS ingredient_count,
+              COALESCE(v.food_cost, 0)::numeric AS food_cost,
+              COALESCE(v.pack_cost, 0)::numeric AS pack_cost,
+              COALESCE(v.ingredient_cost, 0)::numeric AS ingredient_cost,
+              COALESCE(v.has_cycle, FALSE) AS has_cycle
+         FROM menu_items m
+         LEFT JOIN categories c ON c.id = m.category_id
+         LEFT JOIN v_menu_item_cost v ON v.menu_item_id = m.id
+        WHERE m.id = $1 AND m.restaurant_id = $2`,
+      [id, restaurantId]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "recipe not found" } });
+    }
+    const recipe = costRowToRecipe(result.rows[0], targets);
+    const lines = await pool.query(
+      `SELECT u.id, u.qty_per_unit, u.group_type,
+              i.name AS inventory_name, i.unit,
+              sm.name AS sub_recipe_name
+         FROM inventory_usage u
+         LEFT JOIN inventory_items i ON i.id = u.inventory_item_id
+         LEFT JOIN menu_items sm ON sm.id = u.sub_menu_item_id
+        WHERE u.menu_item_id = $1 AND u.restaurant_id = $2`,
+      [id, restaurantId]
+    );
+    const usedIn = await pool.query(
+      `SELECT DISTINCT m.name
+         FROM inventory_usage u
+         JOIN menu_items m ON m.id = u.menu_item_id
+        WHERE u.sub_menu_item_id = $1 AND u.restaurant_id = $2`,
+      [id, restaurantId]
+    );
+
+    const PDFDocument = require("pdfkit");
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="recipe-${id}.pdf"`);
+    const doc = new PDFDocument({ margin: 40, size: "A4" });
+    doc.pipe(res);
+
+    doc.font("Helvetica-Bold").fontSize(16).text(`Recipe Card: ${recipe.name || ""}`);
+    doc.moveDown(0.3);
+    doc.font("Helvetica").fontSize(9);
+    doc.text(`Type: ${recipe.recipe_type === "prep" ? "Prep" : "Sold"}  |  Status: ${recipe.status || "active"}`);
+    if (recipe.category_name) doc.text(`Category: ${recipe.category_name}`);
+    doc.moveDown(0.6);
+
+    doc.font("Helvetica-Bold").fontSize(11).text("Costing");
+    doc.font("Helvetica").fontSize(10);
+    doc.text(`Selling price: ${recipe.price.toFixed(2)}`);
+    doc.text(`Food cost: ${recipe.food_cost.toFixed(2)}`);
+    doc.text(`Packaging cost: ${recipe.pack_cost.toFixed(2)}`);
+    doc.text(`Waste and extras: ${(recipe.extras + recipe.ingredient_cost * recipe.waste_rate_pct / 100).toFixed(2)}`);
+    doc.text(`Total cost: ${recipe.computed_cost.toFixed(2)}`);
+    doc.text(`Food Cost %: ${recipe.fc_pct.toFixed(2)}% (target ${targets.fc_pct}%)`);
+    doc.text(`Total Cost %: ${recipe.tc_pct.toFixed(2)}% (target ${targets.tc_pct}%)`);
+    doc.text(`Margin: ${recipe.margin.toFixed(2)}`);
+    if (recipe.suggested_price_fc != null) doc.text(`Suggested price (FC): ${recipe.suggested_price_fc.toFixed(2)}`);
+    if (recipe.suggested_price_tc != null) doc.text(`Suggested price (TC): ${recipe.suggested_price_tc.toFixed(2)}`);
+    doc.moveDown(0.8);
+
+    doc.font("Helvetica-Bold").fontSize(11).text("Ingredients");
+    doc.font("Helvetica").fontSize(9);
+    if (lines.rows.length === 0) {
+      doc.text("No ingredients");
+    } else {
+      for (const line of lines.rows) {
+        const name = line.sub_recipe_name || line.inventory_name || "";
+        const qty = Number(line.qty_per_unit || 0);
+        doc.text(`- ${name}: ${qty} ${line.unit || ""} (${line.group_type || "food"})`);
+      }
+    }
+    doc.moveDown(0.8);
+    doc.font("Helvetica-Bold").fontSize(11).text("Used in");
+    doc.font("Helvetica").fontSize(9);
+    doc.text(usedIn.rows.length ? usedIn.rows.map((r) => r.name).join(", ") : "Not used in other recipes");
+    doc.end();
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 async function getRecipeCost(req, res) {
   const restaurantId = req.restaurant_id;
   const id = String(req.params.id || "").trim();
@@ -574,5 +684,6 @@ module.exports = {
   updateRecipe,
   deleteRecipe,
   getRecipeCost,
+  exportRecipePdf,
   updateRecipeTargets,
 };

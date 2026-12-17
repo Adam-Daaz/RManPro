@@ -9,6 +9,7 @@ const {
   updateRecipe,
   deleteRecipe,
   getRecipeCost,
+  exportRecipePdf,
   getRecipeTargets,
   updateRecipeTargets,
 } = require("../controllers/recipes");
@@ -39,6 +40,9 @@ router.delete("/:id", ...guard, async (req, res) => {
 });
 router.get("/:id/cost", ...guard, async (req, res) => {
   await getRecipeCost(req, res);
+});
+router.get("/:id/pdf", ...guard, async (req, res) => {
+  await exportRecipePdf(req, res);
 });
 
 module.exports = router;

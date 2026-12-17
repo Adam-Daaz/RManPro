@@ -75,6 +75,53 @@ describe("recipes costing endpoints", () => {
     await cleanupRecipe(recipeId, itemId);
   });
 
+  test("exports a recipe card to PDF", async () => {
+    const suffix = Date.now();
+    const recipeRes = await request(app)
+      .post("/api/recipes")
+      .set(auth())
+      .send({ name: "PdfDish " + suffix, recipe_type: "sold", price: 40, waste_rate_pct: 5, extra_labor: 1 });
+    expect(recipeRes.status).toBe(201);
+    const recipeId = recipeRes.body.recipe.id;
+
+    const pdfRes = await request(app)
+      .get(`/api/recipes/${recipeId}/pdf`)
+      .set(auth())
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers["content-type"]).toMatch(/application\/pdf/);
+    expect(pdfRes.headers["content-disposition"]).toContain(`recipe-${recipeId}.pdf`);
+    expect(pdfRes.body.slice(0, 4).toString()).toBe("%PDF");
+
+    const bad = await request(app).get("/api/recipes/not-a-uuid/pdf").set(auth());
+    expect(bad.status).toBe(400);
+
+    await cleanupRecipe(recipeId, null);
+  });
+
+  test("returns facets with the recipe list", async () => {
+    const suffix = Date.now();
+    const recipeRes = await request(app)
+      .post("/api/recipes")
+      .set(auth())
+      .send({ name: "FacetDish " + suffix, recipe_type: "sold", price: 20 });
+    expect(recipeRes.status).toBe(201);
+    const recipeId = recipeRes.body.recipe.id;
+
+    const listRes = await request(app).get("/api/recipes").set(auth());
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.facets).toBeTruthy();
+    expect(typeof listRes.body.facets.type.sold).toBe("number");
+    expect(typeof listRes.body.facets.status.active).toBe("number");
+
+    await cleanupRecipe(recipeId, null);
+  });
+
   test("filters and targets", async () => {
     const suffix = Date.now();
     const recipeRes = await request(app)

@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.124",
+      ar: "المرحلة 27: إكمال فجوات الخامات والوصفات: تصدير PDF للوصفة، عرض البطاقات والصفوف القابلة للتوسّع مع رسم أعمدة، فلاتر التصنيف والمكوّن مع أعداد لكل خيار، نوافذ للنماذج، حركات الخامة وروابط الوصفات من جدول الخامات، ومسارات /api/inventory/materials مع استيراد من الخادم.",
+      en: "Stage 27: close raw materials and recipes gaps: recipe PDF export, cards view and expandable rows with a bar chart, category and ingredient filters with per-option counts, modal forms, material movements and recipe links from the materials table, /api/inventory/materials aliases and server-side import.",
+    },
+    {
       version: "0.777.123",
       ar: "المرحلة 26: زر المشتريات في صفحة الخامات يفتح قسم أوامر الشراء في صفحة المخزون، ومنع إيقاف (suspended) الخامة إذا كان لها رصيد أو مستخدمة في وصفة.",
       en: "Stage 26: the purchases button on the materials page opens the purchase orders section in inventory, and suspending an item is blocked when it has stock or is used in a recipe.",

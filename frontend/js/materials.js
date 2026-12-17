@@ -6,6 +6,7 @@ let categories = [];
 let sortField = "name";
 let sortDir = "asc";
 let activeKpiFilter = "";
+let movementsItemId = null;
 
 async function loadCategories() {
   const res = await AdminUI.api("GET", "/api/inventory/categories");
@@ -139,6 +140,7 @@ async function loadMaterials() {
 
   const res = await AdminUI.api("GET", "/api/inventory?" + params.toString());
   const items = (res.data && res.data.items) || [];
+  if (res.data && res.data.facets) applyFacets(res.data.facets);
 
   $("emptyState").classList.toggle("hidden", items.length > 0 || q || mt || cat || alert);
   $("emptyFilter").classList.toggle("hidden", !(items.length === 0 && (q || mt || cat || alert)));
@@ -173,6 +175,8 @@ async function loadMaterials() {
           <button class="btn btn-sm btn-secondary" data-menu="${it.id}" aria-haspopup="true" aria-expanded="false" aria-controls="menu-${it.id}" aria-label="خيارات ${escapeHtml(it.name)}">⋯</button>
           <div class="menu-panel hidden" id="menu-${it.id}" role="menu">
             <button type="button" role="menuitem" data-edit="${it.id}">تعديل</button>
+            <button type="button" role="menuitem" data-movements="${it.id}">الحركات</button>
+            <a role="menuitem" href="/recipes.html?ingredient_id=${it.id}">الوصفات</a>
             <button type="button" role="menuitem" data-delete="${it.id}">حذف</button>
             ${it.status !== "archived" ? `<button type="button" role="menuitem" data-archive="${it.id}">أرشفة</button>` : ""}
           </div>
@@ -202,6 +206,14 @@ async function loadMaterials() {
       closeActionMenus();
     });
   });
+  $("materialsBody").querySelectorAll("[data-movements]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-movements");
+      const it = items.find((x) => x.id === id);
+      openMovements(id, it ? it.name : "");
+      closeActionMenus();
+    });
+  });
   $("materialsBody").querySelectorAll("[data-archive]").forEach((btn) => {
     btn.addEventListener("click", () => {
       archiveItem(btn.getAttribute("data-archive"));
@@ -214,6 +226,112 @@ async function loadMaterials() {
       closeActionMenus();
     });
   });
+}
+
+function setSelectOptions(select, options) {
+  if (!select) return;
+  const current = select.value;
+  select.innerHTML = options
+    .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`)
+    .join("");
+  select.value = current;
+}
+
+function applyFacets(facets) {
+  if (!facets) return;
+  const t = facets.type || {};
+  const s = facets.status || {};
+  setSelectOptions($("fType"), [
+    ["", "الكل"],
+    ["food", `طعام (${t.food || 0})`],
+    ["packaging", `تغليف (${t.packaging || 0})`],
+  ]);
+  setSelectOptions($("fStatus"), [
+    ["", `النشطة (${s.active || 0})`],
+    ["all", `الكل (${(s.active || 0) + (s.archived || 0) + (s.suspended || 0)})`],
+    ["active", `نشطة (${s.active || 0})`],
+    ["archived", `مؤرشفة (${s.archived || 0})`],
+    ["suspended", `موقوفة (${s.suspended || 0})`],
+  ]);
+  const cats = facets.categories || {};
+  const catCurrent = $("fCategory").value;
+  const catOpts = categories
+    .map((c) => `<option value="${c.id}">${escapeHtml(c.name)} (${cats[c.id] || 0})</option>`)
+    .join("");
+  $("fCategory").innerHTML = `<option value="">الكل</option>${catOpts}`;
+  $("fCategory").value = catCurrent;
+}
+
+function openMaterialModal() {
+  $("materialModal").classList.remove("hidden");
+  const first = $("materialForm").elements.namedItem("name");
+  if (first) first.focus();
+}
+
+function closeMaterialModal() {
+  $("materialModal").classList.add("hidden");
+}
+
+function openMovements(id, name) {
+  movementsItemId = id;
+  $("movementsTitle").textContent = "حركات: " + name;
+  $("mvType").value = "";
+  $("mvFrom").value = "";
+  $("mvTo").value = "";
+  $("movementsModal").classList.remove("hidden");
+  loadMovements();
+}
+
+function closeMovementsModal() {
+  $("movementsModal").classList.add("hidden");
+  movementsItemId = null;
+}
+
+async function loadMovements() {
+  if (!movementsItemId) return;
+  const params = new URLSearchParams();
+  params.set("limit", "100");
+  if ($("mvType").value) params.set("type", $("mvType").value);
+  if ($("mvFrom").value) params.set("from", $("mvFrom").value);
+  if ($("mvTo").value) params.set("to", $("mvTo").value);
+  const res = await AdminUI.api(
+    "GET",
+    `/api/inventory/materials/${movementsItemId}/movements?${params.toString()}`
+  );
+  if (!res.ok) {
+    showMsg(res.error || "فشل", "error");
+    return;
+  }
+  const txs = (res.data && res.data.transactions) || [];
+  const typeLabel = (type) =>
+    ({
+      purchase: "شراء",
+      usage: "استخدام",
+      waste: "هدر",
+      adjustment: "تسوية",
+      refund_in: "استرجاع",
+      count: "جرد",
+      transfer: "تحويل",
+      opening: "رصيد افتتاحي",
+    }[type] || type || "");
+  const fmtDate = (v) =>
+    window.RManUI && typeof window.RManUI.formatDateTime === "function"
+      ? window.RManUI.formatDateTime(v)
+      : String(v || "");
+  $("movementsBody").innerHTML = txs.length
+    ? txs
+        .map(
+          (t) => `<tr>
+        <td>${escapeHtml(fmtDate(t.created_at))}</td>
+        <td>${escapeHtml(typeLabel(t.type))}</td>
+        <td>${escapeHtml(String(t.qty_change))}</td>
+        <td>${escapeHtml(String(t.qty_after))}</td>
+        <td>${escapeHtml(t.branch_name || "—")}</td>
+        <td>${escapeHtml(t.note || "—")}</td>
+      </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="6" class="empty">لا توجد حركات</td></tr>`;
 }
 
 function closeActionMenus() {
@@ -255,6 +373,7 @@ function startEdit(id, items) {
   f("estimated_monthly_usage").value = it.estimated_monthly_usage || 0;
   f("supplier").value = it.supplier || "";
   updatePreview();
+  openMaterialModal();
   showMsg("تعديل: " + it.name, "success");
 }
 
@@ -361,6 +480,7 @@ $("materialForm").addEventListener("submit", async (e) => {
     setUnitFieldsLocked(false);
     renderFormCategories();
     updatePreview();
+    closeMaterialModal();
     await loadMaterials();
     await loadKpi();
   } catch (err) {
@@ -375,7 +495,17 @@ $("resetForm").addEventListener("click", () => {
   setUnitFieldsLocked(false);
   renderFormCategories();
   updatePreview();
+  closeMaterialModal();
 });
+$("closeMaterialModal").addEventListener("click", closeMaterialModal);
+$("materialModal").addEventListener("click", (e) => {
+  if (e.target === $("materialModal")) closeMaterialModal();
+});
+$("closeMovements").addEventListener("click", closeMovementsModal);
+$("movementsModal").addEventListener("click", (e) => {
+  if (e.target === $("movementsModal")) closeMovementsModal();
+});
+$("mvRefresh").addEventListener("click", loadMovements);
 
 $("planRefresh").addEventListener("click", loadPurchasePlan);
 $("planOrder").addEventListener("click", async () => {
@@ -441,6 +571,14 @@ document.querySelectorAll("th[data-sort]").forEach((th) => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
+  if (!$("movementsModal").classList.contains("hidden")) {
+    closeMovementsModal();
+    return;
+  }
+  if (!$("materialModal").classList.contains("hidden")) {
+    closeMaterialModal();
+    return;
+  }
   const openPanel = document.querySelector(".menu-panel:not(.hidden)");
   if (!openPanel) return;
   const btn = document.querySelector(`[data-menu="${openPanel.id.replace(/^menu-/, "")}"]`);
@@ -466,35 +604,6 @@ function parseCsv(text) {
   return rows;
 }
 
-function toNumber(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
-
-async function commitImport(rows) {
-  let okCount = 0, failCount = 0;
-  for (const r of rows) {
-    const payload = {
-      name: (r.name || r.Name || "").trim(),
-      sku: (r.sku || r.SKU || "").trim() || null,
-      material_type: (r.material_type || r.type || "food").trim() || "food",
-      unit: (r.unit || "pcs").trim() || "pcs",
-      purchase_unit: (r.purchase_unit || "").trim() || null,
-      pack_size: toNumber(r.pack_size) > 0 ? toNumber(r.pack_size) : null,
-      unit_cost: toNumber(r.unit_cost),
-      conversion_factor: toNumber(r.conversion_factor) || 1,
-      yield_pct: toNumber(r.yield_pct) || 100,
-      status: (r.status || "active").trim() || "active",
-      estimated_monthly_usage: toNumber(r.estimated_monthly_usage),
-      supplier: (r.supplier || "").trim() || null,
-    };
-    if (!payload.name) { failCount++; continue; }
-    try {
-      const res = await AdminUI.api("POST", "/api/inventory", payload);
-      if (res.ok) okCount++; else failCount++;
-    } catch (e) { failCount++; }
-  }
-  showMsg(`استيراد: ${okCount} نجح، ${failCount} فشل`, failCount ? "error" : "success");
-  await loadMaterials();
-  await loadKpi();
-}
 
 $("btnTemplate").addEventListener("click", () => {
   const header = ["name", "sku", "material_type", "unit", "purchase_unit", "pack_size", "unit_cost", "conversion_factor", "yield_pct", "status", "estimated_monthly_usage", "supplier"];
@@ -518,25 +627,54 @@ $("importFile").addEventListener("change", async (e) => {
   const text = await file.text();
   const rows = parseCsv(text);
   if (!rows.length) { showMsg("الملف فارغ", "error"); e.target.value = ""; return; }
+  const previewRes = await AdminUI.api("POST", "/api/inventory/materials/import", { rows, commit: false });
+  if (!previewRes.ok) {
+    showMsg(previewRes.error || "فشل", "error");
+    e.target.value = "";
+    return;
+  }
+  const previewData = previewRes.data || {};
+  const previewRows = previewData.preview || rows;
   const preview = $("importPreview");
   preview.classList.remove("hidden");
-  preview.innerHTML = `<h2>معاينة (${rows.length} صف)</h2>
-    <table><thead><tr>${Object.keys(rows[0]).map((k) => `<th>${escapeHtml(k)}</th>`).join("")}</tr></thead>
-    <tbody>${rows.slice(0, 10).map((r) => `<tr>${Object.values(r).map((v) => `<td>${escapeHtml(String(v))}</td>`).join("")}</tr>`).join("")}</tbody></table>
+  preview.innerHTML = `<h2>معاينة (${previewData.total ?? rows.length} صف — صالح: ${previewData.valid_count ?? 0}، غير صالح: ${previewData.invalid_count ?? 0})</h2>
+    <table><thead><tr><th>#</th><th>الاسم</th><th>الحالة</th><th>الأخطاء</th></tr></thead>
+    <tbody>${previewRows.map((r) => `<tr>
+      <td>${escapeHtml(String(r.index != null ? r.index + 1 : ""))}</td>
+      <td>${escapeHtml(String(r.name || ""))}</td>
+      <td>${r.valid ? "صالح" : "غير صالح"}</td>
+      <td>${escapeHtml((r.errors || []).join("؛ "))}</td>
+    </tr>`).join("")}</tbody></table>
     <div style="margin-top:0.5rem;display:flex;gap:0.5rem">
-      <button class="btn" id="confirmImport">تأكيد الاستيراد</button>
+      <button class="btn" id="confirmImport" ${previewData.valid_count === 0 ? "disabled" : ""}>تأكيد الاستيراد</button>
       <button class="btn btn-secondary" id="cancelImport">إلغاء</button>
     </div>`;
   document.getElementById("confirmImport").addEventListener("click", async () => {
     preview.classList.add("hidden");
-    await commitImport(rows);
+    const commitRes = await AdminUI.api("POST", "/api/inventory/materials/import", { rows, commit: true });
+    if (!commitRes.ok) {
+      showMsg(commitRes.error || "فشل", "error");
+      return;
+    }
+    const d = commitRes.data || {};
+    showMsg(`استيراد: ${d.created || 0} نجح، ${d.failed || 0} فشل`, d.failed ? "error" : "success");
+    await loadMaterials();
+    await loadKpi();
   });
   document.getElementById("cancelImport").addEventListener("click", () => {
     preview.classList.add("hidden");
   });
   e.target.value = "";
 });
-$("btnAdd").addEventListener("click", () => { document.getElementById("materialForm").scrollIntoView({ behavior: "smooth" }); });
+$("btnAdd").addEventListener("click", () => {
+  const form = $("materialForm");
+  form.reset();
+  formField(form, "id").value = "";
+  setUnitFieldsLocked(false);
+  renderFormCategories();
+  updatePreview();
+  openMaterialModal();
+});
 
 document.addEventListener("DOMContentLoaded", async () => {
   await loadCategories();

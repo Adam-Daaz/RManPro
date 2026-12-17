@@ -44,6 +44,8 @@ const {
   listInventoryCategories,
   createInventoryCategory,
   deleteInventoryCategory,
+  importMaterials,
+  importMaterialsTemplate,
 } = require("../controllers/inventory");
 
 const router = express.Router();
@@ -200,10 +202,33 @@ router.get("/supplier-performance", ...guard, async (req, res) => {
   await supplierPerformance(req, res);
 });
 
-// PATCH /api/inventory/:id - update an inventory item (unit_cost, ...)
+// Raw materials API aliases under /api/inventory/materials
+router.get("/materials", ...guard, async (req, res) => {
+  await listInventory(req, res);
+});
+router.post("/materials", ...guard, async (req, res) => {
+  await createInventoryItem(req, res);
+});
+router.get("/materials/import/template", ...guard, (req, res) => {
+  importMaterialsTemplate(req, res);
+});
+router.post("/materials/import", ...guard, async (req, res) => {
+  await importMaterials(req, res);
+});
 router.get("/materials/kpi", ...guard, async (req, res) => {
   await materialsKpi(req, res);
 });
+router.get("/materials/:item_id/movements", ...guard, async (req, res) => {
+  await listInventoryTransactions(req, res);
+});
+router.patch("/materials/:id", ...guard, async (req, res) => {
+  await updateInventoryItem(req, res);
+});
+router.delete("/materials/:id", ...guard, async (req, res) => {
+  await deleteInventoryItem(req, res);
+});
+
+// PATCH /api/inventory/:id - update an inventory item (unit_cost, ...)
 router.delete("/:id", ...guard, async (req, res) => {
   await deleteInventoryItem(req, res);
 });

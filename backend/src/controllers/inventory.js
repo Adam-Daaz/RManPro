@@ -549,7 +549,28 @@ async function listInventory(req, res) {
     q += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;
   }
   const result = await pool.query(q, params);
-  res.json({ items: result.rows, total, limit: limit == null ? total : limit, offset });
+
+  const facetResult = await pool.query(
+    `SELECT material_type, status, category_id, COUNT(*)::int AS c
+       FROM inventory_items
+      WHERE restaurant_id = $1
+      GROUP BY material_type, status, category_id`,
+    [restaurantId]
+  );
+  const facets = { type: {}, status: {}, categories: {} };
+  for (const row of facetResult.rows) {
+    if (row.material_type) {
+      facets.type[row.material_type] = (facets.type[row.material_type] || 0) + row.c;
+    }
+    if (row.status) {
+      facets.status[row.status] = (facets.status[row.status] || 0) + row.c;
+    }
+    if (row.category_id) {
+      facets.categories[row.category_id] = (facets.categories[row.category_id] || 0) + row.c;
+    }
+  }
+
+  res.json({ items: result.rows, total, limit: limit == null ? total : limit, offset, facets });
 }
 
 /**
@@ -674,6 +695,7 @@ async function listLowStockAlerts(req, res) {
 async function listInventoryTransactions(req, res) {
   const restaurantId = req.restaurant_id;
   const { item_id, type, order_id, branch_id, branch } = req.query;
+  const rawItemId = item_id || (req.params && req.params.item_id);
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
   const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
   const from = req.query.from;
@@ -681,11 +703,11 @@ async function listInventoryTransactions(req, res) {
 
   const params = [restaurantId];
   let where = "WHERE t.restaurant_id = $1";
-  if (item_id) {
-    if (!isUuid(item_id)) {
+  if (rawItemId) {
+    if (!isUuid(rawItemId)) {
       return res.status(400).json({ error: { code: "validation_error", message: "invalid item_id" } });
     }
-    params.push(item_id.trim());
+    params.push(rawItemId.trim());
     where += ` AND t.inventory_item_id = $${params.length}`;
   }
   if (type) {
@@ -3013,6 +3035,241 @@ async function deleteInventoryItem(req, res) {
 }
 
 
+function parseCsvText(text) {
+  const lines = String(text || "").split(/\r?\n/).filter((l) => l.trim() !== "");
+  if (!lines.length) return [];
+  const splitLine = (line) => {
+    const out = [];
+    let cur = "";
+    let quoted = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') {
+            cur += '"';
+            i += 1;
+          } else {
+            quoted = false;
+          }
+        } else {
+          cur += ch;
+        }
+      } else if (ch === '"') {
+        quoted = true;
+      } else if (ch === ",") {
+        out.push(cur.trim());
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  const header = splitLine(lines[0]);
+  const rows = [];
+  for (let i = 1; i < lines.length; i += 1) {
+    const cols = splitLine(lines[i]);
+    const obj = {};
+    header.forEach((h, idx) => {
+      obj[h] = cols[idx] != null ? cols[idx] : "";
+    });
+    rows.push(obj);
+  }
+  return rows;
+}
+
+const IMPORT_UNITS = new Set(["kg", "g", "l", "ml", "pcs", "can", "carton"]);
+const IMPORT_TYPES = new Set(["food", "packaging"]);
+const IMPORT_STATUSES = new Set(["active", "archived", "suspended"]);
+
+function importNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = typeof value === "number" ? value : Number(String(value).trim());
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function normalizeImportRow(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const get = (...keys) => {
+    for (const key of keys) {
+      if (r[key] !== undefined && r[key] !== null && String(r[key]).trim() !== "") {
+        return String(r[key]).trim();
+      }
+    }
+    return "";
+  };
+  const errors = [];
+  const name = get("name", "Name");
+  if (!name) errors.push("name is required");
+  const sku = get("sku", "SKU") || null;
+  const materialType = (get("material_type", "type") || "food").toLowerCase();
+  if (!IMPORT_TYPES.has(materialType)) errors.push("material_type must be one of: food, packaging");
+  const unit = (get("unit") || "pcs").toLowerCase();
+  if (!IMPORT_UNITS.has(unit)) errors.push("unit must be one of: kg, g, l, ml, pcs, can, carton");
+  const purchaseUnitRaw = get("purchase_unit");
+  const purchaseUnit = purchaseUnitRaw ? purchaseUnitRaw.toLowerCase() : null;
+  if (purchaseUnit && !IMPORT_UNITS.has(purchaseUnit)) {
+    errors.push("purchase_unit must be one of: kg, g, l, ml, pcs, can, carton");
+  }
+  const packSize = importNumber(r.pack_size);
+  if (packSize !== null && (Number.isNaN(packSize) || packSize <= 0)) {
+    errors.push("pack_size must be a positive number");
+  }
+  const unitCost = importNumber(r.unit_cost);
+  if (unitCost !== null && (Number.isNaN(unitCost) || unitCost < 0)) {
+    errors.push("unit_cost must be a non-negative number");
+  }
+  const conversionFactor = importNumber(r.conversion_factor);
+  if (conversionFactor !== null && (Number.isNaN(conversionFactor) || conversionFactor <= 0)) {
+    errors.push("conversion_factor must be a positive number");
+  }
+  const yieldPct = importNumber(r.yield_pct);
+  if (yieldPct !== null && (Number.isNaN(yieldPct) || yieldPct < 1 || yieldPct > 100)) {
+    errors.push("yield_pct must be between 1 and 100");
+  }
+  const status = (get("status") || "active").toLowerCase();
+  if (!IMPORT_STATUSES.has(status)) errors.push("status must be one of: active, archived, suspended");
+  const monthlyUsage = importNumber(r.estimated_monthly_usage);
+  if (monthlyUsage !== null && (Number.isNaN(monthlyUsage) || monthlyUsage < 0)) {
+    errors.push("estimated_monthly_usage must be a non-negative number");
+  }
+  const effectivePurchaseUnit = purchaseUnit || unit;
+  if ((effectivePurchaseUnit === "can" || effectivePurchaseUnit === "carton") && !(packSize > 0)) {
+    errors.push("pack_size is required when purchase_unit is can or carton");
+  }
+  const supplier = get("supplier") || null;
+  return {
+    payload: {
+      name,
+      sku,
+      material_type: materialType,
+      unit,
+      purchase_unit: purchaseUnit,
+      pack_size: Number.isFinite(packSize) && packSize > 0 ? packSize : null,
+      unit_cost: Number.isFinite(unitCost) ? unitCost : null,
+      conversion_factor: Number.isFinite(conversionFactor) ? conversionFactor : 1,
+      yield_pct: Number.isFinite(yieldPct) ? yieldPct : 100,
+      status,
+      estimated_monthly_usage: Number.isFinite(monthlyUsage) ? monthlyUsage : null,
+      supplier,
+    },
+    errors,
+  };
+}
+
+async function importMaterials(req, res) {
+  const restaurantId = req.restaurant_id;
+  const body = req.body || {};
+  let rawRows = [];
+  if (Array.isArray(body.rows)) rawRows = body.rows;
+  else if (typeof body.csv === "string") rawRows = parseCsvText(body.csv);
+  if (!rawRows.length) {
+    return res.status(400).json({ error: { code: "validation_error", message: "rows or csv is required" } });
+  }
+  if (rawRows.length > 1000) {
+    return res.status(400).json({ error: { code: "validation_error", message: "too many rows (max 1000)" } });
+  }
+  const rows = rawRows.map((raw, index) => {
+    const normalized = normalizeImportRow(raw);
+    return { index, ...normalized.payload, valid: normalized.errors.length === 0, errors: normalized.errors };
+  });
+  const validRows = rows.filter((row) => row.valid);
+  if (body.commit !== true) {
+    return res.json({
+      preview: rows,
+      total: rows.length,
+      valid_count: validRows.length,
+      invalid_count: rows.length - validRows.length,
+    });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    let branchId = null;
+    try {
+      branchId = await resolveBranchId(restaurantId, body.branch_id, req, client);
+    } catch (err) {
+      await client.query("ROLLBACK");
+      return sendError(res, req, err);
+    }
+    let created = 0;
+    const errors = [];
+    for (const row of validRows) {
+      const p = row;
+      try {
+        await client.query("SAVEPOINT mat_import_row");
+        const dupName = await client.query(
+          "SELECT 1 FROM inventory_items WHERE restaurant_id = $1 AND LOWER(name) = LOWER($2) LIMIT 1",
+          [restaurantId, p.name]
+        );
+        if (dupName.rows.length) {
+          await client.query("ROLLBACK TO SAVEPOINT mat_import_row");
+          errors.push({ index: row.index, name: p.name, error: "an item with this name already exists" });
+          continue;
+        }
+        if (p.sku) {
+          const dupSku = await client.query(
+            "SELECT 1 FROM inventory_items WHERE restaurant_id = $1 AND LOWER(sku) = LOWER($2) LIMIT 1",
+            [restaurantId, p.sku]
+          );
+          if (dupSku.rows.length) {
+            await client.query("ROLLBACK TO SAVEPOINT mat_import_row");
+            errors.push({ index: row.index, name: p.name, error: "an item with this sku already exists" });
+            continue;
+          }
+        }
+        const inserted = await client.query(
+          `INSERT INTO inventory_items
+             (restaurant_id, name, sku, unit, quantity, min_quantity, unit_cost, yield_pct,
+              purchase_unit, pack_size, conversion_factor, supplier, branch_id,
+              material_type, status, estimated_monthly_usage)
+           VALUES ($1,$2,$3,$4,0,0,$5,$6,$7,$8,$9,$10,NULL,$11,$12,$13)
+           RETURNING id`,
+          [
+            restaurantId,
+            p.name,
+            p.sku,
+            p.unit,
+            p.unit_cost,
+            p.yield_pct,
+            p.purchase_unit || p.unit,
+            p.pack_size,
+            p.conversion_factor,
+            p.supplier,
+            p.material_type,
+            p.status,
+            p.estimated_monthly_usage,
+          ]
+        );
+        if (branchId) await lockStock(client, restaurantId, inserted.rows[0].id, branchId);
+        await client.query("RELEASE SAVEPOINT mat_import_row");
+        created += 1;
+      } catch (err) {
+        await client.query("ROLLBACK TO SAVEPOINT mat_import_row").catch(() => {});
+        errors.push({ index: row.index, name: p.name, error: err.message || "insert failed" });
+      }
+    }
+    await client.query("COMMIT");
+    res.json({ created, failed: errors.length, errors, total: rows.length });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    sendError(res, req, err);
+  } finally {
+    client.release();
+  }
+}
+
+function importMaterialsTemplate(req, res) {
+  const header = ["name", "sku", "material_type", "unit", "purchase_unit", "pack_size", "unit_cost", "conversion_factor", "yield_pct", "status", "estimated_monthly_usage", "supplier"];
+  const sample = ["Sample Material", "SKU1", "food", "kg", "kg", "", "10", "1", "100", "active", "5", "Supplier"];
+  const csv = header.join(",") + "\n" + sample.join(",") + "\n";
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="materials-template.csv"');
+  res.send(csv);
+}
+
 module.exports = {
   updateInventoryItem,
   listInventory,
@@ -3057,5 +3314,7 @@ module.exports = {
   wasteReport,
   listInventoryCategories,
   createInventoryCategory,
+  importMaterials,
+  importMaterialsTemplate,
   deleteInventoryCategory,
 };

@@ -494,8 +494,29 @@ describe("materials keyboard and aria polish (Phase 9)", () => {
       if (u.startsWith("/api/inventory/materials/kpi")) {
         return ok({ total: 1, active: 1, low_stock: 1, zero_stock: 0, total_value: 40 });
       }
+      if (u.startsWith("/api/inventory/materials/") && u.includes("/movements")) {
+        return ok({
+          transactions: [
+            {
+              id: "t1",
+              type: "purchase",
+              qty_change: 5,
+              qty_after: 9,
+              branch_name: "Main",
+              note: "restock",
+              created_at: "2026-12-16T10:00:00.000Z",
+            },
+          ],
+          total: 1,
+        });
+      }
       if (u.startsWith("/api/inventory/categories")) return ok({ categories: [] });
-      if (u.startsWith("/api/inventory")) return ok({ items });
+      if (u.startsWith("/api/inventory")) {
+        return ok({
+          items,
+          facets: { type: { food: 1 }, status: { active: 1 }, categories: {} },
+        });
+      }
       return ok({});
     };
   }
@@ -591,6 +612,57 @@ describe("materials keyboard and aria polish (Phase 9)", () => {
     const msg = doc.getElementById("msg");
     expect(msg.getAttribute("role")).toBe("status");
     expect(msg.getAttribute("aria-live")).toBe("polite");
+  });
+
+  it("row menu links to recipes and opens the movements modal with filters", async () => {
+    const calls = [];
+    const window = await loadPage("materials.html", polishFetch(calls));
+    await flushAll(12);
+    const doc = window.document;
+
+    const link = doc.querySelector('#menu-m1 a[role="menuitem"]');
+    expect(link.getAttribute("href")).toBe("/recipes.html?ingredient_id=m1");
+
+    click(window, doc.querySelector('[data-menu="m1"]'));
+    click(window, doc.querySelector('[data-movements="m1"]'));
+    await flushAll(10);
+    expect(doc.getElementById("movementsModal").classList.contains("hidden")).toBe(false);
+    const mvCall = calls.find((c) => c.url.startsWith("/api/inventory/materials/m1/movements?"));
+    expect(mvCall).toBeTruthy();
+    expect(mvCall.url).toContain("limit=100");
+    expect(doc.querySelectorAll("#movementsBody tr")).toHaveLength(1);
+    expect(doc.getElementById("movementsBody").textContent).toContain("restock");
+
+    doc.getElementById("mvType").value = "waste";
+    click(window, doc.getElementById("mvRefresh"));
+    await flushAll(10);
+    const filtered = calls.filter((c) => c.url.startsWith("/api/inventory/materials/m1/movements?")).pop();
+    expect(filtered.url).toContain("type=waste");
+
+    doc.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(doc.getElementById("movementsModal").classList.contains("hidden")).toBe(true);
+  });
+
+  it("shows per-option filter counts from facets", async () => {
+    const calls = [];
+    const window = await loadPage("materials.html", polishFetch(calls));
+    await flushAll(12);
+    const doc = window.document;
+    const food = Array.from(doc.getElementById("fType").options).find((o) => o.value === "food");
+    expect(food.textContent).toContain("(1)");
+  });
+
+  it("opens the add form as a modal and closes it from cancel", async () => {
+    const calls = [];
+    const window = await loadPage("materials.html", polishFetch(calls));
+    await flushAll(12);
+    const doc = window.document;
+
+    expect(doc.getElementById("materialModal").classList.contains("hidden")).toBe(true);
+    click(window, doc.getElementById("btnAdd"));
+    expect(doc.getElementById("materialModal").classList.contains("hidden")).toBe(false);
+    click(window, doc.getElementById("resetForm"));
+    expect(doc.getElementById("materialModal").classList.contains("hidden")).toBe(true);
   });
 });
 
