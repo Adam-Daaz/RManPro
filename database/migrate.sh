@@ -113,6 +113,7 @@ MIGRATIONS="
 65_raw_materials_model.sql
 66_recipes_model.sql
 67_pack_size.sql
+68_recipes_page.sql
 "
 
 psql_run() {

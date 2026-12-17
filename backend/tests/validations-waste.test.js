@@ -33,8 +33,7 @@ async function cleanupItem(id) {
 
 async function cleanupRecipe(id) {
   if (!id) return;
-  await pool.query("DELETE FROM inventory_usage WHERE menu_item_id = $1 OR sub_menu_item_id = $1", [id]);
-  await pool.query("DELETE FROM menu_items WHERE id = $1", [id]);
+  await pool.query("DELETE FROM recipes WHERE id = $1", [id]);
 }
 
 describe("validations and waste report", () => {
@@ -74,11 +73,9 @@ describe("validations and waste report", () => {
     const itemRes = await request(app).post("/api/inventory").set(auth()).send({ name: "UsedItem " + suffix, unit: "kg", branch_id: branchId });
     expect(itemRes.status).toBe(201);
     const itemId = itemRes.body.item.id;
-    const recipeRes = await request(app).post("/api/recipes").set(auth()).send({ name: "Recipe " + suffix, recipe_type: "sold", price: 10 });
+    const recipeRes = await request(app).post("/api/recipes").set(auth()).send({ name: "Recipe " + suffix, price: 10, lines: [{ material_id: itemId, qty: 1 }] });
     expect(recipeRes.status).toBe(201);
     const recipeId = recipeRes.body.recipe.id;
-    const link = await request(app).post("/api/inventory/usage").set(auth()).send({ menu_item_id: recipeId, inventory_item_id: itemId, qty_per_unit: 1 });
-    expect(link.status).toBe(201);
     const arch = await request(app).patch(`/api/inventory/${itemId}`).set(auth()).send({ status: "archived" });
     expect(arch.status).toBe(409);
     await cleanupRecipe(recipeId);
@@ -100,11 +97,9 @@ describe("validations and waste report", () => {
     const itemRes = await request(app).post("/api/inventory").set(auth()).send({ name: "SuspUsed " + suffix, unit: "kg", branch_id: branchId });
     expect(itemRes.status).toBe(201);
     const itemId = itemRes.body.item.id;
-    const recipeRes = await request(app).post("/api/recipes").set(auth()).send({ name: "SuspRecipe " + suffix, recipe_type: "sold", price: 10 });
+    const recipeRes = await request(app).post("/api/recipes").set(auth()).send({ name: "SuspRecipe " + suffix, price: 10, lines: [{ material_id: itemId, qty: 1 }] });
     expect(recipeRes.status).toBe(201);
     const recipeId = recipeRes.body.recipe.id;
-    const link = await request(app).post("/api/inventory/usage").set(auth()).send({ menu_item_id: recipeId, inventory_item_id: itemId, qty_per_unit: 1 });
-    expect(link.status).toBe(201);
     const susp = await request(app).patch(`/api/inventory/${itemId}`).set(auth()).send({ status: "suspended" });
     expect(susp.status).toBe(409);
     await cleanupRecipe(recipeId);
@@ -123,28 +118,29 @@ describe("validations and waste report", () => {
 
   test("recipe duplicate name returns 409", async () => {
     const suffix = Date.now();
-    const r1 = await request(app).post("/api/recipes").set(auth()).send({ name: "DupRecipe " + suffix, recipe_type: "sold", price: 10 });
+    const r1 = await request(app).post("/api/recipes").set(auth()).send({ name: "DupRecipe " + suffix, price: 10 });
     expect(r1.status).toBe(201);
     const id = r1.body.recipe.id;
-    const r2 = await request(app).post("/api/recipes").set(auth()).send({ name: "DupRecipe " + suffix, recipe_type: "sold", price: 10 });
+    const r2 = await request(app).post("/api/recipes").set(auth()).send({ name: "DupRecipe " + suffix, price: 10 });
     expect(r2.status).toBe(409);
     await cleanupRecipe(id);
   });
 
-  test("recipe archive blocked when used as sub-recipe", async () => {
+  test("recipe archive is allowed when used as sub-recipe and the parent still computes", async () => {
     const suffix = Date.now();
-    const parent = await request(app).post("/api/recipes").set(auth()).send({ name: "ParentV " + suffix, recipe_type: "sold", price: 10 });
-    expect(parent.status).toBe(201);
-    const parentId = parent.body.recipe.id;
-    const child = await request(app).post("/api/recipes").set(auth()).send({ name: "ChildV " + suffix, recipe_type: "prep", price: 0 });
+    const child = await request(app).post("/api/recipes").set(auth()).send({ name: "ChildV " + suffix, recipe_type: "prep", price: 0, portion_mode: "count", servings_per_batch: 1 });
     expect(child.status).toBe(201);
     const childId = child.body.recipe.id;
-    const link = await request(app).post("/api/inventory/usage").set(auth()).send({ menu_item_id: parentId, sub_menu_item_id: childId, qty_per_unit: 1 });
-    expect(link.status).toBe(201);
+    const parent = await request(app).post("/api/recipes").set(auth()).send({ name: "ParentV " + suffix, price: 10, lines: [{ sub_recipe_id: childId, qty: 1 }] });
+    expect(parent.status).toBe(201);
+    const parentId = parent.body.recipe.id;
     const arch = await request(app).patch(`/api/recipes/${childId}`).set(auth()).send({ status: "archived" });
-    expect(arch.status).toBe(409);
+    expect(arch.status).toBe(200);
+    const parentGet = await request(app).get(`/api/recipes/${parentId}`).set(auth());
+    expect(parentGet.status).toBe(200);
+    expect(parentGet.body.recipe.used_in.length).toBe(0);
     await cleanupRecipe(parentId);
-    await pool.query("DELETE FROM menu_items WHERE id = $1", [childId]);
+    await cleanupRecipe(childId);
   });
 
   test("yield out of range returns 400", async () => {

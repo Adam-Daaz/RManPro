@@ -3,7 +3,7 @@
 <head>
   <style id="rman-no-hscroll">html,body{max-width:100%;overflow-x:hidden}@supports (overflow-x:clip){html,body{overflow-x:clip}}</style>
   <meta charset="utf-8">
-  <title data-i18n="recipes_title">الوصفات — RMan</title>
+  <title data-i18n="recipes_title">الريسبي وتكلفة الأطباق — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -11,51 +11,107 @@
   <link rel="stylesheet" href="/css/app.css">
   <style>
     body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
-    .max{max-width:1200px;margin:auto}
-    .section{background:var(--surface);padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
-    .section h2{margin:0 0 0.8rem;font-size:1.05rem;padding-bottom:0.5rem;border-bottom:2px solid var(--border)}
-    .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
-    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.8rem;color:var(--muted)}
-    .field input,.field select{padding:0.4rem;border:1px solid var(--border);border-radius:4px;font-family:inherit;font-size:0.9rem}
-    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;background:var(--accent);color:var(--accent-on);cursor:pointer;font-size:0.85rem;font-family:inherit}
-    .btn-sm{padding:0.25rem 0.6rem;font-size:0.75rem}
-    .btn-secondary{background:var(--surface-2);color:var(--text)}
-    table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;width:100%;border-collapse:collapse;font-size:0.85rem}
-    th,td{padding:0.45rem;border-bottom:1px solid var(--border);text-align:start}
-    th{background:var(--surface-2);font-weight:600}
-    .badge{display:inline-block;padding:0.1rem 0.5rem;border-radius:10px;font-size:0.7rem;background:var(--surface-2);margin-inline-end:0.2rem}
-    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.6rem;margin-bottom:1rem}
-    .kpi{background:var(--surface);padding:0.7rem;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
-    .kpi .label{font-size:0.75rem;color:var(--muted)}
-    .kpi .value{font-size:1.1rem;font-weight:700}
-    .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
+    .max{max-width:1400px;margin:auto;display:flex;flex-direction:column;gap:.9rem}
+    .panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+    .panel h2{margin:0;font-size:1.05rem}
+    .page-head{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
+    .page-head p{margin:.2rem 0 0;color:var(--muted);font-size:.82rem}
+    .actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+    .btn{padding:.45rem .85rem;border:1px solid transparent;border-radius:7px;background:var(--accent);color:var(--accent-on);cursor:pointer;font-size:.84rem;font-family:inherit;font-weight:600}
+    .btn:hover{filter:brightness(1.05)}
+    .btn-sm{padding:.28rem .6rem;font-size:.76rem;font-weight:500}
+    .btn-secondary{background:var(--surface-2);color:var(--text);border-color:var(--border)}
+    .btn-danger{background:var(--danger);color:#fff}
+    .btn-ghost{background:transparent;color:var(--muted);border-color:transparent}
+    .btn[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
+    .field{display:flex;flex-direction:column;gap:.2rem;font-size:.76rem;color:var(--muted)}
+    .field input,.field select,.field textarea{padding:.42rem .5rem;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:.86rem;background:var(--surface);color:var(--text)}
+    .field input:focus-visible,.field select:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem}
+    .kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.75rem .85rem}
+    .kpi .label{font-size:.74rem;color:var(--muted)}
+    .kpi .value{font-size:1.18rem;font-weight:700;margin-top:.2rem}
+    .kpi .sub{font-size:.72rem;color:var(--muted);margin-top:.15rem}
+    .alert{padding:.55rem .75rem;border-radius:7px;display:none;font-size:.85rem}
     .alert.show{display:block}
     .alert-error{background:var(--danger-soft);color:var(--danger)}
     .alert-success{background:var(--ok-soft);color:var(--ok)}
-    .empty{padding:0.8rem;color:var(--muted);text-align:center}
-    .hidden{display:none!important}
-    .toolbar{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:0.6rem}
-    .toolbar-actions{display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center}
-    .view-toggle .btn[aria-pressed="true"]{outline:2px solid var(--accent)}
-    .filter-badge{background:var(--accent);color:var(--accent-on);border-radius:10px;padding:0 0.4rem;font-size:0.7rem;margin-inline-start:0.2rem}
-    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0.8rem}
-    .card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:0.8rem}
-    .card-head{display:flex;flex-wrap:wrap;gap:0.3rem;align-items:center;margin-bottom:0.4rem}
-    .card-metrics{display:flex;flex-wrap:wrap;gap:0.5rem;font-size:0.8rem;color:var(--muted);margin-bottom:0.5rem}
-    .card-actions{display:flex;flex-wrap:wrap;gap:0.3rem}
-    .card-detail{margin-top:0.6rem;border-top:1px solid var(--border);padding-top:0.5rem}
+    .toolbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-end}
+    .toolbar .field{min-width:130px;flex:1 1 130px}
+    .toolbar .field.search{flex:2 1 220px}
+    .counter{font-size:.8rem;color:var(--muted);margin-inline-start:auto;white-space:nowrap}
+    .filter-badge{background:var(--accent);color:var(--accent-on);border-radius:10px;padding:0 .38rem;font-size:.7rem;margin-inline-start:.25rem}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:.84rem}
+    th,td{padding:.5rem .45rem;border-bottom:1px solid var(--border);text-align:start;vertical-align:middle}
+    th{background:var(--surface-2);font-weight:600;font-size:.76rem;white-space:nowrap}
+    th small{display:block;font-weight:400;color:var(--muted);font-size:.68rem}
+    tr.inactive{opacity:.55}
+    .name-btn{background:none;border:none;padding:0;font:inherit;font-weight:700;color:var(--text);cursor:pointer;text-align:start}
+    .name-btn:hover{color:var(--accent);text-decoration:underline}
+    .badge{display:inline-flex;align-items:center;gap:.2rem;padding:.08rem .45rem;border-radius:10px;font-size:.68rem;background:var(--surface-2);border:1px solid var(--border);white-space:nowrap}
+    .badge-dish{background:rgba(20,184,166,.14);border-color:rgba(20,184,166,.35)}
+    .badge-prep{background:rgba(59,130,246,.14);border-color:rgba(59,130,246,.35)}
+    .badge-basic{background:rgba(168,85,247,.14);border-color:rgba(168,85,247,.35)}
+    .badge-paused{background:rgba(217,119,6,.15);border-color:rgba(217,119,6,.35)}
+    .badge-archived{background:var(--surface-2);color:var(--muted)}
+    .meta-line{font-size:.72rem;color:var(--muted);margin-top:.2rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+    .dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;margin-inline-end:.2rem}
+    .dot-red{background:var(--danger)}
+    .dot-amber{background:var(--warn,#d97706)}
+    .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+    .num.over{color:var(--danger);font-weight:700}
+    .row-actions{display:flex;flex-wrap:wrap;gap:.25rem}
     .detail-row td{background:var(--surface-2)}
-    .bars{display:flex;flex-direction:column;gap:0.35rem;margin-bottom:0.5rem}
-    .bar-row{display:grid;grid-template-columns:110px 1fr 80px;gap:0.5rem;align-items:center;font-size:0.78rem}
-    .bar-track{background:var(--surface);border-radius:4px;height:12px;overflow:hidden}
-    .bar{height:100%}
-    .bar-food{background:var(--accent)}
-    .bar-pack{background:var(--ok)}
-    .detail-pricing{display:flex;flex-wrap:wrap;gap:0.6rem;font-size:0.78rem;color:var(--text)}
-    .modal{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:60}
-    .modal-card{background:var(--surface);border-radius:8px;padding:1rem;max-width:900px;width:100%;max-height:90vh;overflow:auto}
-    .modal-card h2{margin-top:0}
-    .field input:focus-visible,.field select:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .detail-grid{display:grid;grid-template-columns:minmax(220px,1.2fr) minmax(220px,1fr);gap:.8rem}
+    .stack-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--surface);border:1px solid var(--border)}
+    .stack-bar span{display:block;height:100%}
+    .seg-food{background:#14b8a6}
+    .seg-pack{background:#3b82f6}
+    .seg-waste{background:#f59e0b}
+    .seg-extra{background:#9ca3af}
+    .legend{display:flex;flex-wrap:wrap;gap:.55rem;font-size:.75rem;margin-top:.4rem}
+    .legend i{display:inline-block;width:.65rem;height:.65rem;border-radius:2px;margin-inline-end:.25rem}
+    .chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem}
+    .chip{font-size:.72rem;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.18rem .5rem}
+    .chip-red{border-color:var(--danger);color:var(--danger)}
+    .chip-amber{border-color:var(--warn,#d97706);color:var(--warn,#d97706)}
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.8rem}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.85rem;display:flex;flex-direction:column;gap:.5rem}
+    .card.inactive{opacity:.6}
+    .card-head{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+    .card-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+    .card-kpi{background:var(--surface-2);border-radius:7px;padding:.4rem .5rem;font-size:.74rem;color:var(--muted)}
+    .card-kpi b{display:block;font-size:.95rem;color:var(--text);margin-top:.1rem}
+    .card-actions{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:auto}
+    .empty{padding:1.2rem;text-align:center;color:var(--muted);font-size:.85rem}
+    .hidden{display:none!important}
+    .form-section{border:1px solid var(--border);border-radius:8px;margin-top:.7rem;overflow:hidden}
+    .form-section summary{cursor:pointer;padding:.55rem .75rem;background:var(--surface-2);font-weight:600;font-size:.84rem;display:flex;justify-content:space-between;align-items:center}
+    .form-section .section-body{padding:.7rem .75rem}
+    .lines-table{width:100%;font-size:.8rem}
+    .lines-table th,.lines-table td{padding:.3rem .25rem}
+    .lines-table input,.lines-table select{padding:.28rem .35rem;border:1px solid var(--border);border-radius:5px;font-family:inherit;font-size:.8rem;background:var(--surface);color:var(--text);max-width:100%}
+    .lines-table input[type="number"]{width:85px}
+    .cost-panel{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:.75rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:.5rem;margin-top:.7rem}
+    .cost-cell{font-size:.72rem;color:var(--muted)}
+    .cost-cell b{display:block;font-size:.95rem;color:var(--text);margin-top:.15rem}
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:60}
+    .modal-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem;max-width:760px;width:100%;max-height:90vh;overflow:auto}
+    .modal-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.6rem}
+    .modal-head h2{margin:0;font-size:1rem}
+    .import-preview{max-height:260px;overflow:auto;margin-top:.6rem;border:1px solid var(--border);border-radius:7px}
+    .cat-row{display:grid;grid-template-columns:1.4fr 1fr auto auto auto;gap:.4rem;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.82rem}
+    .help{font-size:.72rem;color:var(--muted)}
+    .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.55rem}
+    @media (max-width:760px){
+      body{padding:.6rem}
+      .detail-grid{grid-template-columns:1fr}
+      .toolbar .field{flex:1 1 45%}
+      .cat-row{grid-template-columns:1fr 1fr;gap:.3rem}
+      .row-actions{flex-direction:column}
+    }
   </style>
 </head>
 <body>
@@ -63,118 +119,259 @@
     <div id="appNav"></div>
     <div id="msg" class="alert" role="status" aria-live="polite"></div>
 
-    <div class="section">
-      <h2 data-i18n="recipes_targets">أهداف التكلفة</h2>
-      <form id="targetsForm" class="form-row">
-        <label class="field"><span data-i18n="recipes_fc_target">هدف Food Cost %</span><input name="fc_pct" type="number" min="1" max="100" step="0.1" style="width:110px"></label>
-        <label class="field"><span data-i18n="recipes_tc_target">هدف Total Cost %</span><input name="tc_pct" type="number" min="1" max="100" step="0.1" style="width:110px"></label>
-        <button class="btn" type="submit" data-i18n="save">حفظ</button>
-      </form>
-    </div>
-
-    <div class="section">
-      <h2 data-i18n="materials_filters">فلاتر</h2>
-      <div class="form-row">
-        <label class="field"><span data-i18n="search">بحث</span><input id="fSearch" style="width:180px"></label>
-        <label class="field"><span data-i18n="recipes_type">النوع</span>
-          <select id="fType"><option value="">الكل</option><option value="sold">مبيعة</option><option value="prep">تحضير</option></select>
-        </label>
-        <label class="field"><span data-i18n="status">الحالة</span>
-          <select id="fStatus"><option value="">النشطة</option><option value="all">الكل</option><option value="active">نشطة</option><option value="archived">مؤرشفة</option><option value="suspended">موقوفة</option></select>
-        </label>
-        <label class="field"><span data-i18n="recipes_alert">تنبيه</span>
-          <select id="fAlert"><option value="">الكل</option><option value="high_fc">Food Cost مرتفع</option><option value="high_tc">Total Cost مرتفع</option><option value="unused">غير مستخدمة</option></select>
-        </label>
-        <label class="field"><span>التصنيف</span><select id="fCategory"></select></label>
-        <label class="field"><span>المكوّن</span><select id="fIngredient"></select></label>
-        <button class="btn btn-sm" id="applyFilters" type="button"><span data-i18n="apply">تطبيق</span> <span class="filter-badge" id="recipeFilterBadge">0</span></button>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="toolbar">
-        <h2 style="margin:0;border:none;padding:0" data-i18n="recipes_list">الوصفات</h2>
-        <div class="toolbar-actions">
-          <span class="view-toggle">
+    <section class="panel">
+      <div class="page-head">
+        <div>
+          <h2>الريسبي وتكلفة الأطباق</h2>
+          <p>احسب تكلفة الحصة وFood Cost وTotal Cost لكل طبق وتحضير من أسعار الخامات الحالية.</p>
+        </div>
+        <div class="actions">
+          <span role="group" aria-label="طريقة العرض">
             <button class="btn btn-sm btn-secondary" id="viewTable" type="button" aria-pressed="true">جدول</button>
             <button class="btn btn-sm btn-secondary" id="viewCards" type="button" aria-pressed="false">بطاقات</button>
           </span>
-          <button class="btn" id="btnAddRecipe" type="button">إضافة وصفة</button>
+          <button class="btn btn-sm btn-secondary" id="btnImport" type="button">استيراد Excel/CSV</button>
+          <button class="btn btn-sm btn-secondary" id="btnCategories" type="button">تصنيفات الريسبي</button>
+          <button class="btn" id="btnAddRecipe" type="button">+ إضافة وصفة</button>
         </div>
       </div>
-      <div id="recipesTableWrap">
+    </section>
+
+    <section class="kpis" id="kpiCards" aria-label="ملخص التكلفة"></section>
+
+    <section class="panel hidden" id="recipeFormWrap" aria-label="نموذج الوصفة">
+      <div class="page-head">
+        <h2 id="recipeFormTitle">إضافة وصفة</h2>
+        <button class="btn btn-sm btn-secondary" id="closeRecipeForm" type="button" aria-label="إغلاق النموذج">✕ إغلاق</button>
+      </div>
+      <form id="recipeForm" novalidate>
+        <div class="form-grid" style="margin-top:.7rem">
+          <label class="field"><span>اسم الوصفة</span><input name="name" required maxlength="140" autocomplete="off"></label>
+          <label class="field"><span>التصنيف (يحدد النوع)</span><select name="recipe_category_id" id="formCategory"></select></label>
+          <label class="field"><span>النوع</span><input id="formKindDisplay" readonly value="طبق"></label>
+          <label class="field"><span>سعر البيع (EGP)</span><input name="price" type="number" min="0" step="0.01" value="0"></label>
+          <label class="field"><span>وضع الحصة</span>
+            <select name="portion_mode" id="formPortionMode">
+              <option value="count">بالعدد (حصص)</option>
+              <option value="weight">بالوزن (g)</option>
+              <option value="volume">بالحجم (ml)</option>
+            </select>
+          </label>
+          <label class="field" id="fieldServings"><span>عدد الحصص في الدفعة</span><input name="servings_per_batch" type="number" min="0" step="0.001" value="1"></label>
+          <label class="field hidden" id="fieldOutputQty"><span>ناتج الدفعة</span><input name="output_qty" type="number" min="0" step="0.001"></label>
+          <label class="field hidden" id="fieldOutputUnit"><span>وحدة الناتج</span>
+            <select name="output_unit"><option value="">—</option><option value="g">g</option><option value="ml">ml</option></select>
+          </label>
+          <label class="field hidden" id="fieldPortionSize"><span>حجم الحصة</span><input name="portion_size" type="number" min="0" step="0.001"></label>
+          <label class="field"><span>هدر %</span><input name="waste_rate_pct" type="number" min="0" max="100" step="0.1" value="0"></label>
+          <label class="field"><span>وزن المزيج %</span><input name="mix_weight_pct" type="number" min="0" max="100" step="0.1" value="0"></label>
+          <label class="field"><span>هدف Food Cost % (اختياري)</span><input name="fc_target" type="number" min="1" max="100" step="0.1" placeholder="افتراضي"></label>
+          <label class="field"><span>هدف Total Cost % (اختياري)</span><input name="tc_target" type="number" min="1" max="100" step="0.1" placeholder="افتراضي"></label>
+        </div>
+        <div class="actions" style="margin-top:.5rem">
+          <button class="btn btn-sm btn-secondary hidden" id="btnSuggestOutput" type="button">↺ اقتراح الناتج من مجموع المكوّنات</button>
+          <span class="help" id="formTypeHelp"></span>
+        </div>
+
+        <details class="form-section" open>
+          <summary><span>المكوّنات (خامات)</span><span class="help" id="ingCount">0 سطر</span></summary>
+          <div class="section-body">
+            <div class="table-wrap">
+              <table class="lines-table">
+                <thead><tr><th>الخامة</th><th>الكمية (EP)</th><th>الوحدة</th><th>سعر AP</th><th>Yield %</th><th>سعر EP</th><th>التكلفة</th><th></th></tr></thead>
+                <tbody id="formIngredientsBody"></tbody>
+              </table>
+            </div>
+            <button class="btn btn-sm btn-secondary" id="addIngredientLine" type="button">+ إضافة مكوّن</button>
+          </div>
+        </details>
+
+        <details class="form-section" open>
+          <summary><span>وصفات فرعية وإضافات</span><span class="help" id="subCount">0 سطر</span></summary>
+          <div class="section-body">
+            <div class="table-wrap">
+              <table class="lines-table">
+                <thead><tr><th>الوصفة الفرعية</th><th>الكمية (حصة/جرام)</th><th>تكلفة الوحدة</th><th>التكلفة</th><th></th></tr></thead>
+                <tbody id="formSubsBody"></tbody>
+              </table>
+            </div>
+            <button class="btn btn-sm btn-secondary" id="addSubLine" type="button">+ إضافة وصفة فرعية</button>
+          </div>
+        </details>
+
+        <details class="form-section" open>
+          <summary><span>التغليف</span><span class="help" id="packCount">0 سطر</span></summary>
+          <div class="section-body">
+            <div class="table-wrap">
+              <table class="lines-table">
+                <thead><tr><th>خامة التغليف</th><th>الكمية</th><th>الوحدة</th><th>سعر الوحدة</th><th>التكلفة</th><th></th></tr></thead>
+                <tbody id="formPacksBody"></tbody>
+              </table>
+            </div>
+            <button class="btn btn-sm btn-secondary" id="addPackLine" type="button">+ إضافة تغليف</button>
+          </div>
+        </details>
+
+        <details class="form-section" open>
+          <summary><span>تكاليف إضافية</span></summary>
+          <div class="section-body">
+            <div class="form-grid">
+              <label class="field"><span>عمالة (EGP)</span><input name="extra_labor" type="number" min="0" step="0.01" value="0"></label>
+              <label class="field"><span>تغليف إضافي (EGP)</span><input name="extra_packaging" type="number" min="0" step="0.01" value="0"></label>
+              <label class="field"><span>مصاريف إضافية (EGP)</span><input name="extra_overhead" type="number" min="0" step="0.01" value="0"></label>
+              <label class="field"><span>الحالة</span>
+                <select name="status">
+                  <option value="active">نشط</option>
+                  <option value="paused">متوقف</option>
+                  <option value="archived">مؤرشف</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <div class="cost-panel" id="formCostPanel"></div>
+
+        <div class="actions" style="margin-top:.8rem">
+          <button class="btn" type="submit" id="btnSaveRecipe">حفظ الوصفة</button>
+          <button class="btn btn-secondary" type="button" id="btnCancelRecipe">إلغاء</button>
+          <span class="help" id="recipeFormError" role="alert"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <form id="filtersForm" class="toolbar" aria-label="بحث وفلترة">
+        <label class="field search"><span>بحث (اسم / تصنيف / مكوّن)</span><input id="fSearch" type="search" placeholder="ابحث..."></label>
+        <label class="field"><span>التصنيف</span><select id="fCategory"><option value="">الكل</option></select></label>
+        <label class="field"><span>النوع</span>
+          <select id="fKind">
+            <option value="">الكل</option>
+            <option value="dish">طبق</option>
+            <option value="prep">تحضير</option>
+            <option value="basic_prep">تحضير أساسي</option>
+          </select>
+        </label>
+        <label class="field"><span>الحالة</span>
+          <select id="fStatus">
+            <option value="">النشطة</option>
+            <option value="all">الكل</option>
+            <option value="active">نشط</option>
+            <option value="paused">متوقف</option>
+            <option value="archived">مؤرشف</option>
+          </select>
+        </label>
+        <label class="field"><span>تنبيه</span>
+          <select id="fAlert">
+            <option value="">الكل</option>
+            <option value="high_fc">Food Cost أعلى من الهدف</option>
+            <option value="high_tc">Total Cost أعلى من الهدف</option>
+            <option value="cost_error">خطأ في التكلفة</option>
+            <option value="no_price">بدون سعر</option>
+            <option value="estimated_output">ناتج/حصة غير مكتمل</option>
+            <option value="unused">غير مستخدمة</option>
+          </select>
+        </label>
+        <label class="field"><span>المكوّن</span><select id="fIngredient"><option value="">الكل</option></select></label>
+        <label class="field"><span>الترتيب</span>
+          <select id="fSort">
+            <option value="name_asc">الاسم (أ ← ي)</option>
+            <option value="name_desc">الاسم (ي ← أ)</option>
+            <option value="cost_desc">تكلفة الحصة (الأعلى)</option>
+            <option value="cost_asc">تكلفة الحصة (الأقل)</option>
+            <option value="fc_desc">Food Cost % (الأعلى)</option>
+            <option value="fc_asc">Food Cost % (الأقل)</option>
+            <option value="tc_desc">Total Cost % (الأعلى)</option>
+            <option value="tc_asc">Total Cost % (الأقل)</option>
+            <option value="margin_desc">الربح (الأعلى)</option>
+            <option value="margin_asc">الربح (الأقل)</option>
+            <option value="price_desc">السعر (الأعلى)</option>
+            <option value="price_asc">السعر (الأقل)</option>
+            <option value="newest">الأحدث إضافة</option>
+          </select>
+        </label>
+        <button class="btn btn-sm btn-secondary" id="clearFilters" type="button">مسح الفلاتر <span class="filter-badge" id="recipeFilterBadge">0</span></button>
+        <span class="counter" id="countLabel">0 من 0</span>
+      </form>
+      <div class="legend" aria-label="أسطورة التنبيهات">
+        <span><span class="dot dot-red"></span>أحمر: فوق الهدف أو خطأ تكلفة</span>
+        <span><span class="dot dot-amber"></span>كهرماني: يحتاج مراجعة</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div id="recipesTableWrap" class="table-wrap">
         <table>
           <thead><tr>
-            <th data-i18n="name">الاسم</th>
-            <th data-i18n="recipes_type">النوع</th>
-            <th data-i18n="status">الحالة</th>
-            <th data-i18n="recipes_price">سعر البيع</th>
-            <th data-i18n="recipes_food_cost">تكلفة الطعام</th>
-            <th data-i18n="recipes_pack_cost">التغليف</th>
-            <th data-i18n="recipes_cost">التكلفة</th>
-            <th>FC%</th>
-            <th>TC%</th>
-            <th data-i18n="recipes_profit">الربح</th>
-            <th></th>
+            <th>الاسم</th>
+            <th>التكلفة / الحصة</th>
+            <th>Food Cost %<small id="thFcTarget">الهدف 30%</small></th>
+            <th>Total Cost %<small id="thTcTarget">الهدف 35%</small></th>
+            <th>السعر</th>
+            <th>الربح</th>
+            <th>إجراءات</th>
           </tr></thead>
           <tbody id="recipesBody"></tbody>
         </table>
       </div>
       <div id="recipesCards" class="cards hidden"></div>
-    </div>
+    </section>
 
-    <div class="modal hidden" id="recipeModal" role="dialog" aria-modal="true" aria-labelledby="recipeModalTitle">
-      <div class="modal-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
-          <h2 id="recipeModalTitle" data-i18n="recipes_add">إضافة/تعديل وصفة</h2>
-          <button class="btn btn-sm btn-secondary" id="closeRecipeModal" type="button" aria-label="إغلاق">✕</button>
-        </div>
-        <form id="recipeForm" class="form-row">
-          <input type="hidden" name="id">
-          <label class="field"><span data-i18n="name">الاسم</span><input name="name" required maxlength="120"></label>
-          <label class="field"><span data-i18n="recipes_type">النوع</span>
-            <select name="recipe_type"><option value="sold">مبيعة</option><option value="prep">تحضير</option></select>
-          </label>
-          <label class="field"><span data-i18n="materials_category">التصنيف</span><select name="category_id" id="formCategory"></select></label>
-          <label class="field"><span data-i18n="recipes_price">سعر البيع</span><input name="price" type="number" min="0" step="0.01" style="width:110px"></label>
-          <label class="field"><span data-i18n="recipes_waste">هدر %</span><input name="waste_rate_pct" type="number" min="0" max="100" step="0.1" value="0" style="width:90px"></label>
-          <label class="field"><span data-i18n="recipes_extras">عمالة</span><input name="extra_labor" type="number" min="0" step="0.01" value="0" style="width:100px"></label>
-          <label class="field"><span data-i18n="recipes_extras">مصاريف</span><input name="extra_overhead" type="number" min="0" step="0.01" value="0" style="width:100px"></label>
-          <label class="field"><span data-i18n="status">الحالة</span>
-            <select name="status"><option value="active">نشطة</option><option value="suspended">موقوفة</option><option value="archived">مؤرشفة</option></select>
-          </label>
-          <button class="btn" type="submit" data-i18n="save">حفظ</button>
-          <button class="btn btn-secondary" type="button" id="resetRecipeForm" data-i18n="cancel">إلغاء</button>
+    <section class="panel hidden" id="targetsPanel">
+      <details>
+        <summary style="cursor:pointer;font-weight:600;font-size:.88rem">أهداف التكلفة والعرض الافتراضية</summary>
+        <form id="targetsForm" class="toolbar" style="margin-top:.7rem">
+          <label class="field"><span>هدف Food Cost %</span><input name="fc_pct" type="number" min="1" max="100" step="0.1" style="width:120px"></label>
+          <label class="field"><span>هدف Total Cost %</span><input name="tc_pct" type="number" min="1" max="100" step="0.1" style="width:120px"></label>
+          <label class="field"><span>ثابت السعر المقترح (0.40)</span><input name="pricing_constant" type="number" min="0.01" max="10" step="0.01" style="width:140px"></label>
+          <button class="btn" type="submit">حفظ الأهداف</button>
         </form>
+        <p class="help" style="margin:.5rem 0 0">السعر المقترح المحفوظ = round5(max(تكلفة الحصة ÷ الثابت، السعر الحالي)). السعر المثالي داخل النموذج = (تكلفة الطعام للحصة) ÷ هدف Food Cost.</p>
+      </details>
+    </section>
+
+    <div class="modal hidden" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <div class="modal-card">
+        <div class="modal-head"><h2 id="importTitle">استيراد الريسبي من Excel/CSV</h2><button class="btn btn-sm btn-secondary" id="closeImport" type="button">✕</button></div>
+        <p class="help">نزّل القالب، املأه (كل سطر = مكوّن واحد؛ كرّر اسم الوصفة لسطورها)، ثم ارفع الملف لمعاينة النتائج قبل التأكيد.</p>
+        <div class="actions" style="margin-top:.5rem">
+          <button class="btn btn-sm btn-secondary" id="btnDownloadTemplate" type="button">تنزيل القالب</button>
+          <input type="file" id="importFile" accept=".csv,text/csv,.xlsx,.xls" aria-label="ملف الاستيراد">
+        </div>
+        <div id="importSummary" class="help" style="margin-top:.5rem"></div>
+        <div class="import-preview hidden" id="importPreviewWrap">
+          <table>
+            <thead><tr><th>#</th><th>الوصفة</th><th>التصنيف</th><th>عدد السطور</th><th>الحالة</th></tr></thead>
+            <tbody id="importPreviewBody"></tbody>
+          </table>
+        </div>
+        <div class="actions" style="margin-top:.7rem">
+          <button class="btn hidden" id="btnImportCommit" type="button">تأكيد الاستيراد</button>
+          <button class="btn btn-secondary" id="btnImportCancel" type="button">إلغاء</button>
+        </div>
       </div>
     </div>
 
-    <div class="section" id="costSection">
-      <h2 data-i18n="recipes_cost_detail">تفكيك التكلفة</h2>
-      <div class="kpis" id="costKpis"></div>
-      <p class="muted" id="usedIn"></p>
-      <h3 data-i18n="recipes_lines">المكونات</h3>
-      <form id="usageForm" class="form-row">
-        <input type="hidden" name="menu_item_id" id="usageMenuItem">
-        <label class="field"><span data-i18n="recipes_ingredient">المكوّن</span><select name="inventory_item_id" id="usageIngredient"></select></label>
-        <label class="field"><span data-i18n="recipes_sub">وصفة فرعية</span><select name="sub_menu_item_id" id="usageSub"></select></label>
-        <label class="field"><span data-i18n="recipes_group">النوع</span>
-          <select name="group_type"><option value="food">طعام</option><option value="pack">تغليف</option></select>
-        </label>
-        <label class="field"><span data-i18n="recipes_qty">الكمية</span><input name="qty_per_unit" type="number" min="0.001" step="0.001" required style="width:120px"></label>
-        <button class="btn" type="submit" data-i18n="recipes_add">إضافة</button>
-      </form>
-      <table>
-        <thead><tr>
-          <th data-i18n="recipes_ingredient">المكوّن</th>
-          <th data-i18n="recipes_qty">الكمية</th>
-          <th data-i18n="inv_unit">الوحدة</th>
-          <th data-i18n="recipes_unit_cost">سعر الوحدة</th>
-          <th data-i18n="recipes_line_cost">التكلفة</th>
-          <th></th>
-        </tr></thead>
-        <tbody id="usageBody"></tbody>
-      </table>
+    <div class="modal hidden" id="categoriesModal" role="dialog" aria-modal="true" aria-labelledby="categoriesTitle">
+      <div class="modal-card">
+        <div class="modal-head"><h2 id="categoriesTitle">تصنيفات الريسبي</h2><button class="btn btn-sm btn-secondary" id="closeCategories" type="button">✕</button></div>
+        <p class="help">نوع التصنيف يحدد نوع الريسبي: طبق / تحضير / تحضير أساسي. «غير قابل للبيع» مثل الإضافات يظهر كطبق بدون بيع.</p>
+        <div id="categoriesList"></div>
+        <form id="categoryForm" class="toolbar" style="margin-top:.8rem">
+          <label class="field"><span>اسم التصنيف</span><input name="name" required maxlength="80"></label>
+          <label class="field"><span>النوع</span>
+            <select name="kind">
+              <option value="dish">طبق</option>
+              <option value="prep">تحضير</option>
+              <option value="basic_prep">تحضير أساسي</option>
+            </select>
+          </label>
+          <label class="field"><span>قابل للبيع</span>
+            <select name="is_sellable"><option value="true">نعم</option><option value="false">لا</option></select>
+          </label>
+          <button class="btn" type="submit">إضافة تصنيف</button>
+        </form>
+      </div>
     </div>
   </div>
 

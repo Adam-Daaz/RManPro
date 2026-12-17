@@ -2295,7 +2295,8 @@ async function updateInventoryItem(req, res) {
         return res.status(409).json({ error: { code: "conflict", message: `cannot ${action} an item with stock on hand` } });
       }
       const usageRes = await pool.query(
-        "SELECT COUNT(*)::int AS c FROM inventory_usage WHERE inventory_item_id = $1",
+        `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1)
+              + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c`,
         [id]
       );
       if (usageRes.rows[0].c > 0) {
@@ -3018,7 +3019,11 @@ async function deleteInventoryItem(req, res) {
     if (Number(stock.rows[0].q) > 0) {
       return res.status(409).json({ error: { code: "conflict", message: "cannot delete an item with stock on hand" } });
     }
-    const usage = await pool.query("SELECT COUNT(*)::int AS c FROM inventory_usage WHERE inventory_item_id = $1", [id]);
+    const usage = await pool.query(
+      `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1)
+            + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c`,
+      [id]
+    );
     if (usage.rows[0].c > 0) {
       return res.status(409).json({ error: { code: "conflict", message: "cannot delete an item used in a recipe" } });
     }

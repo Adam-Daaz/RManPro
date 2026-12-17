@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.126",
+      ar: "المرحلة 28: إعادة بناء صفحة الريسبي وتكلفة الأطباق: جدول recipes منفصل وتصنيفات recipe_categories، نموذج سطري بحساب حي للسعر المثالي والمقترح، حصص بالعدد/الوزن/الحجم، تحضير أساسي بتكلفة 100 g/ml، هدر، تغليف وتكاليف إضافية، 7 أعمدة وصف قابل للتوسّع وبطاقات KPI وتنبيهات، 13 ترتيبًا وفلاتر، استيراد CSV/Excel بمعاينة، وإدارة التصنيفات، وحالة paused.",
+      en: "Stage 28: rebuild the Recipes page: separate recipes table and recipe_categories, inline form with live ideal and suggested price, count/weight/volume portions, basic prep cost per 100 g/ml, waste, packaging and extras, 7-column table with expandable rows, KPI cards and alerts, 13 sorts and filters, CSV/Excel import with preview, category management, and paused status.",
+    },
+    {
       version: "0.777.125",
       ar: "إصلاح دعم العربية في تصدير PDF للوصفة بخط Amiri، مع اختبار عربي، وعدّ صفوف الاستيراد الفاشلة في نتيجة الحفظ، وربط فلاتر الوصفات والخامات بالتحميل.",
       en: "Arabic support in recipe PDF export with the Amiri font and an Arabic test, import commit counts validation-failed rows, and recipe and material filter controls now reload the list.",
