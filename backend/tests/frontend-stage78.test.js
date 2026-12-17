@@ -357,6 +357,113 @@ describe("inventory purchase suggestions (Stage 8)", () => {
   });
 });
 
+describe("materials purchase plan (Phase 8)", () => {
+  const planItems = [
+    {
+      id: "i1",
+      name: "Beef",
+      unit: "kg",
+      branch_id: "b1",
+      branch_name: "Main",
+      current_stock: 4,
+      avg_daily_usage: 1.5,
+      days_remaining: 2.7,
+      on_order: 0,
+      suggested_qty: 7,
+      supplier: "Meat Co",
+      estimated_cost: 70,
+      priority: "high",
+    },
+    {
+      id: "i2",
+      name: "Chicken",
+      unit: "kg",
+      branch_id: "b1",
+      branch_name: "Main",
+      current_stock: 2,
+      avg_daily_usage: 2,
+      days_remaining: 1,
+      on_order: 1,
+      suggested_qty: 12,
+      supplier: "Poultry Co",
+      estimated_cost: 96,
+      priority: "normal",
+    },
+  ];
+
+  function materialsFetch(calls) {
+    return (url, init = {}) => {
+      const u = String(url);
+      const method = (init.method || "GET").toUpperCase();
+      calls.push({ url: u, method, init });
+      if (u === "/api/version") return ok({ version: "0.777.121" });
+      if (u === "/api/inventory/suggestions/order" && method === "POST") {
+        return ok({ created: [{ id: "po1", supplier: "Meat Co", item_count: 2 }], skipped: [] }, 201);
+      }
+      if (u.startsWith("/api/inventory/suggestions")) {
+        return ok({ cover_days: 7, items: planItems, total_estimated_cost: 166 });
+      }
+      if (u.startsWith("/api/inventory/materials/kpi")) {
+        return ok({ total: 0, active: 0, low_stock: 0, zero_stock: 0, total_value: 0 });
+      }
+      if (u.startsWith("/api/inventory/categories")) return ok({ categories: [] });
+      if (u.startsWith("/api/inventory")) return ok({ items: [] });
+      return ok({});
+    };
+  }
+
+  it("loads suggestions into the plan panel and creates draft orders", async () => {
+    const calls = [];
+    const window = await loadPage("materials.html", materialsFetch(calls));
+    await flushAll(12);
+    const doc = window.document;
+
+    const planCall = calls.find((call) => call.url.startsWith("/api/inventory/suggestions?"));
+    expect(planCall).toBeTruthy();
+    expect(planCall.url).toContain("cover_days=7");
+
+    const rows = doc.querySelectorAll("#planBody tr");
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain("Beef");
+    expect(rows[0].textContent).toContain("7");
+    expect(rows[0].textContent).toContain("Meat Co");
+    expect(rows[0].textContent).toContain("High");
+    expect(rows[1].textContent).toContain("Chicken");
+    expect(rows[1].textContent).toContain("Normal");
+    expect(doc.getElementById("planTotal").textContent).toContain("166");
+
+    const before = calls.filter((c) => c.url.startsWith("/api/inventory/suggestions?")).length;
+    doc.getElementById("planCoverDays").value = "14";
+    click(window, doc.getElementById("planRefresh"));
+    await flushAll(8);
+    const refreshed = calls.filter((c) => c.url.startsWith("/api/inventory/suggestions?"));
+    expect(refreshed.length).toBe(before + 1);
+    expect(refreshed[refreshed.length - 1].url).toContain("cover_days=14");
+
+    click(window, doc.getElementById("planOrder"));
+    await flushAll(10);
+    const orderCall = calls.find(
+      (call) => call.url === "/api/inventory/suggestions/order" && call.method === "POST"
+    );
+    expect(orderCall).toBeTruthy();
+    expect(JSON.parse(orderCall.init.body).cover_days).toBe(14);
+    expect(doc.getElementById("msg").textContent).toBe("Created 1 draft purchase order(s)");
+  });
+
+  it("rejects cover days outside 1 to 90 without calling the API", async () => {
+    const calls = [];
+    const window = await loadPage("materials.html", materialsFetch(calls));
+    await flushAll(12);
+    const doc = window.document;
+    const before = calls.filter((c) => c.url.startsWith("/api/inventory/suggestions?")).length;
+    doc.getElementById("planCoverDays").value = "0";
+    click(window, doc.getElementById("planRefresh"));
+    await flushAll(6);
+    expect(calls.filter((c) => c.url.startsWith("/api/inventory/suggestions?")).length).toBe(before);
+    expect(doc.getElementById("msg").textContent).toContain("Cover days");
+  });
+});
+
 describe("orders print recovery (Stage 8)", () => {
   const recovery = {
     stale_minutes: 5,

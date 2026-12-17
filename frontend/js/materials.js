@@ -72,6 +72,45 @@ function filterBadgeCount() {
   $("filterBadge").textContent = c;
 }
 
+function planCoverDays() {
+  const n = Number($("planCoverDays").value);
+  if (!Number.isInteger(n) || n < 1 || n > 90) return null;
+  return n;
+}
+
+async function loadPurchasePlan() {
+  const body = $("planBody");
+  if (!body) return;
+  const days = planCoverDays();
+  if (!days) {
+    showMsg(t("inv_sug_cover_days_invalid"), "error");
+    return;
+  }
+  const res = await AdminUI.api("GET", `/api/inventory/suggestions?cover_days=${days}`);
+  if (!res.ok) {
+    showMsg(res.error || "فشل", "error");
+    return;
+  }
+  const data = res.data || {};
+  const items = data.items || [];
+  $("planTotal").textContent = `${t("inv_sug_total_cost")}: ${AdminUI.formatMoney(data.total_estimated_cost)}`;
+  $("planOrder").disabled = items.length === 0;
+  body.innerHTML = items.length
+    ? items.map((row) => `<tr>
+        <td>${escapeHtml(row.name)}</td>
+        <td>${escapeHtml(row.branch_name || "—")}</td>
+        <td>${Number(row.current_stock || 0).toFixed(3)}</td>
+        <td>${Number(row.avg_daily_usage || 0).toFixed(2)}</td>
+        <td>${row.days_remaining == null ? "—" : escapeHtml(String(row.days_remaining))}</td>
+        <td>${Number(row.on_order || 0).toFixed(3)}</td>
+        <td><strong>${escapeHtml(String(row.suggested_qty))}</strong> ${escapeHtml(row.unit || "")}</td>
+        <td>${escapeHtml(row.supplier || "—")}</td>
+        <td>${AdminUI.formatMoney(row.estimated_cost)}</td>
+        <td>${escapeHtml(t(row.priority === "high" ? "inv_sug_high" : "inv_sug_normal"))}</td>
+      </tr>`).join("")
+    : `<tr><td colspan="10" class="empty">${escapeHtml(t("inv_sug_none"))}</td></tr>`;
+}
+
 async function loadMaterials() {
   filterBadgeCount();
   const params = new URLSearchParams();
@@ -160,10 +199,14 @@ async function loadMaterials() {
   });
 }
 
+function formField(form, name) {
+  return form.elements.namedItem(name);
+}
+
 function setUnitFieldsLocked(locked) {
   const form = $("materialForm");
   ["unit", "purchase_unit", "conversion_factor"].forEach((name) => {
-    form[name].disabled = locked;
+    formField(form, name).disabled = locked;
   });
 }
 
@@ -171,23 +214,24 @@ function startEdit(id, items) {
   const it = items.find((x) => x.id === id);
   if (!it) return;
   const form = $("materialForm");
+  const f = (name) => formField(form, name);
   const hasStock = Number(it.current_stock ?? it.quantity ?? 0) > 0;
   setUnitFieldsLocked(hasStock);
-  form.id.value = id;
-  form.name.value = it.name || "";
-  form.sku.value = it.sku || "";
-  form.material_type.value = it.material_type || "food";
+  f("id").value = id;
+  f("name").value = it.name || "";
+  f("sku").value = it.sku || "";
+  f("material_type").value = it.material_type || "food";
   renderFormCategories();
-  form.category_id.value = it.category_id || "";
-  form.unit.value = it.unit || "pcs";
-  form.purchase_unit.value = it.purchase_unit || "";
-  form.pack_size.value = it.pack_size || "";
-  form.unit_cost.value = it.purchase_price ?? it.unit_cost ?? 0;
-  form.conversion_factor.value = it.conversion_factor || 1;
-  form.yield_pct.value = it.yield_pct || 100;
-  form.status.value = it.status || "active";
-  form.estimated_monthly_usage.value = it.estimated_monthly_usage || 0;
-  form.supplier.value = it.supplier || "";
+  f("category_id").value = it.category_id || "";
+  f("unit").value = it.unit || "pcs";
+  f("purchase_unit").value = it.purchase_unit || "";
+  f("pack_size").value = it.pack_size || "";
+  f("unit_cost").value = it.purchase_price ?? it.unit_cost ?? 0;
+  f("conversion_factor").value = it.conversion_factor || 1;
+  f("yield_pct").value = it.yield_pct || 100;
+  f("status").value = it.status || "active";
+  f("estimated_monthly_usage").value = it.estimated_monthly_usage || 0;
+  f("supplier").value = it.supplier || "";
   updatePreview();
   showMsg("تعديل: " + it.name, "success");
 }
@@ -224,31 +268,32 @@ function isVegetableOil(name) {
 }
 
 function oilDensityApplies(form) {
-  const pu = form.purchase_unit.value || form.unit.value;
-  const u = form.unit.value;
-  return isVegetableOil(form.name.value) && pu === "l" && u === "g";
+  const pu = formField(form, "purchase_unit").value || formField(form, "unit").value;
+  const u = formField(form, "unit").value;
+  return isVegetableOil(formField(form, "name").value) && pu === "l" && u === "g";
 }
 
 function maybeOilDensity() {
   const form = $("materialForm");
   if (!oilDensityApplies(form)) return;
-  const cur = Number(form.conversion_factor.value);
+  const cur = Number(formField(form, "conversion_factor").value);
   if (!cur || cur === 1) {
-    form.conversion_factor.value = 921;
+    formField(form, "conversion_factor").value = 921;
   }
 }
 
 function updatePreview() {
   const form = $("materialForm");
-  const pu = form.purchase_unit.value || form.unit.value;
-  const cf = Number(form.conversion_factor.value) || 1;
-  const cost = Number(form.unit_cost.value) || 0;
+  const unit = formField(form, "unit");
+  const pu = formField(form, "purchase_unit").value || unit.value;
+  const cf = Number(formField(form, "conversion_factor").value) || 1;
+  const cost = Number(formField(form, "unit_cost").value) || 0;
   const usagePrice = cf > 0 ? cost / cf : 0;
-  let text = `معامل التحويل: ${cf} ${pu} → ${form.unit.value} | تكلفة الاستخدام: ${usagePrice.toFixed(4)}`;
+  let text = `معامل التحويل: ${cf} ${pu} → ${unit.value} | تكلفة الاستخدام: ${usagePrice.toFixed(4)}`;
   if (oilDensityApplies(form)) {
     text += " (تقريبي: كثافة 0.921)";
   }
-  if (form.unit.disabled) {
+  if (unit.disabled) {
     text += " — لا يمكن تغيير الوحدة أو معامل التحويل مع وجود رصيد";
   }
   $("preview").textContent = text;
@@ -257,30 +302,31 @@ function updatePreview() {
 $("materialForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const form = e.target;
-  const purchaseUnit = form.purchase_unit.value || form.unit.value;
-  if ((purchaseUnit === "can" || purchaseUnit === "carton") && !(Number(form.pack_size.value) > 0)) {
+  const f = (name) => formField(form, name);
+  const purchaseUnit = f("purchase_unit").value || f("unit").value;
+  if ((purchaseUnit === "can" || purchaseUnit === "carton") && !(Number(f("pack_size").value) > 0)) {
     showMsg("حجم العبوة (pack size) مطلوب ويجب أن يكون أكبر من صفر لوحدة الشراء can/carton", "error");
     return;
   }
   const payload = {
-    name: form.name.value.trim(),
-    sku: form.sku.value.trim() || null,
-    material_type: form.material_type.value,
-    category_id: form.category_id.value || null,
-    unit: form.unit.value,
-    purchase_unit: form.purchase_unit.value || null,
-    pack_size: Number(form.pack_size.value) > 0 ? Number(form.pack_size.value) : null,
-    unit_cost: Number(form.unit_cost.value) || 0,
-    conversion_factor: Number(form.conversion_factor.value) || 1,
-    yield_pct: Number(form.yield_pct.value) || 100,
-    status: form.status.value,
-    estimated_monthly_usage: Number(form.estimated_monthly_usage.value) || 0,
-    supplier: form.supplier.value.trim() || null,
+    name: f("name").value.trim(),
+    sku: f("sku").value.trim() || null,
+    material_type: f("material_type").value,
+    category_id: f("category_id").value || null,
+    unit: f("unit").value,
+    purchase_unit: f("purchase_unit").value || null,
+    pack_size: Number(f("pack_size").value) > 0 ? Number(f("pack_size").value) : null,
+    unit_cost: Number(f("unit_cost").value) || 0,
+    conversion_factor: Number(f("conversion_factor").value) || 1,
+    yield_pct: Number(f("yield_pct").value) || 100,
+    status: f("status").value,
+    estimated_monthly_usage: Number(f("estimated_monthly_usage").value) || 0,
+    supplier: f("supplier").value.trim() || null,
   };
   try {
     let r;
-    if (form.id.value) {
-      r = await AdminUI.api("PATCH", `/api/inventory/${form.id.value}`, payload);
+    if (f("id").value) {
+      r = await AdminUI.api("PATCH", `/api/inventory/${f("id").value}`, payload);
       if (!r.ok) throw new Error(r.error);
       showMsg("تم التحديث", "success");
     } else {
@@ -289,7 +335,7 @@ $("materialForm").addEventListener("submit", async (e) => {
       showMsg("تم الإضافة", "success");
     }
     form.reset();
-    form.id.value = "";
+    f("id").value = "";
     setUnitFieldsLocked(false);
     renderFormCategories();
     updatePreview();
@@ -303,12 +349,28 @@ $("materialForm").addEventListener("submit", async (e) => {
 $("resetForm").addEventListener("click", () => {
   const form = $("materialForm");
   form.reset();
-  form.id.value = "";
+  formField(form, "id").value = "";
   setUnitFieldsLocked(false);
   renderFormCategories();
   updatePreview();
 });
 
+$("planRefresh").addEventListener("click", loadPurchasePlan);
+$("planOrder").addEventListener("click", async () => {
+  const days = planCoverDays();
+  if (!days) {
+    showMsg(t("inv_sug_cover_days_invalid"), "error");
+    return;
+  }
+  const res = await AdminUI.api("POST", "/api/inventory/suggestions/order", { cover_days: days });
+  if (!res.ok) {
+    showMsg(res.error || "فشل", "error");
+    return;
+  }
+  const created = ((res.data && res.data.created) || []).length;
+  showMsg(t("inv_sug_created", { count: created }), "success");
+  await loadPurchasePlan();
+});
 $("applyFilters").addEventListener("click", loadMaterials);
 $("fSearch").addEventListener("input", () => { filterBadgeCount(); });
 $("filtersToggle").addEventListener("click", () => {
@@ -426,5 +488,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadCategories();
   await loadKpi();
   await loadMaterials();
+  await loadPurchasePlan();
   updatePreview();
 });

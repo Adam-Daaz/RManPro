@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.121",
+      ar: "المرحلة 24: خطة الشراء في صفحة الخامات متصلة بنقطة الاقتراحات مع أيام التغطية والتكلفة التقديرية وإنشاء مسودة أوامر الشراء.",
+      en: "Stage 24: purchase plan panel in the materials page wired to the suggestions endpoint, with cover days, estimated cost and draft purchase order creation.",
+    },
+    {
       version: "0.777.120",
       ar: "المرحلة 23: منع تغيير وحدة الاستخدام أو معامل التحويل (أو وحدة الشراء) عند وجود رصيد للخامة.",
       en: "Stage 23: block changing the usage unit, conversion factor or purchase unit when the item has stock.",

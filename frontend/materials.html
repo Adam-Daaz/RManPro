@@ -66,6 +66,32 @@
 
     <div class="kpis" id="kpiCards"></div>
 
+    <div class="section" id="purchasePlanSection">
+      <h2 data-i18n="inv_sug_heading">اقتراحات الشراء</h2>
+      <p style="font-size:0.82rem;color:var(--muted);margin:0 0 0.6rem" data-i18n="inv_sug_help">الكمية المقترحة تغطي الاستهلاك اليومي وتخصم الكميات الموجودة في أوامر الشراء المفتوحة.</p>
+      <div class="form-row" style="align-items:flex-end">
+        <label class="field"><span data-i18n="inv_sug_cover_days">تغطية (أيام)</span><input id="planCoverDays" type="number" min="1" max="90" step="1" value="7" style="width:90px"></label>
+        <button class="btn btn-secondary" id="planRefresh" type="button" data-i18n="inv_sug_refresh">تحديث الاقتراحات</button>
+        <button class="btn" id="planOrder" type="button" data-i18n="inv_sug_create">إنشاء مسودة أوامر شراء من الاقتراحات</button>
+        <span id="planTotal" style="font-size:0.85rem;color:var(--muted)"></span>
+      </div>
+      <table>
+        <thead><tr>
+          <th data-i18n="name">الاسم</th>
+          <th data-i18n="inv_branch">الفرع</th>
+          <th data-i18n="inv_qty">الكمية</th>
+          <th data-i18n="inv_sug_avg">متوسط يومي</th>
+          <th data-i18n="inv_days_left">الأيام المتبقية</th>
+          <th data-i18n="inv_sug_on_order">قيد الطلب</th>
+          <th data-i18n="inv_sug_qty">الكمية المقترحة</th>
+          <th data-i18n="inv_supplier">المورد</th>
+          <th data-i18n="inv_sug_total">التكلفة التقديرية</th>
+          <th data-i18n="inv_sug_priority">الأولوية</th>
+        </tr></thead>
+        <tbody id="planBody"></tbody>
+      </table>
+    </div>
+
     <div class="legend">
       <span><span class="dot dot-red" title="رصيد صفر" aria-label="رصيد صفر"></span>رصيد صفر</span>
       <span><span class="dot dot-amber" title="أقل من الحد" aria-label="أقل من الحد"></span>أقل من الحد</span>
