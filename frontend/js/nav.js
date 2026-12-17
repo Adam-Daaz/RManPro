@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.123",
+      ar: "المرحلة 26: زر المشتريات في صفحة الخامات يفتح قسم أوامر الشراء في صفحة المخزون، ومنع إيقاف (suspended) الخامة إذا كان لها رصيد أو مستخدمة في وصفة.",
+      en: "Stage 26: the purchases button on the materials page opens the purchase orders section in inventory, and suspending an item is blocked when it has stock or is used in a recipe.",
+    },
+    {
       version: "0.777.122",
       ar: "المرحلة 25: تحسين صفحة الخامات للجوال ولوحة المفاتيح وقارئات الشاشة: بطاقات KPI وعناوين الترتيب تعمل بلوحة المفاتيح، وقوائم الخيارات تدعم Esc وaria، وإضافة صفحة الخامات إلى فحص الجوال.",
       en: "Stage 25: mobile, keyboard and screen reader polish for the materials page: KPI cards and sort headers work from the keyboard, action menus support Esc and aria, and the materials page is in the phone layout check.",

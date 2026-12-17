@@ -85,6 +85,42 @@ describe("validations and waste report", () => {
     await cleanupItem(itemId);
   });
 
+  test("suspend item with stock returns 409", async () => {
+    const suffix = Date.now();
+    const r = await request(app).post("/api/inventory").set(auth()).send({ name: "SuspStock " + suffix, unit: "kg", quantity: 5, branch_id: branchId });
+    expect(r.status).toBe(201);
+    const id = r.body.item.id;
+    const susp = await request(app).patch(`/api/inventory/${id}`).set(auth()).send({ status: "suspended" });
+    expect(susp.status).toBe(409);
+    await cleanupItem(id);
+  });
+
+  test("suspend item used in recipe returns 409", async () => {
+    const suffix = Date.now();
+    const itemRes = await request(app).post("/api/inventory").set(auth()).send({ name: "SuspUsed " + suffix, unit: "kg", branch_id: branchId });
+    expect(itemRes.status).toBe(201);
+    const itemId = itemRes.body.item.id;
+    const recipeRes = await request(app).post("/api/recipes").set(auth()).send({ name: "SuspRecipe " + suffix, recipe_type: "sold", price: 10 });
+    expect(recipeRes.status).toBe(201);
+    const recipeId = recipeRes.body.recipe.id;
+    const link = await request(app).post("/api/inventory/usage").set(auth()).send({ menu_item_id: recipeId, inventory_item_id: itemId, qty_per_unit: 1 });
+    expect(link.status).toBe(201);
+    const susp = await request(app).patch(`/api/inventory/${itemId}`).set(auth()).send({ status: "suspended" });
+    expect(susp.status).toBe(409);
+    await cleanupRecipe(recipeId);
+    await cleanupItem(itemId);
+  });
+
+  test("suspend item without stock or recipes succeeds", async () => {
+    const suffix = Date.now();
+    const r = await request(app).post("/api/inventory").set(auth()).send({ name: "SuspFree " + suffix, unit: "kg", quantity: 0, branch_id: branchId });
+    expect(r.status).toBe(201);
+    const id = r.body.item.id;
+    const susp = await request(app).patch(`/api/inventory/${id}`).set(auth()).send({ status: "suspended" });
+    expect(susp.status).toBe(200);
+    await cleanupItem(id);
+  });
+
   test("recipe duplicate name returns 409", async () => {
     const suffix = Date.now();
     const r1 = await request(app).post("/api/recipes").set(auth()).send({ name: "DupRecipe " + suffix, recipe_type: "sold", price: 10 });

@@ -536,7 +536,6 @@ $("importFile").addEventListener("change", async (e) => {
   });
   e.target.value = "";
 });
-$("btnPurchases").addEventListener("click", () => { window.location.href = "/purchases.html"; });
 $("btnAdd").addEventListener("click", () => { document.getElementById("materialForm").scrollIntoView({ behavior: "smooth" }); });
 
 document.addEventListener("DOMContentLoaded", async () => {

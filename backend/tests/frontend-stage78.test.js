@@ -564,6 +564,18 @@ describe("materials keyboard and aria polish (Phase 9)", () => {
     expect(panel.classList.contains("hidden")).toBe(true);
   });
 
+  it("purchases button links to the purchase orders section in inventory", async () => {
+    const calls = [];
+    const window = await loadPage("materials.html", polishFetch(calls));
+    await flushAll(12);
+    const doc = window.document;
+
+    const btn = doc.getElementById("btnPurchases");
+    expect(btn.tagName).toBe("A");
+    expect(btn.getAttribute("href")).toBe("/inventory.html#purchases");
+    expect(read("frontend/inventory.html")).toContain('id="purchases"');
+  });
+
   it("filters toggle and message area expose aria state", async () => {
     const calls = [];
     const window = await loadPage("materials.html", polishFetch(calls));

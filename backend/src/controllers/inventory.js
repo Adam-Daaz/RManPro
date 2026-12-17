@@ -2262,20 +2262,22 @@ async function updateInventoryItem(req, res) {
     if (existing.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "inventory item not found" } });
     }
-    if (status !== undefined && String(status).trim() === "archived") {
+    const nextStatus = status !== undefined ? String(status).trim() : "";
+    if (nextStatus === "archived" || nextStatus === "suspended") {
+      const action = nextStatus === "archived" ? "archive" : "suspend";
       const stockRes = await pool.query(
         "SELECT quantity FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
         [id, restaurantId]
       );
       if (Number(stockRes.rows[0]?.quantity || 0) > 0) {
-        return res.status(409).json({ error: { code: "conflict", message: "cannot archive an item with stock on hand" } });
+        return res.status(409).json({ error: { code: "conflict", message: `cannot ${action} an item with stock on hand` } });
       }
       const usageRes = await pool.query(
         "SELECT COUNT(*)::int AS c FROM inventory_usage WHERE inventory_item_id = $1",
         [id]
       );
       if (usageRes.rows[0].c > 0) {
-        return res.status(409).json({ error: { code: "conflict", message: "cannot archive an item used in a recipe" } });
+        return res.status(409).json({ error: { code: "conflict", message: `cannot ${action} an item used in a recipe` } });
       }
     }
     if (name !== undefined && name !== null && String(name).trim() !== "") {
