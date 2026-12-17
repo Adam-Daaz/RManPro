@@ -75,14 +75,27 @@ describe("recipes costing endpoints", () => {
     await cleanupRecipe(recipeId, itemId);
   });
 
-  test("exports a recipe card to PDF", async () => {
+  test("exports a recipe card to PDF with Arabic names", async () => {
     const suffix = Date.now();
+    const itemRes = await request(app)
+      .post("/api/inventory")
+      .set(auth())
+      .send({ name: "سكر " + suffix, unit: "kg", quantity: 5, unit_cost: 10, conversion_factor: 1, yield_pct: 100, branch_id: branchId });
+    expect(itemRes.status).toBe(201);
+    const itemId = itemRes.body.item.id;
+
     const recipeRes = await request(app)
       .post("/api/recipes")
       .set(auth())
-      .send({ name: "PdfDish " + suffix, recipe_type: "sold", price: 40, waste_rate_pct: 5, extra_labor: 1 });
+      .send({ name: "شاي أحمد " + suffix, recipe_type: "sold", price: 40, waste_rate_pct: 5, extra_labor: 1 });
     expect(recipeRes.status).toBe(201);
     const recipeId = recipeRes.body.recipe.id;
+
+    const lineRes = await request(app)
+      .post("/api/inventory/usage")
+      .set(auth())
+      .send({ menu_item_id: recipeId, inventory_item_id: itemId, qty_per_unit: 1, group_type: "food" });
+    expect(lineRes.status).toBe(201);
 
     const pdfRes = await request(app)
       .get(`/api/recipes/${recipeId}/pdf`)
@@ -96,12 +109,18 @@ describe("recipes costing endpoints", () => {
     expect(pdfRes.status).toBe(200);
     expect(pdfRes.headers["content-type"]).toMatch(/application\/pdf/);
     expect(pdfRes.headers["content-disposition"]).toContain(`recipe-${recipeId}.pdf`);
+    const pdf = pdfRes.body.toString("latin1");
     expect(pdfRes.body.slice(0, 4).toString()).toBe("%PDF");
+    // The embedded TrueType font replaces Helvetica, so Arabic has real glyphs.
+    expect(pdf).toContain("/BaseFont");
+    expect(pdf).toContain("Amiri");
+    expect(pdf).not.toContain("/BaseFont /Helvetica");
+    expect(pdf).toMatch(/\/FontFile2/);
 
     const bad = await request(app).get("/api/recipes/not-a-uuid/pdf").set(auth());
     expect(bad.status).toBe(400);
 
-    await cleanupRecipe(recipeId, null);
+    await cleanupRecipe(recipeId, itemId);
   });
 
   test("returns facets with the recipe list", async () => {

@@ -525,6 +525,21 @@ $("planOrder").addEventListener("click", async () => {
 });
 $("applyFilters").addEventListener("click", loadMaterials);
 $("fSearch").addEventListener("input", () => { filterBadgeCount(); });
+["fType", "fStatus", "fCategory", "fAlert"].forEach((id) => {
+  $(id).addEventListener("change", () => {
+    filterBadgeCount();
+    loadMaterials();
+  });
+});
+$("fSort").addEventListener("change", () => {
+  sortField = $("fSort").value;
+  loadMaterials();
+});
+$("fOrder").addEventListener("change", () => {
+  sortDir = $("fOrder").value;
+  loadMaterials();
+});
+$("mvType").addEventListener("change", loadMovements);
 $("filtersToggle").addEventListener("click", () => {
   const p = $("filtersPanel");
   p.open = !p.open;

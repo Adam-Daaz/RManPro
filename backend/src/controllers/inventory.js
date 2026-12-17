@@ -3195,7 +3195,11 @@ async function importMaterials(req, res) {
       return sendError(res, req, err);
     }
     let created = 0;
-    const errors = [];
+    // Rows that failed validation were not inserted; count them as failed too so
+    // the commit report matches the preview totals.
+    const errors = rows
+      .filter((row) => !row.valid)
+      .map((row) => ({ index: row.index, name: row.name || "", error: row.errors.join("; ") }));
     for (const row of validRows) {
       const p = row;
       try {

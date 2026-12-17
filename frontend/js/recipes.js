@@ -382,6 +382,12 @@ $("targetsForm").addEventListener("submit", async (e) => {
 
 $("applyFilters").addEventListener("click", loadRecipes);
 $("fSearch").addEventListener("input", updateFilterBadge);
+["fType", "fStatus", "fAlert", "fCategory", "fIngredient"].forEach((id) => {
+  $(id).addEventListener("change", () => {
+    updateFilterBadge();
+    loadRecipes();
+  });
+});
 
 async function selectRecipe(id) {
   selectedId = id;

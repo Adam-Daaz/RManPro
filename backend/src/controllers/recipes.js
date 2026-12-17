@@ -1,7 +1,16 @@
 "use strict";
 
+const path = require("node:path");
+
 const { pool } = require("../db/pool");
 const { handleError } = require("../lib/http-error");
+
+// Amiri supports Arabic and Latin, and fontkit applies Arabic shaping and RTL
+// ordering while pdfkit embeds it. Helvetica has neither Arabic glyphs nor
+// shaping, so Arabic recipe and ingredient names came out blank.
+const PDF_FONT_DIR = path.join(__dirname, "..", "..", "assets", "fonts");
+const PDF_FONT_REGULAR = path.join(PDF_FONT_DIR, "Amiri-Regular.ttf");
+const PDF_FONT_BOLD = path.join(PDF_FONT_DIR, "Amiri-Bold.ttf");
 
 const VALID_RECIPE_TYPES = new Set(["sold", "prep"]);
 const VALID_RECIPE_STATUSES = new Set(["active", "archived", "suspended"]);
@@ -544,17 +553,19 @@ async function exportRecipePdf(req, res) {
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="recipe-${id}.pdf"`);
     const doc = new PDFDocument({ margin: 40, size: "A4" });
+    doc.registerFont("RecipeRegular", PDF_FONT_REGULAR);
+    doc.registerFont("RecipeBold", PDF_FONT_BOLD);
     doc.pipe(res);
 
-    doc.font("Helvetica-Bold").fontSize(16).text(`Recipe Card: ${recipe.name || ""}`);
+    doc.font("RecipeBold").fontSize(16).text(`Recipe Card: ${recipe.name || ""}`);
     doc.moveDown(0.3);
-    doc.font("Helvetica").fontSize(9);
+    doc.font("RecipeRegular").fontSize(9);
     doc.text(`Type: ${recipe.recipe_type === "prep" ? "Prep" : "Sold"}  |  Status: ${recipe.status || "active"}`);
     if (recipe.category_name) doc.text(`Category: ${recipe.category_name}`);
     doc.moveDown(0.6);
 
-    doc.font("Helvetica-Bold").fontSize(11).text("Costing");
-    doc.font("Helvetica").fontSize(10);
+    doc.font("RecipeBold").fontSize(11).text("Costing");
+    doc.font("RecipeRegular").fontSize(10);
     doc.text(`Selling price: ${recipe.price.toFixed(2)}`);
     doc.text(`Food cost: ${recipe.food_cost.toFixed(2)}`);
     doc.text(`Packaging cost: ${recipe.pack_cost.toFixed(2)}`);
@@ -567,8 +578,8 @@ async function exportRecipePdf(req, res) {
     if (recipe.suggested_price_tc != null) doc.text(`Suggested price (TC): ${recipe.suggested_price_tc.toFixed(2)}`);
     doc.moveDown(0.8);
 
-    doc.font("Helvetica-Bold").fontSize(11).text("Ingredients");
-    doc.font("Helvetica").fontSize(9);
+    doc.font("RecipeBold").fontSize(11).text("Ingredients");
+    doc.font("RecipeRegular").fontSize(9);
     if (lines.rows.length === 0) {
       doc.text("No ingredients");
     } else {
@@ -579,8 +590,8 @@ async function exportRecipePdf(req, res) {
       }
     }
     doc.moveDown(0.8);
-    doc.font("Helvetica-Bold").fontSize(11).text("Used in");
-    doc.font("Helvetica").fontSize(9);
+    doc.font("RecipeBold").fontSize(11).text("Used in");
+    doc.font("RecipeRegular").fontSize(9);
     doc.text(usedIn.rows.length ? usedIn.rows.map((r) => r.name).join(", ") : "Not used in other recipes");
     doc.end();
   } catch (err) {

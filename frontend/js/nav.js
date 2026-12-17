@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.125",
+      ar: "إصلاح دعم العربية في تصدير PDF للوصفة بخط Amiri، مع اختبار عربي، وعدّ صفوف الاستيراد الفاشلة في نتيجة الحفظ، وربط فلاتر الوصفات والخامات بالتحميل.",
+      en: "Arabic support in recipe PDF export with the Amiri font and an Arabic test, import commit counts validation-failed rows, and recipe and material filter controls now reload the list.",
+    },
+    {
       version: "0.777.124",
       ar: "المرحلة 27: إكمال فجوات الخامات والوصفات: تصدير PDF للوصفة، عرض البطاقات والصفوف القابلة للتوسّع مع رسم أعمدة، فلاتر التصنيف والمكوّن مع أعداد لكل خيار، نوافذ للنماذج، حركات الخامة وروابط الوصفات من جدول الخامات، ومسارات /api/inventory/materials مع استيراد من الخادم.",
       en: "Stage 27: close raw materials and recipes gaps: recipe PDF export, cards view and expandable rows with a bar chart, category and ingredient filters with per-option counts, modal forms, material movements and recipe links from the materials table, /api/inventory/materials aliases and server-side import.",

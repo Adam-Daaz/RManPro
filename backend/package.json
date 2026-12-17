@@ -1,6 +1,6 @@
 {
   "name": "rman-backend",
-  "version": "0.777.124",
+  "version": "0.777.125",
   "private": true,
   "description": "RMan — Restaurant Management API (Express + PostgreSQL + WebSocket)",
   "main": "src/index.js",
@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "jest",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:golden": "jest tests/golden-path.test.js",
     "test:cov": "jest --coverage",
     "check:mobile": "node scripts/mobile-check.js",
