@@ -464,6 +464,124 @@ describe("materials purchase plan (Phase 8)", () => {
   });
 });
 
+describe("materials keyboard and aria polish (Phase 9)", () => {
+  const items = [
+    {
+      id: "m1",
+      name: "Beef",
+      sku: "B1",
+      material_type: "food",
+      unit: "kg",
+      purchase_unit: "kg",
+      pack_size: null,
+      purchase_price: 10,
+      unit_cost: 10,
+      yield_pct: 100,
+      status: "active",
+      total_stock: 4,
+      min_quantity: 2,
+      estimated_monthly_usage: 5,
+    },
+  ];
+
+  function polishFetch(calls) {
+    return (url, init = {}) => {
+      const u = String(url);
+      const method = (init.method || "GET").toUpperCase();
+      calls.push({ url: u, method, init });
+      if (u === "/api/version") return ok({ version: "0.777.122" });
+      if (u.startsWith("/api/inventory/suggestions")) return ok({ items: [], total_estimated_cost: 0 });
+      if (u.startsWith("/api/inventory/materials/kpi")) {
+        return ok({ total: 1, active: 1, low_stock: 1, zero_stock: 0, total_value: 40 });
+      }
+      if (u.startsWith("/api/inventory/categories")) return ok({ categories: [] });
+      if (u.startsWith("/api/inventory")) return ok({ items });
+      return ok({});
+    };
+  }
+
+  it("KPI cards are keyboard buttons and toggle the alert filter", async () => {
+    const calls = [];
+    const window = await loadPage("materials.html", polishFetch(calls));
+    await flushAll(12);
+    const doc = window.document;
+
+    const low = doc.querySelector('[data-kpi="low"]');
+    expect(low.getAttribute("role")).toBe("button");
+    expect(low.getAttribute("tabindex")).toBe("0");
+    expect(low.getAttribute("aria-pressed")).toBe("false");
+    const value = doc.querySelector('[data-kpi="value"]');
+    expect(value.hasAttribute("role")).toBe(false);
+
+    low.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flushAll(10);
+    const alertCall = calls
+      .filter((c) => c.url.startsWith("/api/inventory?"))
+      .some((c) => c.url.includes("alert=low"));
+    expect(alertCall).toBe(true);
+    expect(doc.querySelector('[data-kpi="low"]').getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("sort headers work from the keyboard and update aria-sort", async () => {
+    const calls = [];
+    const window = await loadPage("materials.html", polishFetch(calls));
+    await flushAll(12);
+    const doc = window.document;
+
+    const th = doc.querySelector('th[data-sort="unit_cost"]');
+    expect(th.getAttribute("tabindex")).toBe("0");
+    expect(th.getAttribute("aria-sort")).toBe("none");
+
+    th.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flushAll(10);
+    expect(th.getAttribute("aria-sort")).toBe("ascending");
+    const sorted = calls
+      .filter((c) => c.url.startsWith("/api/inventory?"))
+      .some((c) => c.url.includes("sort=unit_cost") && c.url.includes("order=asc"));
+    expect(sorted).toBe(true);
+  });
+
+  it("action menu exposes aria-expanded and closes with Escape", async () => {
+    const calls = [];
+    const window = await loadPage("materials.html", polishFetch(calls));
+    await flushAll(12);
+    const doc = window.document;
+
+    const btn = doc.querySelector('[data-menu="m1"]');
+    const panel = doc.getElementById("menu-m1");
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    expect(btn.getAttribute("aria-haspopup")).toBe("true");
+    expect(btn.getAttribute("aria-controls")).toBe("menu-m1");
+    expect(panel.getAttribute("role")).toBe("menu");
+
+    click(window, btn);
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
+    expect(panel.classList.contains("hidden")).toBe(false);
+    expect(panel.querySelector("button").getAttribute("role")).toBe("menuitem");
+
+    doc.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.classList.contains("hidden")).toBe(true);
+  });
+
+  it("filters toggle and message area expose aria state", async () => {
+    const calls = [];
+    const window = await loadPage("materials.html", polishFetch(calls));
+    await flushAll(12);
+    const doc = window.document;
+
+    const toggle = doc.getElementById("filtersToggle");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.getAttribute("aria-controls")).toBe("filtersPanel");
+    click(window, toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+    const msg = doc.getElementById("msg");
+    expect(msg.getAttribute("role")).toBe("status");
+    expect(msg.getAttribute("aria-live")).toBe("polite");
+  });
+});
+
 describe("orders print recovery (Stage 8)", () => {
   const recovery = {
     stale_minutes: 5,

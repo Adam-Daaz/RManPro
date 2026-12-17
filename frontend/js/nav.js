@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.122",
+      ar: "المرحلة 25: تحسين صفحة الخامات للجوال ولوحة المفاتيح وقارئات الشاشة: بطاقات KPI وعناوين الترتيب تعمل بلوحة المفاتيح، وقوائم الخيارات تدعم Esc وaria، وإضافة صفحة الخامات إلى فحص الجوال.",
+      en: "Stage 25: mobile, keyboard and screen reader polish for the materials page: KPI cards and sort headers work from the keyboard, action menus support Esc and aria, and the materials page is in the phone layout check.",
+    },
+    {
       version: "0.777.121",
       ar: "المرحلة 24: خطة الشراء في صفحة الخامات متصلة بنقطة الاقتراحات مع أيام التغطية والتكلفة التقديرية وإنشاء مسودة أوامر الشراء.",
       en: "Stage 24: purchase plan panel in the materials page wired to the suggestions endpoint, with cover days, estimated cost and draft purchase order creation.",

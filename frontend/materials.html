@@ -48,12 +48,15 @@
     .menu-panel button{display:block;width:100%;text-align:start;padding:0.4rem 0.6rem;border:none;background:none;cursor:pointer;font-family:inherit;font-size:0.85rem}
     .menu-panel button:hover{background:var(--surface-2)}
     details.filters > summary{cursor:pointer;font-weight:600}
+    .btn:disabled{opacity:0.5;cursor:not-allowed}
+    .kpi[role="button"]:focus-visible,.btn:focus-visible,th[data-sort]:focus-visible,.menu-panel button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    @media (max-width:480px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
   </style>
 </head>
 <body>
   <div class="max" id="main-content" role="main" tabindex="-1">
     <div id="appNav"></div>
-    <div id="msg" class="alert"></div>
+    <div id="msg" class="alert" role="status" aria-live="polite"></div>
 
     <div style="display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap">
       <button class="btn btn-secondary" id="btnImport" type="button">استيراد CSV/Excel</button>
@@ -73,7 +76,7 @@
         <label class="field"><span data-i18n="inv_sug_cover_days">تغطية (أيام)</span><input id="planCoverDays" type="number" min="1" max="90" step="1" value="7" style="width:90px"></label>
         <button class="btn btn-secondary" id="planRefresh" type="button" data-i18n="inv_sug_refresh">تحديث الاقتراحات</button>
         <button class="btn" id="planOrder" type="button" data-i18n="inv_sug_create">إنشاء مسودة أوامر شراء من الاقتراحات</button>
-        <span id="planTotal" style="font-size:0.85rem;color:var(--muted)"></span>
+        <span id="planTotal" role="status" aria-live="polite" style="font-size:0.85rem;color:var(--muted)"></span>
       </div>
       <table>
         <thead><tr>
@@ -93,14 +96,14 @@
     </div>
 
     <div class="legend">
-      <span><span class="dot dot-red" title="رصيد صفر" aria-label="رصيد صفر"></span>رصيد صفر</span>
-      <span><span class="dot dot-amber" title="أقل من الحد" aria-label="أقل من الحد"></span>أقل من الحد</span>
+      <span><span class="dot dot-red" role="img" title="رصيد صفر" aria-label="رصيد صفر"></span>رصيد صفر</span>
+      <span><span class="dot dot-amber" role="img" title="أقل من الحد" aria-label="أقل من الحد"></span>أقل من الحد</span>
     </div>
 
     <div class="section">
       <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
-        <input id="fSearch" placeholder="بحث" style="width:180px;padding:0.4rem;border:1px solid var(--border);border-radius:4px">
-        <button class="btn btn-secondary btn-sm" id="filtersToggle" type="button">فلاتر <span class="filter-badge" id="filterBadge">0</span></button>
+        <input id="fSearch" placeholder="بحث" aria-label="بحث" style="width:180px;padding:0.4rem;border:1px solid var(--border);border-radius:4px">
+        <button class="btn btn-secondary btn-sm" id="filtersToggle" type="button" aria-controls="filtersPanel" aria-expanded="false">فلاتر <span class="filter-badge" id="filterBadge">0</span></button>
       </div>
       <details id="filtersPanel" class="filters" style="margin-top:0.5rem">
         <summary>فلاتر متقدمة</summary>
@@ -132,15 +135,15 @@
       <div id="emptyFilter" class="empty hidden">لا توجد نتائج للتصفية.</div>
       <table>
         <thead><tr>
-          <th data-sort="name">الاسم <span class="sort-arrow"></span></th>
+          <th data-sort="name" tabindex="0" aria-sort="none">الاسم <span class="sort-arrow" aria-hidden="true"></span></th>
           <th>التصنيف</th>
           <th>وحدة الشراء</th>
-          <th data-sort="unit_cost">سعر الشراء <span class="sort-arrow"></span></th>
+          <th data-sort="unit_cost" tabindex="0" aria-sort="none">سعر الشراء <span class="sort-arrow" aria-hidden="true"></span></th>
           <th>وحدة الاستخدام</th>
-          <th data-sort="usage_cost">تكلفة الاستخدام <span class="sort-arrow"></span></th>
+          <th data-sort="usage_cost" tabindex="0" aria-sort="none">تكلفة الاستخدام <span class="sort-arrow" aria-hidden="true"></span></th>
           <th>المردود %</th>
           <th>الحالة</th>
-          <th data-sort="stock">الرصيد <span class="sort-arrow"></span></th>
+          <th data-sort="stock" tabindex="0" aria-sort="none">الرصيد <span class="sort-arrow" aria-hidden="true"></span></th>
           <th>الاستهلاك الشهري</th>
           <th></th>
         </tr></thead>

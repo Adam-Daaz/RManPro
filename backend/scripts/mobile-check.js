@@ -33,6 +33,7 @@ const PAGES = [
   "/driver.html",
   "/menu-admin.html",
   "/inventory.html",
+  "/materials.html",
   "/recipes.html",
   "/customers.html",
   "/orders.html",

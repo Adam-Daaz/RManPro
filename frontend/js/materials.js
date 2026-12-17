@@ -46,18 +46,28 @@ async function loadKpi() {
   $("kpiCards").innerHTML = cards.map(([l, v, key]) => {
     const cls = key === "value" ? "kpi display-only" : "kpi";
     const active = activeKpiFilter === key ? " active-filter" : "";
-    return `<div class="${cls}${active}" data-kpi="${key}"><div class="label">${l}</div><div class="value">${escapeHtml(String(v))}</div></div>`;
+    const attrs = key === "value"
+      ? ""
+      : ` role="button" tabindex="0" aria-pressed="${activeKpiFilter === key}" aria-label="${escapeHtml(l)}: ${escapeHtml(String(v))}"`;
+    return `<div class="${cls}${active}" data-kpi="${key}"${attrs}><div class="label">${l}</div><div class="value">${escapeHtml(String(v))}</div></div>`;
   }).join("");
   $("kpiCards").querySelectorAll("[data-kpi]").forEach((el) => {
-    el.addEventListener("click", () => {
-      const key = el.getAttribute("data-kpi");
-      if (key === "value") return;
+    const key = el.getAttribute("data-kpi");
+    if (key === "value") return;
+    const activate = () => {
       activeKpiFilter = activeKpiFilter === key ? "" : key;
       if (key === "low") $("fAlert").value = "low";
       else if (key === "zero") $("fAlert").value = "zero";
       else $("fAlert").value = "";
       loadMaterials();
       loadKpi();
+    };
+    el.addEventListener("click", activate);
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        activate();
+      }
     });
   });
 }
@@ -160,11 +170,11 @@ async function loadMaterials() {
       <td>${escapeHtml(String(it.estimated_monthly_usage || 0))}</td>
       <td>
         <div class="menu">
-          <button class="btn btn-sm btn-secondary" data-menu="${it.id}">⋯</button>
-          <div class="menu-panel hidden" id="menu-${it.id}">
-            <button data-edit="${it.id}">تعديل</button>
-            <button data-delete="${it.id}">حذف</button>
-            ${it.status !== "archived" ? `<button data-archive="${it.id}">أرشفة</button>` : ""}
+          <button class="btn btn-sm btn-secondary" data-menu="${it.id}" aria-haspopup="true" aria-expanded="false" aria-controls="menu-${it.id}" aria-label="خيارات ${escapeHtml(it.name)}">⋯</button>
+          <div class="menu-panel hidden" id="menu-${it.id}" role="menu">
+            <button type="button" role="menuitem" data-edit="${it.id}">تعديل</button>
+            <button type="button" role="menuitem" data-delete="${it.id}">حذف</button>
+            ${it.status !== "archived" ? `<button type="button" role="menuitem" data-archive="${it.id}">أرشفة</button>` : ""}
           </div>
         </div>
       </td>
@@ -175,28 +185,40 @@ async function loadMaterials() {
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-menu");
       const panel = $("menu-" + id);
-      panel.classList.toggle("hidden");
+      const willOpen = panel.classList.contains("hidden");
+      closeActionMenus();
+      if (willOpen) {
+        panel.classList.remove("hidden");
+        btn.setAttribute("aria-expanded", "true");
+        const first = panel.querySelector("button");
+        if (first) first.focus();
+      }
     });
   });
   $("materialsBody").querySelectorAll("[data-edit]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-edit");
       startEdit(id, items);
-      document.querySelectorAll(".menu-panel").forEach((p) => p.classList.add("hidden"));
+      closeActionMenus();
     });
   });
   $("materialsBody").querySelectorAll("[data-archive]").forEach((btn) => {
     btn.addEventListener("click", () => {
       archiveItem(btn.getAttribute("data-archive"));
-      document.querySelectorAll(".menu-panel").forEach((p) => p.classList.add("hidden"));
+      closeActionMenus();
     });
   });
   $("materialsBody").querySelectorAll("[data-delete]").forEach((btn) => {
     btn.addEventListener("click", () => {
       deleteItem(btn.getAttribute("data-delete"));
-      document.querySelectorAll(".menu-panel").forEach((p) => p.classList.add("hidden"));
+      closeActionMenus();
     });
   });
+}
+
+function closeActionMenus() {
+  document.querySelectorAll(".menu-panel").forEach((p) => p.classList.add("hidden"));
+  document.querySelectorAll("[data-menu]").forEach((b) => b.setAttribute("aria-expanded", "false"));
 }
 
 function formField(form, name) {
@@ -376,6 +398,11 @@ $("fSearch").addEventListener("input", () => { filterBadgeCount(); });
 $("filtersToggle").addEventListener("click", () => {
   const p = $("filtersPanel");
   p.open = !p.open;
+  $("filtersToggle").setAttribute("aria-expanded", String(p.open));
+});
+
+$("filtersPanel").addEventListener("toggle", () => {
+  $("filtersToggle").setAttribute("aria-expanded", String($("filtersPanel").open));
 });
 
 document.querySelector('[name="material_type"]').addEventListener("change", () => {
@@ -388,13 +415,41 @@ document.querySelector('[name="purchase_unit"]').addEventListener("change", () =
 document.querySelector('[name="conversion_factor"]').addEventListener("input", updatePreview);
 document.querySelector('[name="unit_cost"]').addEventListener("input", updatePreview);
 
-document.querySelectorAll("th[data-sort]").forEach((th) => {
-  th.addEventListener("click", () => {
-    const f = th.getAttribute("data-sort");
-    if (sortField === f) sortDir = sortDir === "asc" ? "desc" : "asc";
-    else { sortField = f; sortDir = "asc"; }
-    loadMaterials();
+function applySort(th) {
+  const f = th.getAttribute("data-sort");
+  if (sortField === f) sortDir = sortDir === "asc" ? "desc" : "asc";
+  else { sortField = f; sortDir = "asc"; }
+  document.querySelectorAll("th[data-sort]").forEach((node) => {
+    let state = "none";
+    if (node === th) state = sortDir === "asc" ? "ascending" : "descending";
+    node.setAttribute("aria-sort", state);
+    const arrow = node.querySelector(".sort-arrow");
+    if (arrow) arrow.textContent = node === th ? (sortDir === "asc" ? "▲" : "▼") : "";
   });
+  loadMaterials();
+}
+
+document.querySelectorAll("th[data-sort]").forEach((th) => {
+  th.addEventListener("click", () => applySort(th));
+  th.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      applySort(th);
+    }
+  });
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const openPanel = document.querySelector(".menu-panel:not(.hidden)");
+  if (!openPanel) return;
+  const btn = document.querySelector(`[data-menu="${openPanel.id.replace(/^menu-/, "")}"]`);
+  closeActionMenus();
+  if (btn) btn.focus();
+});
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".menu")) closeActionMenus();
 });
 
 function parseCsv(text) {
