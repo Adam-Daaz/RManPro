@@ -114,13 +114,18 @@
       .row-actions{flex-direction:column}
     }
     @media (max-width:640px){
-      .lines-table{display:table}
-      .lines-table thead{display:table-header-group}
-      .lines-table tbody{display:table-row-group}
-      .lines-table tbody tr{display:table-row;background:transparent;border:0;box-shadow:none;padding:0;margin:0}
-      .lines-table tbody td{display:table-cell;border:0;padding:.25rem;text-align:start;justify-content:flex-start}
-      .lines-table tbody td:first-child{font-size:inherit;font-weight:400;padding-top:.25rem}
-      .lines-table tbody td.empty{display:table-cell}
+      .form-section .table-wrap{overflow-x:visible}
+      .lines-table,.lines-table tbody{display:block;width:100%}
+      .lines-table thead{display:none}
+      .lines-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .55rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.55rem;margin-bottom:.55rem}
+      .lines-table tbody td{display:flex;flex-direction:column;gap:.15rem;border:0;padding:0;min-width:0;text-align:start;font-size:.8rem}
+      .lines-table tbody td[data-label]::before{content:attr(data-label);font-size:.68rem;color:var(--muted)}
+      .lines-table tbody td.line-main{grid-column:1/-1}
+      .lines-table tbody td.line-remove{align-items:flex-end;justify-content:center}
+      .lines-table tbody td.line-remove .btn{width:auto;padding:.3rem .7rem}
+      .lines-table tbody td.empty{display:block;grid-column:1/-1;text-align:center;padding:.5rem}
+      .lines-table td input,.lines-table td select,.lines-table td input[type="number"]{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+      .lines-table tbody td.num{white-space:normal}
       .detail-row td{text-align:start}
     }
   </style>

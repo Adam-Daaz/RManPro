@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.128",
+      ar: "نموذج الوصفة على الجوال: صفوف المكوّنات والتحضيرات والتغليف تظهر كبطاقات متراصة بدل الجدول القابل للتمرير الأفقي، مع تسمية لكل حقل وزر حذف ظاهر داخل البطاقة.",
+      en: "Recipe form on mobile: ingredient, prep and packaging rows show as stacked cards instead of a horizontally scrolling table, with a label per field and a visible remove button inside each card.",
+    },
+    {
       version: "0.777.127",
       ar: "صفحة الريسبي: عرض رمز العملة في حقول النموذج حسب إعدادات المطعم بدل EGP الثابتة، وإظهار تسميات الأعمدة على الجوال، وتحسين توزيع بطاقات الملخص على سطح المكتب والجوال.",
       en: "Recipes page: show the currency code from restaurant settings in form labels instead of hardcoded EGP, add column labels to mobile rows, and improve the KPI card layout on desktop and mobile.",

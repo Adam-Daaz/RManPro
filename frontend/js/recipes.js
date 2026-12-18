@@ -708,14 +708,14 @@ function renderFormLines() {
         const ep = mat && ap != null ? ap / ((yieldPct || 100) / 100) : null;
         const cost = lineCostFor(l);
         return `<tr data-key="${l.key}">
-          <td><select data-field="material_id" data-key="${l.key}" aria-label="الخامة">${materialOptionsHtml(l.material_id, false)}</select></td>
-          <td><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="الكمية"></td>
-          <td>${escapeHtml(unit || "—")}</td>
-          <td class="num">${ap == null ? "—" : fmt2(ap)}</td>
-          <td class="num">${yieldPct == null ? "—" : num(yieldPct) + "%"}</td>
-          <td class="num">${ep == null ? "—" : fmt2(ep)}</td>
-          <td class="num" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
-          <td><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}">✕</button></td>
+          <td class="line-main"><select data-field="material_id" data-key="${l.key}" aria-label="الخامة">${materialOptionsHtml(l.material_id, false)}</select></td>
+          <td data-label="الكمية (EP)"><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="الكمية"></td>
+          <td data-label="الوحدة">${escapeHtml(unit || "—")}</td>
+          <td class="num" data-label="سعر AP">${ap == null ? "—" : fmt2(ap)}</td>
+          <td class="num" data-label="Yield %">${yieldPct == null ? "—" : num(yieldPct) + "%"}</td>
+          <td class="num" data-label="سعر EP">${ep == null ? "—" : fmt2(ep)}</td>
+          <td class="num" data-label="التكلفة" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
+          <td class="line-remove"><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}" aria-label="حذف المكوّن">✕</button></td>
         </tr>`;
       })
       .join("");
@@ -732,11 +732,11 @@ function renderFormLines() {
           const unitCost = child && child.portion_cost != null ? Number(child.portion_cost) : null;
           const cost = lineCostFor(l);
           return `<tr data-key="${l.key}">
-            <td><select data-field="sub_recipe_id" data-key="${l.key}" aria-label="الوصفة الفرعية">${subRecipeOptionsHtml(l.sub_recipe_id)}</select></td>
-            <td><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="الكمية"></td>
-            <td class="num">${unitCost == null ? "—" : fmt2(unitCost)} ${child ? (child.kind === "basic_prep" ? escapeHtml(child.output_unit || "g") : "حصة") : ""}</td>
-            <td class="num" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
-            <td><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}">✕</button></td>
+            <td class="line-main"><select data-field="sub_recipe_id" data-key="${l.key}" aria-label="الوصفة الفرعية">${subRecipeOptionsHtml(l.sub_recipe_id)}</select></td>
+            <td data-label="الكمية (حصة/جرام)"><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="الكمية"></td>
+            <td class="num" data-label="تكلفة الوحدة">${unitCost == null ? "—" : fmt2(unitCost)} ${child ? (child.kind === "basic_prep" ? escapeHtml(child.output_unit || "g") : "حصة") : ""}</td>
+            <td class="num" data-label="التكلفة" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
+            <td class="line-remove"><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}" aria-label="حذف الوصفة الفرعية">✕</button></td>
           </tr>`;
         })
         .join("")
@@ -751,12 +751,12 @@ function renderFormLines() {
           const ap = mat ? Number(mat.unit_cost || 0) / (Number(mat.conversion_factor) > 0 ? Number(mat.conversion_factor) : 1) : null;
           const cost = lineCostFor(l);
           return `<tr data-key="${l.key}">
-            <td><select data-field="material_id" data-key="${l.key}" aria-label="خامة التغليف">${materialOptionsHtml(l.material_id, true)}</select></td>
-            <td><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="الكمية"></td>
-            <td>${escapeHtml(unit || "—")}</td>
-            <td class="num">${ap == null ? "—" : fmt2(ap)}</td>
-            <td class="num" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
-            <td><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}">✕</button></td>
+            <td class="line-main"><select data-field="material_id" data-key="${l.key}" aria-label="خامة التغليف">${materialOptionsHtml(l.material_id, true)}</select></td>
+            <td data-label="الكمية"><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="الكمية"></td>
+            <td data-label="الوحدة">${escapeHtml(unit || "—")}</td>
+            <td class="num" data-label="سعر الوحدة">${ap == null ? "—" : fmt2(ap)}</td>
+            <td class="num" data-label="التكلفة" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
+            <td class="line-remove"><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}" aria-label="حذف التغليف">✕</button></td>
           </tr>`;
         })
         .join("")
