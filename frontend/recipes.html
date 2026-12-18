@@ -105,6 +105,19 @@
     .cat-row{display:grid;grid-template-columns:1.4fr 1fr auto auto auto;gap:.4rem;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.82rem}
     .help{font-size:.72rem;color:var(--muted)}
     .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.55rem}
+    .badge-star{background:rgba(20,184,166,.16);border-color:rgba(20,184,166,.4)}
+    .badge-plowhorse{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.4)}
+    .badge-puzzle{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.4)}
+    .badge-dog{background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.4)}
+    .history-block{margin-top:.6rem;border-top:1px solid var(--border);padding-top:.5rem}
+    .history-block h3{margin:0 0 .3rem;font-size:.8rem;font-weight:600}
+    .modal-card.wide{max-width:1000px}
+    .modal-range{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-end;margin-bottom:.5rem}
+    .modal-range .field{min-width:130px}
+    .report-summary{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0 .6rem}
+    .report-table{font-size:.8rem}
+    .report-table td,.report-table th{padding:.35rem .4rem}
+    .report-scroll{max-height:46vh;overflow:auto;border:1px solid var(--border);border-radius:7px;margin-bottom:.7rem}
     @media (max-width:760px){
       body{padding:.6rem}
       .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -146,6 +159,9 @@
             <button class="btn btn-sm btn-secondary" id="viewTable" type="button" aria-pressed="true">جدول</button>
             <button class="btn btn-sm btn-secondary" id="viewCards" type="button" aria-pressed="false">بطاقات</button>
           </span>
+          <button class="btn btn-sm btn-secondary" id="btnMenuEng" type="button">هندسة القائمة</button>
+          <button class="btn btn-sm btn-secondary" id="btnPurchasePlan" type="button">خطة الشراء</button>
+          <button class="btn btn-sm btn-secondary" id="btnWasteReport" type="button">تقرير الهدر</button>
           <button class="btn btn-sm btn-secondary" id="btnImport" type="button">استيراد Excel/CSV</button>
           <button class="btn btn-sm btn-secondary" id="btnCategories" type="button">تصنيفات الريسبي</button>
           <button class="btn" id="btnAddRecipe" type="button">+ إضافة وصفة</button>
@@ -166,6 +182,7 @@
           <label class="field"><span>التصنيف (يحدد النوع)</span><select name="recipe_category_id" id="formCategory"></select></label>
           <label class="field"><span>النوع</span><input id="formKindDisplay" readonly value="طبق"></label>
           <label class="field"><span>سعر البيع (<span class="cur-code">EGP</span>)</span><input name="price" type="number" min="0" step="0.01" value="0"></label>
+          <label class="field"><span>صنف البيع المرتبط (POS)</span><select name="menu_item_id" id="formMenuItem"><option value="">— بدون ربط —</option></select></label>
           <label class="field"><span>وضع الحصة</span>
             <select name="portion_mode" id="formPortionMode">
               <option value="count">بالعدد (حصص)</option>
@@ -364,6 +381,79 @@
         <div class="actions" style="margin-top:.7rem">
           <button class="btn hidden" id="btnImportCommit" type="button">تأكيد الاستيراد</button>
           <button class="btn btn-secondary" id="btnImportCancel" type="button">إلغاء</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="menuEngModal" role="dialog" aria-modal="true" aria-labelledby="menuEngTitle">
+      <div class="modal-card wide">
+        <div class="modal-head"><h2 id="menuEngTitle">هندسة القائمة من المبيعات</h2><button class="btn btn-sm btn-secondary" id="closeMenuEng" type="button">✕</button></div>
+        <p class="help">يصنّف الأطباق حسب الكمية المباعة والربح مقارنة بالوسيط في الفترة. تحتاج الوصفة إلى صنف بيع مرتب.</p>
+        <div class="modal-range">
+          <label class="field"><span>من</span><input id="menuEngFrom" type="date"></label>
+          <label class="field"><span>إلى</span><input id="menuEngTo" type="date"></label>
+          <button class="btn btn-sm" id="menuEngReload" type="button">عرض</button>
+        </div>
+        <div id="menuEngSummary" class="report-summary"></div>
+        <div class="report-scroll">
+          <div class="table-wrap">
+            <table class="report-table">
+              <thead><tr><th>الطبق</th><th>الكمية</th><th>الإيراد</th><th>متوسط السعر</th><th>تكلفة الحصة</th><th>FC %</th><th>الربح/حصة</th><th>إجمالي الربح</th><th>التصنيف</th><th>التوصية</th></tr></thead>
+              <tbody id="menuEngBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="purchasePlanModal" role="dialog" aria-modal="true" aria-labelledby="purchasePlanTitle">
+      <div class="modal-card wide">
+        <div class="modal-head"><h2 id="purchasePlanTitle">خطة الشراء من الوصفات والمبيعات</h2><button class="btn btn-sm btn-secondary" id="closePurchasePlan" type="button">✕</button></div>
+        <p class="help">الكمية المطلوبة = المبيعات الفعلية للأطباق المرتبطة في الفترة × مكوّنات وصفاتها (مع الوصفات الفرعية)، مقارنة بالمخزون الحالي في كل الفروع.</p>
+        <div class="modal-range">
+          <label class="field"><span>من</span><input id="purchaseFrom" type="date"></label>
+          <label class="field"><span>إلى</span><input id="purchaseTo" type="date"></label>
+          <button class="btn btn-sm" id="purchaseReload" type="button">عرض</button>
+        </div>
+        <div id="purchaseSummary" class="report-summary"></div>
+        <div class="report-scroll">
+          <div class="table-wrap">
+            <table class="report-table">
+              <thead><tr><th>الخامة</th><th>الوحدة</th><th>المطلوب</th><th>المخزون</th><th>النقص</th><th>سعر الوحدة</th><th>تكلفة النقص</th></tr></thead>
+              <tbody id="purchaseBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="wasteReportModal" role="dialog" aria-modal="true" aria-labelledby="wasteReportTitle">
+      <div class="modal-card wide">
+        <div class="modal-head"><h2 id="wasteReportTitle">الهدر الفعلي مقابل المتوقع</h2><button class="btn btn-sm btn-secondary" id="closeWasteReport" type="button">✕</button></div>
+        <p class="help">المتوقع = المبيعات × نسبة الهدر في الوصفة. الفعلي = حركات الهدر المسجّلة في المخزون خلال الفترة.</p>
+        <div class="modal-range">
+          <label class="field"><span>من</span><input id="wasteFrom" type="date"></label>
+          <label class="field"><span>إلى</span><input id="wasteTo" type="date"></label>
+          <button class="btn btn-sm" id="wasteReload" type="button">عرض</button>
+        </div>
+        <div id="wasteSummary" class="report-summary"></div>
+        <h3 class="help" style="margin:.2rem 0">الهدر المتوقع حسب الطبق</h3>
+        <div class="report-scroll">
+          <div class="table-wrap">
+            <table class="report-table">
+              <thead><tr><th>الطبق</th><th>الكمية المباعة</th><th>هدر %</th><th>الهدر المتوقع</th></tr></thead>
+              <tbody id="wasteByRecipeBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <h3 class="help" style="margin:.2rem 0">الهدر الفعلي حسب الخامة</h3>
+        <div class="report-scroll">
+          <div class="table-wrap">
+            <table class="report-table">
+              <thead><tr><th>الخامة</th><th>الكمية المهدرة</th><th>التكلفة</th></tr></thead>
+              <tbody id="wasteByMaterialBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

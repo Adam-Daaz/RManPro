@@ -114,6 +114,7 @@ MIGRATIONS="
 66_recipes_model.sql
 67_pack_size.sql
 68_recipes_page.sql
+69_recipes_ops.sql
 "
 
 psql_run() {

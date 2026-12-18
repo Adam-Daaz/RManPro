@@ -16,9 +16,20 @@ let formLines = [];
 let lineKey = 1;
 let importCsv = "";
 let allCategories = [];
+let menuItems = [];
+const historyCache = {};
 
 const KIND_LABELS = { dish: "طبق", prep: "تحضير", basic_prep: "تحضير أساسي" };
 const STATUS_LABELS = { active: "نشط", paused: "متوقف", archived: "مؤرشف" };
+const MENU_CLASS_LABELS = { star: "نجم", plowhorse: "حصان عمل", puzzle: "لغز", dog: "ضعيف", none: "بدون مبيعات" };
+const MENU_REC_LABELS = {
+  keep: "أبقِ عليه",
+  raise_price_or_cut_cost: "ارفع السعر أو اخفض التكلفة",
+  promote: "روّج له",
+  remove_or_rework: "احذف أو أعد تصميمه",
+  no_sales: "لا مبيعات في الفترة",
+  unlinked: "غير مرتبط بصنف بيع",
+};
 
 function escapeHtml(value) {
   return String(value == null ? "" : value)
@@ -153,6 +164,7 @@ async function loadOptions() {
     materials: res.data.materials || [],
     recipes: res.data.recipes || [],
   };
+  menuItems = Array.isArray(res.data.menu_items) ? res.data.menu_items : [];
   if (Array.isArray(res.data.categories)) {
     categories = res.data.categories;
   }
@@ -163,6 +175,23 @@ async function loadOptions() {
   renderCategoryOptions();
   renderIngredientOptions();
   renderFormCategoryOptions();
+  renderFormMenuItemOptions();
+}
+
+function renderFormMenuItemOptions() {
+  const sel = $("formMenuItem");
+  if (!sel) return;
+  const current = sel.value;
+  sel.innerHTML =
+    '<option value="">— بدون ربط —</option>' +
+    menuItems
+      .map((mi) => {
+        const taken = mi.linked_recipe_id && mi.linked_recipe_id !== editingId;
+        const suffix = taken ? " (مرتبط بـ " + escapeHtml(mi.linked_recipe_name || "") + ")" : "";
+        return `<option value="${escapeHtml(mi.id)}">${escapeHtml(mi.name)} — ${fmt2(mi.price)}${suffix}</option>`;
+      })
+      .join("");
+  if (current && Array.from(sel.options).some((o) => o.value === current)) sel.value = current;
 }
 
 function renderCategoryOptions() {
@@ -237,6 +266,9 @@ async function loadRecipes() {
   applyFacetLabels();
   renderKpis();
   renderRecipes();
+  expanded.forEach((id) => {
+    if (!historyCache[id]) loadRecipeHistory(id);
+  });
 }
 
 function applyFacetLabels() {
@@ -290,15 +322,18 @@ function renderKpis() {
     if (!vals.length) return null;
     return vals.reduce((s, v) => s + Number(v), 0) / vals.length;
   };
-  const overFc = dishes.filter((r) => r.fc_pct != null && r.fc_pct > (r.fc_target || targets.fc_pct)).length;
-  const overTc = dishes.filter((r) => r.tc_pct != null && r.tc_pct > (r.tc_target || targets.tc_pct)).length;
+  const isOverFc = (r) => r.fc_pct != null && r.fc_pct > (r.fc_target || targets.fc_pct);
+  const isOverTc = (r) => r.tc_pct != null && r.tc_pct > (r.tc_target || targets.tc_pct);
+  const overFc = dishes.filter(isOverFc).length;
+  const overTc = dishes.filter(isOverTc).length;
+  const overAny = dishes.filter((r) => isOverFc(r) || isOverTc(r)).length;
   const avgBatch = avg(preps, "batch_cost");
   const totalBatch = preps.reduce((s, r) => s + Number(r.batch_cost || 0), 0);
   $("kpiCards").innerHTML = `
     <div class="kpi"><div class="label">أطباق</div><div class="value">${dishes.length}</div><div class="sub">من إجمالي ${recipes.length} وصفة</div></div>
     <div class="kpi"><div class="label">متوسط Food Cost % (أطباق)</div><div class="value">${pct(avg(dishes, "fc_pct"))}</div><div class="sub">الهدف ${num(targets.fc_pct)}%</div></div>
     <div class="kpi"><div class="label">متوسط Total Cost % (أطباق)</div><div class="value">${pct(avg(dishes, "tc_pct"))}</div><div class="sub">الهدف ${num(targets.tc_pct)}%</div></div>
-    <div class="kpi"><div class="label">أطباق فوق الهدف</div><div class="value">${overFc + overTc}</div><div class="sub">${overFc} في FC · ${overTc} في TC</div></div>
+    <div class="kpi"><div class="label">أطباق فوق الهدف</div><div class="value">${overAny}</div><div class="sub">${overFc} في FC · ${overTc} في TC</div></div>
     <div class="kpi"><div class="label">تحضيرات (تحضير + أساسي)</div><div class="value">${preps.length}</div><div class="sub">${preps.filter((r) => r.kind === "basic_prep").length} تحضير أساسي</div></div>
     <div class="kpi"><div class="label">متوسط تكلفة دفعة التحضير</div><div class="value">${money(avgBatch)}</div><div class="sub">الإجمالي ${money(totalBatch)}</div></div>
   `;
@@ -347,6 +382,18 @@ function detailHtml(r) {
   const errors = r.errors && r.errors.length
     ? `<div class="chips"><span class="chip chip-red">${escapeHtml(r.errors.join(", "))}</span></div>`
     : "";
+  const linkChip = r.menu_item_name
+    ? `<span class="chip">صنف البيع: ${escapeHtml(r.menu_item_name)}${r.menu_item_price != null ? " (" + money(r.menu_item_price) + ")" : ""}</span>`
+    : `<span class="chip">غير مرتبط بصنف بيع</span>`;
+  const canApply =
+    r.kind === "dish" &&
+    r.menu_item_id &&
+    r.suggested_price != null &&
+    Math.abs(Number(r.suggested_price) - Number(r.price || 0)) >= 0.005;
+  const applyBtn = canApply
+    ? `<div class="chips"><button class="btn btn-sm" type="button" data-apply-price="${escapeHtml(r.id)}">تطبيق السعر المقترح (${money(r.suggested_price)})</button></div>`
+    : "";
+  const historyBlock = `<div class="history-block" data-history-block="${escapeHtml(r.id)}">${historyHtml(r.id)}</div>`;
   return `
     <div class="detail-grid">
       <div>
@@ -370,11 +417,45 @@ function detailHtml(r) {
           <span class="chip">السعر المقترح: ${money(r.suggested_price)}</span>
           <span class="chip">السطور: ${r.line_count || 0}</span>
           <span class="chip">مستخدمة في: ${escapeHtml(usedText)}</span>
+          ${linkChip}
         </div>
         <div class="chips">${alertsHtml(r)}</div>
+        ${applyBtn}
+        ${historyBlock}
       </div>
     </div>
   `;
+}
+
+function historyHtml(id) {
+  const rows = historyCache[id];
+  if (!rows) return '<h3>سجل التكلفة</h3><div class="help">جارٍ تحميل سجل التكلفة…</div>';
+  if (!rows.length) return '<h3>سجل التكلفة</h3><div class="help">لا يوجد سجل بعد. يُحفظ سجل يومي عند فتح الصفحة أو حفظ الوصفة.</div>';
+  const body = rows
+    .map((h, i) => {
+      const prev = i > 0 ? rows[i - 1] : null;
+      const delta = (cur, old) => {
+        if (cur == null || old == null) return "—";
+        const d = Number(cur) - Number(old);
+        if (Math.abs(d) < 0.0001) return "0";
+        return (d > 0 ? "+" : "") + fmt2(d);
+      };
+      const deltaFc = prev ? delta(h.fc_pct, prev.fc_pct) : "—";
+      return `<tr>
+        <td>${escapeHtml(h.date)}</td>
+        <td class="num">${money(h.price)}</td>
+        <td class="num">${money(h.portion_cost)}</td>
+        <td class="num">${pct(h.fc_pct)}${prev && deltaFc !== "0" ? ` <small>(${deltaFc})</small>` : ""}</td>
+        <td class="num">${pct(h.tc_pct)}</td>
+        <td class="num">${money(h.margin)}</td>
+      </tr>`;
+    })
+    .join("");
+  return `<h3>سجل التكلفة (آخر ${rows.length} لقطة)</h3>
+    <div class="table-wrap"><table class="report-table">
+      <thead><tr><th>التاريخ</th><th>السعر</th><th>تكلفة الحصة</th><th>Food Cost %</th><th>Total Cost %</th><th>الربح</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>`;
 }
 
 function renderRecipes() {
@@ -456,7 +537,11 @@ function bindActions(root) {
       if (expanded.has(id)) expanded.delete(id);
       else expanded.add(id);
       renderRecipes();
+      if (expanded.has(id) && !historyCache[id]) loadRecipeHistory(id);
     });
+  });
+  root.querySelectorAll("[data-apply-price]").forEach((btn) => {
+    btn.addEventListener("click", () => applySuggestedPrice(btn.getAttribute("data-apply-price")));
   });
   root.querySelectorAll("[data-edit]").forEach((btn) => {
     btn.addEventListener("click", () => startEdit(btn.getAttribute("data-edit")));
@@ -470,6 +555,25 @@ function bindActions(root) {
   root.querySelectorAll("[data-archive]").forEach((btn) => {
     btn.addEventListener("click", () => archiveRecipe(btn.getAttribute("data-archive")));
   });
+}
+
+async function loadRecipeHistory(id) {
+  const res = await AdminUI.api("GET", `/api/recipes/${id}/history`);
+  historyCache[id] = res.ok && res.data && Array.isArray(res.data.history) ? res.data.history : [];
+  if (expanded.has(id)) renderRecipes();
+}
+
+async function applySuggestedPrice(id) {
+  const r = recipes.find((x) => x.id === id);
+  if (!r) return;
+  const target = r.menu_item_name ? ` وصنف البيع «${r.menu_item_name}»` : "";
+  if (!window.confirm(`تطبيق السعر المقترح (${money(r.suggested_price)}) على الوصفة${target}؟`)) return;
+  const res = await AdminUI.api("POST", `/api/recipes/${id}/apply-price`, {});
+  if (!res.ok) return showMsg(res.error || "فشل تطبيق السعر المقترح", "error");
+  showMsg("تم تطبيق السعر المقترح", "success");
+  delete historyCache[id];
+  await loadOptions();
+  await loadRecipes();
 }
 
 async function changeStatus(id, status) {
@@ -602,6 +706,8 @@ function resetFormFields() {
   setFormValue("output_unit", "");
   const cat = categories.find((c) => c.kind === "dish") || categories[0];
   if (cat) $("formCategory").value = cat.id;
+  renderFormMenuItemOptions();
+  setFormValue("menu_item_id", "");
   if ($("recipeFormError")) $("recipeFormError").textContent = "";
   formLines = [];
   syncFormKind();
@@ -639,6 +745,8 @@ function startEdit(id) {
   setFormValue("extra_packaging", r.extra_packaging != null ? r.extra_packaging : 0);
   setFormValue("extra_overhead", r.extra_overhead != null ? r.extra_overhead : 0);
   setFormValue("status", r.status || "active");
+  renderFormMenuItemOptions();
+  setFormValue("menu_item_id", r.menu_item_id || "");
   formLines = (r.lines || []).map((l) => ({
     key: lineKey++,
     table: l.sub_recipe_id ? "sub" : l.group_type === "pack" ? "pack" : "ing",
@@ -919,6 +1027,7 @@ async function saveForm(e) {
     extra_packaging: Number(formEl("extra_packaging").value) || 0,
     extra_overhead: Number(formEl("extra_overhead").value) || 0,
     status: formEl("status").value || "active",
+    menu_item_id: (formEl("menu_item_id") && formEl("menu_item_id").value) || null,
     lines: formLines
       .filter((l) => (l.table === "sub" ? l.sub_recipe_id : l.material_id) && Number(l.qty) > 0)
       .map((l) => {
@@ -1107,6 +1216,157 @@ async function commitImport() {
 }
 
 // ---------------------------------------------------------------------------
+// Reports: menu engineering, purchase plan, waste
+
+function isoDate(d) {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function ensureRange(fromId, toId, days) {
+  if ($(toId) && !$(toId).value) $(toId).value = isoDate(new Date());
+  if ($(fromId) && !$(fromId).value) {
+    const start = new Date();
+    start.setDate(start.getDate() - (days - 1));
+    $(fromId).value = isoDate(start);
+  }
+}
+
+function rangeQuery(fromId, toId) {
+  const params = new URLSearchParams();
+  if ($(fromId) && $(fromId).value) params.set("from", $(fromId).value);
+  if ($(toId) && $(toId).value) params.set("to", $(toId).value);
+  return params.toString();
+}
+
+function closeModal(id) {
+  const el = $(id);
+  if (el) el.classList.add("hidden");
+}
+
+function summaryChip(label, value) {
+  return `<span class="chip">${escapeHtml(label)}: ${escapeHtml(value)}</span>`;
+}
+
+async function openMenuEng() {
+  $("menuEngModal").classList.remove("hidden");
+  ensureRange("menuEngFrom", "menuEngTo", 30);
+  await loadMenuEng();
+}
+
+async function loadMenuEng() {
+  const res = await AdminUI.api("GET", "/api/recipes/sales-mix?" + rangeQuery("menuEngFrom", "menuEngTo"));
+  if (!res.ok || !res.data) {
+    showMsg(res.error || "فشل تحميل هندسة القائمة", "error");
+    return;
+  }
+  const data = res.data;
+  const dishes = data.dishes || [];
+  const totalQty = dishes.reduce((s, d) => s + Number(d.qty_sold || 0), 0);
+  const totalRev = dishes.reduce((s, d) => s + Number(d.revenue || 0), 0);
+  $("menuEngSummary").innerHTML =
+    summaryChip("الفترة", `${data.from || ""} ← ${data.to || ""}`) +
+    summaryChip("الكمية المباعة", num(totalQty)) +
+    summaryChip("الإيراد", money(totalRev)) +
+    summaryChip("وسيط الكمية", num(data.medians && data.medians.qty)) +
+    summaryChip("وسيط الربح", money(data.medians && data.medians.margin));
+  $("menuEngBody").innerHTML = dishes.length
+    ? dishes
+        .map((d) => {
+          const cls = d.classification || "none";
+          return `<tr>
+            <td>${escapeHtml(d.name)}${d.menu_item_name ? `<div class="help">${escapeHtml(d.menu_item_name)}</div>` : ""}</td>
+            <td class="num">${num(d.qty_sold)}</td>
+            <td class="num">${money(d.revenue)}</td>
+            <td class="num">${money(d.avg_price)}</td>
+            <td class="num">${money(d.portion_cost)}</td>
+            <td class="num">${pct(d.fc_pct)}</td>
+            <td class="num">${money(d.margin)}</td>
+            <td class="num">${money(d.total_margin)}</td>
+            <td><span class="badge badge-${escapeHtml(cls)}">${escapeHtml(MENU_CLASS_LABELS[cls] || cls)}</span></td>
+            <td>${escapeHtml(MENU_REC_LABELS[d.recommendation] || d.recommendation || "—")}</td>
+          </tr>`;
+        })
+        .join("")
+    : '<tr><td colspan="10" class="empty">لا توجد أطباق قابلة للبيع</td></tr>';
+}
+
+async function openPurchasePlan() {
+  $("purchasePlanModal").classList.remove("hidden");
+  ensureRange("purchaseFrom", "purchaseTo", 7);
+  await loadPurchasePlan();
+}
+
+async function loadPurchasePlan() {
+  const res = await AdminUI.api("GET", "/api/recipes/purchase-plan?" + rangeQuery("purchaseFrom", "purchaseTo"));
+  if (!res.ok || !res.data) {
+    showMsg(res.error || "فشل تحميل خطة الشراء", "error");
+    return;
+  }
+  const data = res.data;
+  const items = data.items || [];
+  const totals = data.totals || {};
+  $("purchaseSummary").innerHTML =
+    summaryChip("الفترة", `${data.from || ""} ← ${data.to || ""}`) +
+    summaryChip("الخامات المطلوبة", num(totals.materials || 0)) +
+    summaryChip("خامات بنقص", num(totals.short_items || 0)) +
+    summaryChip("تكلفة المطلوب", money(totals.required_cost)) +
+    summaryChip("تكلفة النقص", money(totals.short_cost));
+  $("purchaseBody").innerHTML = items.length
+    ? items
+        .map(
+          (i) => `<tr>
+            <td>${escapeHtml(i.name)}</td>
+            <td>${escapeHtml(i.unit || "—")}</td>
+            <td class="num">${num(i.required_qty)}</td>
+            <td class="num">${num(i.stock_qty)}</td>
+            <td class="num"${i.short_qty > 0 ? ' style="color:var(--danger);font-weight:700"' : ""}>${num(i.short_qty)}</td>
+            <td class="num">${money(i.unit_cost)}</td>
+            <td class="num">${money(i.cost)}</td>
+          </tr>`
+        )
+        .join("")
+    : '<tr><td colspan="7" class="empty">لا مبيعات لأطباق مرتبطة بصنف بيع في الفترة</td></tr>';
+}
+
+async function openWasteReport() {
+  $("wasteReportModal").classList.remove("hidden");
+  ensureRange("wasteFrom", "wasteTo", 30);
+  await loadWasteReport();
+}
+
+async function loadWasteReport() {
+  const res = await AdminUI.api("GET", "/api/recipes/waste-report?" + rangeQuery("wasteFrom", "wasteTo"));
+  if (!res.ok || !res.data) {
+    showMsg(res.error || "فشل تحميل تقرير الهدر", "error");
+    return;
+  }
+  const data = res.data;
+  const totals = data.totals || {};
+  const variance = Number(totals.variance || 0);
+  $("wasteSummary").innerHTML =
+    summaryChip("الفترة", `${data.from || ""} ← ${data.to || ""}`) +
+    summaryChip("الهدر المتوقع", money(totals.expected_waste)) +
+    summaryChip("الهدر الفعلي", money(totals.actual_waste)) +
+    `<span class="chip"${variance > 0 ? ' style="border-color:var(--danger);color:var(--danger)"' : ""}>الفرق: ${money(variance)}${totals.variance_pct == null ? "" : ` (${pct(totals.variance_pct)})`}</span>`;
+  const byRecipe = data.by_recipe || [];
+  $("wasteByRecipeBody").innerHTML = byRecipe.length
+    ? byRecipe
+        .map(
+          (r) => `<tr><td>${escapeHtml(r.name)}</td><td class="num">${num(r.qty_sold)}</td><td class="num">${num(r.waste_rate_pct)}%</td><td class="num">${money(r.expected_waste)}</td></tr>`
+        )
+        .join("")
+    : '<tr><td colspan="4" class="empty">لا مبيعات لأطباق مرتبطة في الفترة</td></tr>';
+  const byMaterial = data.by_material || [];
+  $("wasteByMaterialBody").innerHTML = byMaterial.length
+    ? byMaterial
+        .map(
+          (m) => `<tr><td>${escapeHtml(m.name)}</td><td class="num">${num(m.qty)} ${escapeHtml(m.unit || "")}</td><td class="num">${money(m.actual_waste)}</td></tr>`
+        )
+        .join("")
+    : '<tr><td colspan="3" class="empty">لا توجد حركات هدر مسجّلة في الفترة</td></tr>';
+}
+
+// ---------------------------------------------------------------------------
 // Static wiring
 
 $("viewTable").addEventListener("click", () => setView("table"));
@@ -1188,6 +1448,15 @@ $("btnDownloadTemplate").addEventListener("click", downloadTemplate);
 $("importFile").addEventListener("change", previewImportFromFile);
 $("btnImportCommit").addEventListener("click", commitImport);
 $("closeCategories").addEventListener("click", () => $("categoriesModal").classList.add("hidden"));
+$("btnMenuEng").addEventListener("click", openMenuEng);
+$("btnPurchasePlan").addEventListener("click", openPurchasePlan);
+$("btnWasteReport").addEventListener("click", openWasteReport);
+$("closeMenuEng").addEventListener("click", () => closeModal("menuEngModal"));
+$("closePurchasePlan").addEventListener("click", () => closeModal("purchasePlanModal"));
+$("closeWasteReport").addEventListener("click", () => closeModal("wasteReportModal"));
+$("menuEngReload").addEventListener("click", loadMenuEng);
+$("purchaseReload").addEventListener("click", loadPurchasePlan);
+$("wasteReload").addEventListener("click", loadWasteReport);
 $("categoryForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target;
@@ -1208,6 +1477,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!$("importModal").classList.contains("hidden")) closeImport();
   if (!$("categoriesModal").classList.contains("hidden")) $("categoriesModal").classList.add("hidden");
+  closeModal("menuEngModal");
+  closeModal("purchasePlanModal");
+  closeModal("wasteReportModal");
   if (!$("recipeFormWrap").classList.contains("hidden")) closeForm();
 });
 

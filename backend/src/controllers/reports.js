@@ -4,6 +4,7 @@ const { handleError } = require("../lib/http-error");
 
 const { pool } = require("../db/pool");
 const config = require("../config");
+const { loadRecipeCostsByMenuItem } = require("./recipes");
 
 // Optional branch filter shared by the report endpoints. A branch that does
 // not belong to the caller's restaurant is rejected instead of silently
@@ -622,11 +623,16 @@ async function menuEngineering(req, res) {
       [req.restaurant_id, from, to, branch.branchId]
     );
 
+    // Prefer the linked recipe cost (waste, packaging and extras included in
+    // one direct cost per portion) and fall back to the legacy view.
+    const recipeCosts = await loadRecipeCostsByMenuItem(req.restaurant_id);
     const rows = result.rows.map((r) => {
+      const recipeCost = recipeCosts.get(r.id);
       const waste = Number(r.waste_rate_pct || 0);
       const base = Number(r.base_cost || 0);
       const extras = Number(r.extras || 0);
-      const foodCostPerUnit = base * (1 + waste / 100) + extras;
+      const useRecipe = recipeCost != null;
+      const foodCostPerUnit = useRecipe ? recipeCost : base * (1 + waste / 100) + extras;
       const qtySold = Number(r.qty_sold || 0);
       const revenue = Number(r.revenue || 0);
       const totalFoodCost = foodCostPerUnit * qtySold;
@@ -642,6 +648,7 @@ async function menuEngineering(req, res) {
         total_food_cost: Math.round(totalFoodCost * 100) / 100,
         contribution_margin: Math.round(marginPerUnit * 100) / 100,
         total_margin: Math.round(totalMargin * 100) / 100,
+        cost_source: useRecipe ? "recipe" : "legacy",
       };
     });
 

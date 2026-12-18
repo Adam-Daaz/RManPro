@@ -71,6 +71,70 @@ function materialCost(material, qty) {
 }
 
 /**
+ * Number of portions (or output units for basic prep) in one batch of a
+ * recipe. Same rules as computeAll; null when the output is incomplete.
+ */
+function recipePortions(raw) {
+  if (!raw) return null;
+  const kind = raw.kind || "dish";
+  if (kind === "basic_prep") {
+    return Number(raw.output_qty) > 0 ? Number(raw.output_qty) : null;
+  }
+  if (raw.portion_mode === "weight" || raw.portion_mode === "volume") {
+    const out = Number(raw.output_qty);
+    const size = Number(raw.portion_size);
+    return out > 0 && size > 0 ? out / size : null;
+  }
+  const servings = Number(raw.servings_per_batch);
+  return servings > 0 ? servings : null;
+}
+
+/**
+ * Flatten a recipe (and its sub-recipes) to raw material quantities in the
+ * material's usage unit. One Map entry per material, quantity summed. Used
+ * for stock deduction (inventory_usage) and the purchase plan.
+ */
+function flattenRecipeMaterials(recipes, lines, recipeId) {
+  const recipeById = new Map((recipes || []).map((r) => [r.id, r]));
+  const linesByRecipe = new Map();
+  for (const line of lines || []) {
+    if (!linesByRecipe.has(line.recipe_id)) linesByRecipe.set(line.recipe_id, []);
+    linesByRecipe.get(line.recipe_id).push(line);
+  }
+  const memo = new Map();
+  const visiting = new Set();
+
+  function walk(id) {
+    if (visiting.has(id)) return new Map();
+    if (memo.has(id)) return memo.get(id);
+    visiting.add(id);
+    const totals = new Map();
+    for (const line of linesByRecipe.get(id) || []) {
+      const qty = Number(line.qty || 0);
+      if (!(qty > 0)) continue;
+      if (line.material_id) {
+        totals.set(line.material_id, (totals.get(line.material_id) || 0) + qty);
+      } else if (line.sub_recipe_id) {
+        const childRaw = recipeById.get(line.sub_recipe_id);
+        if (!childRaw) continue;
+        const portions = recipePortions(childRaw);
+        if (!(portions > 0)) continue;
+        const child = walk(line.sub_recipe_id);
+        const scale = qty / portions;
+        for (const [materialId, childQty] of child) {
+          totals.set(materialId, (totals.get(materialId) || 0) + childQty * scale);
+        }
+      }
+    }
+    visiting.delete(id);
+    memo.set(id, totals);
+    return totals;
+  }
+
+  return walk(recipeId);
+}
+
+/**
  * @param {object} input
  * @param {Array} input.recipes  raw recipe rows (id, name, price, kind, ...)
  * @param {Array} input.lines    raw recipe_lines rows
@@ -325,5 +389,7 @@ module.exports = {
   round,
   roundToNearest5,
   materialCost,
+  recipePortions,
+  flattenRecipeMaterials,
   computeAll,
 };

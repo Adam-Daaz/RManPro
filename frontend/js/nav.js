@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.129",
+      ar: "الريسبي: ربط الوصفة بصنف البيع لخصم المخزون من الوصفة، هندسة القائمة من المبيعات الفعلية، خطة الشراء من الوصفات والمبيعات، سجل تكلفة يومي، تقرير الهدر الفعلي مقابل المتوقع، وتطبيق السعر المقترح على الوصفة والصنف مع سجل التغيير.",
+      en: "Recipes: link a recipe to a POS menu item so sales deduct stock from the recipe, menu engineering from real sales, purchase plan from recipes and sales, daily cost history, actual vs expected waste report, and apply the suggested price to the recipe and menu item with a change log.",
+    },
+    {
       version: "0.777.128",
       ar: "نموذج الوصفة على الجوال: صفوف المكوّنات والتحضيرات والتغليف تظهر كبطاقات متراصة بدل الجدول القابل للتمرير الأفقي، مع تسمية لكل حقل وزر حذف ظاهر داخل البطاقة.",
       en: "Recipe form on mobile: ingredient, prep and packaging rows show as stacked cards instead of a horizontally scrolling table, with a label per field and a visible remove button inside each card.",

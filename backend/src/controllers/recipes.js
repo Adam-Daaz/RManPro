@@ -4,7 +4,15 @@ const path = require("node:path");
 
 const { pool } = require("../db/pool");
 const { handleError } = require("../lib/http-error");
-const { normalizeTargets, computeAll } = require("../lib/recipe-cost");
+const config = require("../config");
+const {
+  normalizeTargets,
+  computeAll,
+  recipePortions,
+  flattenRecipeMaterials,
+} = require("../lib/recipe-cost");
+
+const REPORT_TIME_ZONE = config.reportTimeZone;
 
 const PDF_FONT_DIR = path.join(__dirname, "..", "..", "assets", "fonts");
 const PDF_FONT_REGULAR = path.join(PDF_FONT_DIR, "Amiri-Regular.ttf");
@@ -72,7 +80,7 @@ async function ensureDefaultCategories(restaurantId, client = pool) {
 
 async function loadWorkspace(restaurantId) {
   await ensureDefaultCategories(restaurantId);
-  const [recipeRes, lineRes, materialRes, catRes] = await Promise.all([
+  const [recipeRes, lineRes, materialRes, catRes, menuRes] = await Promise.all([
     pool.query(
       `SELECT r.*, c.name AS category_name, c.kind AS kind, c.is_sellable AS category_sellable
          FROM recipes r
@@ -97,9 +105,14 @@ async function loadWorkspace(restaurantId) {
          FROM recipe_categories WHERE restaurant_id = $1 ORDER BY sort_order, name`,
       [restaurantId]
     ),
+    pool.query(
+      "SELECT id, name, price, is_active FROM menu_items WHERE restaurant_id = $1 ORDER BY name",
+      [restaurantId]
+    ),
   ]);
 
   const materialsById = new Map(materialRes.rows.map((m) => [m.id, m]));
+  const menuItemsById = new Map(menuRes.rows.map((m) => [m.id, m]));
   const rawRecipes = recipeRes.rows.map((row) => ({
     id: row.id,
     restaurant_id: row.restaurant_id,
@@ -127,6 +140,7 @@ async function loadWorkspace(restaurantId) {
     fc_target: numOrNull(row.fc_target),
     tc_target: numOrNull(row.tc_target),
     sold_standalone: row.sold_standalone,
+    menu_item_id: row.menu_item_id || null,
     status: row.status,
     sort_order: row.sort_order,
     created_at: row.created_at,
@@ -149,8 +163,11 @@ async function loadWorkspace(restaurantId) {
       map.get(line.recipe_id).push(line);
       return map;
     }, new Map()),
+    lines: lineRes.rows,
     materials: materialRes.rows,
     materialsById,
+    menuItems: menuRes.rows,
+    menuItemsById,
     categories: catRes.rows,
     targets,
   };
@@ -181,8 +198,12 @@ function decorateRecipe(item, ws) {
     };
   });
   const usedIn = (item.used_in || []).map((u) => ({ id: u.id, name: u.name }));
+  const menuItem = item.menu_item_id ? ws.menuItemsById.get(item.menu_item_id) : null;
   return {
     ...item,
+    menu_item_id: item.menu_item_id || null,
+    menu_item_name: menuItem ? menuItem.name : null,
+    menu_item_price: menuItem ? Number(menuItem.price) : null,
     category: item.category
       ? { id: item.category.id, name: item.category.name, kind: item.category.kind, is_sellable: item.category.is_sellable }
       : null,
@@ -323,6 +344,7 @@ async function listRecipes(req, res) {
       });
     }
     items = sortRecipes(items, sort).map((i) => ({ ...i, used_in_ids: undefined }));
+    await captureCostHistory(ws, restaurantId);
     res.json({
       recipes: items,
       shown: items.length,
@@ -470,6 +492,12 @@ function parseRecipeFields(body, { create = false } = {}) {
   if (create || has("sold_standalone")) {
     out.sold_standalone = body.sold_standalone === undefined ? true : Boolean(body.sold_standalone);
   }
+  if (create || has("menu_item_id")) {
+    const raw = body.menu_item_id;
+    if (raw === null || raw === undefined || String(raw).trim() === "") out.menu_item_id = null;
+    else if (!isUuid(raw)) errors.push("invalid menu_item_id");
+    else out.menu_item_id = String(raw).trim();
+  }
   if (has("status")) {
     const st = String(body.status || "").trim();
     if (!STATUSES.has(st)) errors.push("status must be active, paused or archived");
@@ -579,6 +607,84 @@ async function hasCycle(client, restaurantId, recipeId, proposedLines) {
   return false;
 }
 
+async function captureCostHistory(ws, restaurantId, client = pool) {
+  const items = ws.recipes.filter((r) => r.status !== "archived" && r.portion_cost != null);
+  for (const r of items) {
+    await client.query(
+      `INSERT INTO recipe_cost_history
+         (restaurant_id, recipe_id, captured_on, price, portion_cost, food_cost, waste_cost, fc_pct, tc_pct, margin)
+       VALUES ($1, $2, CURRENT_DATE, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (recipe_id, captured_on) DO UPDATE SET
+         price = EXCLUDED.price, portion_cost = EXCLUDED.portion_cost, food_cost = EXCLUDED.food_cost,
+         waste_cost = EXCLUDED.waste_cost, fc_pct = EXCLUDED.fc_pct, tc_pct = EXCLUDED.tc_pct,
+         margin = EXCLUDED.margin`,
+      [restaurantId, r.id, r.price, r.portion_cost, r.food_cost, r.waste_cost, r.fc_pct, r.tc_pct, r.margin]
+    );
+  }
+}
+
+// Rebuild inventory_usage rows for every recipe linked to a POS menu item, so
+// order confirmation/payment deducts stock from recipe ingredients (including
+// sub-recipes), and keep menu_items.cost in step with the recipe cost.
+async function syncLinkedUsage(client, restaurantId) {
+  const recipeRes = await client.query(
+    `SELECT r.id, r.menu_item_id, r.name, c.kind AS kind, r.price, r.waste_rate_pct,
+            r.extra_labor, r.extra_packaging, r.extra_overhead, r.portion_mode,
+            r.servings_per_batch, r.portion_size, r.output_qty, r.output_unit,
+            r.fc_target, r.tc_target, r.status
+       FROM recipes r
+       JOIN recipe_categories c ON c.id = r.recipe_category_id
+      WHERE r.restaurant_id = $1`,
+    [restaurantId]
+  );
+  const lineRes = await client.query(
+    "SELECT recipe_id, material_id, sub_recipe_id, group_type, qty, sort_order FROM recipe_lines WHERE restaurant_id = $1",
+    [restaurantId]
+  );
+  const matRes = await client.query(
+    "SELECT id, name, unit, unit_cost, conversion_factor, yield_pct, material_type FROM inventory_items WHERE restaurant_id = $1",
+    [restaurantId]
+  );
+  const linked = recipeRes.rows.filter((r) => r.menu_item_id);
+  if (!linked.length) return 0;
+  const menuIds = linked.map((r) => r.menu_item_id);
+  await client.query(
+    "DELETE FROM inventory_usage WHERE restaurant_id = $1 AND menu_item_id = ANY($2::uuid[]) AND modifier_id IS NULL",
+    [restaurantId, menuIds]
+  );
+  const materialsById = new Map(matRes.rows.map((m) => [m.id, m]));
+  const targets = await getTargets(restaurantId, client);
+  const computed = computeAll({ recipes: recipeRes.rows, lines: lineRes.rows, materials: materialsById, targets });
+  for (const r of linked) {
+    const flat = flattenRecipeMaterials(recipeRes.rows, lineRes.rows, r.id);
+    for (const [materialId, qty] of flat) {
+      const mat = materialsById.get(materialId);
+      if (!mat || !(qty > 0)) continue;
+      await client.query(
+        `INSERT INTO inventory_usage (restaurant_id, menu_item_id, inventory_item_id, qty_per_unit, group_type)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (menu_item_id, inventory_item_id) WHERE modifier_id IS NULL
+         DO UPDATE SET qty_per_unit = EXCLUDED.qty_per_unit, group_type = EXCLUDED.group_type`,
+        [
+          restaurantId,
+          r.menu_item_id,
+          materialId,
+          Math.round(qty * 10000) / 10000,
+          mat.material_type === "packaging" ? "pack" : "food",
+        ]
+      );
+    }
+    const item = computed.byId.get(r.id);
+    if (item && item.portion_cost != null) {
+      await client.query(
+        "UPDATE menu_items SET cost = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+        [item.portion_cost, r.menu_item_id, restaurantId]
+      );
+    }
+  }
+  return linked.length;
+}
+
 async function insertLines(client, restaurantId, recipeId, lines) {
   for (const line of lines) {
     await client.query(
@@ -601,6 +707,13 @@ async function createRecipe(req, res) {
     if (cat.error) return badRequest(res, cat.error);
     const lineCheck = await validateLines(restaurantId, null, body.lines || [], client);
     if (lineCheck.errors.length) return badRequest(res, lineCheck.errors.join("; "));
+    if (fields.menu_item_id) {
+      const mi = await client.query(
+        "SELECT id FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+        [fields.menu_item_id, restaurantId]
+      );
+      if (!mi.rows.length) return badRequest(res, "menu item not found for this restaurant");
+    }
 
     const dup = await client.query(
       "SELECT 1 FROM recipes WHERE restaurant_id = $1 AND LOWER(name) = LOWER($2) LIMIT 1",
@@ -620,8 +733,10 @@ async function createRecipe(req, res) {
     );
     const id = inserted.rows[0].id;
     await insertLines(client, restaurantId, id, lineCheck.lines);
+    await syncLinkedUsage(client, restaurantId);
     await client.query("COMMIT");
     const ws = await loadWorkspace(restaurantId);
+    await captureCostHistory(ws, restaurantId);
     const recipe = decorateRecipe(ws.byId.get(id), ws);
     res.status(201).json({ recipe, targets: ws.targets });
   } catch (err) {
@@ -645,11 +760,19 @@ async function updateRecipe(req, res) {
   const client = await pool.connect();
   try {
     const existing = await client.query(
-      "SELECT id, name, status FROM recipes WHERE id = $1 AND restaurant_id = $2",
+      "SELECT id, name, status, menu_item_id FROM recipes WHERE id = $1 AND restaurant_id = $2",
       [id, restaurantId]
     );
     if (existing.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "recipe not found" } });
+    }
+    const oldMenuItemId = existing.rows[0].menu_item_id || null;
+    if (body.menu_item_id !== undefined && fields.menu_item_id) {
+      const mi = await client.query(
+        "SELECT id FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+        [fields.menu_item_id, restaurantId]
+      );
+      if (!mi.rows.length) return badRequest(res, "menu item not found for this restaurant");
     }
 
     let categoryId = null;
@@ -703,9 +826,17 @@ async function updateRecipe(req, res) {
       await client.query("DELETE FROM recipe_lines WHERE recipe_id = $1 AND restaurant_id = $2", [id, restaurantId]);
       await insertLines(client, restaurantId, id, lineCheck.lines);
     }
+    if (fields.menu_item_id !== undefined && oldMenuItemId && oldMenuItemId !== fields.menu_item_id) {
+      await client.query(
+        "DELETE FROM inventory_usage WHERE restaurant_id = $1 AND menu_item_id = $2 AND modifier_id IS NULL",
+        [restaurantId, oldMenuItemId]
+      );
+    }
+    await syncLinkedUsage(client, restaurantId);
     await client.query("COMMIT");
 
     const ws = await loadWorkspace(restaurantId);
+    await captureCostHistory(ws, restaurantId);
     const recipe = decorateRecipe(ws.byId.get(id), ws);
     res.json({ recipe, targets: ws.targets });
   } catch (err) {
@@ -731,14 +862,32 @@ async function deleteRecipe(req, res) {
     if (used.rows[0].c > 0) {
       return res.status(409).json({ error: { code: "conflict", message: "recipe is used in other recipes" } });
     }
-    const result = await pool.query(
-      "DELETE FROM recipes WHERE id = $1 AND restaurant_id = $2 RETURNING id",
-      [id, restaurantId]
-    );
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: { code: "not_found", message: "recipe not found" } });
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query(
+        "DELETE FROM recipes WHERE id = $1 AND restaurant_id = $2 RETURNING id, menu_item_id",
+        [id, restaurantId]
+      );
+      if (result.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: { code: "not_found", message: "recipe not found" } });
+      }
+      const menuItemId = result.rows[0].menu_item_id;
+      if (menuItemId) {
+        await client.query(
+          "DELETE FROM inventory_usage WHERE restaurant_id = $1 AND menu_item_id = $2 AND modifier_id IS NULL",
+          [restaurantId, menuItemId]
+        );
+      }
+      await client.query("COMMIT");
+      res.json({ ok: true });
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
     }
-    res.json({ ok: true });
   } catch (err) {
     handleError(res, err, req);
   }
@@ -911,10 +1060,20 @@ async function getRecipeOptions(req, res) {
       cost_per_100: r.cost_per_100,
       category_id: r.recipe_category_id,
     }));
+    const menuRes = await pool.query(
+      `SELECT mi.id, mi.name, mi.price, mi.is_active,
+              r.id AS linked_recipe_id, r.name AS linked_recipe_name
+         FROM menu_items mi
+         LEFT JOIN recipes r ON r.menu_item_id = mi.id AND r.restaurant_id = mi.restaurant_id
+        WHERE mi.restaurant_id = $1 AND mi.is_active = TRUE
+        ORDER BY mi.name`,
+      [restaurantId]
+    );
     res.json({
       categories: ws.categories,
       materials: ws.materials,
       recipes,
+      menu_items: menuRes.rows,
       targets: ws.targets,
     });
   } catch (err) {
@@ -922,10 +1081,63 @@ async function getRecipeOptions(req, res) {
   }
 }
 
+function parseDateRange(query, defaultDays) {
+  const q = query || {};
+  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+  const toRaw = String(q.to || "").trim();
+  const now = new Date();
+  const to = dateRe.test(toRaw)
+    ? toRaw
+    : new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const fromRaw = String(q.from || "").trim();
+  let from = fromRaw;
+  if (!dateRe.test(from)) {
+    const d = new Date(`${to}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - (defaultDays - 1));
+    from = d.toISOString().slice(0, 10);
+  }
+  if (from > to) from = to;
+  return { from, to };
+}
+
+async function salesByMenuItem(restaurantId, from, to, client = pool) {
+  const result = await client.query(
+    `SELECT oi.menu_item_id,
+            SUM(oi.qty)::numeric AS qty_sold,
+            COALESCE(SUM(oi.line_total), 0)::numeric AS revenue
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+      WHERE o.restaurant_id = $1
+        AND o.status <> 'cancelled'
+        AND oi.status <> 'cancelled'
+        AND oi.menu_item_id IS NOT NULL
+        AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+      GROUP BY oi.menu_item_id`,
+    [restaurantId, from, to]
+  );
+  const map = new Map();
+  for (const row of result.rows) {
+    map.set(row.menu_item_id, {
+      qty_sold: Number(row.qty_sold || 0),
+      revenue: Number(row.revenue || 0),
+    });
+  }
+  return map;
+}
+
+function medianOf(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 async function getSalesMix(req, res) {
   const restaurantId = req.restaurant_id;
+  const { from, to } = parseDateRange(req.query, 30);
   try {
     const ws = await loadWorkspace(restaurantId);
+    const sales = await salesByMenuItem(restaurantId, from, to);
     const dishes = ws.recipes
       .filter(
         (r) =>
@@ -935,24 +1147,270 @@ async function getSalesMix(req, res) {
           r.category &&
           r.category.is_sellable !== false
       )
-      .map((r) => decorateRecipe(r, ws))
-      .map((r) => ({
-        id: r.id,
-        name: r.name,
-        category_name: r.category_name,
-        price: r.price,
-        portion_cost: r.portion_cost,
-        food_cost: r.food_cost,
-        fc_pct: r.fc_pct,
-        tc_pct: r.tc_pct,
-        margin: r.margin,
-        suggested_price: r.suggested_price,
-        ideal_price: r.ideal_price,
-      }));
-    res.json({ dishes, targets: ws.targets });
+      .map((raw) => {
+        const r = decorateRecipe(raw, ws);
+        const s = r.menu_item_id ? sales.get(r.menu_item_id) : null;
+        const qty = s ? s.qty_sold : 0;
+        const revenue = s ? s.revenue : 0;
+        const avgPrice = qty > 0 ? revenue / qty : Number(r.price || 0);
+        const margin = r.portion_cost != null && avgPrice > 0 ? avgPrice - Number(r.portion_cost) : r.margin;
+        return {
+          id: r.id,
+          name: r.name,
+          category_name: r.category_name,
+          price: r.price,
+          menu_item_id: r.menu_item_id || null,
+          menu_item_name: r.menu_item_name || null,
+          menu_item_price: r.menu_item_price,
+          portion_cost: r.portion_cost,
+          food_cost: r.food_cost,
+          fc_pct: r.fc_pct,
+          tc_pct: r.tc_pct,
+          margin,
+          suggested_price: r.suggested_price,
+          ideal_price: r.ideal_price,
+          qty_sold: qty,
+          revenue: Math.round(revenue * 100) / 100,
+          avg_price: Math.round(avgPrice * 100) / 100,
+          total_margin: Math.round((margin != null ? margin * qty : 0) * 100) / 100,
+        };
+      });
+    const sold = dishes.filter((d) => d.qty_sold > 0);
+    const medQty = medianOf(sold.map((d) => d.qty_sold));
+    const medMargin = medianOf(sold.map((d) => Number(d.margin || 0)));
+    for (const d of dishes) {
+      if (!(d.qty_sold > 0)) {
+        d.classification = "none";
+        d.recommendation = d.menu_item_id ? "no_sales" : "unlinked";
+        continue;
+      }
+      const highPop = d.qty_sold >= medQty;
+      const highMargin = Number(d.margin || 0) >= medMargin;
+      d.classification = highPop && highMargin ? "star" : highPop ? "plowhorse" : highMargin ? "puzzle" : "dog";
+      d.recommendation = {
+        star: "keep",
+        plowhorse: "raise_price_or_cut_cost",
+        puzzle: "promote",
+        dog: "remove_or_rework",
+      }[d.classification];
+    }
+    dishes.sort((a, b) => b.qty_sold - a.qty_sold || b.revenue - a.revenue);
+    res.json({ from, to, medians: { qty: medQty, margin: medMargin }, dishes, targets: ws.targets });
   } catch (err) {
     handleError(res, err, req);
   }
+}
+
+async function getPurchasePlan(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { from, to } = parseDateRange(req.query, 7);
+  try {
+    const ws = await loadWorkspace(restaurantId);
+    const sales = await salesByMenuItem(restaurantId, from, to);
+    const required = new Map();
+    for (const raw of ws.rawRecipes) {
+      if (raw.kind !== "dish" || raw.status !== "active" || !raw.menu_item_id) continue;
+      const s = sales.get(raw.menu_item_id);
+      if (!s || !(s.qty_sold > 0)) continue;
+      const flat = flattenRecipeMaterials(ws.rawRecipes, ws.lines, raw.id);
+      for (const [materialId, qty] of flat) {
+        required.set(materialId, (required.get(materialId) || 0) + qty * s.qty_sold);
+      }
+    }
+    const stockById = new Map();
+    if (required.size) {
+      const stockRes = await pool.query(
+        `SELECT inventory_item_id, COALESCE(SUM(quantity), 0) AS qty
+           FROM inventory_stock
+          WHERE restaurant_id = $1 AND inventory_item_id = ANY($2::uuid[])
+          GROUP BY inventory_item_id`,
+        [restaurantId, [...required.keys()]]
+      );
+      for (const row of stockRes.rows) stockById.set(row.inventory_item_id, Number(row.qty || 0));
+    }
+    const items = [...required.entries()]
+      .map(([materialId, qty]) => {
+        const mat = ws.materialsById.get(materialId);
+        const stock = stockById.get(materialId) || 0;
+        const short = Math.max(0, qty - stock);
+        const conv = mat && Number(mat.conversion_factor) > 0 ? Number(mat.conversion_factor) : 1;
+        const unitCost = mat ? Number(mat.unit_cost || 0) / conv : 0;
+        return {
+          material_id: materialId,
+          name: mat ? mat.name : "—",
+          unit: mat ? mat.unit : null,
+          required_qty: Math.round(qty * 1000) / 1000,
+          stock_qty: Math.round(stock * 1000) / 1000,
+          short_qty: Math.round(short * 1000) / 1000,
+          unit_cost: Math.round(unitCost * 10000) / 10000,
+          cost: Math.round(short * unitCost * 100) / 100,
+          total_cost: Math.round(qty * unitCost * 100) / 100,
+        };
+      })
+      .sort((a, b) => b.cost - a.cost || String(a.name).localeCompare(String(b.name), "ar"));
+    const totals = {
+      required_cost: Math.round(items.reduce((s, i) => s + i.total_cost, 0) * 100) / 100,
+      short_cost: Math.round(items.reduce((s, i) => s + i.cost, 0) * 100) / 100,
+      short_items: items.filter((i) => i.short_qty > 0).length,
+      materials: items.length,
+    };
+    res.json({ from, to, items, totals });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function getWasteReport(req, res) {
+  const restaurantId = req.restaurant_id;
+  const { from, to } = parseDateRange(req.query, 30);
+  try {
+    const ws = await loadWorkspace(restaurantId);
+    const sales = await salesByMenuItem(restaurantId, from, to);
+    const byRecipe = [];
+    for (const raw of ws.rawRecipes) {
+      if (raw.kind !== "dish" || !raw.menu_item_id) continue;
+      const s = sales.get(raw.menu_item_id);
+      if (!s || !(s.qty_sold > 0)) continue;
+      const item = ws.byId.get(raw.id);
+      const portions = recipePortions(raw);
+      const wastePerPortion = item && portions > 0 ? Number(item.waste_cost || 0) / portions : 0;
+      byRecipe.push({
+        id: raw.id,
+        name: raw.name,
+        qty_sold: s.qty_sold,
+        waste_rate_pct: Number(raw.waste_rate_pct || 0),
+        expected_waste: Math.round(wastePerPortion * s.qty_sold * 100) / 100,
+      });
+    }
+    byRecipe.sort((a, b) => b.expected_waste - a.expected_waste);
+    const expectedTotal = Math.round(byRecipe.reduce((s, r) => s + r.expected_waste, 0) * 100) / 100;
+    const actualRes = await pool.query(
+      `SELECT it.inventory_item_id AS material_id, i.name, i.unit,
+              SUM(ABS(it.qty_change))::numeric AS qty,
+              SUM(ABS(it.qty_change) * COALESCE(it.unit_cost, i.unit_cost, 0))::numeric AS cost
+         FROM inventory_transactions it
+         JOIN inventory_items i ON i.id = it.inventory_item_id
+        WHERE it.restaurant_id = $1 AND it.type = 'waste'
+          AND (it.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+        GROUP BY it.inventory_item_id, i.name, i.unit
+        ORDER BY cost DESC`,
+      [restaurantId, from, to]
+    );
+    const byMaterial = actualRes.rows.map((r) => ({
+      material_id: r.material_id,
+      name: r.name,
+      unit: r.unit,
+      qty: Math.round(Number(r.qty || 0) * 1000) / 1000,
+      actual_waste: Math.round(Number(r.cost || 0) * 100) / 100,
+    }));
+    const actualTotal = Math.round(byMaterial.reduce((s, r) => s + r.actual_waste, 0) * 100) / 100;
+    res.json({
+      from,
+      to,
+      totals: {
+        expected_waste: expectedTotal,
+        actual_waste: actualTotal,
+        variance: Math.round((actualTotal - expectedTotal) * 100) / 100,
+        variance_pct:
+          expectedTotal > 0 ? Math.round(((actualTotal - expectedTotal) / expectedTotal) * 1000) / 10 : null,
+      },
+      by_recipe: byRecipe,
+      by_material: byMaterial,
+    });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function getRecipeHistory(req, res) {
+  const restaurantId = req.restaurant_id;
+  const id = String(req.params.id || "").trim();
+  if (!isUuid(id)) return badRequest(res, "invalid id");
+  const limitRaw = Number(req.query.limit);
+  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.trunc(limitRaw), 1), 90) : 14;
+  try {
+    const exists = await pool.query("SELECT 1 FROM recipes WHERE id = $1 AND restaurant_id = $2", [id, restaurantId]);
+    if (!exists.rows.length) {
+      return res.status(404).json({ error: { code: "not_found", message: "recipe not found" } });
+    }
+    const result = await pool.query(
+      `SELECT captured_on, price, portion_cost, food_cost, waste_cost, fc_pct, tc_pct, margin
+         FROM recipe_cost_history
+        WHERE restaurant_id = $1 AND recipe_id = $2
+        ORDER BY captured_on DESC LIMIT $3`,
+      [restaurantId, id, limit]
+    );
+    const history = result.rows.reverse().map((r) => ({
+      date: r.captured_on instanceof Date ? r.captured_on.toISOString().slice(0, 10) : String(r.captured_on).slice(0, 10),
+      price: Number(r.price),
+      portion_cost: r.portion_cost == null ? null : Number(r.portion_cost),
+      food_cost: r.food_cost == null ? null : Number(r.food_cost),
+      waste_cost: r.waste_cost == null ? null : Number(r.waste_cost),
+      fc_pct: r.fc_pct == null ? null : Number(r.fc_pct),
+      tc_pct: r.tc_pct == null ? null : Number(r.tc_pct),
+      margin: r.margin == null ? null : Number(r.margin),
+    }));
+    res.json({ recipe_id: id, history });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function applySuggestedPrice(req, res) {
+  const restaurantId = req.restaurant_id;
+  const id = String(req.params.id || "").trim();
+  if (!isUuid(id)) return badRequest(res, "invalid id");
+  const client = await pool.connect();
+  try {
+    const ws = await loadWorkspace(restaurantId);
+    const raw = ws.rawById.get(id);
+    if (!raw) return res.status(404).json({ error: { code: "not_found", message: "recipe not found" } });
+    if (!raw.menu_item_id) return badRequest(res, "recipe is not linked to a menu item");
+    const item = ws.byId.get(id);
+    const suggested = item && item.suggested_price != null ? Number(item.suggested_price) : null;
+    if (!(suggested > 0)) return badRequest(res, "no suggested price available");
+    const oldPrice = Number(raw.price || 0);
+    if (Math.abs(suggested - oldPrice) < 0.005) {
+      return res.status(409).json({ error: { code: "no_change", message: "price already equals the suggested price" } });
+    }
+    await client.query("BEGIN");
+    await client.query("UPDATE recipes SET price = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3", [
+      suggested,
+      id,
+      restaurantId,
+    ]);
+    await client.query("UPDATE menu_items SET price = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3", [
+      suggested,
+      raw.menu_item_id,
+      restaurantId,
+    ]);
+    const change = await client.query(
+      `INSERT INTO recipe_price_changes (restaurant_id, recipe_id, menu_item_id, old_price, new_price, source, changed_by)
+       VALUES ($1, $2, $3, $4, $5, 'suggested', $6)
+       RETURNING id, old_price, new_price, source, created_at`,
+      [restaurantId, id, raw.menu_item_id, oldPrice, suggested, req.user ? req.user.sub : null]
+    );
+    await client.query("COMMIT");
+    const ws2 = await loadWorkspace(restaurantId);
+    await captureCostHistory(ws2, restaurantId);
+    res.json({ recipe: decorateRecipe(ws2.byId.get(id), ws2), change: change.rows[0], targets: ws2.targets });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    handleError(res, err, req);
+  } finally {
+    client.release();
+  }
+}
+
+// Used by the reports menu-engineering endpoint: portion cost per menu item
+// from the linked recipe (missing when the item has no linked recipe).
+async function loadRecipeCostsByMenuItem(restaurantId) {
+  const ws = await loadWorkspace(restaurantId);
+  const map = new Map();
+  for (const r of ws.recipes) {
+    if (r.menu_item_id && r.portion_cost != null) map.set(r.menu_item_id, Number(r.portion_cost));
+  }
+  return map;
 }
 
 function parseCsv(text) {
@@ -1337,6 +1795,11 @@ module.exports = {
   deleteRecipeCategory,
   getRecipeOptions,
   getSalesMix,
+  getPurchasePlan,
+  getWasteReport,
+  getRecipeHistory,
+  applySuggestedPrice,
+  loadRecipeCostsByMenuItem,
   previewRecipeImport,
   commitRecipeImport,
   recipeImportTemplate,

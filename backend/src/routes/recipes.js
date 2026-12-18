@@ -18,6 +18,10 @@ const {
   deleteRecipeCategory,
   getRecipeOptions,
   getSalesMix,
+  getPurchasePlan,
+  getWasteReport,
+  getRecipeHistory,
+  applySuggestedPrice,
   previewRecipeImport,
   commitRecipeImport,
   recipeImportTemplate,
@@ -59,6 +63,12 @@ router.get("/options", ...guard, async (req, res) => {
 router.get("/sales-mix", ...guard, async (req, res) => {
   await getSalesMix(req, res);
 });
+router.get("/purchase-plan", ...guard, async (req, res) => {
+  await getPurchasePlan(req, res);
+});
+router.get("/waste-report", ...guard, async (req, res) => {
+  await getWasteReport(req, res);
+});
 
 router.get("/import/template", ...guard, (req, res) => {
   recipeImportTemplate(req, res);
@@ -70,6 +80,12 @@ router.post("/import/commit", ...guard, async (req, res) => {
   await commitRecipeImport(req, res);
 });
 
+router.get("/:id/history", ...guard, async (req, res) => {
+  await getRecipeHistory(req, res);
+});
+router.post("/:id/apply-price", ...guard, async (req, res) => {
+  await applySuggestedPrice(req, res);
+});
 router.get("/:id", ...guard, async (req, res) => {
   await getRecipe(req, res);
 });

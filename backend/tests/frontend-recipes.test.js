@@ -105,8 +105,11 @@ const recipeRows = [
     tc_pct: 30.3125,
     margin: 27.875,
     ideal_price: 29.1667,
-    suggested_price: 40,
+    suggested_price: 45,
     suggested_price_fc: 29.1667,
+    menu_item_id: "mi1",
+    menu_item_name: "Burger POS",
+    menu_item_price: 40,
     cost_per_100: null,
     portion_mode: "count",
     servings_per_batch: 4,
@@ -206,6 +209,10 @@ function recipesFetch(calls) {
           { id: "r2", name: "Sauce", kind: "prep", status: "active", portion_cost: 2.75, output_unit: null },
           { id: "r3", name: "Base", kind: "basic_prep", status: "active", portion_cost: 0.1, output_unit: "g" },
         ],
+        menu_items: [
+          { id: "mi1", name: "Burger POS", price: 40, is_active: true, linked_recipe_id: "r1", linked_recipe_name: "Burger" },
+          { id: "mi2", name: "Tea POS", price: 8, is_active: true, linked_recipe_id: null, linked_recipe_name: null },
+        ],
         targets,
       });
     }
@@ -219,6 +226,41 @@ function recipesFetch(calls) {
       return ok({ recipe: { id: "r9", name: "New" }, targets }, 201);
     }
     if (/^\/api\/recipes\/[^/]+\/pdf$/.test(u)) return ok({});
+    if (/^\/api\/recipes\/[^/]+\/history$/.test(u)) {
+      return ok({ history: [{ date: "2026-12-17", price: 40, portion_cost: 12.1, fc_pct: 21.8, tc_pct: 30.3, margin: 27.9 }] });
+    }
+    if (/^\/api\/recipes\/[^/]+\/apply-price$/.test(u) && method === "POST") {
+      return ok({ recipe: { id: "r1" }, targets });
+    }
+    if (u.startsWith("/api/recipes/sales-mix")) {
+      return ok({
+        from: "2026-12-01",
+        to: "2026-12-18",
+        medians: { qty: 3, margin: 25 },
+        dishes: [
+          { id: "r1", name: "Burger", menu_item_name: "Burger POS", qty_sold: 3, revenue: 120, avg_price: 40, portion_cost: 12.125, fc_pct: 21.87, margin: 27.875, total_margin: 83.63, classification: "star", recommendation: "keep" },
+        ],
+      });
+    }
+    if (u.startsWith("/api/recipes/purchase-plan")) {
+      return ok({
+        from: "2026-12-12",
+        to: "2026-12-18",
+        totals: { required_cost: 60, short_cost: 60, short_items: 1, materials: 1 },
+        items: [
+          { material_id: "m1", name: "Flour", unit: "g", required_qty: 600, stock_qty: 0, short_qty: 600, unit_cost: 0.1, cost: 60, total_cost: 60 },
+        ],
+      });
+    }
+    if (u.startsWith("/api/recipes/waste-report")) {
+      return ok({
+        from: "2026-12-01",
+        to: "2026-12-18",
+        totals: { expected_waste: 10, actual_waste: 12, variance: 2, variance_pct: 20 },
+        by_recipe: [{ id: "r1", name: "Burger", qty_sold: 3, waste_rate_pct: 10, expected_waste: 10 }],
+        by_material: [{ material_id: "m1", name: "Flour", unit: "g", qty: 120, actual_waste: 12 }],
+      });
+    }
     if (/^\/api\/recipes\/[^/]+$/.test(u) && method === "PATCH") {
       return ok({ recipe: { id: "r1" }, targets });
     }
@@ -412,6 +454,51 @@ describe("recipes page", () => {
     save.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
     await flushAll(8);
     expect(calls.some((c) => c.method === "PATCH" && c.url === "/api/recipes/categories/c1")).toBe(true);
+  });
+
+  it("shows the linked POS item, loads cost history, and applies the suggested price", async () => {
+    const calls = [];
+    const window = await loadPage("recipes.html", recipesFetch(calls));
+    const doc = window.document;
+    const expand = doc.querySelector('#recipesBody [data-expand="r1"]');
+    click(window, expand);
+    await flushAll(10);
+    const detail = doc.querySelector('tr.detail-row[data-detail="r1"]');
+    expect(detail.textContent).toContain("Burger POS");
+    expect(detail.textContent).toContain("سجل التكلفة");
+    expect(calls.some((c) => c.url === "/api/recipes/r1/history")).toBe(true);
+    const applyBtn = detail.querySelector('[data-apply-price="r1"]');
+    expect(applyBtn).toBeTruthy();
+    click(window, applyBtn);
+    await flushAll(10);
+    expect(calls.some((c) => c.url === "/api/recipes/r1/apply-price" && c.method === "POST")).toBe(true);
+
+    click(window, doc.getElementById("btnAddRecipe"));
+    expect(doc.getElementById("formMenuItem").querySelectorAll("option").length).toBe(3);
+  });
+
+  it("opens the menu engineering, purchase plan, and waste report modals", async () => {
+    const calls = [];
+    const window = await loadPage("recipes.html", recipesFetch(calls));
+    const doc = window.document;
+
+    click(window, doc.getElementById("btnMenuEng"));
+    await flushAll(10);
+    expect(doc.getElementById("menuEngModal").classList.contains("hidden")).toBe(false);
+    expect(doc.getElementById("menuEngBody").textContent).toContain("Burger");
+    expect(calls.some((c) => c.url.startsWith("/api/recipes/sales-mix"))).toBe(true);
+
+    click(window, doc.getElementById("btnPurchasePlan"));
+    await flushAll(10);
+    expect(doc.getElementById("purchaseBody").textContent).toContain("Flour");
+    expect(doc.getElementById("purchaseSummary").textContent).toContain("60");
+    expect(calls.some((c) => c.url.startsWith("/api/recipes/purchase-plan"))).toBe(true);
+
+    click(window, doc.getElementById("btnWasteReport"));
+    await flushAll(10);
+    expect(doc.getElementById("wasteByRecipeBody").textContent).toContain("Burger");
+    expect(doc.getElementById("wasteByMaterialBody").textContent).toContain("Flour");
+    expect(calls.some((c) => c.url.startsWith("/api/recipes/waste-report"))).toBe(true);
   });
 
   it("previews an imported CSV file before committing", async () => {
