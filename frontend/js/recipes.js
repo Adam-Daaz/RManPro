@@ -29,6 +29,13 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function updateCurrencyLabels() {
+  const code = window.RManI18n && typeof window.RManI18n.getCurrency === "function" ? window.RManI18n.getCurrency() : "SAR";
+  document.querySelectorAll(".cur-code").forEach((el) => {
+    el.textContent = code;
+  });
+}
+
 function money(value) {
   if (value == null || !Number.isFinite(Number(value))) return "—";
   if (window.AdminUI && typeof window.AdminUI.formatMoney === "function") {
@@ -393,11 +400,11 @@ function renderRecipes() {
           ${kindBadge(r)} ${statusBadge(r)}
           <div class="meta-line">${escapeHtml(r.category_name || "")} · ${escapeHtml(outputSummary(r))}</div>
         </td>
-        <td class="num">${money(r.portion_cost)}</td>
-        <td class="num ${fcOver ? "over" : ""}">${pct(r.fc_pct)}</td>
-        <td class="num ${tcOver ? "over" : ""}">${pct(r.tc_pct)}</td>
-        <td class="num">${money(r.price)}</td>
-        <td class="num">${money(r.margin)}</td>
+        <td class="num" data-label="التكلفة / الحصة">${money(r.portion_cost)}</td>
+        <td class="num ${fcOver ? "over" : ""}" data-label="Food Cost %">${pct(r.fc_pct)}</td>
+        <td class="num ${tcOver ? "over" : ""}" data-label="Total Cost %">${pct(r.tc_pct)}</td>
+        <td class="num" data-label="السعر">${money(r.price)}</td>
+        <td class="num" data-label="الربح">${money(r.margin)}</td>
         <td><div class="row-actions">${rowActions(r)}</div></td>
       </tr>${detail}`;
     })
@@ -1212,6 +1219,7 @@ window.addEventListener("storage", (e) => {
 });
 
 async function init() {
+  updateCurrencyLabels();
   await loadTargets();
   await loadOptions();
   const ingredientParam = new URLSearchParams(window.location.search).get("ingredient_id");
@@ -1221,4 +1229,5 @@ async function init() {
   syncFormKind();
 }
 
+document.addEventListener("rman:currencychange", updateCurrencyLabels);
 document.addEventListener("DOMContentLoaded", init);

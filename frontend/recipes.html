@@ -28,7 +28,7 @@
     .field input,.field select,.field textarea{padding:.42rem .5rem;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:.86rem;background:var(--surface);color:var(--text)}
     .field input:focus-visible,.field select:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem}
-    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem}
+    .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
     .kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.75rem .85rem}
     .kpi .label{font-size:.74rem;color:var(--muted)}
     .kpi .value{font-size:1.18rem;font-weight:700;margin-top:.2rem}
@@ -107,10 +107,21 @@
     .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.55rem}
     @media (max-width:760px){
       body{padding:.6rem}
+      .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
       .detail-grid{grid-template-columns:1fr}
       .toolbar .field{flex:1 1 45%}
       .cat-row{grid-template-columns:1fr 1fr;gap:.3rem}
       .row-actions{flex-direction:column}
+    }
+    @media (max-width:640px){
+      .lines-table{display:table}
+      .lines-table thead{display:table-header-group}
+      .lines-table tbody{display:table-row-group}
+      .lines-table tbody tr{display:table-row;background:transparent;border:0;box-shadow:none;padding:0;margin:0}
+      .lines-table tbody td{display:table-cell;border:0;padding:.25rem;text-align:start;justify-content:flex-start}
+      .lines-table tbody td:first-child{font-size:inherit;font-weight:400;padding-top:.25rem}
+      .lines-table tbody td.empty{display:table-cell}
+      .detail-row td{text-align:start}
     }
   </style>
 </head>
@@ -149,7 +160,7 @@
           <label class="field"><span>اسم الوصفة</span><input name="name" required maxlength="140" autocomplete="off"></label>
           <label class="field"><span>التصنيف (يحدد النوع)</span><select name="recipe_category_id" id="formCategory"></select></label>
           <label class="field"><span>النوع</span><input id="formKindDisplay" readonly value="طبق"></label>
-          <label class="field"><span>سعر البيع (EGP)</span><input name="price" type="number" min="0" step="0.01" value="0"></label>
+          <label class="field"><span>سعر البيع (<span class="cur-code">EGP</span>)</span><input name="price" type="number" min="0" step="0.01" value="0"></label>
           <label class="field"><span>وضع الحصة</span>
             <select name="portion_mode" id="formPortionMode">
               <option value="count">بالعدد (حصص)</option>
@@ -216,9 +227,9 @@
           <summary><span>تكاليف إضافية</span></summary>
           <div class="section-body">
             <div class="form-grid">
-              <label class="field"><span>عمالة (EGP)</span><input name="extra_labor" type="number" min="0" step="0.01" value="0"></label>
-              <label class="field"><span>تغليف إضافي (EGP)</span><input name="extra_packaging" type="number" min="0" step="0.01" value="0"></label>
-              <label class="field"><span>مصاريف إضافية (EGP)</span><input name="extra_overhead" type="number" min="0" step="0.01" value="0"></label>
+              <label class="field"><span>عمالة (<span class="cur-code">EGP</span>)</span><input name="extra_labor" type="number" min="0" step="0.01" value="0"></label>
+              <label class="field"><span>تغليف إضافي (<span class="cur-code">EGP</span>)</span><input name="extra_packaging" type="number" min="0" step="0.01" value="0"></label>
+              <label class="field"><span>مصاريف إضافية (<span class="cur-code">EGP</span>)</span><input name="extra_overhead" type="number" min="0" step="0.01" value="0"></label>
               <label class="field"><span>الحالة</span>
                 <select name="status">
                   <option value="active">نشط</option>

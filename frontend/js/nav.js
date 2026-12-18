@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.777.127",
+      ar: "صفحة الريسبي: عرض رمز العملة في حقول النموذج حسب إعدادات المطعم بدل EGP الثابتة، وإظهار تسميات الأعمدة على الجوال، وتحسين توزيع بطاقات الملخص على سطح المكتب والجوال.",
+      en: "Recipes page: show the currency code from restaurant settings in form labels instead of hardcoded EGP, add column labels to mobile rows, and improve the KPI card layout on desktop and mobile.",
+    },
+    {
       version: "0.777.126",
       ar: "المرحلة 28: إعادة بناء صفحة الريسبي وتكلفة الأطباق: جدول recipes منفصل وتصنيفات recipe_categories، نموذج سطري بحساب حي للسعر المثالي والمقترح، حصص بالعدد/الوزن/الحجم، تحضير أساسي بتكلفة 100 g/ml، هدر، تغليف وتكاليف إضافية، 7 أعمدة وصف قابل للتوسّع وبطاقات KPI وتنبيهات، 13 ترتيبًا وفلاتر، استيراد CSV/Excel بمعاينة، وإدارة التصنيفات، وحالة paused.",
       en: "Stage 28: rebuild the Recipes page: separate recipes table and recipe_categories, inline form with live ideal and suggested price, count/weight/volume portions, basic prep cost per 100 g/ml, waste, packaging and extras, 7-column table with expandable rows, KPI cards and alerts, 13 sorts and filters, CSV/Excel import with preview, category management, and paused status.",
