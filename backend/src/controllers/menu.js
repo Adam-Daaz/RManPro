@@ -18,11 +18,12 @@ const ITEM_FIELDS = [
   "price",
   "is_available",
   "sort_order",
+  "production_unit_id",
   "waste_rate_pct",
   "extra_labor",
   "extra_overhead",
 ];
-const CATEGORY_FIELDS = ["name", "name_en", "station", "sort_order"];
+const CATEGORY_FIELDS = ["name", "name_en", "station", "production_unit_id", "sort_order"];
 
 /**
  * What actually moved, not what the client sent.
@@ -42,10 +43,40 @@ function changedFields(before, after, keys) {
   return changes;
 }
 
+/**
+ * The unit an item or category is being sent to must be one of this
+ * restaurant's active units. Returns the unit row, or null for "no unit".
+ * Throws a 400 when the id is not the restaurant's, so one restaurant can
+ * never route its menu to another restaurant's printer.
+ */
+async function loadOwnedUnit(db, restaurantId, unitId) {
+  if (!unitId) return null;
+  const r = await db.query(
+    "SELECT id, station_kind FROM production_units WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+    [unitId, restaurantId]
+  );
+  if (r.rows.length === 0) {
+    const err = new Error("invalid production unit for this restaurant");
+    err.status = 400;
+    err.code = "validation_error";
+    throw err;
+  }
+  return r.rows[0];
+}
+
+function sendUnitError(res, err) {
+  if (err && err.status === 400 && err.code === "validation_error") {
+    res.status(400).json({ error: { code: "validation_error", message: err.message } });
+    return true;
+  }
+  return false;
+}
+
 const categoryCreateSchema = z.object({
   name: z.string().trim().min(1, "name is required"),
   name_en: z.string().trim().optional(),
   station: z.enum(STATIONS).optional(),
+  production_unit_id: z.string().uuid().nullable().optional(),
   sort_order: z.number().int().optional(),
 });
 
@@ -53,6 +84,7 @@ const categoryUpdateSchema = z.object({
   name: z.string().trim().min(1).optional(),
   name_en: z.string().trim().optional(),
   station: z.enum(STATIONS).optional(),
+  production_unit_id: z.string().uuid().nullable().optional(),
   sort_order: z.number().int().optional(),
 });
 
@@ -63,6 +95,7 @@ const itemCreateSchema = z.object({
   description: z.string().trim().optional(),
   price: z.number().nonnegative(),
   is_available: z.boolean().optional(),
+  production_unit_id: z.string().uuid().nullable().optional(),
   sort_order: z.number().int().optional(),
   waste_rate_pct: z.number().min(0).max(100).optional(),
   extra_labor: z.number().nonnegative().optional(),
@@ -76,6 +109,7 @@ const itemUpdateSchema = z.object({
   description: z.string().trim().optional(),
   price: z.number().nonnegative().optional(),
   is_available: z.boolean().optional(),
+  production_unit_id: z.string().uuid().nullable().optional(),
   sort_order: z.number().int().optional(),
   waste_rate_pct: z.number().min(0).max(100).optional(),
   extra_labor: z.number().nonnegative().optional(),
@@ -92,9 +126,10 @@ async function listMenu(req, res) {
 
   const result = await pool.query(
     `SELECT c.id AS category_id, c.name AS category_name, c.name_en AS category_name_en,
-            c.station, c.sort_order AS category_sort,
+            c.station, c.production_unit_id AS category_unit_id, c.sort_order AS category_sort,
             m.id AS item_id, m.name AS item_name, m.name_en AS item_name_en,
             m.price, m.is_available, m.sort_order AS item_sort,
+            m.production_unit_id AS item_unit_id,
             m.waste_rate_pct, m.extra_labor, m.extra_overhead,
             -- A recipe whose ingredient prices are known wins. Otherwise the
             -- fixed cost on the item is used: a missing price is not a free plate.
@@ -122,6 +157,7 @@ async function listMenu(req, res) {
         name: row.category_name,
         name_en: row.category_name_en,
         station: row.station,
+        production_unit_id: row.category_unit_id || null,
         sort_order: row.category_sort,
         items: [],
       };
@@ -132,6 +168,7 @@ async function listMenu(req, res) {
         name: row.item_name,
         name_en: row.item_name_en,
         price: row.price,
+        production_unit_id: row.item_unit_id || null,
         computed_cost: Number(row.computed_cost || 0),
         food_cost: Number(row.food_cost || 0),
         pack_cost: Number(row.pack_cost || 0),
@@ -154,14 +191,18 @@ async function createCategory(req, res) {
   }
   const data = parsed.data;
   try {
+    const unit = await loadOwnedUnit(pool, req.restaurant_id, data.production_unit_id);
+    // The unit decides the legacy station unless the caller named one explicitly.
+    const station = data.station || (unit ? unit.station_kind : "kitchen");
     const insert = await pool.query(
-      `INSERT INTO categories (restaurant_id, name, name_en, station, sort_order)
-       VALUES ($1,$2,$3,$4,$5)
-       RETURNING id, name, name_en, station, sort_order, is_active`,
-      [req.restaurant_id, data.name, data.name_en || null, data.station || "kitchen", data.sort_order || 0]
+      `INSERT INTO categories (restaurant_id, name, name_en, station, sort_order, production_unit_id)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       RETURNING id, name, name_en, station, production_unit_id, sort_order, is_active`,
+      [req.restaurant_id, data.name, data.name_en || null, station, data.sort_order || 0, unit ? unit.id : null]
     );
     res.status(201).json({ category: insert.rows[0] });
   } catch (err) {
+    if (sendUnitError(res, err)) return;
     if (err.code === "23505") {
       return res.status(409).json({ error: { code: "conflict", message: "category name already exists" } });
     }
@@ -176,6 +217,13 @@ async function updateCategory(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: parsed.error.format() } });
   }
   const data = parsed.data;
+  try {
+    const unit = await loadOwnedUnit(pool, req.restaurant_id, data.production_unit_id);
+    if (unit && data.station === undefined) data.station = unit.station_kind;
+  } catch (err) {
+    if (sendUnitError(res, err)) return;
+    return handleError(res, err, req);
+  }
   const fields = [];
   const values = [];
   let idx = 1;
@@ -208,7 +256,7 @@ async function updateCategory(req, res) {
     const update = await client.query(
       `UPDATE categories SET ${fields.join(", ")}
         WHERE id = $${idx} AND restaurant_id = $${idx + 1}
-        RETURNING id, name, name_en, station, sort_order, is_active`,
+        RETURNING id, name, name_en, station, production_unit_id, sort_order, is_active`,
       values
     );
     const after = update.rows[0];
@@ -296,10 +344,11 @@ async function createMenuItem(req, res) {
     if (category.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "category not found" } });
     }
+    const unit = await loadOwnedUnit(pool, req.restaurant_id, data.production_unit_id);
     const insert = await pool.query(
-      `INSERT INTO menu_items (restaurant_id, category_id, name, name_en, description, price, is_available, sort_order)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       RETURNING id, category_id, name, name_en, description, price, is_available, sort_order`,
+      `INSERT INTO menu_items (restaurant_id, category_id, name, name_en, description, price, is_available, sort_order, production_unit_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING id, category_id, name, name_en, description, price, is_available, sort_order, production_unit_id`,
       [
         req.restaurant_id,
         data.category_id,
@@ -309,10 +358,12 @@ async function createMenuItem(req, res) {
         data.price,
         data.is_available !== false,
         data.sort_order || 0,
+        unit ? unit.id : null,
       ]
     );
     res.status(201).json({ item: insert.rows[0] });
   } catch (err) {
+    if (sendUnitError(res, err)) return;
     handleError(res, err, req);
   }
 }
@@ -324,6 +375,12 @@ async function updateMenuItem(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: parsed.error.format() } });
   }
   const data = parsed.data;
+  try {
+    await loadOwnedUnit(pool, req.restaurant_id, data.production_unit_id);
+  } catch (err) {
+    if (sendUnitError(res, err)) return;
+    return handleError(res, err, req);
+  }
   const fields = [];
   const values = [];
   let idx = 1;
@@ -371,7 +428,7 @@ async function updateMenuItem(req, res) {
       `UPDATE menu_items SET ${fields.join(", ")}
         WHERE id = $${idx} AND restaurant_id = $${idx + 1}
         RETURNING id, category_id, name, name_en, description, price, is_available, sort_order,
-                  waste_rate_pct, extra_labor, extra_overhead`,
+                  production_unit_id, waste_rate_pct, extra_labor, extra_overhead`,
       values
     );
     const after = update.rows[0];

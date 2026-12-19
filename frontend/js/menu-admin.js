@@ -28,6 +28,52 @@ function currentUser() {
 }
 
 let menu = [];
+let units = [];
+
+function currentLang() {
+  return typeof getLang === "function" ? getLang() : "ar";
+}
+
+function unitName(unit) {
+  return (currentLang() === "en" && unit.name_en) || unit.name;
+}
+
+// `blankKey` names the first, valueless option ("from category" for an item,
+// "default unit" for a category); without it only real units are offered.
+function unitChoices(selected, blankKey) {
+  const choices = units.filter((u) => u.is_active !== false).map((u) => ({ value: u.id, label: unitName(u) }));
+  if (blankKey) choices.unshift({ value: "", label: t(blankKey) });
+  return options(choices, selected || "");
+}
+
+async function loadUnits() {
+  const res = await fetch("/api/production-units", { headers: authHeaders() });
+  if (handleUnauthorized(res)) return;
+  units = res.ok ? (await res.json()).units || [] : [];
+  renderUnits();
+  const select = document.getElementById("unitSelect");
+  if (select) select.innerHTML = unitChoices(select.value, "unit_default_option");
+}
+
+function renderUnits() {
+  const list = document.getElementById("unitsList");
+  if (!list) return;
+  list.innerHTML = units
+    .map(
+      (u) => `<div class="unit-row" data-unit-id="${escapeHtml(u.id)}">
+        <input class="u-name" type="text" maxlength="80" value="${escapeHtml(u.name)}" placeholder="${escapeHtml(t("unit_name_ph"))}" aria-label="${escapeHtml(t("aria_unit"))}">
+        <input class="u-name-en" type="text" maxlength="80" value="${escapeHtml(u.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("aria_name_en"))}">
+        <select class="u-kind" aria-label="${escapeHtml(t("aria_station"))}">${stationChoices(u.station_kind)}</select>
+        <input class="u-printer" type="text" maxlength="40" dir="ltr" value="${escapeHtml(u.printer_key || "")}" placeholder="${escapeHtml(t("unit_printer_key"))}" aria-label="${escapeHtml(t("unit_printer_key"))}">
+        <label><input class="u-print" type="checkbox"${u.print_enabled ? " checked" : ""}> ${escapeHtml(t("unit_print"))}</label>
+        <label><input class="u-kds" type="checkbox"${u.kds_enabled ? " checked" : ""}> ${escapeHtml(t("unit_kds"))}</label>
+        <label><input class="u-default" type="checkbox"${u.is_default ? " checked disabled" : ""}> ${escapeHtml(t("unit_default"))}</label>
+        <button class="btn btn-sm" data-unit-action="save">${escapeHtml(t("save"))}</button>
+        ${u.is_default ? "" : `<button class="btn btn-sm btn-danger" data-unit-action="delete">${escapeHtml(t("delete"))}</button>`}
+      </div>`
+    )
+    .join("");
+}
 
 function showMsg(text, isError) {
   const el = document.getElementById("msg");
@@ -100,6 +146,7 @@ function renderMenu() {
                 <input class="name-en-input" type="text" maxlength="100" value="${escapeHtml(item.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("aria_name_en"))}">
                 ${item.is_available ? "" : `<span class="unavailable">${escapeHtml(t("not_available"))}</span>`}
                 <select class="category-input" aria-label="${escapeHtml(t("aria_item_category"))}">${categoryChoices(category.id)}</select>
+                <select class="item-unit" aria-label="${escapeHtml(t("aria_unit"))}">${unitChoices(item.production_unit_id, "unit_inherit_category")}</select>
                 <input class="price-input" type="number" min="0" step="0.01" value="${Number(item.price).toFixed(2)}" aria-label="${escapeHtml(t("aria_item_price"))}">
                 <span class="muted" title="${escapeHtml(t("menu_cost_help"))}">${escapeHtml(t("menu_cost"))}: ${Number(item.computed_cost || 0).toFixed(2)}</span>
                 <button class="btn btn-sm" data-action="save-item" data-item-id="${escapeHtml(item.id)}">${escapeHtml(t("save"))}</button>
@@ -116,7 +163,7 @@ function renderMenu() {
         <div class="category-header">
           <input class="cat-name" type="text" maxlength="100" value="${escapeHtml(category.name)}" aria-label="${escapeHtml(t("aria_category_name"))}">
           <input class="cat-name-en" type="text" maxlength="100" value="${escapeHtml(category.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("aria_name_en"))}">
-          <select class="cat-station" aria-label="${escapeHtml(t("aria_station"))}">${stationChoices(category.station)}</select>
+          <select class="cat-unit" aria-label="${escapeHtml(t("aria_unit"))}">${unitChoices(category.production_unit_id, "unit_default_option")}</select>
           <button class="btn btn-sm" data-action="save-category" data-category-id="${escapeHtml(category.id)}">${escapeHtml(t("save"))}</button>
           <button class="btn btn-sm btn-danger" data-action="delete-category" data-category-id="${escapeHtml(category.id)}">${escapeHtml(t("delete_category_btn"))}</button>
         </div>
@@ -147,12 +194,12 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
     const header = button.closest(".category-header");
     const name = header.querySelector(".cat-name").value.trim();
     const nameEn = header.querySelector(".cat-name-en").value.trim();
-    const station = header.querySelector(".cat-station").value;
+    const productionUnitId = header.querySelector(".cat-unit").value || null;
     if (!name) {
       showMsg(t("enter_category_name"), true);
       return;
     }
-    if (await api("PATCH", `/api/menu/categories/${categoryId}`, { name, name_en: nameEn, station })) {
+    if (await api("PATCH", `/api/menu/categories/${categoryId}`, { name, name_en: nameEn, production_unit_id: productionUnitId })) {
       showMsg(t("category_updated"));
       loadMenu();
     }
@@ -194,6 +241,7 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
     const nameEn = row.querySelector(".name-en-input").value.trim();
     const categoryId = row.querySelector(".category-input").value;
     const price = Number(row.querySelector(".price-input").value);
+    const itemUnitId = row.querySelector(".item-unit").value || null;
     if (!name) {
       showMsg(t("enter_item_name"), true);
       return;
@@ -208,6 +256,7 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
         name_en: nameEn,
         category_id: categoryId,
         price,
+        production_unit_id: itemUnitId,
       })
     ) {
       showMsg(t("item_updated"));
@@ -220,6 +269,7 @@ document.getElementById("categoryForm").addEventListener("submit", async (event)
   event.preventDefault();
   const form = event.target;
   const data = Object.fromEntries(new FormData(form).entries());
+  if (!data.production_unit_id) delete data.production_unit_id;
   if (await api("POST", "/api/menu/categories", data)) {
     showMsg(t("category_added"));
     form.reset();
@@ -243,6 +293,75 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
   if (await api("POST", "/api/menu/items", { ...data, price })) {
     showMsg(t("item_added"));
     form.reset();
+    loadMenu();
+  }
+});
+
+// ---- production units ----
+
+async function loadAutoTickets() {
+  const res = await fetch("/api/production-units/settings", { headers: authHeaders() });
+  if (!res.ok) return;
+  document.getElementById("autoTickets").checked = Boolean((await res.json()).auto_kitchen_tickets);
+}
+
+document.getElementById("autoTickets").addEventListener("change", async (event) => {
+  const box = event.target;
+  const wanted = box.checked;
+  if (await api("PATCH", "/api/production-units/settings", { auto_kitchen_tickets: wanted })) {
+    showMsg(t("auto_tickets_saved"));
+  } else {
+    box.checked = !wanted;
+  }
+});
+
+document.getElementById("unitForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  const body = { name: data.name.trim(), station_kind: data.station_kind };
+  if (!body.name) return showMsg(t("unit_enter_name"), true);
+  if (data.name_en && data.name_en.trim()) body.name_en = data.name_en.trim();
+  if (data.printer_key && data.printer_key.trim()) body.printer_key = data.printer_key.trim();
+  if (await api("POST", "/api/production-units", body)) {
+    showMsg(t("unit_added"));
+    form.reset();
+    await loadUnits();
+    renderMenu();
+  }
+});
+
+document.getElementById("unitsList").addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-unit-action]");
+  if (!button) return;
+  const row = button.closest(".unit-row");
+  const id = row.dataset.unitId;
+
+  if (button.dataset.unitAction === "delete") {
+    if (!confirm(t("unit_delete_confirm"))) return;
+    const result = await api("DELETE", `/api/production-units/${id}`);
+    if (result) {
+      showMsg(t(result.deactivated ? "unit_deactivated" : "unit_deleted"));
+      await loadUnits();
+      loadMenu();
+    }
+    return;
+  }
+
+  const name = row.querySelector(".u-name").value.trim();
+  if (!name) return showMsg(t("unit_enter_name"), true);
+  const printerKey = row.querySelector(".u-printer").value.trim();
+  const body = {
+    name,
+    name_en: row.querySelector(".u-name-en").value.trim() || null,
+    station_kind: row.querySelector(".u-kind").value,
+    printer_key: printerKey || null,
+    print_enabled: row.querySelector(".u-print").checked,
+    kds_enabled: row.querySelector(".u-kds").checked,
+  };
+  if (await api("PATCH", `/api/production-units/${id}`, body)) {
+    showMsg(t("unit_updated"));
+    await loadUnits();
     loadMenu();
   }
 });
@@ -432,15 +551,19 @@ document.getElementById("linkItem").addEventListener("change", showItemLinks);
 if (!currentUser()) {
   window.location.href = "/login.html";
 } else {
-  document.getElementById("stationSelect").innerHTML = stationChoices();
-  loadMenu();
+  document.getElementById("unitKindSelect").innerHTML = stationChoices();
+  loadUnits().then(loadMenu);
+  loadAutoTickets();
 }
 
 if (window.RManI18n && window.RManI18n.onChange) {
   window.RManI18n.onChange(() => {
     renderMenu();
     renderModifierGroups();
-    const stationSelect = document.getElementById("stationSelect");
-    if (stationSelect) stationSelect.innerHTML = stationChoices(stationSelect.value);
+    renderUnits();
+    const unitSelect = document.getElementById("unitSelect");
+    if (unitSelect) unitSelect.innerHTML = unitChoices(unitSelect.value, "unit_default_option");
+    const kindSelect = document.getElementById("unitKindSelect");
+    if (kindSelect) kindSelect.innerHTML = stationChoices(kindSelect.value);
   });
 }

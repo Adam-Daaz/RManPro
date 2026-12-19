@@ -8,6 +8,7 @@ const { recordAudit } = require("../lib/audit");
 const { notifyLowStock } = require("../services/alerts");
 const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
 const { emailInvoice } = require("../services/invoice-mail");
+const { enqueueKitchenTickets } = require("../services/kitchen-tickets");
 
 // Helper: recalculate order totals via the DB-side recalc_order_total() function,
 // which is the single source of truth for subtotal/tax_amount/grand_total.
@@ -237,6 +238,10 @@ async function insertOrderWithItems(
       [table_id, restaurantId]
     );
   }
+
+  // One ticket per production unit, written in this same transaction (a no-op
+  // unless the restaurant enabled auto_kitchen_tickets).
+  await enqueueKitchenTickets(client, { restaurantId, orderId });
 
   return { order, orderId, warnings };
 }
@@ -873,8 +878,22 @@ async function listOrders(req, res) {
           .filter((value) => allowedTypes.includes(value))
       : [];
 
+    // A kitchen or bar screen asks only for the orders that have lines for its unit.
+    const unitFilter = req.query.unit ? String(req.query.unit) : null;
+    if (unitFilter && !UUID_RE.test(unitFilter)) {
+      return res.status(400).json({
+        error: { code: "validation_error", message: "invalid unit" },
+      });
+    }
+
     const where = ["o.restaurant_id = $1"];
     const filterParams = [restaurantId];
+    if (unitFilter) {
+      filterParams.push(unitFilter);
+      where.push(
+        `EXISTS (SELECT 1 FROM order_items ux WHERE ux.order_id = o.id AND ux.restaurant_id = o.restaurant_id AND ux.production_unit_id = $${filterParams.length})`
+      );
+    }
     if (tableFilter) {
       filterParams.push(tableFilter);
       where.push(`o.table_id = $${filterParams.length}`);
@@ -918,10 +937,13 @@ async function listOrders(req, res) {
     const ids = orders.map((o) => o.id);
     const itemsResult = await pool.query(
       `SELECT oi.id, oi.order_id, oi.name_snapshot, oi.qty, oi.unit_price, oi.line_total, oi.status,
-              c.station
+              oi.production_unit_id, pu.name AS production_unit_name, pu.name_en AS production_unit_name_en,
+              pu.kds_enabled AS production_unit_kds,
+              COALESCE(pu.station_kind, c.station) AS station
          FROM order_items oi
          LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id
          LEFT JOIN categories c ON c.id = mi.category_id
+         LEFT JOIN production_units pu ON pu.id = oi.production_unit_id
         WHERE oi.order_id = ANY($1::uuid[]) AND oi.restaurant_id = $2
         ORDER BY oi.created_at`,
       [ids, restaurantId]
@@ -937,6 +959,11 @@ async function listOrders(req, res) {
         line_total: Number(it.line_total),
         status: it.status,
         station: it.station || "kitchen",
+        production_unit_id: it.production_unit_id || null,
+        production_unit_name: it.production_unit_name || null,
+        production_unit_name_en: it.production_unit_name_en || null,
+        // Units hidden from the KDS (the cashier's own items) stay out of its filter bar.
+        kds_visible: it.production_unit_id ? it.production_unit_kds !== false : true,
       });
     }
 
@@ -1014,6 +1041,7 @@ async function addOrderItems(req, res) {
     }
 
     const vat = await taxSettings(client, req.restaurant_id);
+    const addedItemIds = [];
     for (const it of items) {
       const menuItemId = it && it.menu_item_id;
       const quantity = Number(it && it.quantity);
@@ -1051,9 +1079,10 @@ async function addOrderItems(req, res) {
         taxRate: vat.taxRate,
         taxMode: vat.taxMode,
       });
-      await client.query(
+      const addedLine = await client.query(
         `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name_snapshot, unit_price, qty, line_total, line_discount, line_tax_rate, line_tax_amount, modifier_delta)
-         VALUES ($7, $1, $2, $3, $4, $5, $6, 0, $8, $9, 0)`,
+         VALUES ($7, $1, $2, $3, $4, $5, $6, 0, $8, $9, 0)
+         RETURNING id`,
         [
           orderId,
           menuItemId,
@@ -1067,9 +1096,17 @@ async function addOrderItems(req, res) {
           lineTax.tax,
         ]
       );
+      addedItemIds.push(addedLine.rows[0].id);
     }
 
     await recalculateOrderTotals(orderId, client);
+    // Only the new lines go to the kitchen, marked as an addition.
+    await enqueueKitchenTickets(client, {
+      restaurantId: req.restaurant_id,
+      orderId,
+      orderItemIds: addedItemIds,
+      isAddition: true,
+    });
     const totals = await client.query(
       "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1",
       [orderId]

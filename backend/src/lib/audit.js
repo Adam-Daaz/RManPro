@@ -45,6 +45,11 @@ const AUDIT_ACTIONS = [
   "menu_item.availability",
   "category.updated",
   "category.deactivated",
+  "production_unit.created",
+  "production_unit.updated",
+  "production_unit.deactivated",
+  "production_unit.deleted",
+  "production_unit.settings_changed",
 ];
 
 module.exports = { recordAudit, AUDIT_ACTIONS };

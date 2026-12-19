@@ -79,6 +79,8 @@ function renderText(job) {
   lines.push(title);
   if (payload.restaurant_name) lines.push(String(payload.restaurant_name));
   if (job.station) lines.push(`station: ${job.station}`);
+  if (payload.unit_name) lines.push(`unit: ${payload.unit_name}`);
+  if (payload.is_addition) lines.push("** ADDITION **");
   if (payload.order_number) lines.push(`order: ${payload.order_number}`);
   if (payload.table_number) lines.push(`table: ${payload.table_number}`);
   if (payload.customer_name) lines.push(`customer: ${payload.customer_name}`);

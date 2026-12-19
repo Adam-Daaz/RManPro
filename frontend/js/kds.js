@@ -6,6 +6,28 @@ function setStation(station) {
   loadOrders();
 }
 
+// i18n.js is a separate script: read the language defensively so the board still
+// renders (in Arabic names) if it has not loaded.
+function currentLang() {
+  return typeof getLang === "function" ? getLang() : "ar";
+}
+
+// A line belongs to its production unit; an old line with no unit falls back to
+// its category's station, so the screen keeps working on history.
+function unitKey(item) {
+  return item.production_unit_id || `legacy:${item.station || "kitchen"}`;
+}
+
+function unitLabel(item) {
+  if (item.production_unit_id) {
+    const en = currentLang() === "en" && item.production_unit_name_en;
+    return en || item.production_unit_name || item.station || "kitchen";
+  }
+  const key = `station_${item.station || "kitchen"}`;
+  const label = t(key);
+  return label === key ? item.station || "kitchen" : label;
+}
+
 function authHeaders(extra = {}) {
   const token = localStorage.getItem("access_token");
   return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
@@ -441,23 +463,32 @@ async function loadOrders(since) {
 }
 
 function renderBoard(allOrders) {
-  const stations = Array.from(new Set(allOrders.flatMap((o) => (o.items || []).map((i) => i.station || "kitchen"))));
+  // One button per unit that has a line on screen. Units the restaurant hid from
+  // the KDS (the cashier's own items) get no button.
+  const units = new Map();
+  for (const order of allOrders) {
+    for (const it of order.items || []) {
+      if (it.kds_visible === false) continue;
+      if (!units.has(unitKey(it))) units.set(unitKey(it), unitLabel(it));
+    }
+  }
+  if (selectedStation !== "all" && !units.has(selectedStation)) selectedStation = "all";
   const filter = document.getElementById("stationFilter");
   if (filter) {
     filter.replaceChildren();
-    for (const s of ["all", ...stations]) {
-      const active = selectedStation === s;
+    for (const [key, label] of [["all", t("all_stations")], ...units]) {
+      const active = selectedStation === key;
       const button = el("button", {
-        text: s === "all" ? t("all_stations") : s,
+        text: label,
         className: `station-btn${active ? " active" : ""}`,
       });
-      button.addEventListener("click", () => setStation(s));
+      button.addEventListener("click", () => setStation(key));
       filter.append(button);
     }
   }
   const orders = selectedStation === "all"
     ? allOrders
-    : allOrders.filter((o) => (o.items || []).some((i) => (i.station || "kitchen") === selectedStation));
+    : allOrders.filter((o) => (o.items || []).some((i) => unitKey(i) === selectedStation));
   const container = document.getElementById("ordersList");
 
   container.replaceChildren();
@@ -524,14 +555,22 @@ function renderBoard(allOrders) {
       card.append(el("div", { className: "order-header" }, headerParts));
 
       const items = el("div", { className: "order-items" });
-      const orderItems = order.items || [];
+      // A bar screen shows only the bar's lines of a mixed order, not the kitchen's.
+      const orderItems = selectedStation === "all"
+        ? order.items || []
+        : (order.items || []).filter((i) => unitKey(i) === selectedStation);
+      const unitsInOrder = new Set((order.items || []).map(unitKey));
       if (orderItems.length === 0) {
         items.append(el("div", { className: "order-item" }, [el("span", { text: t("items_none") })]));
       } else {
         for (const it of orderItems) {
           items.append(
             el("div", { className: "order-item" }, [
-              el("span", { text: it.name || t("item_fallback") }),
+              el("span", { className: "order-item-name", text: it.name || t("item_fallback") }),
+              // On the "all" view of a mixed order, say which unit each line is for.
+              ...(selectedStation === "all" && unitsInOrder.size > 1
+                ? [el("span", { className: "unit-tag", text: unitLabel(it) })]
+                : []),
               el("span", { className: "order-item-qty", text: t("item_unit", { qty: it.quantity || 1 }) }),
             ])
           );

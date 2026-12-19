@@ -47,19 +47,30 @@ async function verifyEnrollment(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid mfa code" } });
   }
   const recoveryCodes = mfa.generateRecoveryCodes();
-  await pool.query("BEGIN");
-  await pool.query(
-    "UPDATE staff SET mfa_enabled = TRUE, mfa_verified_at = now(), updated_at = now() WHERE id = $1",
-    [userId]
-  );
-  await pool.query("DELETE FROM mfa_recovery_codes WHERE staff_id = $1", [userId]);
-  for (const code of recoveryCodes) {
-    await pool.query(
-      "INSERT INTO mfa_recovery_codes (staff_id, code_hash) VALUES ($1, $2)",
-      [userId, mfa.hashRecoveryCode(code)]
+  // One dedicated connection: pool.query() may run each statement on a different
+  // connection, which would leave BEGIN/COMMIT wrapping nothing (or a connection
+  // stuck inside an open transaction if a statement failed).
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "UPDATE staff SET mfa_enabled = TRUE, mfa_verified_at = now(), updated_at = now() WHERE id = $1",
+      [userId]
     );
+    await client.query("DELETE FROM mfa_recovery_codes WHERE staff_id = $1", [userId]);
+    for (const code of recoveryCodes) {
+      await client.query(
+        "INSERT INTO mfa_recovery_codes (staff_id, code_hash) VALUES ($1, $2)",
+        [userId, mfa.hashRecoveryCode(code)]
+      );
+    }
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
   }
-  await pool.query("COMMIT");
   res.json({ message: "mfa enabled", recovery_codes: recoveryCodes });
 }
 
@@ -94,13 +105,21 @@ async function disable(req, res) {
   if (!ok) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid mfa code" } });
   }
-  await pool.query("BEGIN");
-  await pool.query(
-    "UPDATE staff SET mfa_secret = NULL, mfa_enabled = FALSE, mfa_verified_at = NULL, updated_at = now() WHERE id = $1",
-    [userId]
-  );
-  await pool.query("DELETE FROM mfa_recovery_codes WHERE staff_id = $1", [userId]);
-  await pool.query("COMMIT");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "UPDATE staff SET mfa_secret = NULL, mfa_enabled = FALSE, mfa_verified_at = NULL, updated_at = now() WHERE id = $1",
+      [userId]
+    );
+    await client.query("DELETE FROM mfa_recovery_codes WHERE staff_id = $1", [userId]);
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
   res.json({ message: "mfa disabled" });
 }
 

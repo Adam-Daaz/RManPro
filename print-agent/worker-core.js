@@ -70,7 +70,7 @@ async function pollPrintJobs({
     // Queued and retryable-failed jobs are one queue ordered by age: the oldest
     // ticket is the one a customer is waiting for.
     const { rows } = await client.query(
-      `SELECT id, type, station, order_id, payload, attempts FROM print_jobs
+      `SELECT id, type, station, printer_key, order_id, payload, attempts FROM print_jobs
         WHERE (status = 'queued' OR (status = 'failed' AND attempts < $1))
           AND (next_attempt_at IS NULL OR next_attempt_at <= now())
           AND ($3::uuid IS NULL OR restaurant_id = $3::uuid)

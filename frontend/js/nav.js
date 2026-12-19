@@ -203,6 +203,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.778.0",
+      ar: "وحدات الإنتاج: لكل وحدة (مطبخ ساخن، بار، حلويات...) طابعتها وشاشتها، والتوجيه يتبع وحدة الصنف ثم وحدة تصنيفه ثم الوحدة الافتراضية للفرع، والوحدة تُثبَّت على بند الطلب وقت إنشائه. تذكرة طباعة لكل وحدة فيها بنودها فقط، والبنود المضافة تُطبع بعلامة ADDITION، والطباعة التلقائية مُعطَّلة افتراضيًا وتُشغَّل من شاشة الإدارة. شاشة المطبخ لها زر لكل وحدة وتُخفي وحدة الكاشير. وإصلاح معاملات MFA لتعمل على اتصال واحد.",
+      en: "Production units: each unit (hot kitchen, bar, desserts...) has its own printer and screen. Routing follows the item's unit, then its category's unit, then the branch default, and the unit is frozen on the order line at creation. One kitchen ticket per unit with only its lines, added lines print marked ADDITION, and automatic printing stays off until enabled in the admin screen. The kitchen screen has one button per unit and hides the cashier unit. Also fixes MFA transactions to use one connection.",
+    },
+    {
       version: "0.777.129",
       ar: "الريسبي: ربط الوصفة بصنف البيع لخصم المخزون من الوصفة، هندسة القائمة من المبيعات الفعلية، خطة الشراء من الوصفات والمبيعات، سجل تكلفة يومي، تقرير الهدر الفعلي مقابل المتوقع، وتطبيق السعر المقترح على الوصفة والصنف مع سجل التغيير.",
       en: "Recipes: link a recipe to a POS menu item so sales deduct stock from the recipe, menu engineering from real sales, purchase plan from recipes and sales, daily cost history, actual vs expected waste report, and apply the suggested price to the recipe and menu item with a change log.",

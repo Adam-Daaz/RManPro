@@ -113,10 +113,11 @@ describe("KDS page", () => {
 
     const doc = window.document;
     const buttons = Array.from(doc.querySelectorAll("#stationFilter button"));
-    expect(buttons.map((b) => b.textContent)).toEqual(["All stations", "kitchen", "bar"]);
+    // Lines with no production unit fall back to their category's station, shown translated.
+    expect(buttons.map((b) => b.textContent)).toEqual(["All stations", "Kitchen", "Bar"]);
     expect(doc.querySelectorAll("#ordersList .order-card")).toHaveLength(2);
 
-    const barButton = buttons.find((b) => b.textContent === "bar");
+    const barButton = buttons.find((b) => b.textContent === "Bar");
     click(window, barButton);
     await flush();
 
@@ -131,6 +132,48 @@ describe("KDS page", () => {
     click(window, allButton);
     await flush();
     expect(doc.querySelectorAll("#ordersList .order-card")).toHaveLength(2);
+  });
+
+  it("filters by production unit and shows only that unit's lines of a mixed order", async () => {
+    const line = (name, unitId, unitName, extra = {}) => ({
+      name,
+      quantity: 1,
+      station: "kitchen",
+      production_unit_id: unitId,
+      production_unit_name: unitName,
+      ...extra,
+    });
+    const mixed = {
+      id: 7,
+      status: "pending",
+      created_at: new Date().toISOString(),
+      items: [
+        line("Pizza", "u-hot", "Hot kitchen"),
+        line("Juice", "u-bar", "Bar"),
+        line("Gum", "u-till", "Till", { kds_visible: false }),
+      ],
+    };
+    const window = await loadKds([mixed]);
+    await flush();
+    const doc = window.document;
+
+    // One button per unit; the unit hidden from the KDS gets none.
+    const buttons = Array.from(doc.querySelectorAll("#stationFilter button"));
+    expect(buttons.map((b) => b.textContent)).toEqual(["All stations", "Hot kitchen", "Bar"]);
+
+    // On "all", a mixed order names each line's unit.
+    const allCard = doc.querySelector("#ordersList .order-card");
+    expect(allCard.textContent).toContain("Pizza");
+    expect(allCard.textContent).toContain("Juice");
+    expect(doc.querySelectorAll("#ordersList .unit-tag").length).toBeGreaterThan(0);
+
+    // The bar screen sees only the bar's line.
+    click(window, buttons.find((b) => b.textContent === "Bar"));
+    await flush();
+    const barCard = doc.querySelector("#ordersList .order-card");
+    expect(barCard.textContent).toContain("Juice");
+    expect(barCard.textContent).not.toContain("Pizza");
+    expect(barCard.textContent).not.toContain("Gum");
   });
 
   it("reloads the board from the header refresh button", async () => {

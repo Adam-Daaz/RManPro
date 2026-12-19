@@ -126,6 +126,17 @@ function resolveMode(explicitMode) {
   return process.env.NODE_ENV === "production" ? "unconfigured" : "console";
 }
 
+/**
+ * Which configured printer a job goes to. A job from a production unit carries
+ * its own printer_key (e.g. "kitchen-hot"); without one, or when that key is not
+ * configured on this agent, it falls back to the station kind, so a unit added in
+ * the admin screen still prints on the kitchen/bar printer until its own is wired.
+ */
+function resolvePrinter(stations, job) {
+  if (job.printer_key && stations.has(job.printer_key)) return stations.get(job.printer_key);
+  return job.station ? stations.get(job.station) : null;
+}
+
 function createTransport(options = {}) {
   const mode = resolveMode(options.mode);
   const stations = options.stations || parseStations(process.env.PRINT_STATIONS);
@@ -160,7 +171,7 @@ function createTransport(options = {}) {
         return { transport: "file", path: target, bytes: buffer.length };
       }
       case "tcp": {
-        const station = job.station ? stations.get(job.station) : null;
+        const station = resolvePrinter(stations, job);
         if (!station) {
           throw new Error(`printer_not_configured:${job.station || "unknown"}`);
         }
@@ -169,7 +180,7 @@ function createTransport(options = {}) {
       }
       case "usb":
       case "bluetooth": {
-        const station = job.station ? stations.get(job.station) : null;
+        const station = resolvePrinter(stations, job);
         if (!station?.device) {
           throw new Error(
             station?.host

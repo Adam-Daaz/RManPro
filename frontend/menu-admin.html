@@ -29,6 +29,9 @@
     .cat-name{flex:1;min-width:120px;font-size:0.9rem;font-weight:600}
     .cat-name-en{width:130px;font-size:0.85rem}
     .cat-station{width:110px;font-size:0.85rem}
+    .unit-row{display:flex;align-items:center;gap:.5rem;padding:.5rem 0;border-top:1px solid var(--border);flex-wrap:wrap}
+    .unit-row input[type=text],.unit-row select{padding:.3rem}
+    .unit-row label{display:inline-flex;align-items:center;gap:.25rem;font-size:.85rem}
     .item-row{display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.8rem;border-top:1px solid var(--border);flex-wrap:wrap}
     .item-row .unavailable{color:var(--danger);font-size:0.7rem;margin-inline-start:0.3rem}
     .name-input{flex:1;min-width:120px;font-size:0.9rem}
@@ -49,6 +52,31 @@
     <div id="msg" class="alert"></div>
 
     <div class="section">
+      <h2 data-i18n="units_heading">وحدات الإنتاج</h2>
+      <p class="muted" data-i18n="units_help">كل وحدة لها طابعتها وشاشتها.</p>
+      <label class="field" style="flex-direction:row;align-items:center;gap:.5rem;margin-bottom:.75rem">
+        <input type="checkbox" id="autoTickets">
+        <span data-i18n="auto_tickets_label">طباعة تذاكر المطبخ تلقائيًا عند إرسال الطلب</span>
+      </label>
+      <div id="unitsList"></div>
+      <form id="unitForm" class="form-row">
+        <label class="field"><span data-i18n="name">الاسم</span>
+          <input name="name" required maxlength="80">
+        </label>
+        <label class="field"><span data-i18n="name_en">الاسم بالإنجليزية</span>
+          <input name="name_en" maxlength="80">
+        </label>
+        <label class="field"><span data-i18n="station">القسم</span>
+          <select name="station_kind" id="unitKindSelect"></select>
+        </label>
+        <label class="field"><span data-i18n="unit_printer_key">مفتاح الطابعة</span>
+          <input name="printer_key" maxlength="40" pattern="[a-z0-9][a-z0-9_\-]*" placeholder="kitchen-hot" dir="ltr">
+        </label>
+        <button class="btn" type="submit" data-i18n="unit_add">إضافة وحدة</button>
+      </form>
+    </div>
+
+    <div class="section">
       <h2 data-i18n="add_category">إضافة فئة</h2>
       <form id="categoryForm" class="form-row">
         <label class="field"><span data-i18n="name">الاسم</span>
@@ -57,8 +85,8 @@
         <label class="field"><span data-i18n="name_en">الاسم بالإنجليزية</span>
           <input name="name_en" maxlength="100">
         </label>
-        <label class="field"><span data-i18n="station">القسم</span>
-          <select name="station" id="stationSelect"></select>
+        <label class="field"><span data-i18n="units_heading">وحدات الإنتاج</span>
+          <select name="production_unit_id" id="unitSelect"></select>
         </label>
         <button class="btn" type="submit" data-i18n="add_category">إضافة فئة</button>
       </form>

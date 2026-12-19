@@ -17,7 +17,26 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const RECOVERY_COLUMNS = "id, type, station, order_id, status, attempts, last_error, created_at, updated_at, reprint_count";
 
 async function createPrintJob(req, res) {
-  const { type, station, order_id, payload } = req.body;
+  const { type, order_id, payload, production_unit_id } = req.body;
+  let { station } = req.body;
+  let printerKey = null;
+
+  // A job aimed at a production unit takes that unit's printer; the station is
+  // then optional because the unit already says which kind it is.
+  if (production_unit_id) {
+    if (!UUID_RE.test(String(production_unit_id))) {
+      return res.status(400).json({ error: { code: "validation_error", message: "invalid production_unit_id" } });
+    }
+    const unit = await pool.query(
+      "SELECT station_kind, printer_key FROM production_units WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+      [production_unit_id, req.restaurant_id]
+    );
+    if (unit.rows.length === 0) {
+      return res.status(400).json({ error: { code: "validation_error", message: "invalid production unit for this restaurant" } });
+    }
+    station = station || unit.rows[0].station_kind;
+    printerKey = unit.rows[0].printer_key;
+  }
 
   if (!type || !station) {
     return res.status(400).json({
@@ -60,10 +79,10 @@ async function createPrintJob(req, res) {
     }
 
     const result = await client.query(
-      `INSERT INTO print_jobs (restaurant_id, type, station, order_id, payload, status)
-       VALUES ($1, $2, $3, $4, $5::jsonb, 'queued')
-       RETURNING id, type, station, order_id, status, created_at, attempts, reprint_count`,
-      [restaurantId, type, station, order_id || null, JSON.stringify(payload || {})]
+      `INSERT INTO print_jobs (restaurant_id, type, station, order_id, payload, status, production_unit_id, printer_key)
+       VALUES ($1, $2, $3, $4, $5::jsonb, 'queued', $6, $7)
+       RETURNING id, type, station, order_id, status, created_at, attempts, reprint_count, production_unit_id`,
+      [restaurantId, type, station, order_id || null, JSON.stringify(payload || {}), production_unit_id || null, printerKey]
     );
 
     await client.query("COMMIT");

@@ -462,6 +462,28 @@ GET    /api/print/health                   ← failed/queued/printing وعمر �
 
 **الطابور والـ agent:** لا يوجد endpoint للطابور من جهة الـ agent؛ `print-agent/worker.js` يتصل بقاعدة البيانات مباشرة (نفس شبكة الـ API) ويسحب المهام الذرّية بـ`UPDATE ... WHERE status IN ('queued','failed')`، فلا تطبع مهمة مرتين لو شغّلت أكثر من agent. الإخفاق لا يمنع البيع: المهمة تصير `failed` مع `last_error` وتُعاد تلقائيًا بعد `next_attempt_at` بتباعد 10/30/60/120 ثانية (migration 24)، فانقطاع طابعة لدقائق يُشفى وحده بدل أن يستهلك المحاولات الخمس في ثوانٍ. بعد 5 محاولات تبقى `failed` وتظهر في `GET /api/print/health` (الذي يفصل `waiting_retry` — بانتظار إعادة تلقائية — عن `failed` الذي يحتاج تدخلًا)، وإعادة المحاولة اليدوية تُصفّر موعد المحاولة التالية. إلغاء مهمة لم تُطبع بعد يتم بـ`PATCH` بحالة `cancelled`.
 
+### Production units (وحدات الإنتاج)
+```
+GET    /api/production-units                 ← الوحدات (تُنشأ الافتراضية عند أول طلب للمطعم) ?branch_id=&include_inactive=1
+POST   /api/production-units                 ← إضافة (admin / manager)
+PATCH  /api/production-units/:id             ← تعديل؛ is_default=true ينقل الافتراضية
+DELETE /api/production-units/:id             ← حذف إن لم تُستخدم، وإلا إيقاف (is_active=false)
+GET    /api/production-units/resolve?menu_item_id=&branch_id=   ← إلى أي وحدة يذهب صنف
+GET    /api/production-units/settings        ← { auto_kitchen_tickets }
+PATCH  /api/production-units/settings        ← تشغيل/إيقاف طباعة تذاكر المطبخ تلقائيًا
+GET    /api/orders?unit=<unit_id>            ← طلبات فيها بنود لهذه الوحدة (لشاشة مطبخ/بار)
+```
+
+**الفكرة:** وحدة الإنتاج (مطبخ ساخن، بار، حلويات...) لها طابعتها (`printer_key`) وشاشتها (`kds_enabled`) وتذكرتها (`print_enabled`). `branch_id = NULL` تعني أنها تخدم كل الفروع.
+
+**التوجيه** (الدالة `resolve_production_unit` في migration 70): وحدة الصنف ← وحدة تصنيفه ← الوحدة الافتراضية للفرع ← الافتراضية العامة. وحدة معطّلة أو لفرع آخر تُتجاهل ويسقط التوجيه للمستوى التالي. الوحدة **تُثبَّت على بند الطلب** وقت الإدخال (trigger `trg_order_items_production_unit`)، فتغيير التوجيه لاحقًا لا يحرّك طلبًا قائمًا، وكل مسارات الإنشاء (POS، الطلب العام، sync، إضافة بنود) مغطاة.
+
+**التذاكر:** `services/kitchen-tickets.js` يكتب تذكرة طباعة واحدة لكل وحدة داخل نفس transaction الطلب، وكل تذكرة فيها بنود وحدتها فقط. إضافة بنود لطلب قائم تطبع البنود الجديدة فقط بعلامة `is_addition`. **مُعطَّلة افتراضيًا** (`auto_kitchen_tickets`) حتى لا يتغير سلوك مطعم شغّال دون قراره. وحدة الكاشير الافتراضية لا تطبع ولا تظهر على الـ KDS.
+
+**الطابعات:** `PRINT_STATIONS` في الـ agent يقبل مفتاح الوحدة (`kitchen-hot=10.0.0.5:9100`) إلى جانب `kitchen`/`bar`/`cashier`. إن لم يكن مفتاح الوحدة معرّفًا على هذا الـ agent، تُطبع التذكرة على طابعة نوع الوحدة بدل أن تفشل.
+
+**التوافق:** العمود القديم `categories.station` باقٍ ويُزامَن من `station_kind` للوحدة عند الإسناد، فالتقارير ومزامنة المنيو offline لم تتغير. بنود الطلبات القديمة (بلا وحدة) تظهر على الـ KDS بحسب station تصنيفها.
+
 ### Monitoring (admin / manager)
 ```
 GET /api/monitoring/overview  ← طباعة فاشلة/متوقفة + ورديات بفرق يتجاوز الحد + موجة أقفال دخول + فواتير مرفوضة/عالقة + ملخص يومي متأخر + أخطاء حديثة
