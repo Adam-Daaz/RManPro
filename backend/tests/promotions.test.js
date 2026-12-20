@@ -131,6 +131,28 @@ describe("promotions", () => {
     await pool.query("DELETE FROM discounts WHERE id = $1", [discountId]);
   });
 
+  it("prices a cart before an order exists, so the till shows the real total", async () => {
+    const dRes = await request(app).post("/api/discounts").set(auth()).send({
+      name: "Preview 10%", type: "percent", value: 10, auto_apply: true, promotion_kind: "auto",
+    });
+    expect(dRes.status).toBe(201);
+    const discountId = dRes.body.discount.id;
+
+    const preview = await request(app)
+      .post("/api/promotions/preview")
+      .set(auth())
+      .send({ items: [{ menu_item_id: menuItemId, quantity: 2, unit_price: 50 }] });
+    expect(preview.status).toBe(200);
+    expect(Number(preview.body.base_total)).toBe(100);
+    // The database may hold other active promotions; this one must be in the
+    // quote at its own 10% of the hundred.
+    const mine = preview.body.promotions.find((promo) => promo.id === discountId);
+    expect(Number(mine.amount)).toBe(10);
+    expect(Number(preview.body.discount_total)).toBeGreaterThanOrEqual(10);
+
+    await removePromotion(discountId);
+  });
+
   it("gives one free unit per bought set for a buy-one-get-one offer", async () => {
     const dRes = await request(app).post("/api/discounts").set(auth()).send({
       name: "BOGO bread",

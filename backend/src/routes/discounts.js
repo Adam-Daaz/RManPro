@@ -11,6 +11,7 @@ const {
   updateDiscount,
   deleteDiscount,
   autoApplyPromotions,
+  previewPromotions,
 } = require("../controllers/discounts");
 
 const router = express.Router();
@@ -83,6 +84,16 @@ router.delete(
   authorizeRoles("admin", "manager"),
   async (req, res) => {
     await deleteDiscount(req, res);
+  }
+);
+
+// POST /api/promotions/preview - automatic promotions for a cart, before an order exists
+router.post(
+  "/promotions/preview",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter"),
+  async (req, res) => {
+    await previewPromotions(req, res);
   }
 );
 

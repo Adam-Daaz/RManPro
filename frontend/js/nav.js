@@ -204,6 +204,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.780.1",
+      ar: "الخصم التلقائي يظهر في ملخص الطلب قبل الدفع: الكاشير يرى الخصم والإجمالي النهائي بمجرد إضافة الأصناف، من نفس الحساب الذي يُطبَّق فعليًا عند الدفع.",
+      en: "An automatic promotion now shows in the order summary before payment: the cashier sees the discount and the final total as soon as the items are added, from the same calculation that is charged at payment.",
+    },
+    {
       version: "0.780.0",
       ar: "شاشة العروض: صفحة واحدة ينشئ منها المدير ساعة سعيدة أو «اشترِ واحصل» أو كومبو أو خصمًا تلقائيًا، بالفترة الزمنية والحد الأدنى وسقف الخصم وحد الاستخدام. الكومبو خصم على الطلب كله عند وجود الصنف المحدد، والعرض التلقائي يُحسب في الكاشير عند الدفع. قائمة العروض صارت ترجع كل حقول العرض، والخادم يرفض عرضًا ناقصًا لا يمكن حسابه.",
       en: "A promotions screen: one page where a manager builds a happy hour, buy-one-get-one, combo or automatic discount, with its window, minimum order, discount cap and usage limit. A combo is a discount on the whole order when the chosen item is present, and an automatic promotion is priced by the POS at checkout. The promotions list now returns every promotion field, and the server rejects an incomplete promotion it could never price.",

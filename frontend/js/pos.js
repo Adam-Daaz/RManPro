@@ -15,6 +15,12 @@ let pendingDiscountApplied = false;
 // An unpaid order opened from its table: its lines and totals come from the
 // server, so they are shown as-is and cannot be edited at the till.
 let loadedOrder = null;
+
+// What the automatic promotions would take off this cart, priced by the server
+// before the order exists, so the cashier sees the final total up front.
+let promoPreview = 0;
+let promoPreviewKey = "";
+let promoPreviewTimer = null;
 // Items the cashier adds on top of a loaded order. They are sent to the server
 // before payment, so the stored totals stay correct.
 let newItems = [];
@@ -424,6 +430,7 @@ function openUnpaidOrder(order) {
   newItems = [];
   pendingOrderId = order.id;
   pendingDiscountApplied = false;
+  resetPromotionPreview();
   orderItems = (order.items || []).map((item) => ({
     id: item.id,
     name: item.name,
@@ -457,6 +464,7 @@ function clearTicketForTypeChange() {
   pendingOrderId = null;
   pendingDiscountApplied = false;
   currentTable = null;
+  resetPromotionPreview();
   const codeEl = document.getElementById("discountCode");
   if (codeEl) {
     codeEl.value = "";
@@ -508,6 +516,7 @@ function selectTable(table, btn) {
   loadedOrder = null;
   pendingOrderId = null;
   pendingDiscountApplied = false;
+  resetPromotionPreview();
   const tag = document.getElementById("orderTag");
   if (tag) tag.hidden = true;
   const codeEl = document.getElementById("discountCode");
@@ -623,6 +632,7 @@ function addItemToOrder(item) {
   }
   document.getElementById("orderSection").style.display = "block";
   renderOrder();
+  schedulePromotionPreview();
 }
 
 // Remove item, with one-step undo: a wrong tap must not cost the line.
@@ -642,6 +652,7 @@ function removeItem(id) {
     }
   }
   renderOrder();
+  schedulePromotionPreview();
   if (window.RManUI) {
     window.RManUI.toast(t("pos_item_removed"), "info", {
       label: t("undo"),
@@ -650,8 +661,61 @@ function removeItem(id) {
         newItems = before.newItems;
         document.getElementById("orderSection").style.display = before.section;
         renderOrder();
+        schedulePromotionPreview();
       },
     });
+  }
+}
+
+function cartKey() {
+  return JSON.stringify(orderItems.map((it) => [it.id, it.quantity, Number(it.price || 0)]));
+}
+
+function resetPromotionPreview() {
+  clearTimeout(promoPreviewTimer);
+  promoPreview = 0;
+  promoPreviewKey = "";
+}
+
+// One short wait per burst of taps: the cashier adds three lines, the server is
+// asked once.
+function schedulePromotionPreview() {
+  clearTimeout(promoPreviewTimer);
+  promoPreviewTimer = setTimeout(refreshPromotionPreview, 250);
+}
+
+async function refreshPromotionPreview() {
+  resetPromotionPreview();
+  // A loaded order already carries what the server stored; only a cart that
+  // does not exist yet needs a quote.
+  if (loadedOrder || pendingOrderId || orderItems.length === 0 || !navigator.onLine) {
+    renderOrder();
+    return;
+  }
+  const key = cartKey();
+  promoPreviewKey = key;
+  try {
+    const res = await fetch("/api/promotions/preview", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        items: orderItems.map((it) => ({
+          menu_item_id: it.id,
+          quantity: Number(it.quantity),
+          unit_price: Number(it.price || 0),
+        })),
+      }),
+    });
+    if (handleUnauthorized(res)) return;
+    const data = res.ok ? await res.json() : null;
+    // Ignore an answer that arrived after the cart changed again.
+    if (cartKey() !== promoPreviewKey) return;
+    const discount = data ? Number(data.discount_total) || 0 : 0;
+    if (discount === promoPreview) return;
+    promoPreview = discount;
+    renderOrder();
+  } catch (err) {
+    /* a promotion preview never blocks a sale */
   }
 }
 
@@ -704,12 +768,13 @@ function renderOrder() {
   // net + VAT must land back on it, line by line. A loaded order starts from
   // the totals the server stored, plus the lines added in this session.
   const num = (value) => Number(value) || 0;
+  const previewDiscount = loadedOrder ? 0 : Math.min(promoPreview, roundMoney(subtotal + taxTotal));
   const sub = loadedOrder ? num(loadedOrder.subtotal) + subtotal : roundMoney(subtotal);
-  const disc = loadedOrder ? num(loadedOrder.discount_total) : 0;
+  const disc = (loadedOrder ? num(loadedOrder.discount_total) : 0) + previewDiscount;
   const tax = loadedOrder ? num(loadedOrder.tax_amount) + taxTotal : roundMoney(taxTotal);
   const grandTotal = loadedOrder
     ? num(loadedOrder.grand_total) + roundMoney(subtotal + taxTotal)
-    : roundMoney(subtotal + taxTotal);
+    : roundMoney(subtotal + taxTotal - previewDiscount);
 
   document.getElementById("subtotal").textContent = roundMoney(sub).toFixed(2);
   document.getElementById("discount").textContent = disc.toFixed(2);
@@ -817,6 +882,7 @@ function resetOrderUI() {
   pendingOrderId = null;
   pendingDiscountApplied = false;
   loadedOrder = null;
+  resetPromotionPreview();
   const tag = document.getElementById("orderTag");
   if (tag) tag.hidden = true;
   const codeEl = document.getElementById("discountCode");
@@ -1243,6 +1309,9 @@ async function sendOrderToKitchen() {
     pendingOrderId = data.order.id;
     lastPaidOrderId = null;
     hideReceiptActions();
+    // The order exists now; its stored total is what the cashier sees until
+    // the promotions are priced at payment.
+    resetPromotionPreview();
     const tag = document.getElementById("orderTag");
     if (tag) tag.hidden = false;
     document.getElementById("orderSection").style.display = "block";

@@ -613,6 +613,155 @@ async function deleteDiscount(req, res) {
 }
 
 /**
+ * Price every eligible automatic promotion for a set of lines, one after the
+ * other, capped by what is left of the bill. The till's preview and the real
+ * apply both call this, so what the cashier sees before paying is exactly what
+ * gets charged.
+ * Returns [{ id, name, type, value, promotion_kind, amount }].
+ */
+async function quoteAutoPromotions(client, { restaurantId, orderItems, grossTotal, appliedIds = [] }) {
+  const candResult = await client.query(
+    `SELECT id, name, type, value, scope, min_order_total, max_discount, promotion_kind,
+            auto_apply, starts_at, ends_at, usage_limit, used_count,
+            days_of_week, start_time, end_time, buy_qty, get_qty
+       FROM discounts
+      WHERE restaurant_id = $1 AND is_active = TRUE AND auto_apply = TRUE`,
+    [restaurantId]
+  );
+
+  // category lookup for category-scoped promotions
+  const itemIds = orderItems.map((i) => i.menu_item_id).filter(Boolean);
+  const categoryByItem = {};
+  if (itemIds.length > 0) {
+    const catRes = await client.query(
+      `SELECT id, category_id FROM menu_items WHERE id = ANY($1::uuid[])`,
+      [itemIds]
+    );
+    for (const r of catRes.rows) categoryByItem[r.id] = r.category_id;
+  }
+
+  const now = new Date();
+  const quote = [];
+  let discountSoFar = 0;
+
+  for (const d of candResult.rows) {
+    if (appliedIds.includes(d.id)) continue;
+    if (d.starts_at && new Date(d.starts_at) > now) continue;
+    if (d.ends_at && new Date(d.ends_at) < now) continue;
+    if (d.usage_limit !== null && d.used_count >= d.usage_limit) continue;
+    if (d.days_of_week && Array.isArray(d.days_of_week) && d.days_of_week.length > 0) {
+      if (!d.days_of_week.includes(now.getDay())) continue;
+    }
+    if (d.start_time && d.end_time) {
+      const t = now.toTimeString().slice(0, 8);
+      if (t < String(d.start_time).slice(0, 8) || t > String(d.end_time).slice(0, 8)) continue;
+    }
+    if (grossTotal < Number(d.min_order_total || 0)) continue;
+    // scope enforcement
+    if (d.scope === "item" && d.applies_to) {
+      if (!orderItems.some((it) => it.menu_item_id === d.applies_to)) continue;
+    }
+    if (d.scope === "category" && d.applies_to) {
+      const cats = orderItems.map((it) => categoryByItem[it.menu_item_id]);
+      if (!cats.includes(d.applies_to)) continue;
+    }
+    // combo: applies_to must be a menu item present in the order
+    if (d.promotion_kind === "combo" && d.applies_to) {
+      if (!orderItems.some((it) => it.menu_item_id === d.applies_to)) continue;
+    }
+
+    let amount = 0;
+    if (d.promotion_kind === "bogo" && d.buy_qty && d.get_qty) {
+      // Free sets scale with the bought quantity: 3 x "buy 2 get 1" on one
+      // line gives one free unit per set, priced at that line's unit price.
+      const line = orderItems
+        .filter((it) => it.status !== "cancelled" && Number(it.qty) >= Number(d.buy_qty))
+        .sort((a, b) => Number(b.qty) - Number(a.qty))[0];
+      if (!line) continue;
+      const sets = Math.floor(Number(line.qty) / Number(d.buy_qty));
+      amount = Number(line.unit_price) * Number(d.get_qty) * sets;
+    } else if (d.type === "percent") {
+      amount = Math.round(grossTotal * Number(d.value)) / 100;
+    } else if (d.type === "fixed") {
+      amount = Number(d.value);
+    } else {
+      continue;
+    }
+    if (d.max_discount !== null) amount = Math.min(amount, Number(d.max_discount));
+    const remaining = grossTotal - discountSoFar;
+    if (amount > remaining) amount = remaining;
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+
+    discountSoFar += amount;
+    quote.push({
+      id: d.id,
+      name: d.name,
+      type: d.type,
+      value: d.value,
+      promotion_kind: d.promotion_kind,
+      amount,
+    });
+  }
+  return quote;
+}
+
+/**
+ * POST /api/promotions/preview - What the till shows before the cashier pays.
+ * Prices the cart's automatic promotions without creating or changing an order.
+ */
+async function previewPromotions(req, res) {
+  const schema = z.object({
+    items: z
+      .array(
+        z.object({
+          menu_item_id: z.string().trim().regex(UUID_RE_D),
+          quantity: z.number().positive(),
+          unit_price: z.number().nonnegative(),
+        })
+      )
+      .min(1),
+  });
+  const parsed = schema.safeParse(req.body || {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: parsed.error.format() } });
+  }
+
+  const orderItems = parsed.data.items.map((item) => ({
+    menu_item_id: item.menu_item_id,
+    qty: item.quantity,
+    unit_price: item.unit_price,
+    status: "pending",
+  }));
+  const grossTotal = orderItems.reduce(
+    (sum, item) => sum + Math.round(Number(item.unit_price) * Number(item.qty) * 100) / 100,
+    0
+  );
+
+  const client = await pool.connect();
+  try {
+    const quote = await quoteAutoPromotions(client, {
+      restaurantId: req.restaurant_id,
+      orderItems,
+      grossTotal,
+    });
+    res.json({
+      base_total: grossTotal,
+      discount_total: quote.reduce((sum, promo) => sum + promo.amount, 0),
+      promotions: quote.map((promo) => ({
+        id: promo.id,
+        name: promo.name,
+        promotion_kind: promo.promotion_kind,
+        amount: promo.amount,
+      })),
+    });
+  } catch (err) {
+    handleError(res, err, req);
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * POST /api/orders/:id/promotions/auto-apply - Apply eligible auto promotions
  */
 async function autoApplyPromotions(req, res) {
@@ -645,98 +794,42 @@ async function autoApplyPromotions(req, res) {
         ? Number(base.gross)
         : Number(order.subtotal || 0) + Number(order.tax_amount || 0) + Number(order.discount_total || 0);
 
-    const candResult = await client.query(
-      `SELECT id, name, type, value, scope, min_order_total, max_discount, promotion_kind,
-              auto_apply, starts_at, ends_at, usage_limit, used_count,
-              days_of_week, start_time, end_time, buy_qty, get_qty
-         FROM discounts
-        WHERE restaurant_id = $1 AND is_active = TRUE AND auto_apply = TRUE`,
-      [req.restaurant_id]
-    );
-
     const itemsResult = await client.query(
       `SELECT menu_item_id, qty, unit_price, status
          FROM order_items WHERE order_id = $1 AND restaurant_id = $2`,
       [orderId, req.restaurant_id]
     );
-    const orderItems = itemsResult.rows;
+    const appliedRes = await client.query(
+      "SELECT discount_id FROM order_discounts WHERE order_id = $1 AND discount_id IS NOT NULL",
+      [orderId]
+    );
+    const quote = await quoteAutoPromotions(client, {
+      restaurantId: req.restaurant_id,
+      orderItems: itemsResult.rows,
+      grossTotal,
+      appliedIds: appliedRes.rows.map((row) => row.discount_id),
+    });
 
-    // category lookup for category-scoped promotions
-    const itemIds = orderItems.map((i) => i.menu_item_id).filter(Boolean);
-    let categoryByItem = {};
-    if (itemIds.length > 0) {
-      const catRes = await client.query(
-        `SELECT id, category_id FROM menu_items WHERE id = ANY($1::uuid[])`,
-        [itemIds]
-      );
-      for (const r of catRes.rows) categoryByItem[r.id] = r.category_id;
-    }
-
-    const now = new Date();
+    const actorId = req.user ? req.user.sub : null;
     const applied = [];
-    let currentDiscountTotal = Number(order.discount_total || 0);
-
-    for (const d of candResult.rows) {
-      if (d.starts_at && new Date(d.starts_at) > now) continue;
-      if (d.ends_at && new Date(d.ends_at) < now) continue;
-      if (d.usage_limit !== null && d.used_count >= d.usage_limit) continue;
-      if (d.days_of_week && Array.isArray(d.days_of_week) && d.days_of_week.length > 0) {
-        if (!d.days_of_week.includes(now.getDay())) continue;
-      }
-      if (d.start_time && d.end_time) {
-        const t = now.toTimeString().slice(0, 8);
-        if (t < String(d.start_time).slice(0, 8) || t > String(d.end_time).slice(0, 8)) continue;
-      }
-      if (grossTotal < Number(d.min_order_total || 0)) continue;
-      // scope enforcement
-      if (d.scope === "item" && d.applies_to) {
-        if (!orderItems.some((it) => it.menu_item_id === d.applies_to)) continue;
-      }
-      if (d.scope === "category" && d.applies_to) {
-        const cats = orderItems.map((it) => categoryByItem[it.menu_item_id]);
-        if (!cats.includes(d.applies_to)) continue;
-      }
-      // combo: applies_to must be a menu item present in the order
-      if (d.promotion_kind === "combo" && d.applies_to) {
-        if (!orderItems.some((it) => it.menu_item_id === d.applies_to)) continue;
-      }
-      const already = await client.query(
-        "SELECT 1 FROM order_discounts WHERE order_id = $1 AND discount_id = $2",
-        [orderId, d.id]
-      );
-      if (already.rows.length > 0) continue;
-
-      let amount = 0;
-      if (d.promotion_kind === "bogo" && d.buy_qty && d.get_qty) {
-        // Free sets scale with the bought quantity: 3 x "buy 2 get 1" on one
-        // line gives one free unit per set, priced at that line's unit price.
-        const line = orderItems
-          .filter((it) => it.status !== "cancelled" && Number(it.qty) >= Number(d.buy_qty))
-          .sort((a, b) => Number(b.qty) - Number(a.qty))[0];
-        if (!line) continue;
-        const sets = Math.floor(Number(line.qty) / Number(d.buy_qty));
-        amount = Number(line.unit_price) * Number(d.get_qty) * sets;
-      } else if (d.type === "percent") {
-        amount = Math.round(grossTotal * Number(d.value)) / 100;
-      } else if (d.type === "fixed") {
-        amount = Number(d.value);
-      } else {
-        continue;
-      }
-      if (d.max_discount !== null) amount = Math.min(amount, Number(d.max_discount));
-      const remaining = grossTotal - currentDiscountTotal;
-      if (amount > remaining) amount = remaining;
-      if (!Number.isFinite(amount) || amount <= 0) continue;
-
-      const actorId = req.user ? req.user.sub : null;
+    for (const promo of quote) {
       await client.query(
         `INSERT INTO order_discounts (restaurant_id, order_id, discount_id, type, value, amount, reason, applied_by, approved_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [order.restaurant_id, orderId, d.id, d.type, d.value, amount, d.name || "auto promotion", actorId, null]
+        [
+          order.restaurant_id,
+          orderId,
+          promo.id,
+          promo.type,
+          promo.value,
+          promo.amount,
+          promo.name || "auto promotion",
+          actorId,
+          null,
+        ]
       );
-      await client.query("UPDATE discounts SET used_count = used_count + 1 WHERE id = $1 AND restaurant_id = $2", [d.id, req.restaurant_id]);
-      currentDiscountTotal += amount;
-      applied.push(d.id);
+      await client.query("UPDATE discounts SET used_count = used_count + 1 WHERE id = $1 AND restaurant_id = $2", [promo.id, req.restaurant_id]);
+      applied.push(promo.id);
     }
 
     // recompute
@@ -775,4 +868,14 @@ async function autoApplyPromotions(req, res) {
   }
 }
 
-module.exports = { createDiscount, listDiscounts, validateDiscountCode, applyDiscount, removeDiscount, updateDiscount, deleteDiscount, autoApplyPromotions };
+module.exports = {
+  createDiscount,
+  listDiscounts,
+  validateDiscountCode,
+  applyDiscount,
+  removeDiscount,
+  updateDiscount,
+  deleteDiscount,
+  autoApplyPromotions,
+  previewPromotions,
+};
