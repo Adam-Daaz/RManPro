@@ -204,6 +204,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.780.3",
+      ar: "أسباب الإلغاء: قائمة واحدة لكل مطعم (العميل غيّر رأيه، نفدت الكمية، خطأ مطبخ...) يختار منها الشيف عند إلغاء بند بدل نص حر، فيصلح التقرير للمقارنة. سبب مثل «مشكلة جودة» يحتاج مديرًا والخادم يرفضه من غيره، والمدير يضيف الأسباب ويوقفها من شاشة إدارة المنيو.",
+      en: "Cancel reasons: one list per restaurant (customer changed their mind, out of stock, kitchen mistake...) that the chef picks when cancelling a line instead of free text, so the report can compare. A reason such as a quality problem needs a manager and the server refuses it for other roles; the manager adds and disables reasons on the menu admin page.",
+    },
+    {
       version: "0.780.2",
       ar: "الطلب المحفوظ غير المدفوع صار يعرض الخصم التلقائي والإجمالي النهائي قبل الدفع: الكاشير يفتح طلبًا محفوظًا فيرى الخصم مباشرة، وتُسعَّر بنوده المحفوظة مع البنود التي يضيفها الآن.",
       en: "A saved unpaid order now shows the automatic discount and the final total before payment: the cashier opens a stored order and sees the discount at once, priced over its stored lines and any lines added now.",

@@ -24,6 +24,8 @@ const itemsStatusSchema = z.object({
 });
 
 const itemCancelSchema = z.object({
+  // A code from cancel_reasons; the free-text reason stays a note beside it.
+  reason_code: z.string().trim().max(40).optional(),
   reason: z.string().trim().max(300).optional(),
   source: z.string().trim().max(40).optional(),
   disposition: z.enum(CANCEL_DISPOSITIONS).optional(),

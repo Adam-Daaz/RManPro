@@ -118,6 +118,7 @@ MIGRATIONS="
 70_production_units.sql
 71_item_status.sql
 72_log_purge.sql
+73_cancel_reasons.sql
 "
 
 psql_run() {

@@ -77,6 +77,28 @@
     </div>
 
     <div class="section">
+      <h2 data-i18n="cancel_reasons_heading">أسباب الإلغاء</h2>
+      <p class="muted" data-i18n="cancel_reasons_help">الشيف يختار سببًا عند إلغاء بند، والتقارير تُجمَّع حسبه. السبب الذي يحتاج مديرًا لا يقبله الخادم من غيره.</p>
+      <div id="cancelReasonsList"></div>
+      <form id="cancelReasonForm" class="form-row">
+        <label class="field"><span data-i18n="cancel_reason_code">الكود</span>
+          <input name="code" required maxlength="40" pattern="[a-z0-9_]{2,40}" placeholder="late_order" dir="ltr">
+        </label>
+        <label class="field"><span data-i18n="name">الاسم</span>
+          <input name="name" required maxlength="80">
+        </label>
+        <label class="field"><span data-i18n="name_en">الاسم بالإنجليزية</span>
+          <input name="name_en" maxlength="80">
+        </label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:.5rem">
+          <input type="checkbox" name="requires_manager">
+          <span data-i18n="cancel_reason_manager">يحتاج مديرًا</span>
+        </label>
+        <button class="btn" type="submit" data-i18n="cancel_reason_add">إضافة سبب</button>
+      </form>
+    </div>
+
+    <div class="section">
       <h2 data-i18n="add_category">إضافة فئة</h2>
       <form id="categoryForm" class="form-row">
         <label class="field"><span data-i18n="name">الاسم</span>

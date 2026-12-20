@@ -255,6 +255,22 @@ async function markUnitReady(orderId, unitId, itemIds, button) {
   }
 }
 
+// The reasons come from the restaurant's own list, so the report can group by
+// reason instead of reading free text. Loaded once per screen.
+let cancelReasons = null;
+async function loadCancelReasons() {
+  if (cancelReasons) return cancelReasons;
+  try {
+    const res = await fetch("/api/cancel-reasons", { headers: authHeaders() });
+    if (handleUnauthorized(res)) return [];
+    const data = res.ok ? await res.json() : null;
+    cancelReasons = (data && data.reasons) || [];
+  } catch (err) {
+    cancelReasons = [];
+  }
+  return cancelReasons;
+}
+
 // Cancel one line. The chef decides what happens to its stock: keep it as is,
 // send all of it back, count it as waste, or return only part of it.
 function openCancelItemDialog(order, item) {
@@ -269,6 +285,21 @@ function openCancelItemDialog(order, item) {
       el("h2", { className: "rman-modal-title", text: t("item_cancel_title", { name: item.name || "" }) }),
     ])
   );
+
+  const reasonPick = el("select", { style: "width:100%;padding:0.4rem;border:1px solid var(--border);border-radius:8px;font-family:inherit" });
+  const noReason = el("option", { text: t("item_cancel_reason_none") });
+  noReason.value = "";
+  reasonPick.append(noReason);
+  dialog.append(el("label", { text: t("item_cancel_reason_pick"), style: "display:block;font-size:0.85rem;margin:0.5rem 0 0.25rem" }));
+  dialog.append(reasonPick);
+  loadCancelReasons().then((reasons) => {
+    const en = currentLang() === "en";
+    for (const r of reasons) {
+      const option = el("option", { text: (en && r.name_en) || r.name });
+      option.value = r.code;
+      reasonPick.append(option);
+    }
+  });
 
   const reason = el("textarea", { style: "width:100%;padding:0.5rem;border:1px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box" });
   reason.setAttribute("rows", "2");
@@ -323,6 +354,7 @@ function openCancelItemDialog(order, item) {
     try {
       const payload = {
         reason: reason.value.trim() || undefined,
+        reason_code: reasonPick.value || undefined,
         disposition: disposition.value,
         source: "kds",
       };

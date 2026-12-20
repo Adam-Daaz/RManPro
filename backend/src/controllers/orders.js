@@ -1156,9 +1156,10 @@ async function cancelOrderItem(req, res) {
   if (!UUID_RE.test(orderId) || !UUID_RE.test(itemId)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid order or item id" } });
   }
-  const { reason, disposition, returned_qty } = req.body || {};
+  const { reason, reason_code, disposition, returned_qty } = req.body || {};
   const mode = CANCEL_DISPOSITIONS.includes(disposition) ? disposition : "keep";
   const note = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 300) : null;
+  const reasonCode = typeof reason_code === "string" && reason_code.trim() ? reason_code.trim() : null;
 
   const client = await pool.connect();
   try {
@@ -1182,6 +1183,28 @@ async function cancelOrderItem(req, res) {
       return res.json({ item: { id: line.id, status: "cancelled" }, message: "item already cancelled" });
     }
 
+    // A reason code must be one of this restaurant's active reasons. One that
+    // needs a manager is refused for every other role.
+    if (reasonCode) {
+      const reasonRow = await client.query(
+        "SELECT code, requires_manager FROM cancel_reasons WHERE restaurant_id = $1 AND lower(code) = lower($2) AND is_active",
+        [req.restaurant_id, reasonCode]
+      );
+      if (reasonRow.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: { code: "invalid_reason_code", message: "unknown cancel reason" },
+        });
+      }
+      const role = req.user && req.user.role;
+      if (reasonRow.rows[0].requires_manager && role !== "admin" && role !== "manager") {
+        await client.query("ROLLBACK");
+        return res.status(403).json({
+          error: { code: "manager_required", message: "this reason needs a manager" },
+        });
+      }
+    }
+
     const returnedQty = mode === "waste" ? 0 : returned_qty == null ? Number(line.qty) : Number(returned_qty);
     if (!Number.isFinite(returnedQty) || returnedQty < 0 || returnedQty > Number(line.qty)) {
       await client.query("ROLLBACK");
@@ -1193,9 +1216,9 @@ async function cancelOrderItem(req, res) {
     await client.query(
       `UPDATE order_items
           SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2,
-              cancel_reason = $3, cancel_scope = 'item'
+              cancel_reason = $3, cancel_reason_code = $4, cancel_scope = 'item'
         WHERE id = $1`,
-      [line.id, req.user ? req.user.sub : null, note]
+      [line.id, req.user ? req.user.sub : null, note, reasonCode]
     );
     await insertItemStatusLog(client, {
       restaurantId: req.restaurant_id,
@@ -1383,7 +1406,7 @@ async function listOrders(req, res) {
     const itemsResult = await pool.query(
       `SELECT oi.id, oi.order_id, oi.name_snapshot, oi.qty, oi.unit_price, oi.line_total, oi.status,
               oi.preparing_at, oi.ready_at, oi.served_at, oi.cancelled_at,
-              oi.cancel_reason, oi.cancel_scope,
+              oi.cancel_reason, oi.cancel_reason_code, oi.cancel_scope,
               oi.production_unit_id, pu.name AS production_unit_name, pu.name_en AS production_unit_name_en,
               pu.kds_enabled AS production_unit_kds,
               COALESCE(pu.station_kind, c.station) AS station
@@ -1410,6 +1433,7 @@ async function listOrders(req, res) {
         served_at: it.served_at || null,
         cancelled_at: it.cancelled_at || null,
         cancel_reason: it.cancel_reason || null,
+        cancel_reason_code: it.cancel_reason_code || null,
         cancel_scope: it.cancel_scope || null,
         station: it.station || "kitchen",
         production_unit_id: it.production_unit_id || null,

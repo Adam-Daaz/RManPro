@@ -366,6 +366,66 @@ document.getElementById("unitsList").addEventListener("click", async (event) => 
   }
 });
 
+// ---- cancel reasons ----
+
+let cancelReasons = [];
+
+async function loadCancelReasons() {
+  const res = await fetch("/api/cancel-reasons?include_inactive=1", { headers: authHeaders() });
+  if (handleUnauthorized(res)) return;
+  cancelReasons = res.ok ? (await res.json()).reasons || [] : [];
+  renderCancelReasons();
+}
+
+function renderCancelReasons() {
+  const list = document.getElementById("cancelReasonsList");
+  if (!list) return;
+  list.innerHTML = cancelReasons
+    .map(
+      (r) => `<div class="unit-row" data-reason-code="${escapeHtml(r.code)}">
+        <code dir="ltr">${escapeHtml(r.code)}</code>
+        <input class="r-name" type="text" maxlength="80" value="${escapeHtml(r.name)}" aria-label="${escapeHtml(t("name"))}">
+        <input class="r-name-en" type="text" maxlength="80" value="${escapeHtml(r.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("name_en"))}">
+        <label><input class="r-manager" type="checkbox"${r.requires_manager ? " checked" : ""}> ${escapeHtml(t("cancel_reason_manager"))}</label>
+        <label><input class="r-active" type="checkbox"${r.is_active ? " checked" : ""}> ${escapeHtml(t("cancel_reason_active"))}</label>
+        <button class="btn btn-sm" data-reason-action="save" data-reason-id="${escapeHtml(r.id)}">${escapeHtml(t("save"))}</button>
+      </div>`
+    )
+    .join("");
+}
+
+document.getElementById("cancelReasonForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  const body = { code: (data.code || "").trim(), name: (data.name || "").trim() };
+  if (!body.code || !body.name) return showMsg(t("cancel_reason_add"), true);
+  if (data.name_en && data.name_en.trim()) body.name_en = data.name_en.trim();
+  body.requires_manager = Boolean(data.requires_manager);
+  if (await api("POST", "/api/cancel-reasons", body)) {
+    showMsg(t("cancel_reason_added"));
+    form.reset();
+    await loadCancelReasons();
+  }
+});
+
+document.getElementById("cancelReasonsList").addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-reason-action]");
+  if (!button) return;
+  const row = button.closest(".unit-row");
+  const body = {
+    name: row.querySelector(".r-name").value.trim(),
+    name_en: row.querySelector(".r-name-en").value.trim() || null,
+    requires_manager: row.querySelector(".r-manager").checked,
+    is_active: row.querySelector(".r-active").checked,
+  };
+  if (!body.name) return showMsg(t("cancel_reason_add"), true);
+  if (await api("PATCH", `/api/cancel-reasons/${button.dataset.reasonId}`, body)) {
+    showMsg(t("cancel_reason_updated"));
+    await loadCancelReasons();
+  }
+});
+
 // ---- modifier groups & item links ----
 
 let modifierGroups = [];
@@ -554,6 +614,7 @@ if (!currentUser()) {
   document.getElementById("unitKindSelect").innerHTML = stationChoices();
   loadUnits().then(loadMenu);
   loadAutoTickets();
+  loadCancelReasons();
 }
 
 if (window.RManI18n && window.RManI18n.onChange) {
