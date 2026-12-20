@@ -51,6 +51,7 @@
     { href: "/kds.html", label: "المطبخ", i18nKey: "nav_kds", roles: ["admin", "manager", "chef"] },
     { href: "/driver.html", label: "السائق", i18nKey: "nav_driver", roles: ["admin", "manager", "driver"] },
     { href: "/menu-admin.html", label: "إدارة المنيو", i18nKey: "nav_menu", roles: ["admin", "manager"] },
+    { href: "/promotions.html", label: "العروض", i18nKey: "nav_promotions", roles: ["admin", "manager"] },
     { href: "/materials.html", label: "الخامات", i18nKey: "nav_materials", roles: ["admin", "manager"] },
     { href: "/inventory.html", label: "المخزون", i18nKey: "nav_inventory", roles: ["admin", "manager"] },
     { href: "/recipes.html", label: "الوصفات", i18nKey: "nav_recipes", roles: ["admin", "manager"] },
@@ -202,6 +203,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.780.0",
+      ar: "شاشة العروض: صفحة واحدة ينشئ منها المدير ساعة سعيدة أو «اشترِ واحصل» أو كومبو أو خصمًا تلقائيًا، بالفترة الزمنية والحد الأدنى وسقف الخصم وحد الاستخدام. الكومبو خصم على الطلب كله عند وجود الصنف المحدد، والعرض التلقائي يُحسب في الكاشير عند الدفع. قائمة العروض صارت ترجع كل حقول العرض، والخادم يرفض عرضًا ناقصًا لا يمكن حسابه.",
+      en: "A promotions screen: one page where a manager builds a happy hour, buy-one-get-one, combo or automatic discount, with its window, minimum order, discount cap and usage limit. A combo is a discount on the whole order when the chosen item is present, and an automatic promotion is priced by the POS at checkout. The promotions list now returns every promotion field, and the server rejects an incomplete promotion it could never price.",
+    },
     {
       version: "0.779.1",
       ar: "إصلاح مسح بيانات الديمو وحذف الطلبات: سجل حالات البند كان يمنع الحذف المتسلسل من بنود الطلب، وتقسيم الفاتورة المدفوع كان يمنع حذف الدفعة. صار المسح يحذف التقسيمات قبل الدفعات، ويرفع حماية السجل داخل معاملته فقط (`rman.allow_log_purge`)؛ تبقى السجلات غير قابلة للتعديل أو الحذف من أي مسار آخر.",

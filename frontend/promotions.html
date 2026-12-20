@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <!-- Stop the phone viewport from panning sideways. Wide tables scroll in their own box. -->
+  <style id="rman-no-hscroll">html,body{max-width:100%;overflow-x:hidden}@supports (overflow-x:clip){html,body{overflow-x:clip}}</style>
+  <meta charset="utf-8">
+  <title data-i18n="promotions_title">العروض — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    /* Colors come from /css/app.css tokens, so dark and light both read well. */
+    body{font-family:'Cairo','IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
+    .max{max-width:960px;margin:auto}
+    .section{background:var(--surface);padding:1rem;border:1px solid var(--border);border-radius:6px;margin-bottom:1rem}
+    .section h2{margin:0 0 0.8rem;font-size:1.1rem;padding-bottom:0.5rem;border-bottom:2px solid var(--border);color:var(--text)}
+    .form-row{display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
+    .field{display:flex;flex-direction:column;gap:0.2rem;font-size:0.8rem;color:var(--muted)}
+    .field input,.field select{padding:0.4rem;font-size:0.9rem;font-family:inherit;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:4px}
+    .field.hidden,.form-row.hidden{display:none}
+    .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;cursor:pointer;font-size:0.85rem;font-family:inherit}
+    .btn-sm{padding:0.25rem 0.6rem;font-size:0.75rem}
+    .btn-secondary{background:var(--surface-2);color:var(--text);border:1px solid var(--border-strong)}
+    .btn-danger{background:var(--danger);color:#fff}
+    .days{display:flex;gap:0.4rem;flex-wrap:wrap}
+    .days label{display:inline-flex;align-items:center;gap:0.25rem;font-size:0.8rem}
+    .promo{border:1px solid var(--border);border-radius:6px;padding:0.7rem;margin-bottom:0.6rem;background:var(--surface)}
+    .promo-head{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap}
+    .promo-name{font-weight:600;font-size:0.95rem}
+    .badge{font-size:0.7rem;padding:0.1rem 0.45rem;border-radius:999px;border:1px solid var(--border-strong);color:var(--muted)}
+    .badge-on{color:var(--success,#0a7d32);border-color:currentColor}
+    .badge-off{color:var(--danger);border-color:currentColor}
+    .promo-meta{font-size:0.8rem;color:var(--muted);margin-top:0.35rem}
+    .promo-actions{display:flex;gap:0.4rem;margin-top:0.5rem;flex-wrap:wrap}
+    .empty{padding:1rem;color:var(--muted);text-align:center}
+    .hint{font-size:0.8rem;color:var(--muted);margin:0 0 0.6rem}
+  </style>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+
+    <div class="section">
+      <h2 id="formHeading" data-i18n="promotions_new">عرض جديد</h2>
+      <p class="hint" data-i18n="promotions_help">املأ الحقول التي تظهر فقط. العرض التلقائي يُحسب في الكاشير عند الدفع.</p>
+      <form id="promoForm">
+        <div class="form-row">
+          <label class="field"><span data-i18n="promotions_kind">نوع العرض</span>
+            <select id="promoKind" name="promotion_kind">
+              <option value="manual" data-i18n="kind_manual">كود أو خصم يدوي</option>
+              <option value="happy_hour" data-i18n="kind_happy_hour">ساعة سعيدة</option>
+              <option value="bogo" data-i18n="kind_bogo">اشترِ واحصل</option>
+              <option value="combo" data-i18n="kind_combo">كومبو</option>
+              <option value="auto" data-i18n="kind_auto">عرض تلقائي</option>
+            </select>
+          </label>
+          <label class="field"><span data-i18n="name">الاسم</span>
+            <input id="promoName" name="name" required maxlength="80">
+          </label>
+          <label class="field" id="codeField"><span data-i18n="promotion_code_optional">الكود (اختياري)</span>
+            <input id="promoCode" name="code" maxlength="40" dir="ltr">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label class="field" id="typeField"><span data-i18n="promotion_type">طريقة الخصم</span>
+            <select id="promoType" name="type">
+              <option value="percent" data-i18n="type_percent">نسبة %</option>
+              <option value="fixed" data-i18n="type_fixed">مبلغ ثابت</option>
+            </select>
+          </label>
+          <label class="field" id="valueField"><span data-i18n="promotion_value">القيمة</span>
+            <input id="promoValue" name="value" type="number" min="0" step="0.01" value="0" style="width:110px">
+          </label>
+          <label class="field" id="scopeField"><span data-i18n="promotion_scope">نطاق العرض</span>
+            <select id="promoScope">
+              <option value="order" data-i18n="scope_order">الطلب كله</option>
+              <option value="item" data-i18n="scope_item">صنف</option>
+              <option value="category" data-i18n="scope_category">فئة</option>
+            </select>
+          </label>
+          <label class="field" id="appliesField"><span id="appliesLabel" data-i18n="promotion_applies_to">الصنف المستهدف</span>
+            <select id="promoAppliesTo"></select>
+          </label>
+        </div>
+
+        <div class="form-row" id="bogoRow">
+          <label class="field"><span data-i18n="promotion_buy_qty">اشترِ</span>
+            <input id="promoBuyQty" type="number" min="1" step="1" style="width:90px">
+          </label>
+          <label class="field"><span data-i18n="promotion_get_qty">احصل مجانًا</span>
+            <input id="promoGetQty" type="number" min="1" step="1" style="width:90px">
+          </label>
+        </div>
+
+        <div class="form-row" id="windowRow">
+          <div class="field"><span data-i18n="promotion_days">أيام الأسبوع</span>
+            <div class="days" id="promoDays">
+              <label><input type="checkbox" value="0"> <span data-i18n="day_sun">الأحد</span></label>
+              <label><input type="checkbox" value="1"> <span data-i18n="day_mon">الاثنين</span></label>
+              <label><input type="checkbox" value="2"> <span data-i18n="day_tue">الثلاثاء</span></label>
+              <label><input type="checkbox" value="3"> <span data-i18n="day_wed">الأربعاء</span></label>
+              <label><input type="checkbox" value="4"> <span data-i18n="day_thu">الخميس</span></label>
+              <label><input type="checkbox" value="5"> <span data-i18n="day_fri">الجمعة</span></label>
+              <label><input type="checkbox" value="6"> <span data-i18n="day_sat">السبت</span></label>
+            </div>
+          </div>
+          <label class="field"><span data-i18n="from">من</span>
+            <input id="promoStartTime" type="time">
+          </label>
+          <label class="field"><span data-i18n="to">إلى</span>
+            <input id="promoEndTime" type="time">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label class="field"><span data-i18n="promotion_min_total">حد أدنى للطلب</span>
+            <input id="promoMinTotal" type="number" min="0" step="0.01" style="width:110px">
+          </label>
+          <label class="field"><span data-i18n="promotion_max_discount">سقف الخصم</span>
+            <input id="promoMaxDiscount" type="number" min="0" step="0.01" style="width:110px">
+          </label>
+          <label class="field"><span data-i18n="promotion_usage_limit">حد الاستخدام</span>
+            <input id="promoUsageLimit" type="number" min="1" step="1" style="width:100px">
+          </label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:0.35rem">
+            <input id="promoAutoApply" type="checkbox"> <span data-i18n="promotion_auto_apply">يُطبَّق تلقائيًا</span>
+          </label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:0.35rem">
+            <input id="promoActive" type="checkbox" checked> <span data-i18n="promotion_active">مفعّل</span>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <button class="btn" type="submit" data-i18n="save">حفظ</button>
+          <button class="btn btn-secondary" type="button" id="cancelEdit" data-i18n="promotion_cancel">إلغاء التعديل</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="promotions_list">العروض</h2>
+      <div id="promoList">
+        <div class="empty" data-i18n="loading">جارٍ التحميل...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/promotions.js" defer></script>
+</body>
+</html>

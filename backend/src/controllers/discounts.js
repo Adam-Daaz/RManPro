@@ -7,6 +7,47 @@ const { applyDiscountToLines } = require("../services/tax");
 const { recordAudit } = require("../lib/audit");
 const z = require("zod");
 
+const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/u;
+
+/**
+ * The manager screen can build every promotion kind, so the server states what
+ * each kind needs. A saved promotion that can never apply looks active in the
+ * list and quietly does nothing, which is worse than a rejected form.
+ * Returns an English message (the API error text is not shown to guests).
+ */
+function promotionProblem(promo) {
+  const kind = promo.promotion_kind || "manual";
+  if (promo.start_time && !TIME_RE.test(String(promo.start_time))) {
+    return "start_time must be HH:MM";
+  }
+  if (promo.end_time && !TIME_RE.test(String(promo.end_time))) {
+    return "end_time must be HH:MM";
+  }
+  if (kind === "happy_hour") {
+    if (!Array.isArray(promo.days_of_week) || promo.days_of_week.length === 0) {
+      return "a happy hour needs at least one day of the week";
+    }
+    if (!promo.start_time || !promo.end_time) {
+      return "a happy hour needs a start and an end time";
+    }
+  }
+  if (kind === "bogo") {
+    if (!promo.buy_qty || !promo.get_qty) {
+      return "a buy-one-get-one promotion needs buy_qty and get_qty";
+    }
+    if (Number(promo.get_qty) > Number(promo.buy_qty)) {
+      return "get_qty cannot be larger than buy_qty";
+    }
+  }
+  if (kind === "combo" && !promo.applies_to) {
+    return "a combo needs the menu item that triggers it";
+  }
+  if ((kind === "combo" || kind === "happy_hour" || kind === "bogo") && !promo.auto_apply) {
+    return "this kind only works when auto_apply is on";
+  }
+  return null;
+}
+
 /**
  * POST /api/discounts - Define promotion code or offer
  */
@@ -44,6 +85,10 @@ async function createDiscount(req, res) {
 
     const data = result.data;
     const restaurantId = req.restaurant_id;
+    const problem = promotionProblem(data);
+    if (problem) {
+      return res.status(400).json({ error: { code: "promotion_incomplete", message: problem } });
+    }
 
     const insertResult = await pool.query(
       `INSERT INTO discounts (restaurant_id, code, name, type, value, scope, applies_to, min_order_total, max_discount, starts_at, ends_at, usage_limit, per_customer_limit, requires_approval_over, is_active, auto_apply, days_of_week, start_time, end_time, buy_qty, get_qty, promotion_kind)
@@ -64,7 +109,11 @@ async function createDiscount(req, res) {
 async function listDiscounts(req, res) {
   const { active, from, to } = req.query;
   const params = [req.restaurant_id];
-  let query = `SELECT id, code, name, type, value, scope, applies_to, min_order_total, max_discount, used_count, is_active, created_at FROM discounts WHERE restaurant_id = $1`;
+  let query = `SELECT id, code, name, type, value, scope, applies_to, min_order_total, max_discount,
+                      used_count, usage_limit, per_customer_limit, requires_approval_over,
+                      is_active, auto_apply, days_of_week, start_time, end_time, buy_qty, get_qty,
+                      promotion_kind, starts_at, ends_at, created_at
+                 FROM discounts WHERE restaurant_id = $1`;
 
   if (active !== undefined) {
     params.push(active === "true");
@@ -486,6 +535,36 @@ async function updateDiscount(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: parsed.error.format() } });
   }
   const data = parsed.data;
+
+  // Validate the promotion the update produces, not the patch: clearing a
+  // happy-hour time or switching to combo must not leave a dead definition.
+  // A plain rename, price change or off/on switch skips the check, so a
+  // promotion saved before this rule existed can still be edited.
+  const shapeFields = [
+    "promotion_kind",
+    "days_of_week",
+    "start_time",
+    "end_time",
+    "buy_qty",
+    "get_qty",
+    "applies_to",
+    "auto_apply",
+  ];
+  const touchesShape = shapeFields.some((key) => data[key] !== undefined);
+  const before = await pool.query(
+    `SELECT name, type, value, applies_to, auto_apply, days_of_week, start_time, end_time,
+            buy_qty, get_qty, promotion_kind
+       FROM discounts WHERE restaurant_id = $1 AND id = $2`,
+    [req.restaurant_id, id.trim()]
+  );
+  if (before.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "discount not found" } });
+  }
+  const problem = touchesShape ? promotionProblem({ ...before.rows[0], ...data }) : null;
+  if (problem) {
+    return res.status(400).json({ error: { code: "promotion_incomplete", message: problem } });
+  }
+
   const allowed = Object.keys(data).filter((k) => data[k] !== undefined);
   const updates = [];
   const params = [req.restaurant_id, id.trim()];
@@ -555,7 +634,9 @@ async function autoApplyPromotions(req, res) {
     const baseResult = await client.query(
       `SELECT COUNT(*)::int AS lines,
               COALESCE(SUM(ROUND(unit_price * qty + COALESCE(modifier_delta, 0) - COALESCE(line_discount, 0), 2)), 0) AS gross
-         FROM order_items WHERE order_id = $1 AND restaurant_id = $2`,
+         FROM order_items
+        WHERE order_id = $1 AND restaurant_id = $2
+          AND COALESCE(status, 'pending') <> 'cancelled'`,
       [orderId, req.restaurant_id]
     );
     const base = baseResult.rows[0];
@@ -574,7 +655,8 @@ async function autoApplyPromotions(req, res) {
     );
 
     const itemsResult = await client.query(
-      `SELECT menu_item_id, qty, unit_price FROM order_items WHERE order_id = $1 AND restaurant_id = $2`,
+      `SELECT menu_item_id, qty, unit_price, status
+         FROM order_items WHERE order_id = $1 AND restaurant_id = $2`,
       [orderId, req.restaurant_id]
     );
     const orderItems = itemsResult.rows;
@@ -626,9 +708,14 @@ async function autoApplyPromotions(req, res) {
 
       let amount = 0;
       if (d.promotion_kind === "bogo" && d.buy_qty && d.get_qty) {
-        const eligible = orderItems.find((it) => Number(it.qty) >= Number(d.buy_qty));
-        if (!eligible) continue;
-        amount = Number(eligible.unit_price) * Number(d.get_qty);
+        // Free sets scale with the bought quantity: 3 x "buy 2 get 1" on one
+        // line gives one free unit per set, priced at that line's unit price.
+        const line = orderItems
+          .filter((it) => it.status !== "cancelled" && Number(it.qty) >= Number(d.buy_qty))
+          .sort((a, b) => Number(b.qty) - Number(a.qty))[0];
+        if (!line) continue;
+        const sets = Math.floor(Number(line.qty) / Number(d.buy_qty));
+        amount = Number(line.unit_price) * Number(d.get_qty) * sets;
       } else if (d.type === "percent") {
         amount = Math.round(grossTotal * Number(d.value)) / 100;
       } else if (d.type === "fixed") {
@@ -663,8 +750,23 @@ async function autoApplyPromotions(req, res) {
     await client.query("SELECT recalc_order_total($1)", [orderId]);
     await client.query("SELECT recalc_order_payment_status($1)", [orderId]);
 
+    // The till pays the stored total, so it needs the totals the promotions
+    // produced without a second round trip.
+    const totals = await client.query(
+      "SELECT grand_total, discount_total FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
+    );
+
     await client.query("COMMIT");
-    res.json({ applied, count: applied.length });
+    res.json({
+      applied,
+      count: applied.length,
+      order: {
+        id: orderId,
+        grand_total: totals.rows[0].grand_total,
+        discount_total: totals.rows[0].discount_total,
+      },
+    });
   } catch (err) {
     await client.query("ROLLBACK");
     handleError(res, err, req);

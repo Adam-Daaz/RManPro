@@ -1040,6 +1040,32 @@ async function payOrder() {
     return;
   }
 
+  // Automatic promotions (happy hour, BOGO, combo) are priced by the server.
+  // A failure here must not stop the sale: the cashier still charges the
+  // plain total, and the manager can check the promotion later.
+  if (navigator.onLine) {
+    try {
+      const promoRes = await fetch(`/api/orders/${orderId}/promotions/auto-apply`, {
+        method: "POST",
+        headers: authHeaders(),
+      });
+      if (handleUnauthorized(promoRes)) return;
+      if (promoRes.ok) {
+        const promo = await promoRes.json();
+        if (promo && Number(promo.count) > 0 && promo.order) {
+          const discountEl = document.getElementById("discount");
+          if (discountEl) {
+            discountEl.textContent = Number(promo.order.discount_total || 0).toFixed(2);
+          }
+          const totalEl = document.getElementById("grandTotal");
+          if (totalEl) totalEl.textContent = Number(promo.order.grand_total || 0).toFixed(2);
+        }
+      }
+    } catch (err) {
+      /* a promotion is optional; the sale is not */
+    }
+  }
+
   // 2. Apply the discount code, if any, and pay the total the server computed.
   let amount = Number(document.getElementById("grandTotal").textContent) || grandTotal;
   if (discountCode && !pendingDiscountApplied) {
