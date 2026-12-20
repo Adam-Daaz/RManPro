@@ -732,6 +732,64 @@ async function loadKitchenPerformance() {
   }
 }
 
+async function loadCancellations() {
+  const data = await fetchJson(withPeriod("/api/reports/cancellations"));
+  const container = document.getElementById("cancellationsList");
+  if (!container) return;
+  const summary = (data && data.summary) || { lines: 0, qty: 0, value: 0 };
+  if (!data || summary.lines === 0) {
+    container.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(
+      t("cancellations_no_data")
+    )}</div>`;
+    return;
+  }
+
+  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const reasonLabel = (row) =>
+    (!row.code && t("cancel_reason_unspecified")) ||
+    (lang === "en" ? row.name_en || row.name : row.name || row.name_en) ||
+    row.code;
+  const unitLabel = (row) =>
+    row.unit_id
+      ? (lang === "en" ? row.name_en || row.name : row.name || row.name_en) || row.station
+      : t("cancel_unit_none");
+  const staffLabel = (row) => (row.staff_id ? row.name : t("cancel_staff_unknown"));
+
+  const table = (titleKey, headKey, rows, label) => `<table style="margin-bottom:0.8rem">
+      <caption style="text-align:start;font-weight:600;font-size:0.85rem;margin:0.3rem 0">${escapeHtml(
+        t(titleKey)
+      )}</caption>
+      <thead><tr>
+        <th>${escapeHtml(t(headKey))}</th>
+        <th>${escapeHtml(t("cancel_col_lines"))}</th>
+        <th>${escapeHtml(t("cancel_col_qty"))}</th>
+        <th>${escapeHtml(t("cancel_col_value"))}</th>
+      </tr></thead>
+      <tbody>${rows
+        .map(
+          (row) => `<tr>
+            <td>${escapeHtml(String(label(row) || "—"))}</td>
+            <td>${Number(row.lines || 0)}</td>
+            <td>${Number(row.qty || 0)}</td>
+            <td>${Number(row.value || 0).toFixed(2)}</td>
+          </tr>`
+        )
+        .join("")}</tbody>
+    </table>`;
+
+  container.innerHTML =
+    `<p style="font-size:0.85rem;margin:0 0 0.5rem">${escapeHtml(
+      t("cancellations_summary", {
+        lines: summary.lines,
+        qty: summary.qty,
+        value: Number(summary.value).toFixed(2),
+      })
+    )}</p>` +
+    table("cancel_by_reason", "cancel_col_reason", data.by_reason || [], reasonLabel) +
+    table("cancel_by_unit", "cancel_col_unit", data.by_unit || [], unitLabel) +
+    table("cancel_by_staff", "cancel_col_staff", data.by_staff || [], staffLabel);
+}
+
 async function loadLedgerPreview() {
   const ledgerData = await fetchJson(
     withPeriod(`/api/reports/ledger?limit=${LEDGER_PAGE_SIZE}&offset=${ledgerOffset}`)
@@ -788,6 +846,7 @@ async function loadReports() {
     loadMenuEngineering(),
     loadSla(),
     loadKitchenPerformance(),
+    loadCancellations(),
     loadLedgerPreview(),
   ]);
 }

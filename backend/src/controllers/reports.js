@@ -964,6 +964,108 @@ async function kitchenPerformance(req, res) {
   }
 }
 
+// Cancellations: every cancelled line, grouped by reason, production unit and
+// the staff member who cancelled it. The reason label comes from the current
+// reason list, and a line cancelled without a code still counts as
+// "unspecified" so the totals stay complete.
+async function cancellations(req, res) {
+  const { from, to } = reportRange(req);
+  const branch = await resolveBranch(req, res);
+  if (!branch.valid) return;
+  try {
+    const result = await pool.query(
+      `SELECT oi.cancel_reason_code AS code,
+              cr.name AS reason_name, cr.name_en AS reason_name_en,
+              oi.production_unit_id AS unit_id,
+              pu.name AS unit_name, pu.name_en AS unit_name_en,
+              pu.station_kind AS station,
+              oi.cancelled_by AS staff_id,
+              st.name AS staff_name,
+              COUNT(*)::int AS lines,
+              COALESCE(SUM(oi.qty), 0) AS qty,
+              COALESCE(SUM(oi.line_total), 0) AS value
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.order_id
+         LEFT JOIN cancel_reasons cr
+           ON cr.restaurant_id = oi.restaurant_id
+          AND lower(cr.code) = lower(oi.cancel_reason_code)
+         LEFT JOIN production_units pu ON pu.id = oi.production_unit_id
+         LEFT JOIN staff st ON st.id = oi.cancelled_by
+        WHERE oi.restaurant_id = $1 AND oi.status = 'cancelled'
+          AND (COALESCE(oi.cancelled_at, o.created_at) AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+          AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+        GROUP BY oi.cancel_reason_code, cr.name, cr.name_en,
+                 oi.production_unit_id, pu.name, pu.name_en, pu.station_kind,
+                 oi.cancelled_by, st.name`,
+      [req.restaurant_id, from, to, branch.branchId]
+    );
+
+    const emptyBucket = () => ({ lines: 0, qty: 0, value: 0 });
+    const addTo = (map, key, init, row) => {
+      if (!map.has(key)) map.set(key, { ...init, ...emptyBucket() });
+      const b = map.get(key);
+      b.lines += Number(row.lines || 0);
+      b.qty += Number(row.qty || 0);
+      b.value += Number(row.value || 0);
+    };
+
+    const byReason = new Map();
+    const byUnit = new Map();
+    const byStaff = new Map();
+    const summary = emptyBucket();
+
+    for (const row of result.rows) {
+      const lines = Number(row.lines || 0);
+      const qty = Number(row.qty || 0);
+      const value = Number(row.value || 0);
+      summary.lines += lines;
+      summary.qty += qty;
+      summary.value += value;
+
+      const code = row.code || null;
+      addTo(byReason, code || "__none__", {
+        code,
+        name: row.reason_name || null,
+        name_en: row.reason_name_en || null,
+      }, row);
+      addTo(byUnit, row.unit_id || "__none__", {
+        unit_id: row.unit_id || null,
+        name: row.unit_name || null,
+        name_en: row.unit_name_en || null,
+        station: row.station || null,
+      }, row);
+      addTo(byStaff, row.staff_id || "__none__", {
+        staff_id: row.staff_id || null,
+        name: row.staff_name || null,
+      }, row);
+    }
+
+    const finish = (map, order) =>
+      Array.from(map.values())
+        .map((b) => ({
+          ...b,
+          qty: Math.round(b.qty * 100) / 100,
+          value: Math.round(b.value * 100) / 100,
+        }))
+        .sort(order);
+
+    res.json({
+      from,
+      to,
+      summary: {
+        lines: summary.lines,
+        qty: Math.round(summary.qty * 100) / 100,
+        value: Math.round(summary.value * 100) / 100,
+      },
+      by_reason: finish(byReason, (a, b) => b.lines - a.lines),
+      by_unit: finish(byUnit, (a, b) => b.lines - a.lines),
+      by_staff: finish(byStaff, (a, b) => b.lines - a.lines),
+    });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 // Accounting ledger: money in (payments) and money out (refunds, cash
 // movements) plus opening cash per shift, with a running balance.
 async function ledger(req, res) {
@@ -1159,4 +1261,4 @@ async function ledger(req, res) {
   }
 }
 
-module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, kitchenPerformance, ledger, periodRange, toCsv };
+module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, kitchenPerformance, cancellations, ledger, periodRange, toCsv };

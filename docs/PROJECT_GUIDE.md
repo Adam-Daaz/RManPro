@@ -445,9 +445,12 @@ GET /api/reports/top-items?limit=10            ← الأصناف الأكثر �
 GET /api/reports/payment-breakdown             ← توزيع طرق الدفع (نقد/شبكة/تحويل)
 GET /api/reports/hourly?date=                   ← توزيع الطلبات على ساعات اليوم
 GET /api/reports/order-types                    ← توزيع dine-in / takeaway / delivery
-GET /api/reports/reconciliation?from=&to=        ← مطابقة: مفوتر vs محصّل vs مسترد + variance
-GET /api/reports/by-branch                    ← تجميع الطلبات/الإيراد حسب الفرع
+GET    /api/reports/reconciliation?from=&to=        ← مطابقة: مفوتر vs محصّل vs مسترد + variance
+GET    /api/reports/by-branch                    ← تجميع الطلبات/الإيراد حسب الفرع
+GET    /api/reports/cancellations?period=&branch_id= ← البنود الملغاة حسب السبب/الوحدة/الموظف
 ```
+
+**تقرير الإلغاءات:** يقرأ البنود بحالة `cancelled` ويجمعها ثلاث مرات: حسب `cancel_reason_code` (الاسم من `cancel_reasons` الحالية)، وحسب `production_unit_id` (وحدة الإنتاج المثبتة على البند)، وحسب `cancelled_by` (الموظف الذي ألغى). التاريخ هو `cancelled_at` (أو `created_at` للبنود القديمة)، فإلغاء بند لطلب قديم يظهر في يوم الإلغاء. البند الملغى بدون كود سبب يبقى في التقرير تحت «بدون سبب محدد» حتى تبقى المجاميع كاملة. `value` هو مجموع `line_total` للبنود الملغاة.
 
 **تصفية الفرع:** كل تقارير الطلبات/الدفع (`kpis`, `sales`, `top-items`, `payment-breakdown`, `hourly`, `order-types`) تقبل `branch_id=` اختياريًا؛ تُربط المدفوعات والمرتجعات بالطلب لتصفية نفس الفرع، وفرع لا يتبع `restaurant_id` يرجع `400 validation_error`. لوحة التحكم تعرض قائمة «كل الفروع / فرع» في شريط التقارير.
 
