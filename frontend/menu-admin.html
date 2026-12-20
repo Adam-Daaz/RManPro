@@ -90,6 +90,13 @@
         <label class="field"><span data-i18n="name_en">الاسم بالإنجليزية</span>
           <input name="name_en" maxlength="80">
         </label>
+        <label class="field"><span data-i18n="cancel_reason_usage">النوع</span>
+          <select name="usage">
+            <option value="cancel" data-i18n="cancel_reason_usage_cancel">إلغاء</option>
+            <option value="recall" data-i18n="cancel_reason_usage_recall">استرجاع</option>
+            <option value="both" data-i18n="cancel_reason_usage_both">الاثنان</option>
+          </select>
+        </label>
         <label class="field" style="flex-direction:row;align-items:center;gap:.5rem">
           <input type="checkbox" name="requires_manager">
           <span data-i18n="cancel_reason_manager">يحتاج مديرًا</span>

@@ -377,6 +377,21 @@ async function loadCancelReasons() {
   renderCancelReasons();
 }
 
+// One list serves the cancel dialog and the recall dialog; the usage select
+// says in which of them the reason appears.
+const REASON_USAGES = [
+  ["cancel", "cancel_reason_usage_cancel"],
+  ["recall", "cancel_reason_usage_recall"],
+  ["both", "cancel_reason_usage_both"],
+];
+
+function usageOptions(selected) {
+  return REASON_USAGES.map(
+    ([value, key]) =>
+      `<option value="${value}"${value === selected ? " selected" : ""}>${escapeHtml(t(key))}</option>`
+  ).join("");
+}
+
 function renderCancelReasons() {
   const list = document.getElementById("cancelReasonsList");
   if (!list) return;
@@ -386,6 +401,7 @@ function renderCancelReasons() {
         <code dir="ltr">${escapeHtml(r.code)}</code>
         <input class="r-name" type="text" maxlength="80" value="${escapeHtml(r.name)}" aria-label="${escapeHtml(t("name"))}">
         <input class="r-name-en" type="text" maxlength="80" value="${escapeHtml(r.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("name_en"))}">
+        <select class="r-usage" aria-label="${escapeHtml(t("cancel_reason_usage"))}">${usageOptions(r.usage || "cancel")}</select>
         <label><input class="r-manager" type="checkbox"${r.requires_manager ? " checked" : ""}> ${escapeHtml(t("cancel_reason_manager"))}</label>
         <label><input class="r-active" type="checkbox"${r.is_active ? " checked" : ""}> ${escapeHtml(t("cancel_reason_active"))}</label>
         <button class="btn btn-sm" data-reason-action="save" data-reason-id="${escapeHtml(r.id)}">${escapeHtml(t("save"))}</button>
@@ -402,6 +418,7 @@ document.getElementById("cancelReasonForm").addEventListener("submit", async (ev
   if (!body.code || !body.name) return showMsg(t("cancel_reason_add"), true);
   if (data.name_en && data.name_en.trim()) body.name_en = data.name_en.trim();
   body.requires_manager = Boolean(data.requires_manager);
+  body.usage = data.usage || "cancel";
   if (await api("POST", "/api/cancel-reasons", body)) {
     showMsg(t("cancel_reason_added"));
     form.reset();
@@ -418,6 +435,7 @@ document.getElementById("cancelReasonsList").addEventListener("click", async (ev
     name_en: row.querySelector(".r-name-en").value.trim() || null,
     requires_manager: row.querySelector(".r-manager").checked,
     is_active: row.querySelector(".r-active").checked,
+    usage: row.querySelector(".r-usage").value,
   };
   if (!body.name) return showMsg(t("cancel_reason_add"), true);
   if (await api("PATCH", `/api/cancel-reasons/${button.dataset.reasonId}`, body)) {

@@ -606,8 +606,10 @@ async function changeOrderStatus(req, res) {
         }
         recallReason = reasonRow.rows[0].code;
       }
-      if (recallScope === "items" && !recallReason) {
-        return rejectRecall("reason_required", "a partial recall needs a reason", 400);
+      // A recall always says why, whole ticket or chosen lines, so the logs
+      // and the reports can tell a recall from a normal start.
+      if (!recallReason) {
+        return rejectRecall("reason_required", "a recall needs a reason", 400);
       }
     }
 

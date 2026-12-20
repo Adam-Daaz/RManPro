@@ -168,8 +168,13 @@ describe("recall a ticket", () => {
     expect(log.rows[0].note).toBe("الزبون قال إن الطبق بارد");
   });
 
-  it("refuses a line recall with no reason, with no lines, or with a cancel-only reason", async () => {
+  it("refuses a recall with no reason, with no lines, or with a cancel-only reason", async () => {
     const { orderId, lines } = await readyOrder(2);
+
+    // A whole recall also takes a reason now.
+    const wholeNoReason = await recall(orderId, { scope: "order" });
+    expect(wholeNoReason.status).toBe(400);
+    expect(wholeNoReason.body.error.code).toBe("reason_required");
 
     const noReason = await recall(orderId, { scope: "items", item_ids: [lines[0]] });
     expect(noReason.status).toBe(400);

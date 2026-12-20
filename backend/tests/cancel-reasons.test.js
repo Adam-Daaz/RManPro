@@ -113,6 +113,31 @@ describe("cancel reasons", () => {
     await pool.query("DELETE FROM cancel_reasons WHERE id = $1", [id]);
   });
 
+  it("adds a recall-only reason that stays out of the cancel picker", async () => {
+    const created = await request(app)
+      .post("/api/cancel-reasons")
+      .set(auth(adminToken))
+      .send({ code: "test_recall_only", name: "تأخر التقديم", name_en: "Served late", usage: "recall" });
+    expect(created.status).toBe(201);
+    expect(created.body.reason.usage).toBe("recall");
+    const id = created.body.reason.id;
+
+    const recallList = await request(app).get("/api/cancel-reasons?usage=recall").set(auth(adminToken));
+    expect(recallList.body.reasons.map((r) => r.code)).toContain("test_recall_only");
+    const cancelList = await request(app).get("/api/cancel-reasons?usage=cancel").set(auth(adminToken));
+    expect(cancelList.body.reasons.map((r) => r.code)).not.toContain("test_recall_only");
+
+    // Changing only the type moves it to the other dialog.
+    const moved = await request(app)
+      .patch(`/api/cancel-reasons/${id}`)
+      .set(auth(adminToken))
+      .send({ usage: "cancel" });
+    expect(moved.status).toBe(200);
+    expect(moved.body.reason.usage).toBe("cancel");
+
+    await pool.query("DELETE FROM cancel_reasons WHERE id = $1", [id]);
+  });
+
   it("stores the chosen reason code on the cancelled line", async () => {
     const orderId = await placeOrder();
     const line = await firstLine(orderId);

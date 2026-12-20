@@ -204,6 +204,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.780.8",
+      ar: "أسباب الإلغاء صار لها نوع: إلغاء أو استرجاع أو الاثنان. المدير يضيف من صفحة إدارة المنيو سبب استرجاع لا يظهر في نافذة الإلغاء، ويغيّر نوع أي سبب قديم. وسبب الاسترجاع صار إلزاميًا للطلب كله أيضًا وليس للبنود فقط، فلا يرجع طلب للمطبخ بلا سبب في السجل.",
+      en: "Cancel reasons now have a type: cancel, recall or both. A manager adds a recall-only reason on the menu admin page and it stays out of the cancel dialog, and can change the type of an old reason. A recall now needs a reason for the whole ticket too, not only for chosen lines, so no ticket goes back to the kitchen without a reason in the log.",
+    },
+    {
       version: "0.780.7",
       ar: "استرجاع الطلب كاملًا أو بنودًا محددة: عند الضغط على «استرجاع» في شاشة المطبخ يختار الشيف الطلب كله أو بنودًا بمربعات اختيار، مع سبب من قائمة أسباب الاسترجاع (إلزامي للجزئي). البنود المختارة ترجع إلى قيد التحضير، والطلب يظهر للمطبخ مع شارة «استرجاع جزئي».",
       en: "Recall a whole ticket or chosen lines: on the kitchen screen, Recall now asks for the whole order or selected lines with checkboxes, plus a reason from the recall reasons list (required for a partial recall). The chosen lines go back to preparing, and the ticket shows a partial recall badge.",

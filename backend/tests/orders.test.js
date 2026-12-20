@@ -132,7 +132,7 @@ describe("orders", () => {
     const res = await request(app)
       .patch(`/api/orders/${id}/status`)
       .set(auth())
-      .send({ status: "preparing", source: "kds_recall", reason: "Cold" });
+      .send({ status: "preparing", source: "kds_recall", reason: "Cold", reason_code: "recall_cold" });
     expect(res.status).toBe(200);
     expect(res.body.order.status).toBe("preparing");
 

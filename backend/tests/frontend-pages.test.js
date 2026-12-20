@@ -75,6 +75,19 @@ async function loadKds(orders, options = {}) {
         json: () => Promise.resolve({ needs_attention: false }),
       });
     }
+    if (String(url).includes("/api/cancel-reasons")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            reasons: [
+              { code: "recall_cold", name: "بارد", name_en: "Cold" },
+              { code: "recall_complaint", name: "شكوى زبون", name_en: "Customer complaint" },
+            ],
+          }),
+      });
+    }
     return Promise.resolve({
       ok: true,
       status: 200,
@@ -193,7 +206,7 @@ describe("KDS page", () => {
     expect(callsAfter).toBe(callsBefore + 1);
   });
 
-  it("asks before recalling a ready order, then sends preparing/kds_recall", async () => {
+  it("asks for a reason before recalling a ready order, then sends preparing/kds_recall", async () => {
     const window = await loadKds([order(3, "ready", "kitchen", "Soup")]);
     await flush();
 
@@ -206,23 +219,37 @@ describe("KDS page", () => {
     click(window, recall);
     await flush();
 
-    // No request yet: the confirmation dialog is open, and a ready ticket has
-    // no reason field.
+    // No request yet: the confirmation dialog is open and stays blocked until
+    // a reason is chosen, even for the whole ticket.
     const findPatch = () =>
       window.fetch.mock.calls.find(
         ([url, init]) => String(url) === "/api/orders/3/status" && init && init.method === "PATCH"
       );
     expect(findPatch()).toBeUndefined();
     expect(window.document.getElementById("recallDialog")).toBeTruthy();
-    expect(window.document.getElementById("recallReason")).toBeNull();
+    const confirm = window.document.getElementById("recallConfirmBtn");
+    expect(confirm.disabled).toBe(true);
 
-    click(window, window.document.getElementById("recallConfirmBtn"));
+    const chip = Array.from(window.document.querySelectorAll("#recallDialog button")).find(
+      (button) => button.textContent === "بارد"
+    );
+    expect(chip).toBeTruthy();
+    click(window, chip);
+    await flush();
+    expect(confirm.disabled).toBe(false);
+
+    click(window, confirm);
     await flush();
     await flush();
 
     const patch = findPatch();
     expect(patch).toBeDefined();
-    expect(JSON.parse(patch[1].body)).toEqual({ status: "preparing", source: "kds_recall" });
+    expect(JSON.parse(patch[1].body)).toEqual({
+      status: "preparing",
+      source: "kds_recall",
+      scope: "order",
+      reason_code: "recall_cold",
+    });
     expect(window.document.getElementById("recallDialog")).toBeNull();
     expect(window.document.getElementById("kdsMsg").textContent).toContain("Order #3 is back in preparing");
   });
@@ -246,7 +273,7 @@ describe("KDS page", () => {
     expect(window.document.getElementById("recallDialog")).toBeNull();
   });
 
-  it("takes an optional reason when recalling a served order", async () => {
+  it("takes the reason and the note when recalling a served order", async () => {
     const window = await loadKds([order(5, "served", "kitchen", "Soup")]);
     await flush();
 
@@ -256,9 +283,13 @@ describe("KDS page", () => {
     click(window, recall);
     await flush();
 
+    const chip = Array.from(window.document.querySelectorAll("#recallDialog button")).find(
+      (button) => button.textContent === "شكوى زبون"
+    );
+    click(window, chip);
     const reason = window.document.getElementById("recallReason");
     expect(reason).toBeTruthy();
-    reason.value = "Cold";
+    reason.value = "Too salty";
     click(window, window.document.getElementById("recallConfirmBtn"));
     await flush();
     await flush();
@@ -270,7 +301,9 @@ describe("KDS page", () => {
     expect(JSON.parse(patch[1].body)).toEqual({
       status: "preparing",
       source: "kds_recall",
-      reason: "Cold",
+      scope: "order",
+      reason_code: "recall_complaint",
+      reason: "Too salty",
     });
   });
 
@@ -305,6 +338,12 @@ describe("KDS page", () => {
       (button) => button.textContent === "Recall"
     );
     click(window, recall);
+    await flush();
+    // A reason is required, so pick one before the server sees the request.
+    const chip = Array.from(window.document.querySelectorAll("#recallDialog button")).find(
+      (button) => button.textContent === "بارد"
+    );
+    click(window, chip);
     await flush();
     click(window, window.document.getElementById("recallConfirmBtn"));
     await flush();

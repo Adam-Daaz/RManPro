@@ -704,11 +704,10 @@ function openRecallDialog(order) {
 
   function syncConfirm() {
     if (!confirmBtn) return;
-    confirmBtn.disabled = scope === "items" && selected.size === 0;
+    // A recall always needs a reason, and a line recall needs at least one line.
+    confirmBtn.disabled = !reasonCode || (scope === "items" && selected.size === 0);
     confirmBtn.style.opacity = confirmBtn.disabled ? "0.5" : "1";
-    reasonLabel.textContent = scope === "items"
-      ? t("kds_recall_reason_required")
-      : t("kds_recall_reason_label");
+    reasonLabel.textContent = t("kds_recall_reason_required");
   }
 
   const setScope = (next) => {
@@ -744,7 +743,7 @@ function openRecallDialog(order) {
       showKdsMessage(t("kds_recall_need_items"));
       return;
     }
-    if (scope === "items" && !reasonCode) {
+    if (!reasonCode) {
       showKdsMessage(t("kds_recall_need_reason"));
       return;
     }
