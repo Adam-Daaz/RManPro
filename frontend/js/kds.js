@@ -85,6 +85,9 @@ const RECALL_ERROR_KEYS = {
   order_has_payment: "kds_err_has_payment",
   order_cancelled: "kds_err_cancelled",
   order_not_recallable: "kds_err_state",
+  reason_required: "kds_recall_need_reason",
+  invalid_reason_code: "kds_recall_reason_invalid",
+  manager_required: "kds_recall_reason_invalid",
 };
 
 // After a recall the card moves to the preparing group. Keep it marked for a
@@ -113,6 +116,9 @@ async function setOrderStatus(orderId, status, source, options = {}) {
     const cached = cachedOrders.find((o) => o.id === orderId);
     if (cached && cached.version) payload.version = cached.version;
     if (options.reason) payload.reason = options.reason;
+    if (options.scope) payload.scope = options.scope;
+    if (options.itemIds && options.itemIds.length) payload.item_ids = options.itemIds;
+    if (options.reasonCode) payload.reason_code = options.reasonCode;
     const res = await fetch(`/api/orders/${orderId}/status`, {
       method: "PATCH",
       headers: { ...authHeaders({ "Content-Type": "application/json" }) },
@@ -121,8 +127,16 @@ async function setOrderStatus(orderId, status, source, options = {}) {
     if (handleUnauthorized(res)) return false;
     if (res.ok) {
       if (source === "kds_recall") {
-        highlightedRecall = { id: orderId, until: Date.now() + RECALL_HIGHLIGHT_MS, scrolled: false };
-        showKdsMessage(t("kds_recall_success", { id: orderId }), "ok");
+        const partial = options.scope === "items" && options.itemIds && options.itemIds.length
+          ? { count: options.itemIds.length, total: options.totalLines || options.itemIds.length }
+          : null;
+        highlightedRecall = { id: orderId, until: Date.now() + RECALL_HIGHLIGHT_MS, scrolled: false, partial };
+        showKdsMessage(
+          partial
+            ? t("kds_recall_partial_success", partial)
+            : t("kds_recall_success", { id: orderId }),
+          "ok"
+        );
       } else {
         showKdsMessage("");
       }
@@ -180,8 +194,17 @@ async function setOrderStatus(orderId, status, source, options = {}) {
   }
 }
 
-async function recallOrder(orderId, reason, button) {
-  return setOrderStatus(orderId, "preparing", "kds_recall", { reason, button });
+async function recallOrder(orderId, options, button) {
+  return setOrderStatus(orderId, "preparing", "kds_recall", { ...options, button });
+}
+
+// After a recall the card stays marked for a minute. A partial recall says how
+// many lines went back, so the kitchen knows the rest is still served.
+function recallBadgeText() {
+  if (highlightedRecall && highlightedRecall.partial) {
+    return t("kds_partial_recalled_badge", highlightedRecall.partial);
+  }
+  return t("kds_recalled_badge");
 }
 
 // ---- per-line readiness ----------------------------------------------------
@@ -261,7 +284,7 @@ let cancelReasons = null;
 async function loadCancelReasons() {
   if (cancelReasons) return cancelReasons;
   try {
-    const res = await fetch("/api/cancel-reasons", { headers: authHeaders() });
+    const res = await fetch("/api/cancel-reasons?usage=cancel", { headers: authHeaders() });
     if (handleUnauthorized(res)) return [];
     const data = res.ok ? await res.json() : null;
     cancelReasons = (data && data.reasons) || [];
@@ -269,6 +292,22 @@ async function loadCancelReasons() {
     cancelReasons = [];
   }
   return cancelReasons;
+}
+
+// The recall dialog lists only the reasons this restaurant keeps for recalls,
+// loaded once per screen.
+let recallReasons = null;
+async function loadRecallReasons() {
+  if (recallReasons) return recallReasons;
+  try {
+    const res = await fetch("/api/cancel-reasons?usage=recall", { headers: authHeaders() });
+    if (handleUnauthorized(res)) return [];
+    const data = res.ok ? await res.json() : null;
+    recallReasons = (data && data.reasons) || [];
+  } catch (err) {
+    recallReasons = [];
+  }
+  return recallReasons;
 }
 
 // Cancel one line. The chef decides what happens to its stock: keep it as is,
@@ -502,16 +541,19 @@ function onRecallDialogKey(event) {
   if (event.key === "Escape") closeRecallDialog();
 }
 
-// Ask before a recall: the ticket leaves the ready list and goes back to the
-// kitchen. Served tickets also take an optional reason for the status log.
+// Ask before a recall. A ticket with more than one line asks for the scope:
+// the whole order or only the lines that must be remade. A partial recall
+// needs a reason, so the report can say why the food came back.
 function openRecallDialog(order) {
   closeRecallDialog();
+  const openLines = (order.items || []).filter((it) => it.status !== "cancelled");
+  const multi = openLines.length > 1;
   const backdrop = el("div", { id: "recallDialogBackdrop", className: "rman-modal-backdrop open" });
   const dialog = el("div", { id: "recallDialog", className: "rman-modal open" });
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-modal", "true");
   dialog.setAttribute("aria-labelledby", "recallDialogTitle");
-  dialog.style.width = "min(440px, 92vw)";
+  dialog.style.width = "min(480px, 94vw)";
 
   dialog.append(
     el("div", { className: "rman-modal-head" }, [
@@ -526,20 +568,125 @@ function openRecallDialog(order) {
     el("p", { text: t("kds_recall_confirm_text"), style: "margin:0.5rem 0 0.75rem;line-height:1.6" })
   );
 
-  let reasonInput = null;
-  if (order.status === "served") {
-    reasonInput = el("textarea", { id: "recallReason", style: "width:100%;padding:0.5rem;border:1px solid var(--border,#e4e0d8);border-radius:8px;font-family:inherit;box-sizing:border-box" });
-    reasonInput.setAttribute("maxlength", "300");
-    reasonInput.setAttribute("rows", "2");
-    reasonInput.setAttribute("placeholder", t("kds_recall_reason_placeholder"));
+  let scope = "order";
+  let reasonCode = "";
+  const selected = new Set();
+  let confirmBtn = null;
+  let reasonLabel = null;
+
+  const countLine = el("div", { style: "font-size:0.85rem;color:var(--muted,#78716c);margin:0.35rem 0 0.25rem" });
+  const itemsBox = el("div", { style: "display:none" });
+  const orderBtn = el("button", {
+    type: "button",
+    text: t("kds_recall_scope_order"),
+    style: "flex:1;padding:0.55rem 0.5rem;border-radius:8px;border:1px solid var(--border-strong,#cfc9bd);background:var(--surface,#fff);color:var(--text,#1c1917);cursor:pointer;font-family:inherit;font-weight:600",
+  });
+  const linesBtn = el("button", {
+    type: "button",
+    text: t("kds_recall_scope_items"),
+    style: "flex:1;padding:0.55rem 0.5rem;border-radius:8px;border:1px solid var(--border-strong,#cfc9bd);background:var(--surface,#fff);color:var(--text,#1c1917);cursor:pointer;font-family:inherit;font-weight:600",
+  });
+
+  const syncCount = () => {
+    countLine.textContent = t("kds_recall_selected", { count: selected.size, total: openLines.length });
+  };
+
+  const checkboxes = [];
+  for (const it of openLines) {
+    const box = el("input", { type: "checkbox" });
+    box.style.marginInlineEnd = "0.5rem";
+    box.addEventListener("change", () => {
+      if (box.checked) selected.add(it.id);
+      else selected.delete(it.id);
+      syncCount();
+      syncConfirm();
+    });
+    checkboxes.push(box);
+    const row = el("label", {
+      style: "display:flex;align-items:center;gap:0.35rem;padding:0.4rem;border:1px solid var(--border,#e4e0d8);border-radius:8px;margin-bottom:0.3rem;cursor:pointer;font-size:0.9rem",
+    });
+    row.append(
+      box,
+      el("span", { text: it.name || t("item_fallback"), style: "flex:1" }),
+      el("span", { text: t("item_unit", { qty: it.quantity || 1 }), style: "color:var(--muted,#78716c)" }),
+      el("span", { className: `item-chip ${it.status || "pending"}`, text: itemStatusLabel(it.status || "pending") })
+    );
+    itemsBox.append(row);
+  }
+  const pickAllBtn = el("button", {
+    type: "button",
+    className: "item-btn",
+    text: t("kds_recall_select_all"),
+    style: "padding:0.25rem 0.5rem;border-radius:6px;border:1px solid var(--border,#e4e0d8);background:var(--surface,#fff);cursor:pointer;font-family:inherit;font-size:0.8rem",
+  });
+  pickAllBtn.addEventListener("click", () => {
+    const allOn = selected.size === openLines.length;
+    selected.clear();
+    checkboxes.forEach((box, i) => {
+      box.checked = !allOn;
+      if (!allOn) selected.add(openLines[i].id);
+    });
+    pickAllBtn.textContent = allOn ? t("kds_recall_select_all") : t("kds_recall_clear");
+    syncCount();
+    syncConfirm();
+  });
+
+  if (multi) {
     dialog.append(
       el("label", {
-        text: t("kds_recall_reason_label"),
-        style: "display:block;font-size:0.85rem;margin-bottom:0.25rem",
+        text: t("kds_recall_scope_label"),
+        style: "display:block;font-size:0.85rem;margin-bottom:0.35rem",
       })
     );
-    dialog.append(reasonInput);
+    dialog.append(el("div", { style: "display:flex;gap:0.5rem" }, [orderBtn, linesBtn]));
+    dialog.append(itemsBox);
   }
+
+  reasonLabel = el("label", {
+    text: t("kds_recall_reason_label"),
+    style: "display:block;font-size:0.85rem;margin:0.75rem 0 0.25rem",
+  });
+  dialog.append(reasonLabel);
+
+  const reasonChips = el("div", { style: "display:flex;flex-wrap:wrap;gap:0.35rem" });
+  dialog.append(reasonChips);
+  const chipButtons = new Map();
+  const paintChip = (code) => {
+    for (const [value, btn] of chipButtons) {
+      const on = value === code;
+      btn.style.background = on ? "var(--danger,#b91c1c)" : "var(--surface-2,#f5f3ef)";
+      btn.style.color = on ? "var(--accent-on,#fff)" : "var(--text,#1c1917)";
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    reasonCode = code;
+  };
+  loadRecallReasons().then((reasons) => {
+    if (!reasons.length) return;
+    const en = currentLang() === "en";
+    for (const r of reasons) {
+      const chip = el("button", {
+        type: "button",
+        text: (en && r.name_en) || r.name,
+        style: "padding:0.4rem 0.7rem;border-radius:999px;border:1px solid var(--border-strong,#cfc9bd);background:var(--surface-2,#f5f3ef);color:var(--text,#1c1917);cursor:pointer;font-family:inherit;font-size:0.8rem",
+      });
+      chip.setAttribute("aria-pressed", "false");
+      chip.addEventListener("click", () => {
+        paintChip(reasonCode === r.code ? "" : r.code);
+        syncConfirm();
+      });
+      chipButtons.set(r.code, chip);
+      reasonChips.append(chip);
+    }
+  });
+
+  const noteInput = el("textarea", {
+    id: "recallReason",
+    style: "width:100%;padding:0.5rem;border:1px solid var(--border,#e4e0d8);border-radius:8px;font-family:inherit;box-sizing:border-box;margin-top:0.5rem",
+  });
+  noteInput.setAttribute("maxlength", "300");
+  noteInput.setAttribute("rows", "2");
+  noteInput.setAttribute("placeholder", t("kds_recall_reason_placeholder"));
+  dialog.append(noteInput);
 
   const actions = el("div", { style: "display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1rem" });
   const cancelBtn = el("button", {
@@ -548,17 +695,72 @@ function openRecallDialog(order) {
     text: t("kds_cancel"),
     style: "padding:0.4rem 0.9rem;border-radius:8px;border:1px solid var(--border-strong,#cfc9bd);background:var(--surface,#fff);color:var(--text,#1c1917);cursor:pointer;font-family:inherit",
   });
-  const confirmBtn = el("button", {
+  confirmBtn = el("button", {
     type: "button",
     id: "recallConfirmBtn",
     text: t("kds_recall_confirm_btn"),
     style: "padding:0.4rem 0.9rem;border-radius:8px;border:none;background:var(--danger,#b91c1c);color:var(--accent-on,#fff);cursor:pointer;font-family:inherit;font-weight:600",
   });
+
+  function syncConfirm() {
+    if (!confirmBtn) return;
+    confirmBtn.disabled = scope === "items" && selected.size === 0;
+    confirmBtn.style.opacity = confirmBtn.disabled ? "0.5" : "1";
+    reasonLabel.textContent = scope === "items"
+      ? t("kds_recall_reason_required")
+      : t("kds_recall_reason_label");
+  }
+
+  const setScope = (next) => {
+    scope = next;
+    const paint = (btn, on) => {
+      btn.style.background = on ? "var(--danger,#b91c1c)" : "var(--surface,#fff)";
+      btn.style.color = on ? "var(--accent-on,#fff)" : "var(--text,#1c1917)";
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    };
+    paint(orderBtn, scope === "order");
+    paint(linesBtn, scope === "items");
+    itemsBox.style.display = scope === "items" ? "block" : "none";
+    if (scope === "items") {
+      itemsBox.prepend(
+        el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-top:0.65rem" }, [countLine, pickAllBtn])
+      );
+      syncCount();
+    }
+    syncConfirm();
+  };
+
+  if (multi) {
+    orderBtn.addEventListener("click", () => setScope("order"));
+    linesBtn.addEventListener("click", () => setScope("items"));
+    setScope("order");
+  } else {
+    syncConfirm();
+  }
+
   cancelBtn.addEventListener("click", closeRecallDialog);
   confirmBtn.addEventListener("click", async () => {
+    if (scope === "items" && selected.size === 0) {
+      showKdsMessage(t("kds_recall_need_items"));
+      return;
+    }
+    if (scope === "items" && !reasonCode) {
+      showKdsMessage(t("kds_recall_need_reason"));
+      return;
+    }
     cancelBtn.disabled = true;
-    const reason = reasonInput ? reasonInput.value.trim() : "";
-    await recallOrder(order.id, reason, confirmBtn);
+    confirmBtn.disabled = true;
+    await recallOrder(
+      order.id,
+      {
+        scope,
+        itemIds: [...selected],
+        reasonCode,
+        reason: noteInput.value.trim(),
+        totalLines: openLines.length,
+      },
+      confirmBtn
+    );
     closeRecallDialog();
   });
   actions.append(cancelBtn, confirmBtn);
@@ -567,8 +769,7 @@ function openRecallDialog(order) {
   backdrop.addEventListener("click", closeRecallDialog);
   document.addEventListener("keydown", onRecallDialogKey);
   document.body.append(backdrop, dialog);
-  if (reasonInput) reasonInput.focus();
-  else confirmBtn.focus();
+  confirmBtn.focus();
 }
 
 // The kitchen must be able to move a ticket forward from this screen; without
@@ -742,7 +943,7 @@ function renderBoard(allOrders) {
         el("span", { className: "order-status", text: statusLabel(status) }),
       ];
       if (isRecalled) {
-        headerParts.push(el("span", { className: "recall-badge", text: t("kds_recalled_badge") }));
+        headerParts.push(el("span", { className: "recall-badge", text: recallBadgeText() }));
       }
       if (order.locked_by) {
         const lockedName = order.locked_by_name || order.locked_by;
@@ -976,9 +1177,10 @@ function applyStatusToTicket(card, order, newStatus, isRecalled) {
   if (header) {
     let badge = header.querySelector(".recall-badge");
     if (isRecalled && !badge) {
-      badge = el("span", { className: "recall-badge", text: t("kds_recalled_badge") });
+      badge = el("span", { className: "recall-badge", text: recallBadgeText() });
       header.append(badge);
     }
+    if (isRecalled && badge) badge.textContent = recallBadgeText();
     if (!isRecalled && badge) badge.remove();
   }
   refreshTicketActions(card, order);

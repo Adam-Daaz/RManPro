@@ -452,7 +452,7 @@ function normalizeLogSource(source) {
 // PATCH /api/orders/:id/status - Change order status
 async function changeOrderStatus(req, res) {
   const { id } = req.params;
-  const { status, source, reason, idempotency_key } = req.body || {};
+  const { status, source, reason, reason_code, scope, item_ids, idempotency_key } = req.body || {};
   const expectedVersion =
     req.body && (req.body.version != null || req.body.expected_version != null)
       ? Number(req.body.version != null ? req.body.version : req.body.expected_version)
@@ -462,9 +462,24 @@ async function changeOrderStatus(req, res) {
   const note = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 300) : null;
   const idempotencyKey = idempotency_key || req.get("Idempotency-Key") || null;
 
+  // Recall scope: the whole ticket (default, the old request shape) or only the
+  // chosen lines. A line recall needs a reason so the report says why food went
+  // back to the kitchen.
+  const recallScope = scope === "items" ? "items" : "order";
+  const recallItemIds = Array.isArray(item_ids)
+    ? item_ids.filter((v) => typeof v === "string" && UUID_RE.test(v.trim()))
+    : [];
+  const recallReasonCode =
+    typeof reason_code === "string" && reason_code.trim() ? reason_code.trim() : null;
+
   if (!status) {
     return res.status(400).json({
       error: { code: "validation_error", message: "status is required" },
+    });
+  }
+  if (recallRequested && recallScope === "items" && recallItemIds.length === 0) {
+    return res.status(400).json({
+      error: { code: "item_ids_required", message: "choose at least one line to recall" },
     });
   }
 
@@ -554,10 +569,11 @@ async function changeOrderStatus(req, res) {
     // Recall from the kitchen screen: only an unpaid ready/served ticket goes
     // back to preparing. Each refusal returns its own code so the screen can
     // tell the user why.
+    let recallReason = null;
     if (recallRequested) {
-      const rejectRecall = async (code, message) => {
+      const rejectRecall = async (code, message, httpStatus = 409) => {
         await client.query("ROLLBACK");
-        return res.status(409).json({ error: { code, message } });
+        return res.status(httpStatus).json({ error: { code, message } });
       };
       if (fromStatus === "paid" || paymentStatus === "paid") {
         return rejectRecall("order_paid", "a paid order cannot be recalled");
@@ -570,6 +586,28 @@ async function changeOrderStatus(req, res) {
       }
       if (paymentStatus && paymentStatus !== "unpaid") {
         return rejectRecall("order_has_payment", "an order with a partial payment cannot be recalled");
+      }
+
+      // The reason must be one this restaurant lists for recall. A reason that
+      // needs a manager stays manager-only, like it does for a cancellation.
+      if (recallReasonCode) {
+        const reasonRow = await client.query(
+          `SELECT code, requires_manager FROM cancel_reasons
+            WHERE restaurant_id = $1 AND lower(code) = lower($2) AND is_active
+              AND usage IN ('recall', 'both')`,
+          [restaurantId, recallReasonCode]
+        );
+        if (reasonRow.rows.length === 0) {
+          return rejectRecall("invalid_reason_code", "unknown recall reason", 400);
+        }
+        const role = req.user && req.user.role;
+        if (reasonRow.rows[0].requires_manager && role !== "admin" && role !== "manager") {
+          return rejectRecall("manager_required", "this reason needs a manager", 403);
+        }
+        recallReason = reasonRow.rows[0].code;
+      }
+      if (recallScope === "items" && !recallReason) {
+        return rejectRecall("reason_required", "a partial recall needs a reason", 400);
       }
     }
 
@@ -611,9 +649,10 @@ async function changeOrderStatus(req, res) {
     // write to order_status_log (append-only)
     if (fromStatus !== status) {
       await client.query(
-        `INSERT INTO order_status_log (restaurant_id, order_id, from_status, to_status, changed_by, role_at_time, source, note)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [restaurantId, id, fromStatus, status, req.user ? req.user.sub : null, req.user ? req.user.role : null, logSource, note]
+        `INSERT INTO order_status_log
+           (restaurant_id, order_id, from_status, to_status, changed_by, role_at_time, source, note, reason_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [restaurantId, id, fromStatus, status, req.user ? req.user.sub : null, req.user ? req.user.role : null, logSource, note, recallReason]
       );
 
       // Audit trail for sensitive kitchen actions (recall + status changes).
@@ -628,8 +667,52 @@ async function changeOrderStatus(req, res) {
           to_status: status,
           source: logSource,
           reason: note,
+          reason_code: recallReason,
+          scope: recallRequested ? recallScope : undefined,
+          item_ids: recallRequested && recallScope === "items" ? recallItemIds : undefined,
         },
       });
+    }
+
+    // A recall sends the chosen lines back to preparing, so the card shows what
+    // still needs remaking. A whole recall resets every open line; a partial
+    // recall touches only the chosen ids and leaves the rest as they are.
+    let recalledLines = 0;
+    if (recallRequested) {
+      const lines = await client.query(
+        `SELECT id, status FROM order_items
+          WHERE order_id = $1 AND restaurant_id = $2
+            AND status IN ('ready', 'served')
+            AND ($3::uuid[] IS NULL OR id = ANY($3::uuid[]))
+          FOR UPDATE`,
+        [id, restaurantId, recallScope === "items" ? recallItemIds : null]
+      );
+      for (const line of lines.rows) {
+        if (!(ITEM_TRANSITIONS[line.status] || []).includes("preparing")) continue;
+        await lineStatusUpdate(client, line.id, "preparing");
+        await insertItemStatusLog(client, {
+          restaurantId,
+          orderId: id,
+          itemId: line.id,
+          fromStatus: line.status,
+          toStatus: "preparing",
+          user: req.user,
+          source: logSource,
+          note,
+          reasonCode: recallReason,
+        });
+        recalledLines += 1;
+      }
+      if (recalledLines > 0) {
+        await recordAudit(client, {
+          restaurant_id: restaurantId,
+          user: req.user,
+          action: "order.items_recalled",
+          entity_type: "order",
+          entity_id: id,
+          details: { lines: recalledLines, scope: recallScope, reason_code: recallReason },
+        });
+      }
     }
 
     // if status -> confirmed, recalc totals (broadcast happens after commit)
@@ -825,6 +908,9 @@ async function changeOrderStatus(req, res) {
           orderId: id,
           status,
           reason: note,
+          scope: recallScope,
+          item_ids: recallScope === "items" ? recallItemIds : null,
+          recalled_lines: recalledLines,
           restaurant_id: order.restaurant_id,
         });
       }
@@ -855,6 +941,8 @@ async function changeOrderStatus(req, res) {
         tax_amount: order.tax_amount,
         grand_total: order.grand_total,
       },
+      recall_scope: recallRequested ? recallScope : null,
+      recalled_items: recallRequested ? recalledLines : undefined,
       message: `order status updated to ${status}`,
     });
   } catch (err) {
@@ -958,12 +1046,12 @@ function lineStatusUpdate(client, lineId, status) {
   );
 }
 
-function insertItemStatusLog(client, { restaurantId, orderId, itemId, fromStatus, toStatus, user, source, note }) {
+function insertItemStatusLog(client, { restaurantId, orderId, itemId, fromStatus, toStatus, user, source, note, reasonCode = null }) {
   return client.query(
     `INSERT INTO order_item_status_log
        (restaurant_id, order_id, order_item_id, from_status, to_status,
-        changed_by, role_at_time, source, note)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        changed_by, role_at_time, source, note, reason_code)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
     [
       restaurantId,
       orderId,
@@ -974,6 +1062,7 @@ function insertItemStatusLog(client, { restaurantId, orderId, itemId, fromStatus
       user ? user.role : null,
       source,
       note,
+      reasonCode,
     ]
   );
 }

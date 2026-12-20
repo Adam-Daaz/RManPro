@@ -119,6 +119,7 @@ MIGRATIONS="
 71_item_status.sql
 72_log_purge.sql
 73_cancel_reasons.sql
+74_recall_scope.sql
 "
 
 psql_run() {

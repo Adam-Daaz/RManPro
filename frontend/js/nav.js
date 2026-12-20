@@ -204,6 +204,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.780.7",
+      ar: "استرجاع الطلب كاملًا أو بنودًا محددة: عند الضغط على «استرجاع» في شاشة المطبخ يختار الشيف الطلب كله أو بنودًا بمربعات اختيار، مع سبب من قائمة أسباب الاسترجاع (إلزامي للجزئي). البنود المختارة ترجع إلى قيد التحضير، والطلب يظهر للمطبخ مع شارة «استرجاع جزئي».",
+      en: "Recall a whole ticket or chosen lines: on the kitchen screen, Recall now asks for the whole order or selected lines with checkboxes, plus a reason from the recall reasons list (required for a partial recall). The chosen lines go back to preparing, and the ticket shows a partial recall badge.",
+    },
+    {
       version: "0.780.6",
       ar: "اختبار آلي لتصدير تقرير الإلغاءات: يتحقق من أعمدة CSV (grouping,name,lines,qty,value) ومن صفوف السبب والوحدة والموظف، فلا ينكسر التصدير بصمت.",
       en: "An automated test for the cancellations CSV export: it checks the columns (grouping,name,lines,qty,value) and the reason, unit and staff rows, so the export cannot break silently.",
