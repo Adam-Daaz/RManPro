@@ -494,6 +494,51 @@ async function exportReport(req, res) {
       );
       columns = ["item", "station", "orders", "avg_prep_seconds"];
       rows = kp.rows;
+    } else if (report === "cancellations") {
+      const result = await pool.query(
+        `WITH base AS (
+           SELECT oi.cancel_reason_code AS code,
+                  cr.name AS reason_name, cr.name_en AS reason_name_en,
+                  oi.production_unit_id AS unit_id,
+                  pu.name AS unit_name, pu.name_en AS unit_name_en,
+                  oi.cancelled_by AS staff_id, st.name AS staff_name,
+                  oi.qty, oi.line_total
+             FROM order_items oi
+             JOIN orders o ON o.id = oi.order_id
+             LEFT JOIN cancel_reasons cr
+               ON cr.restaurant_id = oi.restaurant_id
+              AND lower(cr.code) = lower(oi.cancel_reason_code)
+             LEFT JOIN production_units pu ON pu.id = oi.production_unit_id
+             LEFT JOIN staff st ON st.id = oi.cancelled_by
+            WHERE oi.restaurant_id = $1 AND oi.status = 'cancelled'
+              AND (COALESCE(oi.cancelled_at, o.created_at) AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+              AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+         )
+         SELECT 'reason' AS grouping,
+                COALESCE(reason_name, reason_name_en, code, 'بدون سبب محدد') AS name,
+                COUNT(*)::int AS lines,
+                COALESCE(SUM(qty), 0) AS qty,
+                COALESCE(SUM(line_total), 0) AS value
+           FROM base GROUP BY code, reason_name, reason_name_en
+         UNION ALL
+         SELECT 'unit' AS grouping,
+                COALESCE(unit_name, unit_name_en, 'بدون وحدة') AS name,
+                COUNT(*)::int AS lines,
+                COALESCE(SUM(qty), 0) AS qty,
+                COALESCE(SUM(line_total), 0) AS value
+           FROM base GROUP BY unit_id, unit_name, unit_name_en
+         UNION ALL
+         SELECT 'staff' AS grouping,
+                COALESCE(staff_name, 'غير معروف') AS name,
+                COUNT(*)::int AS lines,
+                COALESCE(SUM(qty), 0) AS qty,
+                COALESCE(SUM(line_total), 0) AS value
+           FROM base GROUP BY staff_id, staff_name
+         ORDER BY grouping, lines DESC`,
+        [req.restaurant_id, from, to, branch.branchId]
+      );
+      columns = ["grouping", "name", "lines", "qty", "value"];
+      rows = result.rows;
     } else if (report === "ledger") {
       const lr = await pool.query(
         `WITH pay AS (

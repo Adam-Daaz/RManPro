@@ -1403,6 +1403,7 @@ const reportDownloadButtons = [
   { id: "paymentDownloadBtn", report: "payment-breakdown" },
   { id: "slaDownloadBtn", report: "sla" },
   { id: "kpDownloadBtn", report: "kitchen-performance" },
+  { id: "cancellationsDownloadBtn", report: "cancellations" },
 ];
 reportDownloadButtons.forEach(({ id, report }) => {
   const btn = document.getElementById(id);

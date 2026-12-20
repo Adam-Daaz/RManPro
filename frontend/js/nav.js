@@ -204,6 +204,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.780.5",
+      ar: "تنزيل تقرير الإلغاءات: زر CSV في قسم الإلغاءات يصدّر التجميع حسب السبب والوحدة والموظف من `/api/reports/export` بنفس فلتر الفترة والفرع.",
+      en: "Download the cancellations report: a CSV button in the cancellations section exports the grouping by reason, unit and staff from `/api/reports/export`, with the same period and branch filters.",
+    },
+    {
       version: "0.780.4",
       ar: "تقرير الإلغاءات: قسم جديد في صفحة التقارير يجمع البنود الملغاة حسب السبب ووحدة الإنتاج والموظف الذي ألغاها، بالإجمالي والكمية والقيمة، ويلتزم بفلتر الفترة والفرع.",
       en: "A cancellations report: a new section on the reports page groups cancelled lines by reason, production unit and the staff member who cancelled them, with the count, quantity and value, and follows the period and branch filters.",
