@@ -148,4 +148,36 @@ describe("cancellations report", () => {
     const res = await request(app).get("/api/reports/cancellations").set(auth(cashierToken));
     expect(res.status).toBe(403);
   });
+
+  it("exports the reason, unit and staff rows as CSV", async () => {
+    const res = await request(app)
+      .get(`/api/reports/export?report=cancellations&period=today&branch_id=${branchA}`)
+      .set(auth());
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/text\/csv/);
+    expect(res.headers["content-disposition"]).toContain("cancellations.csv");
+
+    const lines = res.text.trim().split("\n");
+    expect(lines[0]).toBe("grouping,name,lines,qty,value");
+    const rows = lines.slice(1).map((line) => line.split(","));
+    const group = (name) => rows.filter((row) => row[0] === name);
+
+    const reasons = group("reason");
+    expect(reasons).toHaveLength(3);
+    expect(reasons.map((r) => r[1])).toEqual(
+      expect.arrayContaining(["نفدت الكمية", "طلب خاطئ", "بدون سبب محدد"])
+    );
+
+    const units = group("unit");
+    expect(units).toHaveLength(1);
+    expect(units[0][1]).not.toBe("");
+    expect(Number(units[0][2])).toBe(3);
+
+    const staff = group("staff");
+    expect(staff).toHaveLength(1);
+    expect(staff[0][1]).toBe(adminName);
+    expect(Number(staff[0][2])).toBe(3);
+    expect(Number(staff[0][4])).toBe(Number(units[0][4]));
+    expect(Number(staff[0][4])).toBeGreaterThan(0);
+  });
 });

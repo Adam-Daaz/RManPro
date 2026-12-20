@@ -204,6 +204,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.780.6",
+      ar: "اختبار آلي لتصدير تقرير الإلغاءات: يتحقق من أعمدة CSV (grouping,name,lines,qty,value) ومن صفوف السبب والوحدة والموظف، فلا ينكسر التصدير بصمت.",
+      en: "An automated test for the cancellations CSV export: it checks the columns (grouping,name,lines,qty,value) and the reason, unit and staff rows, so the export cannot break silently.",
+    },
+    {
       version: "0.780.5",
       ar: "تنزيل تقرير الإلغاءات: زر CSV في قسم الإلغاءات يصدّر التجميع حسب السبب والوحدة والموظف من `/api/reports/export` بنفس فلتر الفترة والفرع.",
       en: "Download the cancellations report: a CSV button in the cancellations section exports the grouping by reason, unit and staff from `/api/reports/export`, with the same period and branch filters.",
