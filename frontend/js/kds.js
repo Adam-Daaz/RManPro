@@ -184,6 +184,180 @@ async function recallOrder(orderId, reason, button) {
   return setOrderStatus(orderId, "preparing", "kds_recall", { reason, button });
 }
 
+// ---- per-line readiness ----------------------------------------------------
+// Each line moves on its own: the bar can finish its drinks while the kitchen
+// still cooks. The order status stays as it is; the card shows a unit counter.
+const ITEM_NEXT = {
+  pending: { status: "preparing", labelKey: "item_start" },
+  preparing: { status: "ready", labelKey: "item_ready" },
+  ready: { status: "served", labelKey: "item_serve" },
+};
+const ITEM_STATUS_KEY = {
+  pending: "item_status_pending",
+  preparing: "item_status_preparing",
+  ready: "item_status_ready",
+  served: "item_status_served",
+  cancelled: "item_status_cancelled",
+};
+
+function itemStatusLabel(status) {
+  return t(ITEM_STATUS_KEY[status] || "item_status_pending");
+}
+
+async function setItemStatus(orderId, itemId, status, button) {
+  if (button) button.disabled = true;
+  try {
+    const res = await fetch(`/api/orders/${orderId}/items/${itemId}/status`, {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ status, source: "kds" }),
+    });
+    if (handleUnauthorized(res)) return false;
+    if (!res.ok) {
+      showKdsMessage(t("kds_update_failed"));
+      return false;
+    }
+    showKdsMessage("");
+    loadOrders();
+    return true;
+  } catch (err) {
+    showKdsMessage(t("kds_update_failed"));
+    return false;
+  } finally {
+    if (button && button.isConnected !== false) button.disabled = false;
+  }
+}
+
+async function markUnitReady(orderId, unitId, itemIds, button) {
+  if (button) button.disabled = true;
+  try {
+    const body = unitId
+      ? { status: "ready", production_unit_id: unitId, source: "kds" }
+      : { status: "ready", item_ids: itemIds, source: "kds" };
+    const res = await fetch(`/api/orders/${orderId}/items/status`, {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+    });
+    if (handleUnauthorized(res)) return false;
+    if (!res.ok) {
+      showKdsMessage(t("kds_update_failed"));
+      return false;
+    }
+    showKdsMessage("");
+    loadOrders();
+    return true;
+  } catch (err) {
+    showKdsMessage(t("kds_update_failed"));
+    return false;
+  } finally {
+    if (button && button.isConnected !== false) button.disabled = false;
+  }
+}
+
+// Cancel one line. The chef decides what happens to its stock: keep it as is,
+// send all of it back, count it as waste, or return only part of it.
+function openCancelItemDialog(order, item) {
+  const backdrop = el("div", { id: "cancelItemBackdrop", className: "rman-modal-backdrop open" });
+  const dialog = el("div", { id: "cancelItemDialog", className: "rman-modal open" });
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.style.width = "min(440px, 92vw)";
+
+  dialog.append(
+    el("div", { className: "rman-modal-head" }, [
+      el("h2", { className: "rman-modal-title", text: t("item_cancel_title", { name: item.name || "" }) }),
+    ])
+  );
+
+  const reason = el("textarea", { style: "width:100%;padding:0.5rem;border:1px solid var(--border);border-radius:8px;font-family:inherit;box-sizing:border-box" });
+  reason.setAttribute("rows", "2");
+  reason.setAttribute("maxlength", "300");
+  reason.setAttribute("placeholder", t("item_cancel_reason"));
+  dialog.append(el("label", { text: t("item_cancel_reason"), style: "display:block;font-size:0.85rem;margin:0.5rem 0 0.25rem" }));
+  dialog.append(reason);
+
+  const disposition = el("select", { style: "width:100%;padding:0.4rem;border:1px solid var(--border);border-radius:8px;font-family:inherit" });
+  for (const [value, key] of [
+    ["return", "item_cancel_return"],
+    ["waste", "item_cancel_waste"],
+    ["keep", "item_cancel_keep"],
+  ]) {
+    const option = el("option", { text: t(key) });
+    option.value = value;
+    disposition.append(option);
+  }
+  dialog.append(el("label", { text: t("item_cancel_disposition"), style: "display:block;font-size:0.85rem;margin:0.5rem 0 0.25rem" }));
+  dialog.append(disposition);
+
+  const returnedLabel = el("label", {
+    text: t("item_cancel_returned_qty", { qty: item.quantity || 1 }),
+    style: "display:none;font-size:0.85rem;margin:0.5rem 0 0.25rem",
+  });
+  const returned = el("input", { type: "number", style: "display:none;width:100%;padding:0.4rem;border:1px solid var(--border);border-radius:8px;font-family:inherit" });
+  returned.min = "0";
+  returned.max = String(item.quantity || 1);
+  returned.step = "0.001";
+  returned.value = String(item.quantity || 1);
+  dialog.append(returnedLabel, returned);
+
+  const syncReturned = () => {
+    const partial = disposition.value === "return";
+    returnedLabel.style.display = partial ? "block" : "none";
+    returned.style.display = partial ? "block" : "none";
+  };
+  disposition.addEventListener("change", syncReturned);
+  syncReturned();
+
+  const actions = el("div", { style: "display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1rem" });
+  const close = () => {
+    backdrop.remove();
+    dialog.remove();
+  };
+  const cancelBtn = el("button", { type: "button", className: "item-btn", text: t("kds_cancel") });
+  const confirmBtn = el("button", { type: "button", className: "item-btn danger", text: t("item_cancel_confirm") });
+  cancelBtn.addEventListener("click", close);
+  backdrop.addEventListener("click", close);
+  confirmBtn.addEventListener("click", async () => {
+    confirmBtn.disabled = true;
+    try {
+      const payload = {
+        reason: reason.value.trim() || undefined,
+        disposition: disposition.value,
+        source: "kds",
+      };
+      if (disposition.value === "return") {
+        const value = Number(returned.value);
+        if (!Number.isFinite(value) || value < 0 || value > Number(item.quantity || 1)) {
+          showKdsMessage(t("item_cancel_failed"));
+          return;
+        }
+        payload.returned_qty = value;
+      }
+      const res = await fetch(`/api/orders/${order.id}/items/${item.id}/cancel`, {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(payload),
+      });
+      if (handleUnauthorized(res)) return;
+      if (!res.ok) {
+        showKdsMessage(t("item_cancel_failed"));
+        return;
+      }
+      close();
+      showKdsMessage(t("item_cancel_done"), "ok");
+      loadOrders();
+    } catch (err) {
+      showKdsMessage(t("item_cancel_failed"));
+    } finally {
+      confirmBtn.disabled = false;
+    }
+  });
+  actions.append(cancelBtn, confirmBtn);
+  dialog.append(actions);
+  document.body.append(backdrop, dialog);
+}
+
 async function lockTicket(orderId) {
   try {
     const res = await fetch(`/api/orders/${orderId}/lock`, { method: "POST", headers: authHeaders() });
@@ -554,6 +728,30 @@ function renderBoard(allOrders) {
       );
       card.append(el("div", { className: "order-header" }, headerParts));
 
+      // A unit sees its own readiness: the bar can be done while the kitchen cooks.
+      const unitSummary = selectedStation !== "all"
+        ? (order.units || []).find((u) => (u.unit_id || `legacy:${u.station}`) === selectedStation)
+        : null;
+      if (unitSummary && unitSummary.total > 0) {
+        const row = el("div", { className: "unit-progress" }, [
+          el("span", {
+            text: t("unit_progress", {
+              ready: unitSummary.ready + unitSummary.served,
+              total: unitSummary.total - unitSummary.cancelled,
+            }),
+          }),
+        ]);
+        if (unitSummary.open > 0 && order.status !== "cancelled" && order.payment_status !== "paid") {
+          const allBtn = el("button", { type: "button", className: "item-btn", text: t("item_ready_all") });
+          const ids = (order.items || [])
+            .filter((i) => unitKey(i) === selectedStation && i.status !== "cancelled" && i.status !== "served")
+            .map((i) => i.id);
+          allBtn.addEventListener("click", () => markUnitReady(order.id, unitSummary.unit_id, ids, allBtn));
+          row.append(allBtn);
+        }
+        card.append(row);
+      }
+
       const items = el("div", { className: "order-items" });
       // A bar screen shows only the bar's lines of a mixed order, not the kitchen's.
       const orderItems = selectedStation === "all"
@@ -563,17 +761,30 @@ function renderBoard(allOrders) {
       if (orderItems.length === 0) {
         items.append(el("div", { className: "order-item" }, [el("span", { text: t("items_none") })]));
       } else {
+        const lineEditable = order.status !== "cancelled" && order.payment_status !== "paid";
         for (const it of orderItems) {
-          items.append(
-            el("div", { className: "order-item" }, [
-              el("span", { className: "order-item-name", text: it.name || t("item_fallback") }),
-              // On the "all" view of a mixed order, say which unit each line is for.
-              ...(selectedStation === "all" && unitsInOrder.size > 1
-                ? [el("span", { className: "unit-tag", text: unitLabel(it) })]
-                : []),
-              el("span", { className: "order-item-qty", text: t("item_unit", { qty: it.quantity || 1 }) }),
-            ])
-          );
+          const line = el("div", { className: `order-item${it.status === "cancelled" ? " item-cancelled" : ""}` }, [
+            el("span", { className: "order-item-name", text: it.name || t("item_fallback") }),
+            // On the "all" view of a mixed order, say which unit each line is for.
+            ...(selectedStation === "all" && unitsInOrder.size > 1
+              ? [el("span", { className: "unit-tag", text: unitLabel(it) })]
+              : []),
+            el("span", { className: `item-chip ${it.status || "pending"}`, text: itemStatusLabel(it.status || "pending") }),
+            el("span", { className: "order-item-qty", text: t("item_unit", { qty: it.quantity || 1 }) }),
+          ]);
+          // A line owns its own readiness; cancelled and served lines are final.
+          if (lineEditable && it.status !== "cancelled" && it.status !== "served") {
+            const next = ITEM_NEXT[it.status || "pending"];
+            if (next) {
+              const btn = el("button", { type: "button", className: "item-btn", text: t(next.labelKey) });
+              btn.addEventListener("click", () => setItemStatus(order.id, it.id, next.status, btn));
+              line.append(btn);
+            }
+            const cancelBtn = el("button", { type: "button", className: "item-btn danger", text: t("item_cancel") });
+            cancelBtn.addEventListener("click", () => openCancelItemDialog(order, it));
+            line.append(cancelBtn);
+          }
+          items.append(line);
         }
       }
       card.append(items);

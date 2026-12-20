@@ -116,6 +116,8 @@ MIGRATIONS="
 68_recipes_page.sql
 69_recipes_ops.sql
 70_production_units.sql
+71_item_status.sql
+72_log_purge.sql
 "
 
 psql_run() {

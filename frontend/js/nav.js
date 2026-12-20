@@ -203,6 +203,16 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.779.1",
+      ar: "إصلاح مسح بيانات الديمو وحذف الطلبات: سجل حالات البند كان يمنع الحذف المتسلسل من بنود الطلب، وتقسيم الفاتورة المدفوع كان يمنع حذف الدفعة. صار المسح يحذف التقسيمات قبل الدفعات، ويرفع حماية السجل داخل معاملته فقط (`rman.allow_log_purge`)؛ تبقى السجلات غير قابلة للتعديل أو الحذف من أي مسار آخر.",
+      en: "Fixed the demo wipe and order delete: the line-status log blocked the cascade from order items, and a paid split blocked its payment delete. The wipe now drops splits before payments and lifts the log guard inside its own transaction only (`rman.allow_log_purge`); elsewhere the logs stay impossible to update or delete.",
+    },
+    {
+      version: "0.779.0",
+      ar: "جاهزية لكل بند على حدة ولكل وحدة إنتاج: لكل بند زر وشارة حالة، وعدّاد «جاهز ٢ من ٣» على كرت الطلب، وزر «تم الكل» للوحدة. إلغاء بند منفصل عن إلغاء الطلب: الطلب يبقى بحالته، والشيف يختار عند إلغاء بند بعد التأكيد بين إرجاع المواد للمخزون كاملة أو جزئية أو احتسابها هدرًا أو ترك المخزون كما هو. الإجمالي يستثني البنود الملغاة، وتقرير أداء المطبخ يقيس زمن كل بند وكل وحدة.",
+      en: "Readiness per line and per production unit: each line has its own status, button and chip, the card shows a ready counter and an all-ready button for the unit. Cancelling a line is separate from cancelling the order: after the order is confirmed the chef chooses to return all or part of the materials, count them as waste, or leave stock unchanged. The bill excludes cancelled lines, and the kitchen performance report measures each line and unit.",
+    },
+    {
       version: "0.778.0",
       ar: "وحدات الإنتاج: لكل وحدة (مطبخ ساخن، بار، حلويات...) طابعتها وشاشتها، والتوجيه يتبع وحدة الصنف ثم وحدة تصنيفه ثم الوحدة الافتراضية للفرع، والوحدة تُثبَّت على بند الطلب وقت إنشائه. تذكرة طباعة لكل وحدة فيها بنودها فقط، والبنود المضافة تُطبع بعلامة ADDITION، والطباعة التلقائية مُعطَّلة افتراضيًا وتُشغَّل من شاشة الإدارة. شاشة المطبخ لها زر لكل وحدة وتُخفي وحدة الكاشير. وإصلاح معاملات MFA لتعمل على اتصال واحد.",
       en: "Production units: each unit (hot kitchen, bar, desserts...) has its own printer and screen. Routing follows the item's unit, then its category's unit, then the branch default, and the unit is frozen on the order line at creation. One kitchen ticket per unit with only its lines, added lines print marked ADDITION, and automatic printing stays off until enabled in the admin screen. The kitchen screen has one button per unit and hides the cashier unit. Also fixes MFA transactions to use one connection.",

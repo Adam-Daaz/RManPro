@@ -53,9 +53,18 @@ async function wipe(req, res) {
     await client.query("BEGIN");
 
     if (scopes.includes("orders")) {
+      // The order logs are append-only. This transaction may delete the rows of
+      // the orders it erases, and SET LOCAL ends with the transaction.
+      await client.query("SET LOCAL rman.allow_log_purge = 'on'");
       await client.query("DELETE FROM print_jobs WHERE restaurant_id = $1", [restaurantId]);
       await client.query(
         "DELETE FROM refunds WHERE order_id IN (SELECT id FROM orders WHERE restaurant_id = $1)",
+        [restaurantId]
+      );
+      // Splits go before payments: deleting a payment only nulls the split's
+      // payment_id, and a paid split must keep one.
+      await client.query(
+        "DELETE FROM order_splits WHERE order_id IN (SELECT id FROM orders WHERE restaurant_id = $1)",
         [restaurantId]
       );
       await client.query(
@@ -72,10 +81,6 @@ async function wipe(req, res) {
       );
       await client.query(
         "DELETE FROM order_discounts WHERE order_id IN (SELECT id FROM orders WHERE restaurant_id = $1)",
-        [restaurantId]
-      );
-      await client.query(
-        "DELETE FROM order_splits WHERE order_id IN (SELECT id FROM orders WHERE restaurant_id = $1)",
         [restaurantId]
       );
       await client.query("DELETE FROM order_items WHERE restaurant_id = $1", [restaurantId]);

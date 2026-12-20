@@ -6,6 +6,9 @@ const {
   addOrderItems,
   createPublicOrder,
   changeOrderStatus,
+  changeItemStatus,
+  changeItemsStatus,
+  cancelOrderItem,
   getOrderStatusHistory,
   listOrders,
   lockOrder,
@@ -22,6 +25,11 @@ const { redeemLoyalty } = require("../controllers/customers");
 // Input schemas (Zod) - will be created per endpoint
 const orderCreateSchema = require("../schemas/order-create").orderCreateSchema;
 const orderStatusSchema = require("../schemas/order-status").orderStatusSchema;
+const {
+  itemStatusSchema,
+  itemsStatusSchema,
+  itemCancelSchema,
+} = require("../schemas/order-item-status");
 
 const router = express.Router();
 
@@ -64,6 +72,39 @@ router.post(
   authorizeRoles("admin", "manager", "cashier", "waiter"),
   async (req, res) => {
     await addOrderItems(req, res);
+  }
+);
+
+// ── PATCH /api/orders/:id/items/status - move many lines at once ───────────
+router.patch(
+  "/:id/items/status",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
+  validate(itemsStatusSchema, "body"),
+  async (req, res) => {
+    await changeItemsStatus(req, res);
+  }
+);
+
+// ── PATCH /api/orders/:id/items/:itemId/status - one line's readiness ──────
+router.patch(
+  "/:id/items/:itemId/status",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
+  validate(itemStatusSchema, "body"),
+  async (req, res) => {
+    await changeItemStatus(req, res);
+  }
+);
+
+// ── POST /api/orders/:id/items/:itemId/cancel - cancel one line ────────────
+router.post(
+  "/:id/items/:itemId/cancel",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
+  validate(itemCancelSchema, "body"),
+  async (req, res) => {
+    await cancelOrderItem(req, res);
   }
 );
 

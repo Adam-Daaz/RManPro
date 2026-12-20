@@ -9,6 +9,7 @@ const { notifyLowStock } = require("../services/alerts");
 const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
 const { emailInvoice } = require("../services/invoice-mail");
 const { enqueueKitchenTickets } = require("../services/kitchen-tickets");
+const { CANCEL_DISPOSITIONS } = require("../schemas/order-item-status");
 
 // Helper: recalculate order totals via the DB-side recalc_order_total() function,
 // which is the single source of truth for subtotal/tax_amount/grand_total.
@@ -636,6 +637,66 @@ async function changeOrderStatus(req, res) {
       await recalculateOrderTotals(id, client);
     }
 
+    // Cancelling the order also closes every line that is still open, with the
+    // reason and the stock choice the caller sent. A line cancelled on its own
+    // (cancelOrderItem) keeps cancel_scope = 'item', so the two stay apart.
+    if (status === "cancelled" && fromStatus !== "cancelled") {
+      // A paid bill goes through the refund path, so its stock stays as it is.
+      const disposition = order.payment_status !== "paid" &&
+        CANCEL_DISPOSITIONS.includes(req.body && req.body.disposition)
+        ? req.body.disposition
+        : "keep";
+      const openLines = await client.query(
+        `SELECT id, status, qty FROM order_items
+          WHERE order_id = $1 AND restaurant_id = $2 AND status <> 'cancelled'
+          FOR UPDATE`,
+        [id, restaurantId]
+      );
+      for (const line of openLines.rows) {
+        if (disposition !== "keep") {
+          await client.query("SELECT cancel_order_item_inventory($1, $2, $3, $4)", [
+            restaurantId,
+            line.id,
+            line.qty,
+            disposition,
+          ]);
+        }
+        await client.query(
+          `UPDATE order_items
+              SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2,
+                  cancel_reason = $3, cancel_scope = 'order'
+            WHERE id = $1`,
+          [line.id, req.user ? req.user.sub : null, note]
+        );
+        await client.query(
+          `INSERT INTO order_item_status_log
+             (restaurant_id, order_id, order_item_id, from_status, to_status,
+              changed_by, role_at_time, source, note)
+           VALUES ($1, $2, $3, $4, 'cancelled', $5, $6, $7, $8)`,
+          [
+            restaurantId,
+            id,
+            line.id,
+            line.status,
+            req.user ? req.user.sub : null,
+            req.user ? req.user.role : null,
+            logSource,
+            note,
+          ]
+        );
+      }
+      if (openLines.rows.length > 0) {
+        await recordAudit(client, {
+          restaurant_id: restaurantId,
+          user: req.user,
+          action: "order.items_cancelled",
+          entity_type: "order",
+          entity_id: id,
+          details: { lines: openLines.rows.length, disposition },
+        });
+      }
+    }
+
     // if status -> paid, mark table as free
     if (status === "paid") {
       // table will be freed when shift closes; we just note it
@@ -804,6 +865,390 @@ async function changeOrderStatus(req, res) {
   }
 }
 
+// ---- per-item readiness ----------------------------------------------------
+
+// A line moves forward on its own: the bar can finish its drinks while the
+// kitchen still cooks. The order status stays as it is; the screen derives
+// readiness from these per-line states.
+const ITEM_TRANSITIONS = {
+  pending: ["preparing", "ready"],
+  preparing: ["ready"],
+  ready: ["served", "preparing"],
+  served: ["preparing"],
+  cancelled: [],
+};
+
+// One row per unit and status, so a screen shows "2 of 3 ready" without
+// counting lines in every template.
+function summarizeUnits(items) {
+  const byUnit = new Map();
+  for (const it of items) {
+    const key = it.production_unit_id || `legacy:${it.station || "kitchen"}`;
+    if (!byUnit.has(key)) {
+      byUnit.set(key, {
+        unit_id: it.production_unit_id || null,
+        name: it.production_unit_name || null,
+        name_en: it.production_unit_name_en || null,
+        station: it.station || "kitchen",
+        total: 0,
+        pending: 0,
+        preparing: 0,
+        ready: 0,
+        served: 0,
+        cancelled: 0,
+      });
+    }
+    const unit = byUnit.get(key);
+    unit.total += 1;
+    if (Object.prototype.hasOwnProperty.call(unit, it.status)) unit[it.status] += 1;
+  }
+  return Array.from(byUnit.values()).map((unit) => ({
+    ...unit,
+    open: unit.total - unit.served - unit.cancelled,
+    all_ready: unit.pending === 0 && unit.preparing === 0 && unit.ready > 0,
+  }));
+}
+
+async function lockedOrderRow(client, orderId, restaurantId) {
+  const r = await client.query(
+    "SELECT id, status, payment_status FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+    [orderId, restaurantId]
+  );
+  return r.rows[0] || null;
+}
+
+async function lockedItemRow(client, orderId, restaurantId, itemId) {
+  const r = await client.query(
+    `SELECT id, order_id, status, qty, production_unit_id
+       FROM order_items
+      WHERE id = $1 AND order_id = $2 AND restaurant_id = $3
+      FOR UPDATE`,
+    [itemId, orderId, restaurantId]
+  );
+  return r.rows[0] || null;
+}
+
+// Shared guard: a cancelled order or a paid bill never changes lines any more.
+function lineChangeBlocked(res, order) {
+  if (order.status === "cancelled") {
+    res.status(409).json({ error: { code: "order_cancelled", message: "the order is cancelled" } });
+    return true;
+  }
+  if (order.payment_status === "paid") {
+    res.status(409).json({ error: { code: "order_paid", message: "a paid order cannot change its lines" } });
+    return true;
+  }
+  return false;
+}
+
+function lineStatusUpdate(client, lineId, status) {
+  return client.query(
+    `UPDATE order_items
+        SET status = $2,
+            preparing_at = CASE WHEN $2 = 'preparing' THEN now() ELSE preparing_at END,
+            ready_at = CASE WHEN $2 = 'ready' THEN now()
+                            WHEN $2 = 'preparing' THEN NULL
+                            ELSE ready_at END,
+            served_at = CASE WHEN $2 = 'served' THEN now()
+                             WHEN $2 IN ('preparing', 'ready') THEN NULL
+                             ELSE served_at END
+      WHERE id = $1
+      RETURNING id, status, preparing_at, ready_at, served_at`,
+    [lineId, status]
+  );
+}
+
+function insertItemStatusLog(client, { restaurantId, orderId, itemId, fromStatus, toStatus, user, source, note }) {
+  return client.query(
+    `INSERT INTO order_item_status_log
+       (restaurant_id, order_id, order_item_id, from_status, to_status,
+        changed_by, role_at_time, source, note)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      restaurantId,
+      orderId,
+      itemId,
+      fromStatus,
+      toStatus,
+      user ? user.sub : null,
+      user ? user.role : null,
+      source,
+      note,
+    ]
+  );
+}
+
+function broadcastLineChange(restaurantId, payload) {
+  try {
+    const ws = require("../ws/server");
+    ws.broadcastToRoom(`restaurant:${restaurantId}`, { ...payload, restaurant_id: restaurantId });
+  } catch (e) {
+    // WebSocket broadcast is optional; ignore.
+  }
+}
+
+// PATCH /api/orders/:id/items/:itemId/status
+async function changeItemStatus(req, res) {
+  const orderId = String(req.params.id);
+  const itemId = String(req.params.itemId);
+  if (!UUID_RE.test(orderId) || !UUID_RE.test(itemId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid order or item id" } });
+  }
+  const { status, source, reason } = req.body || {};
+  const logSource = normalizeLogSource(source);
+  const note = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 300) : null;
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const order = await lockedOrderRow(client, orderId, req.restaurant_id);
+    if (!order) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+    }
+    if (lineChangeBlocked(res, order)) {
+      await client.query("ROLLBACK");
+      return;
+    }
+    const line = await lockedItemRow(client, orderId, req.restaurant_id, itemId);
+    if (!line) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order line not found" } });
+    }
+    if (line.status === status) {
+      await client.query("ROLLBACK");
+      return res.json({ item: { id: line.id, status: line.status }, message: "item status unchanged" });
+    }
+    if (!(ITEM_TRANSITIONS[line.status] || []).includes(status)) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: { code: "validation_error", message: `cannot move a line from "${line.status}" to "${status}"` },
+      });
+    }
+
+    const updated = await lineStatusUpdate(client, line.id, status);
+    await insertItemStatusLog(client, {
+      restaurantId: req.restaurant_id,
+      orderId,
+      itemId: line.id,
+      fromStatus: line.status,
+      toStatus: status,
+      user: req.user,
+      source: logSource,
+      note,
+    });
+    await recordAudit(client, {
+      restaurant_id: req.restaurant_id,
+      user: req.user,
+      action: "order_item.status_changed",
+      entity_type: "order_item",
+      entity_id: line.id,
+      details: { order_id: orderId, from_status: line.status, to_status: status, source: logSource, reason: note },
+    });
+    await client.query("COMMIT");
+
+    broadcastLineChange(req.restaurant_id, {
+      type: logSource === "kds_recall" ? "order:item_recalled" : "order:item_status",
+      orderId,
+      itemId: line.id,
+      status,
+      production_unit_id: line.production_unit_id || null,
+    });
+    res.json({ item: updated.rows[0] });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    handleError(res, err, req);
+  } finally {
+    client.release();
+  }
+}
+
+// PATCH /api/orders/:id/items/status — move many lines at once ("all ready").
+async function changeItemsStatus(req, res) {
+  const orderId = String(req.params.id);
+  if (!UUID_RE.test(orderId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid order id" } });
+  }
+  const { status, item_ids, production_unit_id, source, reason } = req.body || {};
+  if (!item_ids && !production_unit_id) {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "item_ids or production_unit_id is required" },
+    });
+  }
+  const logSource = normalizeLogSource(source);
+  const note = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 300) : null;
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const order = await lockedOrderRow(client, orderId, req.restaurant_id);
+    if (!order) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+    }
+    if (lineChangeBlocked(res, order)) {
+      await client.query("ROLLBACK");
+      return;
+    }
+    const lines = await client.query(
+      `SELECT id, status, production_unit_id
+         FROM order_items
+        WHERE order_id = $1 AND restaurant_id = $2 AND status <> 'cancelled'
+          AND ($3::uuid[] IS NULL OR id = ANY($3::uuid[]))
+          AND ($4::uuid IS NULL OR production_unit_id = $4)
+        FOR UPDATE`,
+      [orderId, req.restaurant_id, item_ids || null, production_unit_id || null]
+    );
+
+    const moved = [];
+    for (const line of lines.rows) {
+      if (line.status === status) continue;
+      if (!(ITEM_TRANSITIONS[line.status] || []).includes(status)) continue;
+      await lineStatusUpdate(client, line.id, status);
+      await insertItemStatusLog(client, {
+        restaurantId: req.restaurant_id,
+        orderId,
+        itemId: line.id,
+        fromStatus: line.status,
+        toStatus: status,
+        user: req.user,
+        source: logSource,
+        note,
+      });
+      moved.push(line.id);
+    }
+
+    if (moved.length > 0) {
+      await recordAudit(client, {
+        restaurant_id: req.restaurant_id,
+        user: req.user,
+        action: "order.items_status_changed",
+        entity_type: "order",
+        entity_id: orderId,
+        details: { items: moved.length, to_status: status, source: logSource },
+      });
+    }
+    await client.query("COMMIT");
+
+    if (moved.length > 0) {
+      broadcastLineChange(req.restaurant_id, {
+        type: "order:items_status",
+        orderId,
+        itemIds: moved,
+        status,
+        production_unit_id: production_unit_id || null,
+      });
+    }
+    res.json({ updated: moved.length, status });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    handleError(res, err, req);
+  } finally {
+    client.release();
+  }
+}
+
+// POST /api/orders/:id/items/:itemId/cancel — cancel one line, with the stock
+// choice: keep (no movement), return (all or part goes back), waste (all).
+async function cancelOrderItem(req, res) {
+  const orderId = String(req.params.id);
+  const itemId = String(req.params.itemId);
+  if (!UUID_RE.test(orderId) || !UUID_RE.test(itemId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid order or item id" } });
+  }
+  const { reason, disposition, returned_qty } = req.body || {};
+  const mode = CANCEL_DISPOSITIONS.includes(disposition) ? disposition : "keep";
+  const note = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 300) : null;
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const order = await lockedOrderRow(client, orderId, req.restaurant_id);
+    if (!order) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+    }
+    if (lineChangeBlocked(res, order)) {
+      await client.query("ROLLBACK");
+      return;
+    }
+    const line = await lockedItemRow(client, orderId, req.restaurant_id, itemId);
+    if (!line) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "order line not found" } });
+    }
+    if (line.status === "cancelled") {
+      await client.query("ROLLBACK");
+      return res.json({ item: { id: line.id, status: "cancelled" }, message: "item already cancelled" });
+    }
+
+    const returnedQty = mode === "waste" ? 0 : returned_qty == null ? Number(line.qty) : Number(returned_qty);
+    if (!Number.isFinite(returnedQty) || returnedQty < 0 || returnedQty > Number(line.qty)) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: { code: "validation_error", message: "returned_qty must be between 0 and the line quantity" },
+      });
+    }
+
+    await client.query(
+      `UPDATE order_items
+          SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2,
+              cancel_reason = $3, cancel_scope = 'item'
+        WHERE id = $1`,
+      [line.id, req.user ? req.user.sub : null, note]
+    );
+    await insertItemStatusLog(client, {
+      restaurantId: req.restaurant_id,
+      orderId,
+      itemId: line.id,
+      fromStatus: line.status,
+      toStatus: "cancelled",
+      user: req.user,
+      source: normalizeLogSource(req.body && req.body.source),
+      note,
+    });
+    if (mode !== "keep") {
+      await client.query("SELECT cancel_order_item_inventory($1, $2, $3, $4)", [
+        req.restaurant_id,
+        line.id,
+        returnedQty,
+        mode,
+      ]);
+    }
+    await recordAudit(client, {
+      restaurant_id: req.restaurant_id,
+      user: req.user,
+      action: "order_item.cancelled",
+      entity_type: "order_item",
+      entity_id: line.id,
+      details: { order_id: orderId, disposition: mode, returned_qty: returnedQty, reason: note },
+    });
+
+    const totals = await client.query(
+      "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
+    );
+    await client.query("COMMIT");
+
+    broadcastLineChange(req.restaurant_id, {
+      type: "order:item_cancelled",
+      orderId,
+      itemId: line.id,
+      production_unit_id: line.production_unit_id || null,
+      disposition: mode,
+    });
+    res.json({
+      item: { id: line.id, status: "cancelled", cancel_reason: note, cancel_scope: "item" },
+      order: totals.rows[0] || null,
+    });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    handleError(res, err, req);
+  } finally {
+    client.release();
+  }
+}
+
 // GET /api/orders/:id/status-history - Get order status history
 async function getOrderStatusHistory(req, res) {
   const { id } = req.params;
@@ -937,6 +1382,8 @@ async function listOrders(req, res) {
     const ids = orders.map((o) => o.id);
     const itemsResult = await pool.query(
       `SELECT oi.id, oi.order_id, oi.name_snapshot, oi.qty, oi.unit_price, oi.line_total, oi.status,
+              oi.preparing_at, oi.ready_at, oi.served_at, oi.cancelled_at,
+              oi.cancel_reason, oi.cancel_scope,
               oi.production_unit_id, pu.name AS production_unit_name, pu.name_en AS production_unit_name_en,
               pu.kds_enabled AS production_unit_kds,
               COALESCE(pu.station_kind, c.station) AS station
@@ -958,6 +1405,12 @@ async function listOrders(req, res) {
         unit_price: Number(it.unit_price),
         line_total: Number(it.line_total),
         status: it.status,
+        preparing_at: it.preparing_at || null,
+        ready_at: it.ready_at || null,
+        served_at: it.served_at || null,
+        cancelled_at: it.cancelled_at || null,
+        cancel_reason: it.cancel_reason || null,
+        cancel_scope: it.cancel_scope || null,
         station: it.station || "kitchen",
         production_unit_id: it.production_unit_id || null,
         production_unit_name: it.production_unit_name || null,
@@ -986,6 +1439,7 @@ async function listOrders(req, res) {
         locked_by_name: o.locked_by_name || null,
         locked_at: o.locked_at || null,
         items: itemsByOrder.get(o.id) || [],
+        units: summarizeUnits(itemsByOrder.get(o.id) || []),
       })),
       total,
       limit,
@@ -1510,6 +1964,9 @@ module.exports = {
   addOrderItems,
   createPublicOrder,
   changeOrderStatus,
+  changeItemStatus,
+  changeItemsStatus,
+  cancelOrderItem,
   getOrderStatusHistory,
   listOrders,
   lockOrder,

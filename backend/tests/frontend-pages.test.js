@@ -174,6 +174,11 @@ describe("KDS page", () => {
     expect(barCard.textContent).toContain("Juice");
     expect(barCard.textContent).not.toContain("Pizza");
     expect(barCard.textContent).not.toContain("Gum");
+
+    // The line has its own state and its own buttons, not only the order's.
+    expect(barCard.textContent).toContain("Not started");
+    const lineButtons = Array.from(barCard.querySelectorAll("button")).map((b) => b.textContent);
+    expect(lineButtons).toEqual(expect.arrayContaining(["Start", "Cancel"]));
   });
 
   it("reloads the board from the header refresh button", async () => {

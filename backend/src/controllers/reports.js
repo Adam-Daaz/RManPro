@@ -836,12 +836,15 @@ async function kitchenPerformance(req, res) {
   if (!branch.valid) return;
   const stationFilter = req.query.station ? String(req.query.station) : null;
   try {
+    // A line's own ready time wins. Lines from before migration 71 never had a
+    // per-line state, so a still-pending line falls back to its order's ready
+    // time and older reports keep their numbers.
     const result = await pool.query(
       `WITH firsts AS (
          SELECT o.id, o.branch_id,
                 o.created_at,
                 MIN(l.created_at) FILTER (WHERE l.to_status = 'confirmed') AS confirmed_at,
-                MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS ready_at
+                MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS order_ready_at
            FROM orders o
            LEFT JOIN order_status_log l ON l.order_id = o.id
           WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
@@ -850,27 +853,37 @@ async function kitchenPerformance(req, res) {
           GROUP BY o.id, o.branch_id, o.created_at
        ),
        timed AS (
-         SELECT id, branch_id,
-                CASE WHEN COALESCE(ready_at, NULL) IS NOT NULL THEN
-                  GREATEST(0, EXTRACT(EPOCH FROM (ready_at - COALESCE(confirmed_at, created_at))))
+         SELECT f.id, f.branch_id,
+                COALESCE(f.confirmed_at, f.created_at) AS start_at,
+                COALESCE(oi.ready_at, f.order_ready_at) AS ready_at,
+                oi.id AS item_id, oi.name_snapshot, oi.menu_item_id,
+                oi.production_unit_id, oi.status AS item_status,
+                CASE WHEN COALESCE(oi.ready_at, f.order_ready_at) IS NOT NULL THEN
+                  GREATEST(0, EXTRACT(EPOCH FROM (
+                    COALESCE(oi.ready_at, f.order_ready_at) - COALESCE(f.confirmed_at, f.created_at))))
                 END AS prep_seconds
-           FROM firsts
+           FROM firsts f
+           JOIN order_items oi ON oi.order_id = f.id
+          WHERE oi.status <> 'cancelled'
        )
        SELECT t.id AS order_id, t.prep_seconds,
-              mi.id AS item_id, mi.name AS item_name,
-              COALESCE(c.station, 'kitchen') AS station
+              t.item_id, COALESCE(mi.name, t.name_snapshot) AS item_name,
+              COALESCE(pu.station_kind, c.station, 'kitchen') AS station,
+              pu.id AS unit_id, pu.name AS unit_name, pu.name_en AS unit_name_en
          FROM timed t
-         JOIN order_items oi ON oi.order_id = t.id
-         JOIN menu_items mi ON mi.id = oi.menu_item_id
+         LEFT JOIN menu_items mi ON mi.id = t.menu_item_id
          LEFT JOIN categories c ON c.id = mi.category_id
+         LEFT JOIN production_units pu ON pu.id = t.production_unit_id
         WHERE t.prep_seconds IS NOT NULL
-          AND ($5::text IS NULL OR COALESCE(c.station, 'kitchen') = $5::text)`,
+          AND (t.item_status IN ('ready', 'served') OR t.item_status = 'pending')
+          AND ($5::text IS NULL OR COALESCE(pu.station_kind, c.station, 'kitchen') = $5::text)`,
       [req.restaurant_id, from, to, branch.branchId, stationFilter]
     );
 
     // Group prep seconds by item.
     const byItem = new Map();
     const byStation = new Map();
+    const byUnit = new Map();
     for (const r of result.rows) {
       const ps = Number(r.prep_seconds);
       if (!byItem.has(r.item_id)) {
@@ -881,6 +894,17 @@ async function kitchenPerformance(req, res) {
         byStation.set(r.station, { station: r.station, values: [] });
       }
       byStation.get(r.station).values.push(ps);
+      const unitKey = r.unit_id || `legacy:${r.station}`;
+      if (!byUnit.has(unitKey)) {
+        byUnit.set(unitKey, {
+          id: r.unit_id || null,
+          name: r.unit_name || r.station,
+          name_en: r.unit_name_en || null,
+          station: r.station,
+          values: [],
+        });
+      }
+      byUnit.get(unitKey).values.push(ps);
     }
 
     const prepTargetSec = prepTarget * 60;
@@ -916,7 +940,25 @@ async function kitchenPerformance(req, res) {
       })
       .sort((a, b) => (b.avg_seconds || 0) - (a.avg_seconds || 0));
 
-    res.json({ from, to, target_min: prepTarget, items, stations });
+    const units = Array.from(byUnit.values())
+      .map((b) => {
+        const s = summarize(b.values, prepTargetSec);
+        return {
+          id: b.id,
+          name: b.name,
+          name_en: b.name_en,
+          station: b.station,
+          orders_count: s.count,
+          avg_seconds: s.avg_seconds,
+          median_seconds: s.median_seconds,
+          p90_seconds: s.p90_seconds,
+          within_target: s.within_target,
+          compliance_pct: s.compliance_pct,
+        };
+      })
+      .sort((a, b) => (b.avg_seconds || 0) - (a.avg_seconds || 0));
+
+    res.json({ from, to, target_min: prepTarget, items, stations, units });
   } catch (err) {
     handleError(res, err, req);
   }

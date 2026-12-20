@@ -95,6 +95,7 @@ RMan/
 | `payments` | كل دفعة (كلي/جزئي/مقدم) مع طريقة الدفع والمفتاح الحاجز |
 | `refunds` | المرتجعات وإلغاء الدفع مع السبب والاعتماد |
 | `order_status_log` | سجل تغيّر حالة كل طلب (من/إلى/من غيّر/متى) |
+| `order_item_status_log` | سجل تغيّر حالة كل بند على حدة (append-only) |
 | `idempotency_keys` | مفاتيح منع تكرار الدفع (scope + key + الاستجابة + TTL) |
 | `invoice_sequences` | تسلسل رقم الفاتورة لكل فرع/سنة |
 | `invoice_submissions` | سجل إرسال الفواتير لهيئة الزكاة ومحاولاتها |
@@ -236,7 +237,9 @@ GET    /api/orders/:id                ← تفاصيل طلب
 POST   /api/orders                    ← طلب جديد
 PATCH  /api/orders/:id/status         ← تغيير الحالة
 PATCH  /api/orders/:id/pay            ← دفع
-DELETE /api/orders/:id/items/:itemId  ← إلغاء صنف
+PATCH  /api/orders/:id/items/:itemId/status  ← حالة بند واحد (preparing / ready / served)
+PATCH  /api/orders/:id/items/status          ← عدة بنود (كل بنود وحدة إنتاج) دفعة واحدة
+POST   /api/orders/:id/items/:itemId/cancel  ← إلغاء بند مع اختيار تصرف المخزون
 ```
 
 **تسلسل حالات الطلب:**
@@ -1124,6 +1127,19 @@ RMan/
 - فهرس `(order_id, created_at)`، ولا `UPDATE`/`DELETE` إطلاقًا.
 - منه تُحسب: زمن التحضير = `ready` − `confirmed`، وزمن التسليم = `delivered` − `out_for_delivery`، ونسبة الإلغاء.
 - التأخير يُقاس على الوقت الأصلي للطلب لا على وقت المزامنة، حتى لا تُخفي إعادة الطباعة أو تعديل الملاحظات الحقيقة.
+
+### 16.2.1 حالة كل بند (`order_items.status`)
+
+الطلب يبقى بحالته الإجمالية، ولكل بند حالته: `pending → preparing → ready → served`، وأي حالة → `cancelled`. البار ينهي مشروباته والطلب ما زال `preparing` في المطبخ.
+
+- أوقات البند: `preparing_at` / `ready_at` / `served_at`، وعند الإلغاء `cancelled_at` + `cancelled_by` + `cancel_reason` + `cancel_scope` (`item` أو `order`).
+- كل تغيير يُكتب في `order_item_status_log` بنفس transaction، والسجل append-only.
+- استثناء واحد: مسح بيانات الديمو يرفع الحماية داخل معاملته فقط (`SET LOCAL rman.allow_log_purge = 'on'`) ليحذف سجلات الطلبات التي يمسحها مع بنودها. أي مسار آخر لا يستطيع تعديل السجل أو حذفه.
+- الشاشة تُظهر لكل بند زرّه وشارته، وكل وحدة لها عدّاد «جاهز ٢ من ٣» وزر «تم الكل».
+- **الإلغاء:** بند (`cancel_scope = item`) لا يغيّر حالة الطلب. إلغاء الطلب يغلق بنوده المتبقية بـ`cancel_scope = order`.
+- **المخزون عند إلغاء بند بعد التأكيد:** الشيف يختار `keep` (بلا حركة)، `return` (كل المواد أو جزء منها يعود)، أو `waste` (يُسجَّل هدرًا بلا إرجاع). المواد خُصمت عند التأكيد، فالجزء غير المرتجع لا يُخصم مرتين. المفتاح `item_cancel:<item id>` يمنع التكرار.
+- إجمالي الطلب يستثني البنود الملغاة تلقائيًا (`recalc_order_total`)، والفاتورة المصدرة سابقًا لا تتغير.
+- تقرير أداء المطبخ يستخدم `order_items.ready_at`، ويرجع لوقت الطلب للبيانات الأقدم. الإلغاء ممنوع بعد الدفع (يبقى مسار المرتجع).
 
 **معيار قبول:** دورة طلب كاملة تُنتج 5–7 أسطر بالتسلسل الصحيح، وسطر offline يحمل `source = offline_sync` ووقت الجهاز الأصلي.
 
