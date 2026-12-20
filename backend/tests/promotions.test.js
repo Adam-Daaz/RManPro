@@ -153,6 +153,44 @@ describe("promotions", () => {
     await removePromotion(discountId);
   });
 
+  it("prices a saved unpaid order before the cashier pays it", async () => {
+    const dRes = await request(app).post("/api/discounts").set(auth()).send({
+      name: "Saved order 10%", type: "percent", value: 10, auto_apply: true, promotion_kind: "auto",
+    });
+    expect(dRes.status).toBe(201);
+    const discountId = dRes.body.discount.id;
+
+    const orderRes = await request(app).post("/api/orders").set(auth()).send({
+      table_id: tableId, items: [{ menu_item_id: menuItemId, quantity: 2, unit_price: 50 }],
+    });
+    expect(orderRes.status).toBe(201);
+    const orderId = orderRes.body.order.id;
+    expect(Number(orderRes.body.order.discount_total)).toBe(0);
+
+    // No cart lines: the stored lines of the saved order are what gets priced.
+    const preview = await request(app)
+      .post("/api/promotions/preview")
+      .set(auth())
+      .send({ order_id: orderId });
+    expect(preview.status).toBe(200);
+    expect(Number(preview.body.base_total)).toBe(100);
+    const mine = preview.body.promotions.find((promo) => promo.id === discountId);
+    expect(Number(mine.amount)).toBe(10);
+
+    // A promotion already applied must not be quoted a second time.
+    await request(app).post(`/api/orders/${orderId}/promotions/auto-apply`).set(auth());
+    const again = await request(app)
+      .post("/api/promotions/preview")
+      .set(auth())
+      .send({ order_id: orderId });
+    expect(again.status).toBe(200);
+    const mineAgain = again.body.promotions.find((promo) => promo.id === discountId);
+    expect(mineAgain).toBeUndefined();
+
+    await pool.query("UPDATE orders SET status = 'cancelled' WHERE id = $1", [orderId]);
+    await removePromotion(discountId);
+  });
+
   it("gives one free unit per bought set for a buy-one-get-one offer", async () => {
     const dRes = await request(app).post("/api/discounts").set(auth()).send({
       name: "BOGO bread",

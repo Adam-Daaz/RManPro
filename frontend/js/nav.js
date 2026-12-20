@@ -204,6 +204,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.780.2",
+      ar: "الطلب المحفوظ غير المدفوع صار يعرض الخصم التلقائي والإجمالي النهائي قبل الدفع: الكاشير يفتح طلبًا محفوظًا فيرى الخصم مباشرة، وتُسعَّر بنوده المحفوظة مع البنود التي يضيفها الآن.",
+      en: "A saved unpaid order now shows the automatic discount and the final total before payment: the cashier opens a stored order and sees the discount at once, priced over its stored lines and any lines added now.",
+    },
+    {
       version: "0.780.1",
       ar: "الخصم التلقائي يظهر في ملخص الطلب قبل الدفع: الكاشير يرى الخصم والإجمالي النهائي بمجرد إضافة الأصناف، من نفس الحساب الذي يُطبَّق فعليًا عند الدفع.",
       en: "An automatic promotion now shows in the order summary before payment: the cashier sees the discount and the final total as soon as the items are added, from the same calculation that is charged at payment.",

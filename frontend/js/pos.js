@@ -668,7 +668,12 @@ function removeItem(id) {
 }
 
 function cartKey() {
-  return JSON.stringify(orderItems.map((it) => [it.id, it.quantity, Number(it.price || 0)]));
+  // A loaded order is priced with its stored lines, so its id is part of the key.
+  const lines = loadedOrder ? newItems : orderItems;
+  return JSON.stringify([
+    loadedOrder ? loadedOrder.id : null,
+    lines.map((it) => [it.id, it.quantity, Number(it.price || 0)]),
+  ]);
 }
 
 function resetPromotionPreview() {
@@ -686,25 +691,33 @@ function schedulePromotionPreview() {
 
 async function refreshPromotionPreview() {
   resetPromotionPreview();
-  // A loaded order already carries what the server stored; only a cart that
-  // does not exist yet needs a quote.
-  if (loadedOrder || pendingOrderId || orderItems.length === 0 || !navigator.onLine) {
+  // A ticket already with the kitchen is paid, not repriced here.
+  if (pendingOrderId && !loadedOrder) {
+    renderOrder();
+    return;
+  }
+  // A saved unpaid order is quoted with its stored lines plus the lines added
+  // now, so the cashier sees the automatic discount before paying.
+  const lines = loadedOrder ? newItems : orderItems;
+  if ((!loadedOrder && lines.length === 0) || !navigator.onLine) {
     renderOrder();
     return;
   }
   const key = cartKey();
   promoPreviewKey = key;
+  const body = {
+    items: lines.map((it) => ({
+      menu_item_id: it.id,
+      quantity: Number(it.quantity),
+      unit_price: Number(it.price || 0),
+    })),
+  };
+  if (loadedOrder) body.order_id = loadedOrder.id;
   try {
     const res = await fetch("/api/promotions/preview", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({
-        items: orderItems.map((it) => ({
-          menu_item_id: it.id,
-          quantity: Number(it.quantity),
-          unit_price: Number(it.price || 0),
-        })),
-      }),
+      body: JSON.stringify(body),
     });
     if (handleUnauthorized(res)) return;
     const data = res.ok ? await res.json() : null;
@@ -768,12 +781,13 @@ function renderOrder() {
   // net + VAT must land back on it, line by line. A loaded order starts from
   // the totals the server stored, plus the lines added in this session.
   const num = (value) => Number(value) || 0;
-  const previewDiscount = loadedOrder ? 0 : Math.min(promoPreview, roundMoney(subtotal + taxTotal));
-  const sub = loadedOrder ? num(loadedOrder.subtotal) + subtotal : roundMoney(subtotal);
+  const billBase = loadedOrder ? num(loadedOrder.subtotal) + subtotal : roundMoney(subtotal);
+  const previewDiscount = Math.min(promoPreview, roundMoney(billBase + taxTotal));
+  const sub = billBase;
   const disc = (loadedOrder ? num(loadedOrder.discount_total) : 0) + previewDiscount;
   const tax = loadedOrder ? num(loadedOrder.tax_amount) + taxTotal : roundMoney(taxTotal);
   const grandTotal = loadedOrder
-    ? num(loadedOrder.grand_total) + roundMoney(subtotal + taxTotal)
+    ? num(loadedOrder.grand_total) + roundMoney(subtotal + taxTotal) - previewDiscount
     : roundMoney(subtotal + taxTotal - previewDiscount);
 
   document.getElementById("subtotal").textContent = roundMoney(sub).toFixed(2);
@@ -855,6 +869,8 @@ async function loadOpenOrderForTable(tableId) {
   const tag = document.getElementById("orderTag");
   if (tag) tag.hidden = false;
   renderOrder();
+  // Price the stored lines now, not only when the cashier presses Pay.
+  schedulePromotionPreview();
   showStatus(
     t("pos_open_order_loaded", { total: Number(open.grand_total).toFixed(2) }),
     "success"
@@ -866,6 +882,7 @@ function clearOrderItems() {
   orderItems = [];
   newItems = [];
   loadedOrder = null;
+  resetPromotionPreview();
   const codeEl = document.getElementById("discountCode");
   if (codeEl) codeEl.value = "";
   const tag = document.getElementById("orderTag");
@@ -980,6 +997,7 @@ async function flushNewItems() {
     loadedOrder = { ...loadedOrder, ...data.order };
     newItems = [];
     renderOrder();
+    schedulePromotionPreview();
     return true;
   } catch (err) {
     showStatus(t("pos_add_items_fail", { error: err.message }));

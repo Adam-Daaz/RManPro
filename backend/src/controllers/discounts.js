@@ -710,39 +710,78 @@ async function quoteAutoPromotions(client, { restaurantId, orderItems, grossTota
  * Prices the cart's automatic promotions without creating or changing an order.
  */
 async function previewPromotions(req, res) {
+  const lineSchema = z.object({
+    menu_item_id: z.string().trim().regex(UUID_RE_D),
+    quantity: z.number().positive(),
+    unit_price: z.number().nonnegative(),
+  });
   const schema = z.object({
-    items: z
-      .array(
-        z.object({
-          menu_item_id: z.string().trim().regex(UUID_RE_D),
-          quantity: z.number().positive(),
-          unit_price: z.number().nonnegative(),
-        })
-      )
-      .min(1),
+    // An unpaid order already exists: its stored lines are priced too, so the
+    // cashier sees the real total before paying.
+    order_id: z.string().trim().regex(UUID_RE_D).optional(),
+    items: z.array(lineSchema).default([]),
   });
   const parsed = schema.safeParse(req.body || {});
-  if (!parsed.success) {
-    return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: parsed.error.format() } });
+  if (!parsed.success || (!parsed.data.order_id && parsed.data.items.length === 0)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid input", details: parsed.success ? undefined : parsed.error.format() } });
   }
-
-  const orderItems = parsed.data.items.map((item) => ({
-    menu_item_id: item.menu_item_id,
-    qty: item.quantity,
-    unit_price: item.unit_price,
-    status: "pending",
-  }));
-  const grossTotal = orderItems.reduce(
-    (sum, item) => sum + Math.round(Number(item.unit_price) * Number(item.qty) * 100) / 100,
-    0
-  );
 
   const client = await pool.connect();
   try {
+    const orderItems = [];
+    let grossTotal = 0;
+    let appliedIds = [];
+
+    if (parsed.data.order_id) {
+      const orderRes = await client.query(
+        "SELECT id FROM orders WHERE id = $1 AND restaurant_id = $2",
+        [parsed.data.order_id, req.restaurant_id]
+      );
+      if (orderRes.rows.length === 0) {
+        return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
+      }
+      const lines = await client.query(
+        `SELECT menu_item_id, qty, unit_price, COALESCE(modifier_delta, 0) AS modifier_delta,
+                COALESCE(line_discount, 0) AS line_discount
+           FROM order_items
+          WHERE order_id = $1 AND restaurant_id = $2
+            AND COALESCE(status, 'pending') <> 'cancelled'`,
+        [parsed.data.order_id, req.restaurant_id]
+      );
+      for (const row of lines.rows) {
+        orderItems.push({
+          menu_item_id: row.menu_item_id,
+          qty: Number(row.qty),
+          unit_price: Number(row.unit_price),
+          status: "pending",
+        });
+        grossTotal += Math.round(
+          (Number(row.unit_price) * Number(row.qty) + Number(row.modifier_delta) - Number(row.line_discount)) * 100
+        ) / 100;
+      }
+      // A promotion already on the order must not be priced twice.
+      const applied = await client.query(
+        "SELECT discount_id FROM order_discounts WHERE order_id = $1 AND restaurant_id = $2",
+        [parsed.data.order_id, req.restaurant_id]
+      );
+      appliedIds = applied.rows.map((row) => row.discount_id);
+    }
+
+    for (const item of parsed.data.items) {
+      orderItems.push({
+        menu_item_id: item.menu_item_id,
+        qty: item.quantity,
+        unit_price: item.unit_price,
+        status: "pending",
+      });
+      grossTotal += Math.round(Number(item.unit_price) * Number(item.quantity) * 100) / 100;
+    }
+
     const quote = await quoteAutoPromotions(client, {
       restaurantId: req.restaurant_id,
       orderItems,
       grossTotal,
+      appliedIds,
     });
     res.json({
       base_total: grossTotal,
