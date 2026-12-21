@@ -666,18 +666,17 @@ async function changeOrderStatus(req, res) {
       if (paymentStatus === "paid") {
         // A paid bill goes through the refund path; its stock stays as it is.
         cancelDisposition = "keep";
-      } else if (await orderStockDeducted(client, restaurantId, id)) {
-        if (requested === "return" || requested === "waste") {
-          cancelDisposition = requested;
-        } else if (logSource === "system" && (!requested || requested === "keep")) {
-          // An automatic caller has nobody to ask; it says keep explicitly.
-          cancelDisposition = "keep";
-        } else {
-          await client.query("ROLLBACK");
-          return dispositionRequired(res);
-        }
-      } else {
+      } else if (!(await orderStockDeducted(client, restaurantId, id))) {
+        // Nothing is out of stock yet, so any choice is safe.
         cancelDisposition = requested || "keep";
+      } else if (requested === "return" || requested === "waste") {
+        cancelDisposition = requested;
+      } else if (logSource === "system") {
+        // An automatic caller has nobody to ask; it says keep explicitly.
+        cancelDisposition = "keep";
+      } else {
+        await client.query("ROLLBACK");
+        return dispositionRequired(res);
       }
     }
 
@@ -774,7 +773,7 @@ async function changeOrderStatus(req, res) {
     // reason and the stock choice the caller sent. A line cancelled on its own
     // (cancelOrderItem) keeps cancel_scope = 'item', so the two stay apart.
     if (status === "cancelled" && fromStatus !== "cancelled") {
-      const disposition = cancelDisposition || "keep";
+      const disposition = cancelDisposition;
       const openLines = await client.query(
         `SELECT id, status, qty FROM order_items
           WHERE order_id = $1 AND restaurant_id = $2 AND status <> 'cancelled'

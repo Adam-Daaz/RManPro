@@ -15,26 +15,25 @@ function unitName(unit) {
   return (currentLang() === "en" && unit.name_en) || unit.name;
 }
 
-function options(choices, selected) {
-  return choices
+// One builder for every select on the page: [value, i18n key] pairs, and the
+// current value.
+function selectOptions(pairs, selected) {
+  return pairs
     .map(
-      (c) =>
-        `<option value="${escapeHtml(c.value)}"${c.value === selected ? " selected" : ""}>${escapeHtml(c.label)}</option>`
+      ([value, key]) =>
+        `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(t(key))}</option>`
     )
     .join("");
 }
 
 const STATIONS = [
-  { value: "kitchen", key: "station_kitchen" },
-  { value: "bar", key: "station_bar" },
-  { value: "cashier", key: "station_cashier" },
+  ["kitchen", "station_kitchen"],
+  ["bar", "station_bar"],
+  ["cashier", "station_cashier"],
 ];
 
 function stationChoices(selected) {
-  return options(
-    STATIONS.map((station) => ({ value: station.value, label: t(station.key) })),
-    selected
-  );
+  return selectOptions(STATIONS, selected);
 }
 
 let units = [];
@@ -161,13 +160,6 @@ const REASON_USAGES = [
   ["both", "cancel_reason_usage_both"],
 ];
 
-function usageOptions(selected) {
-  return REASON_USAGES.map(
-    ([value, key]) =>
-      `<option value="${value}"${value === selected ? " selected" : ""}>${escapeHtml(t(key))}</option>`
-  ).join("");
-}
-
 // Preselects the stock choice in the cancel dialog; the server still asks for
 // an explicit mode in the request.
 const DEFAULT_MODES = [
@@ -176,24 +168,17 @@ const DEFAULT_MODES = [
   ["waste", "cancel_reason_default_waste"],
 ];
 
-function defaultModeOptions(selected) {
-  return DEFAULT_MODES.map(
-    ([value, key]) =>
-      `<option value="${value}"${value === (selected || "") ? " selected" : ""}>${escapeHtml(t(key))}</option>`
-  ).join("");
-}
-
 function renderCancelReasons() {
   const list = document.getElementById("cancelReasonsList");
   if (!list) return;
   list.innerHTML = cancelReasons
     .map(
-      (r) => `<div class="unit-row" data-reason-code="${escapeHtml(r.code)}">
+      (r) => `<div class="unit-row">
         <code dir="ltr">${escapeHtml(r.code)}</code>
         <input class="r-name" type="text" maxlength="80" value="${escapeHtml(r.name)}" aria-label="${escapeHtml(t("name"))}">
         <input class="r-name-en" type="text" maxlength="80" value="${escapeHtml(r.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("name_en"))}">
-        <select class="r-usage" aria-label="${escapeHtml(t("cancel_reason_usage"))}">${usageOptions(r.usage || "cancel")}</select>
-        <select class="r-default" aria-label="${escapeHtml(t("cancel_reason_default_mode"))}">${defaultModeOptions(r.default_mode)}</select>
+        <select class="r-usage" aria-label="${escapeHtml(t("cancel_reason_usage"))}">${selectOptions(REASON_USAGES, r.usage || "cancel")}</select>
+        <select class="r-default" aria-label="${escapeHtml(t("cancel_reason_default_mode"))}">${selectOptions(DEFAULT_MODES, r.default_mode || "")}</select>
         <label><input class="r-manager" type="checkbox"${r.requires_manager ? " checked" : ""}> ${escapeHtml(t("cancel_reason_manager"))}</label>
         <label><input class="r-active" type="checkbox"${r.is_active ? " checked" : ""}> ${escapeHtml(t("cancel_reason_active"))}</label>
         <button class="btn btn-sm" data-reason-action="save" data-reason-id="${escapeHtml(r.id)}">${escapeHtml(t("save"))}</button>
