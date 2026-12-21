@@ -19,7 +19,10 @@ beforeAll(async () => {
   if (login.status !== 200) throw new Error("login failed");
   token = login.body.access_token;
 
-  const cat = await pool.query("SELECT c.id AS category_id FROM categories c JOIN menu_items m ON m.category_id = c.id WHERE c.is_active = TRUE LIMIT 1");
+  const cat = await pool.query(
+    "SELECT c.id AS category_id FROM categories c JOIN menu_items m ON m.category_id = c.id WHERE c.is_active = TRUE AND c.restaurant_id = $1 LIMIT 1",
+    [RESTAURANT]
+  );
   categoryId = cat.rows[0].category_id;
 
   const inv = await pool.query(
