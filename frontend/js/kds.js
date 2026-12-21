@@ -408,8 +408,18 @@ function openCancelItemDialog(order, item) {
     backdrop.remove();
     dialog.remove();
   };
-  const cancelBtn = el("button", { type: "button", className: "item-btn", text: t("kds_cancel") });
-  const confirmBtn = el("button", { type: "button", className: "item-btn danger", text: t("item_cancel_confirm") });
+  // Full-size dialog buttons: the line-row chip style is too small here, and the
+  // confirm is the one action that removes food, so it reads as dangerous.
+  const cancelBtn = el("button", {
+    type: "button",
+    text: t("kds_cancel"),
+    style: "padding:0.4rem 0.9rem;border-radius:8px;border:1px solid var(--border-strong,#cfc9bd);background:var(--surface,#fff);color:var(--text,#1c1917);cursor:pointer;font-family:inherit",
+  });
+  const confirmBtn = el("button", {
+    type: "button",
+    text: t("item_cancel_confirm"),
+    style: "padding:0.4rem 0.9rem;border-radius:8px;border:none;background:var(--danger,#b91c1c);color:var(--accent-on,#fff);cursor:pointer;font-family:inherit;font-weight:600",
+  });
   cancelBtn.addEventListener("click", close);
   backdrop.addEventListener("click", close);
   confirmBtn.addEventListener("click", async () => {

@@ -19,9 +19,15 @@
     .field input,.field select{padding:0.4rem;font-size:0.9rem}
     .btn{padding:0.45rem 0.9rem;border:none;border-radius:4px;cursor:pointer;font-size:0.85rem;font-family:inherit}
     .btn-sm{padding:0.25rem 0.6rem;font-size:0.75rem}
-    .unit-row{display:flex;align-items:center;gap:.5rem;padding:.5rem 0;border-top:1px solid var(--border);flex-wrap:wrap}
-    .unit-row input[type=text],.unit-row select{padding:.3rem}
-    .unit-row label{display:inline-flex;align-items:center;gap:.25rem;font-size:.85rem}
+    /* Fixed columns keep every row on one line: no clipped names, no buttons
+       dropping to a line of their own. Narrow screens stack the fields. */
+    .unit-row{display:grid;gap:.5rem;align-items:center;padding:.5rem 0;border-top:1px solid var(--border)}
+    .unit-row.units{grid-template-columns:minmax(8rem,1fr) minmax(8rem,1fr) 6.5rem minmax(6rem,.8fr) auto auto auto auto auto}
+    .unit-row.reasons{grid-template-columns:6rem minmax(8rem,1fr) minmax(10rem,1.2fr) 5.5rem 8rem auto auto auto}
+    .unit-row input[type=text],.unit-row select{width:100%;padding:.3rem}
+    .unit-row label{display:inline-flex;align-items:center;gap:.25rem;font-size:.85rem;white-space:nowrap}
+    .unit-row button{justify-self:start}
+    @media (max-width:760px){.unit-row.units,.unit-row.reasons{grid-template-columns:1fr 1fr}}
     .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
     .alert.show{display:block}
   </style>

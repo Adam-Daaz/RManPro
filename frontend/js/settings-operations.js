@@ -43,7 +43,7 @@ function renderUnits() {
   if (!list) return;
   list.innerHTML = units
     .map(
-      (u) => `<div class="unit-row" data-unit-id="${escapeHtml(u.id)}">
+      (u) => `<div class="unit-row units" data-unit-id="${escapeHtml(u.id)}">
         <input class="u-name" type="text" maxlength="80" value="${escapeHtml(u.name)}" placeholder="${escapeHtml(t("unit_name_ph"))}" aria-label="${escapeHtml(t("aria_unit"))}">
         <input class="u-name-en" type="text" maxlength="80" value="${escapeHtml(u.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("aria_name_en"))}">
         <select class="u-kind" aria-label="${escapeHtml(t("aria_station"))}">${stationChoices(u.station_kind)}</select>
@@ -173,7 +173,7 @@ function renderCancelReasons() {
   if (!list) return;
   list.innerHTML = cancelReasons
     .map(
-      (r) => `<div class="unit-row">
+      (r) => `<div class="unit-row reasons">
         <code dir="ltr">${escapeHtml(r.code)}</code>
         <input class="r-name" type="text" maxlength="80" value="${escapeHtml(r.name)}" aria-label="${escapeHtml(t("name"))}">
         <input class="r-name-en" type="text" maxlength="80" value="${escapeHtml(r.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("name_en"))}">
