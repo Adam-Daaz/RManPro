@@ -8,7 +8,7 @@ const { recordAudit } = require("../lib/audit");
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
 const CODE_RE = /^[a-z0-9_]{2,40}$/u;
 const COLUMNS =
-  "id, code, name, name_en, requires_manager, is_active, sort_order, usage, created_at, updated_at";
+  "id, code, name, name_en, requires_manager, is_active, sort_order, usage, default_mode, created_at, updated_at";
 
 // One list serves two jobs: cancelling a line and recalling a ticket. `usage`
 // says where a reason shows up, so the kitchen recall dialog never lists the
@@ -22,6 +22,9 @@ const baseShape = {
   requires_manager: z.boolean().optional(),
   sort_order: z.number().int().min(0).max(999).optional(),
   usage: z.enum(USAGE_VALUES).optional(),
+  // Preselected stock choice in the cancel dialog; the API still needs an
+  // explicit mode. null clears it.
+  default_mode: z.enum(["return", "waste"]).nullable().optional(),
 };
 const createSchema = z.object(baseShape);
 const updateSchema = z.object({
@@ -31,6 +34,7 @@ const updateSchema = z.object({
   is_active: z.boolean().optional(),
   sort_order: baseShape.sort_order,
   usage: baseShape.usage,
+  default_mode: baseShape.default_mode,
 });
 
 function validationError(res, parsed) {
@@ -78,8 +82,8 @@ async function createReason(req, res) {
     }
     const ins = await client.query(
       `INSERT INTO cancel_reasons
-         (restaurant_id, code, name, name_en, requires_manager, sort_order, usage)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (restaurant_id, code, name, name_en, requires_manager, sort_order, usage, default_mode)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING ${COLUMNS}`,
       [
         req.restaurant_id,
@@ -89,6 +93,7 @@ async function createReason(req, res) {
         data.requires_manager === true,
         data.sort_order || 0,
         data.usage || "cancel",
+        data.default_mode || null,
       ]
     );
     await recordAudit(client, {
@@ -128,6 +133,7 @@ async function updateReason(req, res) {
               is_active = COALESCE($6, is_active),
               sort_order = COALESCE($7, sort_order),
               usage = COALESCE($8, usage),
+              default_mode = CASE WHEN $9::boolean THEN $10::text ELSE default_mode END,
               updated_at = now()
         WHERE id = $1 AND restaurant_id = $2
         RETURNING ${COLUMNS}`,
@@ -140,6 +146,8 @@ async function updateReason(req, res) {
         data.is_active ?? null,
         data.sort_order ?? null,
         data.usage ?? null,
+        data.default_mode !== undefined,
+        data.default_mode ?? null,
       ]
     );
     if (upd.rows.length === 0) {

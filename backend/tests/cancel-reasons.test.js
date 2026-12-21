@@ -192,3 +192,38 @@ describe("cancel reasons", () => {
       .send({ status: "cancelled" });
   });
 });
+
+describe("preselected stock choice", () => {
+  it("stores return or waste on a reason and clears it", async () => {
+    const created = await request(app)
+      .post("/api/cancel-reasons")
+      .set(auth(adminToken))
+      .send({ code: "test_kitchen_error", name: "خطأ في المطبخ", default_mode: "waste" });
+    expect(created.status).toBe(201);
+    expect(created.body.reason.default_mode).toBe("waste");
+    const id = created.body.reason.id;
+
+    const patched = await request(app)
+      .patch(`/api/cancel-reasons/${id}`)
+      .set(auth(adminToken))
+      .send({ default_mode: "return" });
+    expect(patched.status).toBe(200);
+    expect(patched.body.reason.default_mode).toBe("return");
+
+    // An empty value removes the preselection again.
+    const cleared = await request(app)
+      .patch(`/api/cancel-reasons/${id}`)
+      .set(auth(adminToken))
+      .send({ default_mode: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.reason.default_mode).toBeNull();
+
+    const bad = await request(app)
+      .patch(`/api/cancel-reasons/${id}`)
+      .set(auth(adminToken))
+      .send({ default_mode: "keep" });
+    expect(bad.status).toBe(400);
+
+    await pool.query("DELETE FROM cancel_reasons WHERE id = $1", [id]);
+  });
+});

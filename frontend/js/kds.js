@@ -331,18 +331,23 @@ function openCancelItemDialog(order, item) {
     ])
   );
 
+  // After confirmation the materials are already out of stock, so the chef
+  // must pick return or waste. Before it, keep is still a valid choice.
+  const requiresChoice = Boolean(order.status) && order.status !== "pending";
   const reasonPick = el("select", { style: "width:100%;padding:0.4rem;border:1px solid var(--border);border-radius:8px;font-family:inherit" });
   const noReason = el("option", { text: t("item_cancel_reason_none") });
   noReason.value = "";
   reasonPick.append(noReason);
   dialog.append(el("label", { text: t("item_cancel_reason_pick"), style: "display:block;font-size:0.85rem;margin:0.5rem 0 0.25rem" }));
   dialog.append(reasonPick);
+  const reasonDefaultMode = new Map();
   loadCancelReasons().then((reasons) => {
     const en = currentLang() === "en";
     for (const r of reasons) {
       const option = el("option", { text: (en && r.name_en) || r.name });
       option.value = r.code;
       reasonPick.append(option);
+      if (r.default_mode) reasonDefaultMode.set(r.code, r.default_mode);
     }
   });
 
@@ -354,11 +359,15 @@ function openCancelItemDialog(order, item) {
   dialog.append(reason);
 
   const disposition = el("select", { style: "width:100%;padding:0.4rem;border:1px solid var(--border);border-radius:8px;font-family:inherit" });
-  for (const [value, key] of [
-    ["return", "item_cancel_return"],
-    ["waste", "item_cancel_waste"],
-    ["keep", "item_cancel_keep"],
-  ]) {
+  if (requiresChoice) {
+    const pick = el("option", { text: t("item_cancel_choose") });
+    pick.value = "";
+    disposition.append(pick);
+  }
+  const modeChoices = requiresChoice
+    ? [["return", "item_cancel_return"], ["waste", "item_cancel_waste"]]
+    : [["return", "item_cancel_return"], ["waste", "item_cancel_waste"], ["keep", "item_cancel_keep"]];
+  for (const [value, key] of modeChoices) {
     const option = el("option", { text: t(key) });
     option.value = value;
     disposition.append(option);
@@ -383,6 +392,15 @@ function openCancelItemDialog(order, item) {
     returned.style.display = partial ? "block" : "none";
   };
   disposition.addEventListener("change", syncReturned);
+  // A reason may name the usual choice (kitchen mistake -> waste). It only
+  // preselects; the chef can still change it before confirming.
+  reasonPick.addEventListener("change", () => {
+    const preset = reasonDefaultMode.get(reasonPick.value);
+    if (requiresChoice && !disposition.value && preset) {
+      disposition.value = preset;
+      syncReturned();
+    }
+  });
   syncReturned();
 
   const actions = el("div", { style: "display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1rem" });
@@ -395,6 +413,10 @@ function openCancelItemDialog(order, item) {
   cancelBtn.addEventListener("click", close);
   backdrop.addEventListener("click", close);
   confirmBtn.addEventListener("click", async () => {
+    if (requiresChoice && (disposition.value !== "return" && disposition.value !== "waste")) {
+      showKdsMessage(t("item_cancel_need_disposition"));
+      return;
+    }
     confirmBtn.disabled = true;
     try {
       const payload = {
@@ -418,7 +440,11 @@ function openCancelItemDialog(order, item) {
       });
       if (handleUnauthorized(res)) return;
       if (!res.ok) {
-        showKdsMessage(t("item_cancel_failed"));
+        const body = await res.json().catch(() => ({}));
+        const code = body && body.error ? body.error.code : null;
+        showKdsMessage(
+          code === "disposition_required" ? t("item_cancel_need_disposition") : t("item_cancel_failed")
+        );
         return;
       }
       close();

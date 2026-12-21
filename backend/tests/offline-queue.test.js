@@ -283,3 +283,24 @@ describe("OfflineQueue sync", () => {
     expect(q.getFailed()).toHaveLength(0);
   });
 });
+
+describe("OfflineQueue permanent rejection", () => {
+  it("moves a refused cancel to the failed list and keeps replaying the rest", async () => {
+    const q = new OfflineQueue();
+    q.enqueueCheckout({ clientUuid: "cancel-1", status: "cancelled" });
+    q.enqueueCheckout({ clientUuid: "status-2", status: "ready" });
+    q.setCheckoutProcessor(async (payload) => {
+      if (payload.clientUuid === "cancel-1") {
+        const err = new Error("disposition required");
+        err.status = 400;
+        throw err;
+      }
+    });
+
+    const result = await q.sync();
+    expect(result).toEqual({ synced: 1, failed: 1 });
+    expect(q.getPending()).toHaveLength(0);
+    expect(q.getFailed().map((e) => e.client_uuid)).toEqual(["cancel-1"]);
+    expect(q.getFailed()[0].last_error).toBe("disposition required");
+  });
+});

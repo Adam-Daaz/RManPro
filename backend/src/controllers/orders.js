@@ -17,6 +17,29 @@ async function recalculateOrderTotals(orderId, client = pool) {
   await client.query("SELECT recalc_order_total($1)", [orderId]);
 }
 
+// Confirmation deducts the materials of an order. A cancel can only undo that
+// deduction by returning or wasting, so the caller must choose once the stock
+// is out. The usage row is the mark of that deduction.
+async function orderStockDeducted(client, restaurantId, orderId) {
+  const result = await client.query(
+    `SELECT EXISTS (
+       SELECT 1 FROM inventory_transactions
+        WHERE restaurant_id = $1 AND order_id = $2 AND type = 'usage'
+     ) AS deducted`,
+    [restaurantId, orderId]
+  );
+  return Boolean(result.rows[0] && result.rows[0].deducted);
+}
+
+function dispositionRequired(res) {
+  return res.status(400).json({
+    error: {
+      code: "disposition_required",
+      message: "a confirmed order needs disposition return or waste",
+    },
+  });
+}
+
 // A typed failure the caller can turn into its own response: the HTTP route
 // answers 400, the sync route reports it as a per-order conflict.
 function orderError(status, code, message) {
@@ -633,6 +656,31 @@ async function changeOrderStatus(req, res) {
       });
     }
 
+    // What happens to the stock of the lines this cancel closes. It is decided
+    // here so a refused request writes nothing at all.
+    let cancelDisposition = null;
+    if (status === "cancelled" && fromStatus !== "cancelled") {
+      const requested = CANCEL_DISPOSITIONS.includes(req.body && req.body.disposition)
+        ? req.body.disposition
+        : null;
+      if (paymentStatus === "paid") {
+        // A paid bill goes through the refund path; its stock stays as it is.
+        cancelDisposition = "keep";
+      } else if (await orderStockDeducted(client, restaurantId, id)) {
+        if (requested === "return" || requested === "waste") {
+          cancelDisposition = requested;
+        } else if (logSource === "system" && (!requested || requested === "keep")) {
+          // An automatic caller has nobody to ask; it says keep explicitly.
+          cancelDisposition = "keep";
+        } else {
+          await client.query("ROLLBACK");
+          return dispositionRequired(res);
+        }
+      } else {
+        cancelDisposition = requested || "keep";
+      }
+    }
+
     // update order status
     const orderResult = await client.query(
       "UPDATE orders SET status = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3 RETURNING *",
@@ -726,11 +774,7 @@ async function changeOrderStatus(req, res) {
     // reason and the stock choice the caller sent. A line cancelled on its own
     // (cancelOrderItem) keeps cancel_scope = 'item', so the two stay apart.
     if (status === "cancelled" && fromStatus !== "cancelled") {
-      // A paid bill goes through the refund path, so its stock stays as it is.
-      const disposition = order.payment_status !== "paid" &&
-        CANCEL_DISPOSITIONS.includes(req.body && req.body.disposition)
-        ? req.body.disposition
-        : "keep";
+      const disposition = cancelDisposition || "keep";
       const openLines = await client.query(
         `SELECT id, status, qty FROM order_items
           WHERE order_id = $1 AND restaurant_id = $2 AND status <> 'cancelled'
@@ -1248,7 +1292,7 @@ async function cancelOrderItem(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid order or item id" } });
   }
   const { reason, reason_code, disposition, returned_qty } = req.body || {};
-  const mode = CANCEL_DISPOSITIONS.includes(disposition) ? disposition : "keep";
+  const requestedMode = CANCEL_DISPOSITIONS.includes(disposition) ? disposition : null;
   const note = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 300) : null;
   const reasonCode = typeof reason_code === "string" && reason_code.trim() ? reason_code.trim() : null;
 
@@ -1294,6 +1338,19 @@ async function cancelOrderItem(req, res) {
           error: { code: "manager_required", message: "this reason needs a manager" },
         });
       }
+    }
+
+    // After confirmation the materials are out of stock: the caller must say
+    // whether they go back or are thrown away. Before confirmation keep is
+    // still valid, and an absent choice means keep.
+    let mode = requestedMode;
+    if (await orderStockDeducted(client, req.restaurant_id, orderId)) {
+      if (mode !== "return" && mode !== "waste") {
+        await client.query("ROLLBACK");
+        return dispositionRequired(res);
+      }
+    } else if (!mode) {
+      mode = "keep";
     }
 
     const returnedQty = mode === "waste" ? 0 : returned_qty == null ? Number(line.qty) : Number(returned_qty);

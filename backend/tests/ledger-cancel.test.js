@@ -134,12 +134,21 @@ const cancelLine = (orderId, lineId, body) =>
   request(app).post(`/api/orders/${orderId}/items/${lineId}/cancel`).set(auth(A.token)).send(body);
 
 describe("ledger agrees with stock", () => {
-  it("keep deducts once and the rows sum to the real stock change", async () => {
-    const { orderId, lineId, before } = await confirmedOrder(1);
-    const res = await cancelLine(orderId, lineId, { disposition: "keep" });
+  it("keep moves no stock, so the rows and the stock agree at zero", async () => {
+    // keep is only valid before confirmation, when nothing was deducted.
+    const created = await request(app)
+      .post("/api/orders")
+      .set(auth(A.token))
+      .send({ order_type: "takeaway", items: [{ menu_item_id: burger, quantity: 1, unit_price: 20 }] });
+    expect(created.status).toBe(201);
+    const orderId = created.body.order.id;
+    const line = await pool.query("SELECT id FROM order_items WHERE order_id = $1", [orderId]);
+    const before = await stockOf();
+
+    const res = await cancelLine(orderId, line.rows[0].id, { disposition: "keep" });
     expect(res.status).toBe(200);
-    expect(await stockOf()).toBe(before - 200);
-    expect(await ledgerSum(orderId)).toBe((await stockOf()) - before);
+    expect(await stockOf()).toBe(before);
+    expect(await ledgerSum(orderId)).toBe(0);
   });
 
   it("a full return brings the line stock back and the rows sum to zero", async () => {

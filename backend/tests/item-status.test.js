@@ -402,3 +402,100 @@ describe("purging the order logs", () => {
     ).rejects.toThrow(/append-only/);
   });
 });
+
+describe("explicit disposition after confirmation", () => {
+  it("refuses a cancel without return or waste once the stock is out", async () => {
+    const { id, lines } = await placeOrder([{ menu_item_id: burger, quantity: 1 }]);
+    expect((await setOrderStatus(id, "confirmed")).status).toBe(200);
+    const stock = await stockOf();
+
+    const missing = await cancelLine(id, lines[0].id, { reason: "بلا اختيار" });
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.code).toBe("disposition_required");
+
+    const keep = await cancelLine(id, lines[0].id, { disposition: "keep" });
+    expect(keep.status).toBe(400);
+    expect(keep.body.error.code).toBe("disposition_required");
+
+    // Nothing moved: the line is still open and the stock is as confirmed.
+    const line = await pool.query("SELECT status FROM order_items WHERE id = $1", [lines[0].id]);
+    expect(line.rows[0].status).not.toBe("cancelled");
+    expect(await stockOf()).toBe(stock);
+  });
+
+  it("applies the same rule to a whole-order cancel", async () => {
+    const { id } = await placeOrder([{ menu_item_id: burger, quantity: 1 }]);
+    expect((await setOrderStatus(id, "confirmed")).status).toBe(200);
+
+    const missing = await setOrderStatus(id, "cancelled");
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.code).toBe("disposition_required");
+
+    const keep = await setOrderStatus(id, "cancelled", { disposition: "keep" });
+    expect(keep.status).toBe(400);
+
+    const order = await pool.query("SELECT status FROM orders WHERE id = $1", [id]);
+    expect(order.rows[0].status).toBe("confirmed");
+
+    expect((await setOrderStatus(id, "cancelled", { disposition: "return" })).status).toBe(200);
+  });
+
+  it("lets a system source keep the stock with an explicit keep", async () => {
+    const { id } = await placeOrder([{ menu_item_id: burger, quantity: 1 }]);
+    expect((await setOrderStatus(id, "confirmed")).status).toBe(200);
+    const stock = await stockOf();
+
+    const res = await setOrderStatus(id, "cancelled", { source: "system", disposition: "keep" });
+    expect(res.status).toBe(200);
+    // A known gap: an automatic cancel has nobody to ask, so it keeps the stock.
+    expect(await stockOf()).toBe(stock);
+  });
+});
+
+describe("line transition table", () => {
+  // The same table that docs/PROJECT_GUIDE.md §16.2.1 lists.
+  const ALLOWED = [
+    ["pending", "preparing"],
+    ["pending", "ready"],
+    ["preparing", "ready"],
+    ["ready", "served"],
+    ["ready", "preparing"],
+    ["served", "preparing"],
+  ];
+  const REFUSED = [
+    ["pending", "served"],
+    ["preparing", "pending"],
+    ["preparing", "served"],
+    ["ready", "pending"],
+    ["served", "pending"],
+    ["served", "ready"],
+  ];
+
+  async function lineIn(status) {
+    const { id, lines } = await placeOrder([{ menu_item_id: burger, quantity: 1 }]);
+    const lineId = lines[0].id;
+    const steps = { pending: [], preparing: ["preparing"], ready: ["preparing", "ready"], served: ["preparing", "ready", "served"] };
+    for (const step of steps[status]) {
+      expect((await setLineStatus(id, lineId, step)).status).toBe(200);
+    }
+    return { id, lineId };
+  }
+
+  it.each(ALLOWED)("allows a line to move from %s to %s", async (from, to) => {
+    const { id, lineId } = await lineIn(from);
+    expect((await setLineStatus(id, lineId, to)).status).toBe(200);
+  });
+
+  it.each(REFUSED)("refuses a line to move from %s to %s", async (from, to) => {
+    const { id, lineId } = await lineIn(from);
+    const res = await setLineStatus(id, lineId, to);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+  });
+
+  it("keeps a cancelled line final", async () => {
+    const { id, lines } = await placeOrder([{ menu_item_id: burger, quantity: 1 }]);
+    expect((await cancelLine(id, lines[0].id, { disposition: "return" })).status).toBe(200);
+    expect((await setLineStatus(id, lines[0].id, "preparing")).status).toBe(400);
+  });
+});

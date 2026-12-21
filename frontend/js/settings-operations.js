@@ -168,6 +168,21 @@ function usageOptions(selected) {
   ).join("");
 }
 
+// Preselects the stock choice in the cancel dialog; the server still asks for
+// an explicit mode in the request.
+const DEFAULT_MODES = [
+  ["", "cancel_reason_default_none"],
+  ["return", "cancel_reason_default_return"],
+  ["waste", "cancel_reason_default_waste"],
+];
+
+function defaultModeOptions(selected) {
+  return DEFAULT_MODES.map(
+    ([value, key]) =>
+      `<option value="${value}"${value === (selected || "") ? " selected" : ""}>${escapeHtml(t(key))}</option>`
+  ).join("");
+}
+
 function renderCancelReasons() {
   const list = document.getElementById("cancelReasonsList");
   if (!list) return;
@@ -178,6 +193,7 @@ function renderCancelReasons() {
         <input class="r-name" type="text" maxlength="80" value="${escapeHtml(r.name)}" aria-label="${escapeHtml(t("name"))}">
         <input class="r-name-en" type="text" maxlength="80" value="${escapeHtml(r.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("name_en"))}">
         <select class="r-usage" aria-label="${escapeHtml(t("cancel_reason_usage"))}">${usageOptions(r.usage || "cancel")}</select>
+        <select class="r-default" aria-label="${escapeHtml(t("cancel_reason_default_mode"))}">${defaultModeOptions(r.default_mode)}</select>
         <label><input class="r-manager" type="checkbox"${r.requires_manager ? " checked" : ""}> ${escapeHtml(t("cancel_reason_manager"))}</label>
         <label><input class="r-active" type="checkbox"${r.is_active ? " checked" : ""}> ${escapeHtml(t("cancel_reason_active"))}</label>
         <button class="btn btn-sm" data-reason-action="save" data-reason-id="${escapeHtml(r.id)}">${escapeHtml(t("save"))}</button>
@@ -215,6 +231,7 @@ document.getElementById("cancelReasonsList").addEventListener("click", async (ev
     requires_manager: row.querySelector(".r-manager").checked,
     is_active: row.querySelector(".r-active").checked,
     usage: row.querySelector(".r-usage").value,
+    default_mode: row.querySelector(".r-default").value || null,
   };
   if (!body.name) return OpUI.showMsg("msg", t("cancel_reason_add"), true);
   const result = await OpUI.api("PATCH", `/api/cancel-reasons/${button.dataset.reasonId}`, body);
