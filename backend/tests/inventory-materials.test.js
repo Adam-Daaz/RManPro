@@ -258,7 +258,7 @@ describe("inventory materials endpoints", () => {
     const itemId = itemRes.body.item.id;
 
     // create a menu item to attach usage
-    const menuRes = await request(app)
+    await request(app)
       .post("/api/menu/categories")
       .set(auth())
       .send({ name: "TmpCat " + suffix });
