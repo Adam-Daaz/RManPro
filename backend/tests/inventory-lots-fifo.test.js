@@ -43,8 +43,8 @@ describe("inventory lots FIFO", () => {
     );
     const itemId = item.rows[0].id;
     try {
-      // Lot A: expires sooner
-      await pool.query("UPDATE inventory_items SET expiry_date = '2026-12-20', batch_no = 'A' WHERE id = $1", [itemId]);
+      // Lot A: expires sooner (relative to today, so the test cannot rot)
+      await pool.query("UPDATE inventory_items SET expiry_date = CURRENT_DATE + 1, batch_no = 'A' WHERE id = $1", [itemId]);
       const p1 = await request(app)
         .post("/api/inventory/transactions")
         .set(auth())
@@ -52,7 +52,7 @@ describe("inventory lots FIFO", () => {
       expect(p1.status).toBe(201);
 
       // Lot B: expires later
-      await pool.query("UPDATE inventory_items SET expiry_date = '2026-12-31', batch_no = 'B' WHERE id = $1", [itemId]);
+      await pool.query("UPDATE inventory_items SET expiry_date = CURRENT_DATE + 10, batch_no = 'B' WHERE id = $1", [itemId]);
       const p2 = await request(app)
         .post("/api/inventory/transactions")
         .set(auth())
@@ -87,10 +87,11 @@ describe("inventory lots FIFO", () => {
   test("preserves lot expiry and batch across a branch transfer", async () => {
     const item = await pool.query(
       `INSERT INTO inventory_items (restaurant_id, name, unit, quantity, min_quantity, expiry_date, batch_no)
-       VALUES ($1, 'Transfer Lot Test', 'kg', 0, 0, '2026-12-25', 'X') RETURNING id`,
+       VALUES ($1, 'Transfer Lot Test', 'kg', 0, 0, CURRENT_DATE + 4, 'X') RETURNING id, to_char(expiry_date, 'YYYY-MM-DD') AS expiry_day`,
       [RESTAURANT_ID]
     );
     const itemId = item.rows[0].id;
+    const expectedExpiry = item.rows[0].expiry_day;
     try {
       const p = await request(app)
         .post("/api/inventory/transactions")
@@ -121,7 +122,7 @@ describe("inventory lots FIFO", () => {
         .set(auth());
       expect(lots.body.lots).toHaveLength(1);
       expect(lots.body.lots[0].batch_no).toBe("X");
-      expect(String(lots.body.lots[0].expiry_date).slice(0, 10)).toBe("2026-12-25");
+      expect(String(lots.body.lots[0].expiry_date).slice(0, 10)).toBe(expectedExpiry);
       expect(Number(lots.body.lots[0].remaining_qty)).toBe(4);
 
       // cleanup transfer row

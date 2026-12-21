@@ -210,6 +210,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.782.2",
+      ar: "إصلاح ثلاثة اختبارات قديمة كانت تفشل بصمت: اختبار دورات المخزون صار يحسب تواريخ الانتهاء من تاريخ اليوم بدل تاريخ ثابت، فلا ينكسر بعد مرور الأيام. واختبارا تحويل وحدة التكلفة والوصفات الفرعية صارا يختاران تصنيفًا من مطعم المدير نفسه، فلا يفشل الإنشاء بسبب تصنيف من مطعم آخر في قاعدة الاختبار.",
+      en: "Three old failing tests are fixed: the inventory lots test now takes its expiry dates from today instead of a fixed date, so it cannot break as days pass, and the unit-cost and sub-recipe tests pick a category from the manager's own restaurant, so item creation no longer fails on a category that belongs to another restaurant in the test database.",
+    },
+    {
       version: "0.781.0",
       ar: "تحسينات المطبخ والتقارير دفعة واحدة: كرت المطبخ يعرض الإضافات وملاحظة البند، عدّاد على كل محطة وإجمالي اليوم لكل صنف، تنبيه صوتي عند وصول طلب جديد بزر لإسكاته، وتقرير جديد للاسترجاع حسب السبب والوحدة والطاهي مع نسبة إعادة التحضير مقابل الهدر. والتقارير صارت تقارن بالفترة السابقة، وتعرض الطلبات بالساعة وأنواع الطلبات وسرعة كل طاهٍ، وتُصدَّر PDF بخط عربي. الاسترجاع دون اتصال يحفظ نطاقه وسببه، وتقارير المطبخ تُجدول بالبريد.",
       en: "Kitchen and reports improvements in one release: the ticket shows modifiers and the line note, each station has an open-line counter and the board shows all-day totals per dish, a new-order beep with a mute button, and a recall report by reason, unit and chef with the remade-to-waste ratio. Reports now compare with the previous period, show orders by hour, order types and each chef's speed, and export Arabic PDF. An offline recall keeps its scope and reason, and kitchen reports can be scheduled by email.",
