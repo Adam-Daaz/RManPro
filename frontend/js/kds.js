@@ -659,7 +659,7 @@ function openRecallDialog(order) {
     type: "button",
     className: "item-btn",
     text: t("kds_recall_select_all"),
-    style: "padding:0.25rem 0.5rem;border-radius:6px;border:1px solid var(--border,#e4e0d8);background:var(--surface,#fff);cursor:pointer;font-family:inherit;font-size:0.8rem",
+    style: "padding:0.25rem 0.5rem;border-radius:6px;border:1px solid var(--border,#e4e0d8);background:var(--surface,#fff);cursor:pointer;font-family:inherit;font-size:var(--fs-sm)",
   });
   pickAllBtn.addEventListener("click", () => {
     const allOn = selected.size === openLines.length;
@@ -709,7 +709,7 @@ function openRecallDialog(order) {
       const chip = el("button", {
         type: "button",
         text: (en && r.name_en) || r.name,
-        style: "padding:0.4rem 0.7rem;border-radius:999px;border:1px solid var(--border-strong,#cfc9bd);background:var(--surface-2,#f5f3ef);color:var(--text,#1c1917);cursor:pointer;font-family:inherit;font-size:0.8rem",
+        style: "padding:0.4rem 0.7rem;border-radius:999px;border:1px solid var(--border-strong,#cfc9bd);background:var(--surface-2,#f5f3ef);color:var(--text,#1c1917);cursor:pointer;font-family:inherit;font-size:var(--fs-sm)",
       });
       chip.setAttribute("aria-pressed", "false");
       chip.addEventListener("click", () => {
@@ -1082,7 +1082,7 @@ function renderBoard(allOrders) {
         el("span", {
           className: "order-age",
           text: `${age}m`,
-          style: `margin-inline-start:auto;font-size:0.75rem;color:${overdue ? "var(--danger)" : "var(--muted)"}`,
+          style: `margin-inline-start:auto;font-size:0.8125rem;color:${overdue ? "var(--danger)" : "var(--muted)"}`,
         })
       );
       card.append(el("div", { className: "order-header" }, headerParts));
@@ -1161,7 +1161,7 @@ function renderBoard(allOrders) {
       if (next) {
         const nextBtn = el("button", {
           text: t(next.labelKey),
-          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
+          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
         });
         if (lockedByOther) nextBtn.disabled = true;
         nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds", { button: nextBtn }));
@@ -1174,7 +1174,7 @@ function renderBoard(allOrders) {
         const recallBtn = el("button", {
           type: "button",
           text: t("recall"),
-          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
+          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
         });
         if (lockedByOther) recallBtn.disabled = true;
         recallBtn.addEventListener("click", () => openRecallDialog(order));
@@ -1185,7 +1185,7 @@ function renderBoard(allOrders) {
         const lockBtn = el("button", {
           type: "button",
           text: order.locked_by === currentUserId() ? t("kds_unlock") : t("kds_lock"),
-          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:0.8rem",
+          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
         });
         if (lockedByOther) lockBtn.disabled = true;
         lockBtn.addEventListener("click", () => {
@@ -1277,7 +1277,7 @@ function refreshTicketActions(card, order) {
   if (next) {
     const nextBtn = el("button", {
       text: t(next.labelKey),
-      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
+      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
     });
     if (lockedByOther) nextBtn.disabled = true;
     nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds", { button: nextBtn }));
@@ -1288,7 +1288,7 @@ function refreshTicketActions(card, order) {
     const recallBtn = el("button", {
       type: "button",
       text: t("recall"),
-      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:0.8rem",
+      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
     });
     if (lockedByOther) recallBtn.disabled = true;
     recallBtn.addEventListener("click", () => openRecallDialog(order));
@@ -1298,7 +1298,7 @@ function refreshTicketActions(card, order) {
     const lockBtn = el("button", {
       type: "button",
       text: order.locked_by === currentUserId() ? t("kds_unlock") : t("kds_lock"),
-      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:0.8rem",
+      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
     });
     if (lockedByOther) lockBtn.disabled = true;
     lockBtn.addEventListener("click", () => {

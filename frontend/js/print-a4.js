@@ -36,7 +36,7 @@ function buildA4Html(invoice, options) {
     "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">" +
     "<title>" + escapeHtml(invoice.invoice_number || "Receipt") + "</title>" +
     "<style>" +
-    "body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;margin:0;padding:2rem;color:#111;overflow-wrap:break-word}" +
+    "body{font-family:'Cairo',Tahoma,Arial,sans-serif;margin:0;padding:2rem;color:#111;overflow-wrap:break-word}" +
     ".sheet{max-width:210mm;margin:auto}" +
     "h1{font-size:1.4rem;margin:0 0 .5rem}" +
     ".meta{display:grid;grid-template-columns:1fr 1fr;gap:.25rem .75rem;font-size:.9rem;margin-bottom:1rem}" +

@@ -210,6 +210,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.782.4",
+      ar: "خط واحد في كل الشاشات وأحجام موحدة في شاشة المطبخ: الموقع كان يطلب خط IBM Plex Sans Arabic وهو غير مستضاف على السيرفر، فكانت بعض الصفحات تظهر بخط Cairo وبعضها بخط Tahoma الافتراضي. حذفنا الاسم غير المستضاف من كل الصفحات ومن فاتورة A4، فصار Cairo هو الخط في كل مكان. وفي شاشة المطبخ صارت أزرار البنود وأزرار المحطات والشرائح والأسطر تستخدم أحجام الخط نفسها المستخدمة في بقية الصفحات، وأزرار البنود صارت أطول وأسهل في اللمس.",
+      en: "One font on every screen and one set of text sizes on the kitchen screen: the app asked for IBM Plex Sans Arabic, which is not hosted here, so some pages showed Cairo and others fell back to the default Tahoma. The unhosted name is now gone from every page and from the A4 invoice, so Cairo is the font everywhere. On the kitchen screen the item buttons, station buttons, chips and lines now use the same text sizes as the rest of the app, and the item buttons are taller and easier to tap.",
+    },
+    {
       version: "0.782.3",
       ar: "اختبارات تصدير PDF صارت تمر كلها: اختبار تقرير الاسترجاع واختبار كرت الوصفة يحتاجان تشغيل Jest بعلَم وحدات ES في Node، وهو ما يوفره الأمر `npm test`. وإذا شُغّل Jest مباشرة بلا هذا العلَم يفشل تحميل مكتبة الخطوط. أضفنا ملاحظة في إعدادات Jest تمنع هذا الالتباس.",
       en: "All PDF export tests pass: the recall report test and the recipe card test need Jest to run with Node's ES module flag, which the `npm test` command sets. A direct Jest run without the flag fails to load the font library, so the Jest config now says to use `npm test`.",

@@ -117,7 +117,7 @@
 }
 
 body {
-  font-family: "Cairo", "IBM Plex Sans Arabic", Tahoma, Arial, sans-serif;
+  font-family: "Cairo", Tahoma, Arial, sans-serif;
   font-size: var(--fs-base);
   line-height: 1.55;
   background: var(--bg);
@@ -204,6 +204,15 @@ pre {
 .kpi span {
   color: var(--muted);
   font-size: var(--fs-sm);
+}
+
+/* Every control takes the page font, so no button falls back to the
+   browser font. Sizes below come from the --fs-* tokens only. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 /* ── Buttons: 44px tall, one accent, calm motion ────────────────────────── */
