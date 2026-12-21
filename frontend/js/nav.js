@@ -210,6 +210,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.782.3",
+      ar: "اختبارات تصدير PDF صارت تمر كلها: اختبار تقرير الاسترجاع واختبار كرت الوصفة يحتاجان تشغيل Jest بعلَم وحدات ES في Node، وهو ما يوفره الأمر `npm test`. وإذا شُغّل Jest مباشرة بلا هذا العلَم يفشل تحميل مكتبة الخطوط. أضفنا ملاحظة في إعدادات Jest تمنع هذا الالتباس.",
+      en: "All PDF export tests pass: the recall report test and the recipe card test need Jest to run with Node's ES module flag, which the `npm test` command sets. A direct Jest run without the flag fails to load the font library, so the Jest config now says to use `npm test`.",
+    },
+    {
       version: "0.782.2",
       ar: "إصلاح ثلاثة اختبارات قديمة كانت تفشل بصمت: اختبار دورات المخزون صار يحسب تواريخ الانتهاء من تاريخ اليوم بدل تاريخ ثابت، فلا ينكسر بعد مرور الأيام. واختبارا تحويل وحدة التكلفة والوصفات الفرعية صارا يختاران تصنيفًا من مطعم المدير نفسه، فلا يفشل الإنشاء بسبب تصنيف من مطعم آخر في قاعدة الاختبار.",
       en: "Three old failing tests are fixed: the inventory lots test now takes its expiry dates from today instead of a fixed date, so it cannot break as days pass, and the unit-cost and sub-recipe tests pick a category from the manager's own restaurant, so item creation no longer fails on a category that belongs to another restaurant in the test database.",
