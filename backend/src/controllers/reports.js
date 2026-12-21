@@ -5,6 +5,13 @@ const { handleError } = require("../lib/http-error");
 const { pool } = require("../db/pool");
 const config = require("../config");
 const { loadRecipeCostsByMenuItem } = require("./recipes");
+const path = require("node:path");
+
+// Amiri draws Arabic, unlike the built-in Helvetica. Same files as the recipe
+// card, so one font ships with the app.
+const PDF_FONT_DIR = path.join(__dirname, "..", "..", "assets", "fonts");
+const PDF_FONT_REGULAR = path.join(PDF_FONT_DIR, "Amiri-Regular.ttf");
+const PDF_FONT_BOLD = path.join(PDF_FONT_DIR, "Amiri-Bold.ttf");
 
 // Optional branch filter shared by the report endpoints. A branch that does
 // not belong to the caller's restaurant is rejected instead of silently
@@ -73,6 +80,45 @@ function reportRange(req) {
   return { from: addDaysISO(today, -29), to: today };
 }
 
+// Money totals for one local window. The KPI card and its previous-period
+// comparison both read them here, so revenue means the same thing on both
+// sides: collected payments minus approved refunds.
+async function salesTotals(restaurantId, from, to, branchId) {
+  const result = await pool.query(
+    `SELECT
+       (SELECT COALESCE(SUM(grand_total), 0) FROM orders
+         WHERE restaurant_id = $1 AND status <> 'cancelled'
+           AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+           AND ($4::uuid IS NULL OR branch_id = $4::uuid)) AS invoiced,
+       (SELECT COUNT(*) FROM orders
+         WHERE restaurant_id = $1 AND status <> 'cancelled'
+           AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+           AND ($4::uuid IS NULL OR branch_id = $4::uuid))::int AS orders_count,
+       (SELECT COALESCE(SUM(amount), 0) FROM payments
+         WHERE restaurant_id = $1
+           AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+           AND ($4::uuid IS NULL OR EXISTS (
+             SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $4::uuid))) AS collected,
+       (SELECT COALESCE(SUM(amount), 0) FROM refunds
+         WHERE restaurant_id = $1 AND status = 'approved'
+           AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+           AND ($4::uuid IS NULL OR EXISTS (
+             SELECT 1 FROM orders o WHERE o.id = refunds.order_id AND o.branch_id = $4::uuid))) AS refunded`,
+    [restaurantId, from, to, branchId]
+  );
+  const r = result.rows[0];
+  const invoiced = Number(r.invoiced);
+  const collected = Number(r.collected);
+  const refunded = Number(r.refunded);
+  return { invoiced, collected, refunded, revenue: collected - refunded, orders_count: r.orders_count };
+}
+
+// A change in percent, or null when the previous window had nothing to compare.
+function changePct(now, before) {
+  if (!Number.isFinite(before) || before <= 0) return null;
+  return Math.round(((now - before) / before) * 1000) / 10;
+}
+
 async function kpis(req, res) {
   const { period = "today" } = req.query;
   const { from, to } =
@@ -82,28 +128,7 @@ async function kpis(req, res) {
   try {
     // "revenue" is net cash truth: collected payments minus approved refunds.
     // "invoiced" is the order total, which may include unpaid orders.
-    const revenueResult = await pool.query(
-      `SELECT
-         (SELECT COALESCE(SUM(grand_total), 0) FROM orders
-           WHERE restaurant_id = $1 AND status <> 'cancelled'
-             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
-             AND ($4::uuid IS NULL OR branch_id = $4::uuid)) AS invoiced,
-         (SELECT COUNT(*) FROM orders
-           WHERE restaurant_id = $1 AND status <> 'cancelled'
-             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
-             AND ($4::uuid IS NULL OR branch_id = $4::uuid))::int AS orders_count,
-         (SELECT COALESCE(SUM(amount), 0) FROM payments
-           WHERE restaurant_id = $1
-             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
-             AND ($4::uuid IS NULL OR EXISTS (
-               SELECT 1 FROM orders o WHERE o.id = payments.order_id AND o.branch_id = $4::uuid))) AS collected,
-         (SELECT COALESCE(SUM(amount), 0) FROM refunds
-           WHERE restaurant_id = $1 AND status = 'approved'
-             AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
-             AND ($4::uuid IS NULL OR EXISTS (
-               SELECT 1 FROM orders o WHERE o.id = refunds.order_id AND o.branch_id = $4::uuid))) AS refunded`,
-      [req.restaurant_id, from, to, branch.branchId]
-    );
+    const r = await salesTotals(req.restaurant_id, from, to, branch.branchId);
     const newCustomersResult = await pool.query(
       `SELECT COUNT(*)::int AS c FROM customers
         WHERE restaurant_id = $1 AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date`,
@@ -123,23 +148,46 @@ async function kpis(req, res) {
           AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)`,
       [req.restaurant_id, from, to, branch.branchId]
     );
-    const r = revenueResult.rows[0];
+    // The window just before this one, of the same number of local days, so
+    // the owner can read the card as a trend and not as a lone number.
+    const spanDays = Math.max(
+      1,
+      Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1
+    );
+    const prevTo = addDaysISO(from, -1);
+    const prevFrom = addDaysISO(prevTo, -(spanDays - 1));
+    const prev = await salesTotals(req.restaurant_id, prevFrom, prevTo, branch.branchId);
+    const previous = {
+      from: prevFrom,
+      to: prevTo,
+      revenue: Math.round(prev.revenue * 100) / 100,
+      invoiced: Math.round(prev.invoiced * 100) / 100,
+      orders_count: prev.orders_count,
+      avg_order: prev.orders_count > 0 ? Math.round((prev.invoiced / prev.orders_count) * 100) / 100 : 0,
+    };
     const invoiced = Number(r.invoiced);
-    const collected = Number(r.collected);
-    const refunded = Number(r.refunded);
+    const revenue = Math.round(r.revenue * 100) / 100;
+    const ordersCount = r.orders_count;
+    const avgOrder = ordersCount > 0 ? invoiced / ordersCount : 0;
     res.json({
       period,
       from,
       to,
       kpis: {
-        revenue: collected - refunded,
+        revenue,
         invoiced,
-        collected,
-        refunded,
-        orders_count: r.orders_count,
-        avg_order: r.orders_count > 0 ? invoiced / r.orders_count : 0,
+        collected: r.collected,
+        refunded: r.refunded,
+        orders_count: ordersCount,
+        avg_order: avgOrder,
         new_customers: newCustomersResult.rows[0].c,
         gross_profit: Number(profitResult.rows[0].gross_profit),
+      },
+      previous,
+      changes: {
+        revenue_pct: changePct(revenue, previous.revenue),
+        orders_pct: changePct(ordersCount, previous.orders_count),
+        avg_order_pct: changePct(avgOrder, previous.avg_order),
       },
     });
   } catch (err) {
@@ -260,10 +308,14 @@ async function hourly(req, res) {
   const branch = await resolveBranch(req, res);
   if (!branch.valid) return;
   try {
+    // The local hour, not the server's UTC hour, and no cancelled orders: the
+    // rush chart must match the sales report for the same day.
     const result = await pool.query(
-      `SELECT EXTRACT(HOUR FROM created_at)::int AS hour, COUNT(*)::int AS orders_count
+      `SELECT EXTRACT(HOUR FROM created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::int AS hour,
+              COUNT(*)::int AS orders_count
          FROM orders
-        WHERE restaurant_id = $1 AND created_at::date = $2::date
+        WHERE restaurant_id = $1 AND status <> 'cancelled'
+          AND (created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date = $2::date
           AND ($3::uuid IS NULL OR branch_id = $3::uuid)
         GROUP BY hour ORDER BY hour`,
       [req.restaurant_id, date, branch.branchId]
@@ -539,6 +591,14 @@ async function exportReport(req, res) {
       );
       columns = ["grouping", "name", "lines", "qty", "value"];
       rows = result.rows;
+    } else if (report === "recalls") {
+      ({ columns, rows } = await reportFlatRows(
+        req.restaurant_id,
+        "recalls",
+        from,
+        to,
+        branch.branchId
+      ));
     } else if (report === "ledger") {
       const lr = await pool.query(
         `WITH pay AS (
@@ -607,16 +667,19 @@ async function exportReport(req, res) {
       res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
       const PDFDocument = require("pdfkit");
       const doc = new PDFDocument({ margin: 40, size: "A4" });
+      // The built-in Helvetica has no Arabic glyphs, so an Arabic report came
+      // out blank. These are the same Amiri files the recipe card uses.
+      doc.registerFont("ReportRegular", PDF_FONT_REGULAR);
+      doc.registerFont("ReportBold", PDF_FONT_BOLD);
       doc.pipe(res);
-      doc.fontSize(14).text(`RMan Report: ${report}`);
-      doc.fontSize(9).text(`From ${from} to ${to}`);
+      doc.font("ReportBold").fontSize(14).text(`${report} — ${from} → ${to}`, { align: "center" });
       doc.moveDown(1);
       const colWidth = 515 / Math.max(1, columns.length);
       let y = doc.y;
-      doc.font("Helvetica-Bold").fontSize(9);
+      doc.font("ReportBold").fontSize(9);
       columns.forEach((c, i) => doc.text(String(c), 40 + i * colWidth, y, { width: colWidth }));
       y += 14;
-      doc.font("Helvetica").fontSize(8);
+      doc.font("ReportRegular").fontSize(8);
       for (const r of rows) {
         columns.forEach((c, i) =>
           doc.text(String(r[c] === null || r[c] === undefined ? "" : r[c]), 40 + i * colWidth, y, { width: colWidth })
@@ -1003,7 +1066,33 @@ async function kitchenPerformance(req, res) {
       })
       .sort((a, b) => (b.avg_seconds || 0) - (a.avg_seconds || 0));
 
-    res.json({ from, to, target_min: prepTarget, items, stations, units });
+    // Who on the line closed each line: the chef picks a line ready from the
+    // KDS, and that click carries their staff id. Lines without a person stay
+    // out of this table so an unknown cook does not hide a slow one.
+    const chefsRes = await pool.query(
+      `WITH ready_events AS (
+         SELECT l.changed_by, l.order_item_id, MIN(l.created_at) AS ready_at
+           FROM order_item_status_log l
+           JOIN orders o ON o.id = l.order_id
+          WHERE l.restaurant_id = $1 AND l.to_status = 'ready'
+            AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+          GROUP BY l.changed_by, l.order_item_id
+       )
+       SELECT e.changed_by AS staff_id, st.name AS name,
+              COUNT(*)::int AS lines,
+              COALESCE(AVG(GREATEST(0, EXTRACT(EPOCH FROM (e.ready_at - oi.preparing_at)))), 0)::int AS avg_prep_seconds
+         FROM ready_events e
+         JOIN order_items oi ON oi.id = e.order_item_id
+         LEFT JOIN staff st ON st.id = e.changed_by
+        WHERE e.changed_by IS NOT NULL AND oi.preparing_at IS NOT NULL
+          AND oi.status <> 'cancelled'
+        GROUP BY e.changed_by, st.name
+        ORDER BY avg_prep_seconds DESC`,
+      [req.restaurant_id, from, to, branch.branchId]
+    );
+
+    res.json({ from, to, target_min: prepTarget, items, stations, units, chefs: chefsRes.rows });
   } catch (err) {
     handleError(res, err, req);
   }
@@ -1109,6 +1198,238 @@ async function cancellations(req, res) {
   } catch (err) {
     handleError(res, err, req);
   }
+}
+
+// Recall report. A recall is an item status event with source kds_recall, so a
+// line recalled twice is counted twice. The waste side counts cancelled lines
+// whose stock was actually thrown away, which gives the remake-to-waste ratio.
+async function buildRecalls(restaurantId, from, to, branchId) {
+  const events = await pool.query(
+    `SELECT l.reason_code AS code,
+            cr.name AS reason_name, cr.name_en AS reason_name_en,
+            oi.production_unit_id AS unit_id,
+            pu.name AS unit_name, pu.name_en AS unit_name_en,
+            pu.station_kind AS station,
+            l.changed_by AS staff_id, st.name AS staff_name,
+            COALESCE(mi.name, oi.name_snapshot) AS item_name,
+            oi.qty, oi.line_total
+       FROM order_item_status_log l
+       JOIN order_items oi ON oi.id = l.order_item_id
+       JOIN orders o ON o.id = l.order_id
+       LEFT JOIN cancel_reasons cr
+         ON cr.restaurant_id = l.restaurant_id
+        AND lower(cr.code) = lower(l.reason_code)
+       LEFT JOIN production_units pu ON pu.id = oi.production_unit_id
+       LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id
+       LEFT JOIN staff st ON st.id = l.changed_by
+      WHERE l.restaurant_id = $1 AND l.source = 'kds_recall'
+        AND (l.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+        AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)`,
+    [restaurantId, from, to, branchId]
+  );
+
+  const orderRecallRes = await pool.query(
+    `SELECT COUNT(*)::int AS c
+       FROM order_status_log l
+       JOIN orders o ON o.id = l.order_id
+      WHERE l.restaurant_id = $1 AND l.source = 'kds_recall' AND l.to_status = 'preparing'
+        AND (l.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+        AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)`,
+    [restaurantId, from, to, branchId]
+  );
+
+  const wasteRes = await pool.query(
+    `SELECT COUNT(*)::int AS c
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+      WHERE oi.restaurant_id = $1 AND oi.status = 'cancelled'
+        AND EXISTS (
+          SELECT 1 FROM inventory_transactions t
+           WHERE t.restaurant_id = $1
+             AND t.idempotency_key = 'item_cancel:' || oi.id || ':waste')
+        AND (COALESCE(oi.cancelled_at, o.created_at) AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+        AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)`,
+    [restaurantId, from, to, branchId]
+  );
+
+  const bucket = () => ({ lines: 0, qty: 0, value: 0 });
+  const byReason = new Map();
+  const byUnit = new Map();
+  const byStaff = new Map();
+  const byItem = new Map();
+  const summary = bucket();
+  const add = (map, key, init, row) => {
+    if (!map.has(key)) map.set(key, { ...init, ...bucket() });
+    const b = map.get(key);
+    b.lines += 1;
+    b.qty += Number(row.qty || 0);
+    b.value += Number(row.line_total || 0);
+  };
+
+  for (const row of events.rows) {
+    summary.lines += 1;
+    summary.qty += Number(row.qty || 0);
+    summary.value += Number(row.line_total || 0);
+    add(byReason, row.code || "__none__", {
+      code: row.code || null,
+      name: row.reason_name || null,
+      name_en: row.reason_name_en || null,
+    }, row);
+    add(byUnit, row.unit_id || "__none__", {
+      unit_id: row.unit_id || null,
+      name: row.unit_name || null,
+      name_en: row.unit_name_en || null,
+      station: row.station || null,
+    }, row);
+    add(byStaff, row.staff_id || "__none__", {
+      staff_id: row.staff_id || null,
+      name: row.staff_name || null,
+    }, row);
+    add(byItem, row.item_name || "__none__", { name: row.item_name || null }, row);
+  }
+
+  const finish = (map) =>
+    Array.from(map.values())
+      .map((b) => ({ ...b, qty: Math.round(b.qty * 100) / 100, value: Math.round(b.value * 100) / 100 }))
+      .sort((a, b) => b.lines - a.lines);
+
+  const wasteLines = Number(wasteRes.rows[0].c || 0);
+  const remakeBase = summary.lines + wasteLines;
+  return {
+    summary: {
+      lines: summary.lines,
+      qty: Math.round(summary.qty * 100) / 100,
+      value: Math.round(summary.value * 100) / 100,
+      order_recalls: Number(orderRecallRes.rows[0].c || 0),
+      waste_lines: wasteLines,
+      remake_pct: remakeBase > 0 ? Math.round((summary.lines / remakeBase) * 1000) / 10 : null,
+    },
+    by_reason: finish(byReason),
+    by_unit: finish(byUnit),
+    by_staff: finish(byStaff),
+    by_item: finish(byItem).slice(0, 25),
+  };
+}
+
+async function recalls(req, res) {
+  const { from, to } = reportRange(req);
+  const branch = await resolveBranch(req, res);
+  if (!branch.valid) return;
+  try {
+    const data = await buildRecalls(req.restaurant_id, from, to, branch.branchId);
+    res.json({ from, to, ...data });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+// Flat rows for the email schedules and for the CSV/PDF export. Keeping one
+// place for these queries means a scheduled report and a downloaded one never
+// disagree.
+async function reportFlatRows(restaurantId, report, from, to, branchId) {
+  if (report === "recalls") {
+    const data = await buildRecalls(restaurantId, from, to, branchId);
+    const rows = [];
+    for (const group of [
+      ["reason", data.by_reason],
+      ["unit", data.by_unit],
+      ["staff", data.by_staff],
+      ["item", data.by_item],
+    ]) {
+      for (const row of group[1]) {
+        rows.push({
+          grouping: group[0],
+          name: row.name || row.name_en || "—",
+          lines: row.lines,
+          qty: row.qty,
+          value: row.value,
+        });
+      }
+    }
+    return { columns: ["grouping", "name", "lines", "qty", "value"], rows };
+  }
+  if (report === "cancellations") {
+    const result = await pool.query(
+      `WITH base AS (
+         SELECT oi.cancel_reason_code AS code,
+                cr.name AS reason_name, cr.name_en AS reason_name_en,
+                oi.production_unit_id AS unit_id,
+                pu.name AS unit_name, pu.name_en AS unit_name_en,
+                oi.cancelled_by AS staff_id, st.name AS staff_name,
+                oi.qty, oi.line_total
+           FROM order_items oi
+           JOIN orders o ON o.id = oi.order_id
+           LEFT JOIN cancel_reasons cr
+             ON cr.restaurant_id = oi.restaurant_id
+            AND lower(cr.code) = lower(oi.cancel_reason_code)
+           LEFT JOIN production_units pu ON pu.id = oi.production_unit_id
+           LEFT JOIN staff st ON st.id = oi.cancelled_by
+          WHERE oi.restaurant_id = $1 AND oi.status = 'cancelled'
+            AND (COALESCE(oi.cancelled_at, o.created_at) AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+       )
+       SELECT 'reason' AS grouping,
+              COALESCE(reason_name, reason_name_en, code, '—') AS name,
+              COUNT(*)::int AS lines, COALESCE(SUM(qty), 0) AS qty, COALESCE(SUM(line_total), 0) AS value
+         FROM base GROUP BY code, reason_name, reason_name_en
+       UNION ALL
+       SELECT 'unit', COALESCE(unit_name, unit_name_en, '—'),
+              COUNT(*)::int, COALESCE(SUM(qty), 0), COALESCE(SUM(line_total), 0)
+         FROM base GROUP BY unit_id, unit_name, unit_name_en
+       UNION ALL
+       SELECT 'staff', COALESCE(staff_name, '—'),
+              COUNT(*)::int, COALESCE(SUM(qty), 0), COALESCE(SUM(line_total), 0)
+         FROM base GROUP BY staff_id, staff_name
+       ORDER BY grouping, lines DESC`,
+      [restaurantId, from, to, branchId]
+    );
+    return { columns: ["grouping", "name", "lines", "qty", "value"], rows: result.rows };
+  }
+  if (report === "kitchen-performance") {
+    const result = await pool.query(
+      `WITH firsts AS (
+         SELECT o.id,
+                MIN(l.created_at) FILTER (WHERE l.to_status = 'confirmed') AS confirmed_at,
+                MIN(l.created_at) FILTER (WHERE l.to_status = 'ready') AS ready_at,
+                o.created_at
+           FROM orders o
+           LEFT JOIN order_status_log l ON l.order_id = o.id
+          WHERE o.restaurant_id = $1 AND o.status <> 'cancelled'
+            AND (o.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
+            AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)
+          GROUP BY o.id, o.created_at
+       ),
+       timed AS (
+         SELECT id,
+                CASE WHEN ready_at IS NOT NULL THEN
+                  GREATEST(0, EXTRACT(EPOCH FROM (ready_at - COALESCE(confirmed_at, created_at))))
+                END AS prep_seconds
+           FROM firsts
+       )
+       SELECT mi.name AS item, COALESCE(c.station, 'kitchen') AS station,
+              COUNT(*)::int AS orders,
+              COALESCE(AVG(t.prep_seconds), 0)::int AS avg_prep_seconds
+         FROM timed t
+         JOIN order_items oi ON oi.order_id = t.id
+         JOIN menu_items mi ON mi.id = oi.menu_item_id
+         LEFT JOIN categories c ON c.id = mi.category_id
+        WHERE t.prep_seconds IS NOT NULL
+        GROUP BY mi.name, COALESCE(c.station, 'kitchen')
+        ORDER BY avg_prep_seconds DESC`,
+      [restaurantId, from, to, branchId]
+    );
+    return { columns: ["item", "station", "orders", "avg_prep_seconds"], rows: result.rows };
+  }
+  if (report === "sla") {
+    const rows = (await slaRows(restaurantId, from, to, branchId)).filter(
+      (r) => r.total_seconds !== null
+    );
+    return {
+      columns: ["id", "order_type", "day", "confirm_seconds", "prep_seconds", "total_seconds"],
+      rows,
+    };
+  }
+  throw new Error("unknown report");
 }
 
 // Accounting ledger: money in (payments) and money out (refunds, cash
@@ -1306,4 +1627,4 @@ async function ledger(req, res) {
   }
 }
 
-module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, kitchenPerformance, cancellations, ledger, periodRange, toCsv };
+module.exports = { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, kitchenPerformance, cancellations, recalls, ledger, periodRange, toCsv, reportFlatRows };

@@ -49,6 +49,13 @@
     .sync-panel ul{margin:.5rem 0 0;padding-inline-start:1.25rem}
     .sync-panel li{margin-bottom:.4rem}
     .sync-panel .reason{color:var(--danger);font-size:.8rem;margin-inline-start:.4rem}
+    .station-count{display:inline-block;min-width:1.35rem;margin-inline-start:.35rem;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--accent-on);font-size:.72rem;font-weight:700;text-align:center}
+    #allDayPanel{display:none;align-items:center;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem;padding:.6rem .75rem;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
+    .all-day-label{font-size:.8rem;font-weight:700;color:var(--muted)}
+    .all-day-chip{display:inline-flex;align-items:center;gap:.3rem;padding:.15rem .55rem;border-radius:999px;background:var(--surface);border:1px solid var(--border-strong);font-size:.8rem}
+    .all-day-chip strong{font-variant-numeric:tabular-nums}
+    .item-mods{display:block;font-size:.78rem;color:var(--warn);font-weight:600}
+    .item-note{display:block;font-size:.78rem;color:var(--info);font-style:italic}
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
@@ -58,6 +65,7 @@
     <div id="appNav"></div>
     <div class="header">
       <h1 data-i18n="kds_heading">شاشة المطبخ</h1>
+      <button class="refresh-btn theme-toggle" type="button" id="soundToggle" aria-pressed="true">🔔</button>
       <button class="refresh-btn theme-toggle" type="button" data-theme-toggle aria-label="تبديل الوضع الليلي">☾</button>
       <button class="refresh-btn" id="refreshBtn" data-i18n="refresh">تحديث</button>
     </div>
@@ -68,6 +76,7 @@
       <ul id="kdsFailedList"></ul>
     </div>
     <div id="stationFilter" style="margin-bottom:1rem;display:flex;gap:0.5rem;flex-wrap:wrap"></div>
+    <div id="allDayPanel" role="status"></div>
     <div id="ordersList" class="order-list">
       <div class="no-orders" data-i18n="no_orders_now">لا توجد طلبات حالياً</div>
     </div>

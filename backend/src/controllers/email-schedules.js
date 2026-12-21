@@ -7,7 +7,19 @@ const config = require("../config");
 const { sendEmail } = require("../services/email");
 const reports = require("./reports");
 
-const VALID_REPORTS = ["sales", "top-items", "payment-breakdown", "reconciliation", "orders"];
+// The kitchen reports are part of the schedule list too: a manager can get the
+// recall or kitchen timer report in the morning without opening the dashboard.
+const VALID_REPORTS = [
+  "sales",
+  "top-items",
+  "payment-breakdown",
+  "reconciliation",
+  "orders",
+  "recalls",
+  "cancellations",
+  "kitchen-performance",
+  "sla",
+];
 const VALID_PERIODS = ["day", "week", "month"];
 
 function nextRunAt(hourUtc, from = new Date()) {
@@ -76,6 +88,9 @@ async function fetchReportData(restaurantId, report, from, to) {
     );
     columns = ["id", "order_type", "status", "payment_status", "grand_total", "created_at", "customer_name"];
     rows = result.rows;
+  } else if (["recalls", "cancellations", "kitchen-performance", "sla"].includes(report)) {
+    // One source of truth with the dashboard and the export buttons.
+    return reports.reportFlatRows(restaurantId, report, from, to, null);
   } else {
     throw new Error("unknown report");
   }

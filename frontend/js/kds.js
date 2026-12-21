@@ -175,11 +175,17 @@ async function setOrderStatus(orderId, status, source, options = {}) {
   } catch (err) {
     if (offlineQueue) {
       const cached = cachedOrders.find((o) => o.id === orderId);
+      // A recall made offline keeps its scope and reason too, otherwise the
+      // replay sends a whole-ticket recall with no reason and the server
+      // refuses it after the fact.
       offlineQueue.enqueueCheckout({
         orderId,
         status,
         source,
         reason: options.reason || null,
+        reasonCode: options.reasonCode || null,
+        scope: options.scope || null,
+        itemIds: options.itemIds && options.itemIds.length ? options.itemIds : null,
         version: cached ? cached.version : null,
       });
       renderKdsSyncChip();
@@ -828,6 +834,9 @@ if (offlineQueue) {
         source: payload.source || "kds",
         version: payload.version || undefined,
         reason: payload.reason || undefined,
+        reason_code: payload.reasonCode || undefined,
+        scope: payload.scope || undefined,
+        item_ids: Array.isArray(payload.itemIds) && payload.itemIds.length ? payload.itemIds : undefined,
       }),
     });
     if (!res.ok) {
@@ -868,14 +877,93 @@ async function loadOrders(since) {
   renderBoard(cachedOrders);
 }
 
+// "All day": how many of each dish the line still has to make, added up over
+// every open ticket. It answers "how much rice do I cook", which one ticket
+// cannot. Cancelled, ready and served lines are already done.
+function renderAllDay(orders) {
+  const panel = document.getElementById("allDayPanel");
+  if (!panel) return;
+  const totals = new Map();
+  for (const order of orders) {
+    if (order.status === "cancelled" || order.payment_status === "paid") continue;
+    for (const it of order.items || []) {
+      if (it.kds_visible === false) continue;
+      if (selectedStation !== "all" && unitKey(it) !== selectedStation) continue;
+      if (it.status !== "pending" && it.status !== "preparing") continue;
+      const name = it.name || t("item_fallback");
+      totals.set(name, (totals.get(name) || 0) + Number(it.quantity || 1));
+    }
+  }
+  if (totals.size === 0) {
+    panel.replaceChildren();
+    panel.style.display = "none";
+    return;
+  }
+  panel.style.display = "flex";
+  const chips = [el("span", { className: "all-day-label", text: t("kds_allday") })];
+  [...totals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .forEach(([name, qty]) => {
+      chips.push(
+        el("span", { className: "all-day-chip" }, [
+          el("span", { text: name }),
+          el("strong", { text: String(Math.round(qty * 100) / 100) }),
+        ])
+      );
+    });
+  panel.replaceChildren(...chips);
+}
+
+// ---- new-ticket sound -----------------------------------------------------
+// The screen is often across the room. A short two-tone beep says a new ticket
+// arrived without anyone watching the list. The browser only allows audio
+// after a click, so the toggle button is also the first user gesture.
+function kdsSoundEnabled() {
+  return localStorage.getItem("rman-kds-sound") !== "off";
+}
+
+let kdsAudio = null;
+function playKdsBeep() {
+  if (!kdsSoundEnabled()) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!kdsAudio) kdsAudio = new Ctx();
+    if (kdsAudio.state === "suspended") kdsAudio.resume();
+    const start = kdsAudio.currentTime;
+    [0, 0.28].forEach((offset) => {
+      const osc = kdsAudio.createOscillator();
+      const gain = kdsAudio.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, start + offset);
+      gain.gain.exponentialRampToValueAtTime(0.2, start + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.22);
+      osc.connect(gain).connect(kdsAudio.destination);
+      osc.start(start + offset);
+      osc.stop(start + offset + 0.25);
+    });
+  } catch (err) {
+    /* audio is a nicety: never let it break the board */
+  }
+}
+
 function renderBoard(allOrders) {
   // One button per unit that has a line on screen. Units the restaurant hid from
-  // the KDS (the cashier's own items) get no button.
+  // the KDS (the cashier's own items) get no button. Each button also carries
+  // its open-line count, so a busy station is visible before opening it.
   const units = new Map();
+  const unitOpen = new Map();
+  let allOpen = 0;
   for (const order of allOrders) {
+    if (order.status === "cancelled" || order.payment_status === "paid") continue;
     for (const it of order.items || []) {
       if (it.kds_visible === false) continue;
       if (!units.has(unitKey(it))) units.set(unitKey(it), unitLabel(it));
+      if (it.status === "pending" || it.status === "preparing") {
+        unitOpen.set(unitKey(it), (unitOpen.get(unitKey(it)) || 0) + 1);
+        allOpen += 1;
+      }
     }
   }
   if (selectedStation !== "all" && !units.has(selectedStation)) selectedStation = "all";
@@ -885,9 +973,11 @@ function renderBoard(allOrders) {
     for (const [key, label] of [["all", t("all_stations")], ...units]) {
       const active = selectedStation === key;
       const button = el("button", {
-        text: label,
         className: `station-btn${active ? " active" : ""}`,
       });
+      button.append(el("span", { text: label }));
+      const count = key === "all" ? allOpen : unitOpen.get(key) || 0;
+      if (count > 0) button.append(el("span", { className: "station-count", text: String(count) }));
       button.addEventListener("click", () => setStation(key));
       filter.append(button);
     }
@@ -895,6 +985,7 @@ function renderBoard(allOrders) {
   const orders = selectedStation === "all"
     ? allOrders
     : allOrders.filter((o) => (o.items || []).some((i) => unitKey(i) === selectedStation));
+  renderAllDay(orders);
   const container = document.getElementById("ordersList");
 
   container.replaceChildren();
@@ -995,8 +1086,16 @@ function renderBoard(allOrders) {
       } else {
         const lineEditable = order.status !== "cancelled" && order.payment_status !== "paid";
         for (const it of orderItems) {
+          // The guest's own words: modifiers and the line note were on the
+          // printed ticket but missing from this screen.
+          const nameBox = el("span", { className: "order-item-name" }, [
+            el("span", { text: it.name || t("item_fallback") }),
+          ]);
+          const mods = Array.isArray(it.modifiers) ? it.modifiers : [];
+          if (mods.length) nameBox.append(el("span", { className: "item-mods", text: mods.join(" · ") }));
+          if (it.notes) nameBox.append(el("span", { className: "item-note", text: it.notes }));
           const line = el("div", { className: `order-item${it.status === "cancelled" ? " item-cancelled" : ""}` }, [
-            el("span", { className: "order-item-name", text: it.name || t("item_fallback") }),
+            nameBox,
             // On the "all" view of a mixed order, say which unit each line is for.
             ...(selectedStation === "all" && unitsInOrder.size > 1
               ? [el("span", { className: "unit-tag", text: unitLabel(it) })]
@@ -1078,6 +1177,24 @@ loadOrders();
 // wired here like every other control on the page.
 const refreshBtn = document.getElementById("refreshBtn");
 if (refreshBtn) refreshBtn.addEventListener("click", () => loadOrders());
+
+// Sound on/off stays on this screen until someone changes it again.
+const soundBtn = document.getElementById("soundToggle");
+function renderSoundToggle() {
+  if (!soundBtn) return;
+  const on = kdsSoundEnabled();
+  soundBtn.textContent = on ? "🔔" : "🔕";
+  soundBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  soundBtn.setAttribute("title", t(on ? "kds_sound_on" : "kds_sound_off"));
+}
+if (soundBtn) {
+  soundBtn.addEventListener("click", () => {
+    localStorage.setItem("rman-kds-sound", kdsSoundEnabled() ? "off" : "on");
+    renderSoundToggle();
+    if (kdsSoundEnabled()) playKdsBeep();
+  });
+}
+renderSoundToggle();
 
 // Targeted updates: patch one ticket from a WebSocket payload instead of
 // reloading every ticket.
@@ -1264,6 +1381,8 @@ function connectWs() {
     } else if (message.type === "order:payment") {
       handled = updateTicketFromMessage(message);
     } else if (message.type === "order:new") {
+      // A new ticket: sound first, then let the reload draw it.
+      playKdsBeep();
       handled = false;
     }
     if (!handled) scheduleReload();

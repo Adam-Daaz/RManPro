@@ -133,6 +133,7 @@
 
       <h3 style="font-size:0.95rem;margin:0 0 0.5rem" data-i18n="daily_sales">المبيعات اليومية</h3>
       <button class="btn btn-sm" type="button" id="salesDownloadBtn" data-i18n="download_csv">تنزيل CSV</button>
+      <button class="btn btn-sm" type="button" id="salesPdfBtn" data-i18n="download_pdf">تنزيل PDF</button>
       <div id="salesList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
 
       <h3 style="font-size:0.95rem;margin:1.4rem 0 0.3rem" data-i18n="menu_engineering">هندسة القائمة</h3>
@@ -154,6 +155,32 @@
         زمن التجهيز مجمّعاً حسب الصنف والمحطة، للعثور على الأصناف/المحطات البطيئة.
       </p>
       <div id="kitchenPerformanceList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
+
+      <h3 style="font-size:0.95rem;margin:1.4rem 0 0.3rem" data-i18n="kp_chef_heading">سرعة الطهاة</h3>
+      <p class="muted" style="font-size:0.8rem;margin:0 0 0.5rem" data-i18n="kp_chef_help">
+        متوسط زمن تجهيز البند لكل طاهٍ، من سجل حالات البنود.
+      </p>
+      <div id="kpChefList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
+
+      <h3 style="font-size:0.95rem;margin:1.4rem 0 0.3rem" data-i18n="hourly_heading">الطلبات بالساعة</h3>
+      <p class="muted" style="font-size:0.8rem;margin:0 0 0.5rem" data-i18n="hourly_help">
+        عدد الطلبات في كل ساعة من اليوم، لتحديد وقت الذروة وعدد العاملين المطلوب.
+      </p>
+      <div id="hourlyList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
+
+      <h3 style="font-size:0.95rem;margin:1.4rem 0 0.3rem" data-i18n="order_types_heading">أنواع الطلبات</h3>
+      <p class="muted" style="font-size:0.8rem;margin:0 0 0.5rem" data-i18n="order_types_help">
+        عدد الطلبات وإيرادها لكل نوع: محلي، سفري، توصيل.
+      </p>
+      <div id="orderTypesList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
+
+      <h3 style="font-size:0.95rem;margin:1.4rem 0 0.3rem" data-i18n="recalls_heading">الاسترجاع (حسب السبب/الوحدة/الطاهي)</h3>
+      <button class="btn btn-sm" type="button" id="recallsDownloadBtn" data-i18n="download_csv">تنزيل CSV</button>
+      <button class="btn btn-sm" type="button" id="recallsPdfBtn" data-i18n="download_pdf">تنزيل PDF</button>
+      <p class="muted" style="font-size:0.8rem;margin:0 0 0.5rem" data-i18n="recalls_help">
+        كل بند رجع للمطبخ، مجمّعاً حسب السبب ووحدة الإنتاج والطاهي، مع نسبة إعادة التحضير مقابل الهدر.
+      </p>
+      <div id="recallsList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
 
       <h3 style="font-size:0.95rem;margin:1.4rem 0 0.3rem" data-i18n="cancellations_heading">الإلغاءات (حسب السبب/الوحدة/الموظف)</h3>
       <button class="btn btn-sm" type="button" id="cancellationsDownloadBtn" data-i18n="download_csv">تنزيل CSV</button>

@@ -513,6 +513,27 @@ function setMetric(id, value) {
   document.getElementById(id).querySelector(".metric-value").textContent = value;
 }
 
+// A small line under the number: how much it moved against the same-length
+// window before it. No previous data means no line, not a misleading 0%.
+function setDelta(id, pct) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  let el = box.querySelector(".metric-delta");
+  if (pct === null || pct === undefined || !Number.isFinite(Number(pct))) {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "metric-delta";
+    el.style.cssText = "font-size:0.75rem;margin-top:0.15rem;color:var(--muted)";
+    box.appendChild(el);
+  }
+  const value = Number(pct);
+  el.textContent = t("kpi_change", { pct: `${value > 0 ? "+" : ""}${value}` });
+  el.style.color = value > 0 ? "var(--ok)" : value < 0 ? "var(--danger)" : "var(--muted)";
+}
+
 let ledgerOffset = 0;
 const LEDGER_PAGE_SIZE = 20;
 
@@ -546,6 +567,10 @@ async function loadKpis() {
     setMetric("reportAvg", Number(k.avg_order).toFixed(2));
     setMetric("reportNewCustomers", k.new_customers);
     setMetric("reportProfit", Number(k.gross_profit).toFixed(2));
+    const changes = kpiData.changes || {};
+    setDelta("reportRevenue", changes.revenue_pct);
+    setDelta("reportOrders", changes.orders_pct);
+    setDelta("reportAvg", changes.avg_order_pct);
     document.getElementById("reportRange").textContent = t("report_range", {
       from: kpiData.from,
       to: kpiData.to,
@@ -729,7 +754,159 @@ async function loadKitchenPerformance() {
             .join("")}</tbody>
         </table>`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("kp_no_data"))}</div>`;
+
+    // Who closed the lines fastest. Lines with no staff id are left out by the
+    // server, so this table never shows an anonymous row.
+    const chefContainer = document.getElementById("kpChefList");
+    const chefs = (kp && kp.chefs) || [];
+    if (chefContainer) {
+      chefContainer.innerHTML = chefs.length
+        ? `<table>
+            <thead><tr>
+              <th>${escapeHtml(t("kp_chef"))}</th>
+              <th>${escapeHtml(t("kp_lines"))}</th>
+              <th>${escapeHtml(t("kp_avg_prep"))}</th>
+            </tr></thead>
+            <tbody>${chefs
+              .map(
+                (r) => `<tr>
+                  <td>${escapeHtml(r.name || "—")}</td>
+                  <td>${Number(r.lines || 0)}</td>
+                  <td>${escapeHtml(mins(r.avg_prep_seconds))}</td>
+                </tr>`
+              )
+              .join("")}</tbody>
+          </table>`
+        : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("kp_no_data"))}</div>`;
+    }
   }
+}
+
+async function loadHourly() {
+  const container = document.getElementById("hourlyList");
+  if (!container) return;
+  const data = await fetchJson(withBranch("/api/reports/hourly"));
+  const rows = (data && data.hourly) || [];
+  if (!rows.length) {
+    container.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("hourly_none"))}</div>`;
+    return;
+  }
+  const peak = rows.reduce((best, r) => (Number(r.orders_count) > Number(best.orders_count) ? r : best), rows[0]);
+  container.innerHTML =
+    `<p style="font-size:0.85rem;margin:0 0 0.4rem">${escapeHtml(
+      t("hourly_peak", { hour: String(peak.hour).padStart(2, "0"), count: peak.orders_count })
+    )}</p>` +
+    `<table>
+      <thead><tr>
+        <th>${escapeHtml(t("hourly_hour"))}</th>
+        <th>${escapeHtml(t("hourly_orders"))}</th>
+      </tr></thead>
+      <tbody>${rows
+        .map(
+          (r) => `<tr>
+            <td dir="ltr">${escapeHtml(String(r.hour).padStart(2, "0"))}:00</td>
+            <td>${Number(r.orders_count || 0)}</td>
+          </tr>`
+        )
+        .join("")}</tbody>
+    </table>`;
+}
+
+const ORDER_TYPE_KEYS = {
+  dine_in: "order_type_dine_in",
+  takeaway: "order_type_takeaway",
+  delivery: "order_type_delivery",
+};
+
+async function loadOrderTypes() {
+  const container = document.getElementById("orderTypesList");
+  if (!container) return;
+  const data = await fetchJson(withPeriod("/api/reports/order-types"));
+  const rows = (data && data.types) || [];
+  container.innerHTML = rows.length
+    ? `<table>
+        <thead><tr>
+          <th>${escapeHtml(t("order_types_type"))}</th>
+          <th>${escapeHtml(t("order_types_count"))}</th>
+          <th>${escapeHtml(t("order_types_revenue"))}</th>
+        </tr></thead>
+        <tbody>${rows
+          .map((r) => {
+            const key = ORDER_TYPE_KEYS[r.order_type];
+            const label = key && t(key) !== key ? t(key) : r.order_type || "—";
+            return `<tr>
+              <td>${escapeHtml(label)}</td>
+              <td>${Number(r.count || 0)}</td>
+              <td>${Number(r.revenue || 0).toFixed(2)}</td>
+            </tr>`;
+          })
+          .join("")}</tbody>
+      </table>`
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_data"))}</div>`;
+}
+
+async function loadRecalls() {
+  const container = document.getElementById("recallsList");
+  if (!container) return;
+  const data = await fetchJson(withPeriod("/api/reports/recalls"));
+  const summary = (data && data.summary) || { lines: 0 };
+  if (!data || !summary.lines) {
+    container.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(
+      t("recalls_no_data")
+    )}</div>`;
+    return;
+  }
+  const lang = document.documentElement.lang === "en" ? "en" : "ar";
+  const table = (titleKey, headKey, rows, label) =>
+    rows.length
+      ? `<table style="margin-bottom:0.8rem">
+          <caption style="text-align:start;font-weight:600;font-size:0.85rem;margin:0.3rem 0">${escapeHtml(
+            t(titleKey)
+          )}</caption>
+          <thead><tr>
+            <th>${escapeHtml(t(headKey))}</th>
+            <th>${escapeHtml(t("cancel_col_lines"))}</th>
+            <th>${escapeHtml(t("cancel_col_qty"))}</th>
+            <th>${escapeHtml(t("cancel_col_value"))}</th>
+          </tr></thead>
+          <tbody>${rows
+            .map(
+              (row) => `<tr>
+                <td>${escapeHtml(String(label(row) || "—"))}</td>
+                <td>${Number(row.lines || 0)}</td>
+                <td>${Number(row.qty || 0)}</td>
+                <td>${Number(row.value || 0).toFixed(2)}</td>
+              </tr>`
+            )
+            .join("")}</tbody>
+        </table>`
+      : "";
+
+  container.innerHTML =
+    `<p style="font-size:0.85rem;margin:0 0 0.4rem">${escapeHtml(
+      t("recalls_summary", {
+        lines: summary.lines,
+        orders: summary.order_recalls || 0,
+        value: Number(summary.value || 0).toFixed(2),
+      })
+    )}</p>` +
+    (summary.remake_pct == null
+      ? ""
+      : `<p style="font-size:0.85rem;margin:0 0 0.6rem">${escapeHtml(
+          t("recalls_remake_ratio", { pct: summary.remake_pct, waste: summary.waste_lines || 0 })
+        )}</p>`) +
+    table("cancel_by_reason", "cancel_col_reason", data.by_reason || [], (row) =>
+      (!row.code && t("cancel_reason_unspecified")) ||
+      (lang === "en" ? row.name_en || row.name : row.name || row.name_en) ||
+      row.code
+    ) +
+    table("cancel_by_unit", "cancel_col_unit", data.by_unit || [], (row) =>
+      row.unit_id ? (lang === "en" ? row.name_en || row.name : row.name || row.name_en) || row.station : t("cancel_unit_none")
+    ) +
+    table("cancel_by_staff", "cancel_col_staff", data.by_staff || [], (row) =>
+      row.staff_id ? row.name : t("cancel_staff_unknown")
+    ) +
+    table("recalls_by_item", "recipes_item", data.by_item || [], (row) => row.name);
 }
 
 async function loadCancellations() {
@@ -847,6 +1024,9 @@ async function loadReports() {
     loadSla(),
     loadKitchenPerformance(),
     loadCancellations(),
+    loadRecalls(),
+    loadHourly(),
+    loadOrderTypes(),
     loadLedgerPreview(),
   ]);
 }
@@ -1376,7 +1556,7 @@ async function downloadCsv(report, params = {}) {
     const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = objectUrl;
-    link.download = `${report}-export.csv`;
+    link.download = `${report}-export.${params.format === "pdf" ? "pdf" : "csv"}`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1404,13 +1584,16 @@ const reportDownloadButtons = [
   { id: "slaDownloadBtn", report: "sla" },
   { id: "kpDownloadBtn", report: "kitchen-performance" },
   { id: "cancellationsDownloadBtn", report: "cancellations" },
+  { id: "recallsDownloadBtn", report: "recalls" },
+  { id: "recallsPdfBtn", report: "recalls", format: "pdf" },
+  { id: "salesPdfBtn", report: "sales", format: "pdf" },
 ];
-reportDownloadButtons.forEach(({ id, report }) => {
+reportDownloadButtons.forEach(({ id, report, format = "csv" }) => {
   const btn = document.getElementById(id);
   if (btn) {
     btn.addEventListener("click", () => {
       downloadCsv(report, {
-        format: "csv",
+        format,
         period: reportPeriod(),
         branch_id: reportBranchId(),
       });

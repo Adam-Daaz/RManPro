@@ -1498,9 +1498,15 @@ async function listOrders(req, res) {
       `SELECT oi.id, oi.order_id, oi.name_snapshot, oi.qty, oi.unit_price, oi.line_total, oi.status,
               oi.preparing_at, oi.ready_at, oi.served_at, oi.cancelled_at,
               oi.cancel_reason, oi.cancel_reason_code, oi.cancel_scope,
+              oi.notes,
               oi.production_unit_id, pu.name AS production_unit_name, pu.name_en AS production_unit_name_en,
               pu.kds_enabled AS production_unit_kds,
-              COALESCE(pu.station_kind, c.station) AS station
+              COALESCE(pu.station_kind, c.station) AS station,
+              COALESCE((
+                SELECT json_agg(oim.name_snapshot ORDER BY oim.created_at)
+                  FROM order_item_modifiers oim
+                 WHERE oim.order_item_id = oi.id
+              ), '[]'::json) AS modifiers
          FROM order_items oi
          LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id
          LEFT JOIN categories c ON c.id = mi.category_id
@@ -1526,6 +1532,10 @@ async function listOrders(req, res) {
         cancel_reason: it.cancel_reason || null,
         cancel_reason_code: it.cancel_reason_code || null,
         cancel_scope: it.cancel_scope || null,
+        // The kitchen must see what the guest asked for, not only the item name:
+        // the printed ticket already carried these, the screen did not.
+        notes: it.notes || null,
+        modifiers: Array.isArray(it.modifiers) ? it.modifiers : [],
         station: it.station || "kitchen",
         production_unit_id: it.production_unit_id || null,
         production_unit_name: it.production_unit_name || null,
