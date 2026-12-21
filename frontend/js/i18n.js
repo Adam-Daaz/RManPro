@@ -110,6 +110,7 @@ const DICT = {
     nav_customers: "العملاء",
     nav_orders: "الطلبات والاسترجاع",
     nav_audit: "سجل التدقيق",
+    nav_settings_operations: "إعدادات التشغيل",
     nav_zatca: "ربط ZATCA",
     add: "إضافة",
     reason: "السبب",
@@ -907,6 +908,7 @@ const DICT = {
     status_updated: "تم تحديث حالة التوصيل",
 
     menu_admin_title: "إدارة المنيو — RMan",
+    settings_operations_title: "إعدادات التشغيل — RMan",
     add_category: "إضافة فئة",
     name: "الاسم",
     name_en: "الاسم بالإنجليزية",
@@ -1156,6 +1158,7 @@ const DICT = {
     nav_customers: "Customers",
     nav_orders: "Orders & refunds",
     nav_audit: "Audit log",
+    nav_settings_operations: "Operating settings",
     nav_zatca: "ZATCA",
     add: "Add",
     reason: "Reason",
@@ -1953,6 +1956,7 @@ const DICT = {
     status_updated: "Delivery status updated",
 
     menu_admin_title: "Menu admin — RMan",
+    settings_operations_title: "Operating settings — RMan",
     add_category: "Add category",
     name: "Name",
     name_en: "English name",

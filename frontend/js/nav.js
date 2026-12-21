@@ -51,6 +51,12 @@
     { href: "/kds.html", label: "المطبخ", i18nKey: "nav_kds", roles: ["admin", "manager", "chef"] },
     { href: "/driver.html", label: "السائق", i18nKey: "nav_driver", roles: ["admin", "manager", "driver"] },
     { href: "/menu-admin.html", label: "إدارة المنيو", i18nKey: "nav_menu", roles: ["admin", "manager"] },
+    {
+      href: "/settings-operations.html",
+      label: "إعدادات التشغيل",
+      i18nKey: "nav_settings_operations",
+      roles: ["admin", "manager"],
+    },
     { href: "/promotions.html", label: "العروض", i18nKey: "nav_promotions", roles: ["admin", "manager"] },
     { href: "/materials.html", label: "الخامات", i18nKey: "nav_materials", roles: ["admin", "manager"] },
     { href: "/inventory.html", label: "المخزون", i18nKey: "nav_inventory", roles: ["admin", "manager"] },

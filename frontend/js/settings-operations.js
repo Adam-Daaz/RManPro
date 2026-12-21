@@ -1,0 +1,246 @@
+"use strict";
+
+// Operating settings: production units, automatic kitchen tickets and the
+// reason list that both the cancel dialog and the recall dialog read. These
+// used to sit inside the menu admin page; they are not menu data, so they live
+// here and the menu page keeps only the unit choice per category and item.
+
+const OpUI = window.AdminUI;
+
+function currentLang() {
+  return typeof getLang === "function" ? getLang() : "ar";
+}
+
+function unitName(unit) {
+  return (currentLang() === "en" && unit.name_en) || unit.name;
+}
+
+function options(choices, selected) {
+  return choices
+    .map(
+      (c) =>
+        `<option value="${escapeHtml(c.value)}"${c.value === selected ? " selected" : ""}>${escapeHtml(c.label)}</option>`
+    )
+    .join("");
+}
+
+const STATIONS = [
+  { value: "kitchen", key: "station_kitchen" },
+  { value: "bar", key: "station_bar" },
+  { value: "cashier", key: "station_cashier" },
+];
+
+function stationChoices(selected) {
+  return options(
+    STATIONS.map((station) => ({ value: station.value, label: t(station.key) })),
+    selected
+  );
+}
+
+let units = [];
+
+function renderUnits() {
+  const list = document.getElementById("unitsList");
+  if (!list) return;
+  list.innerHTML = units
+    .map(
+      (u) => `<div class="unit-row" data-unit-id="${escapeHtml(u.id)}">
+        <input class="u-name" type="text" maxlength="80" value="${escapeHtml(u.name)}" placeholder="${escapeHtml(t("unit_name_ph"))}" aria-label="${escapeHtml(t("aria_unit"))}">
+        <input class="u-name-en" type="text" maxlength="80" value="${escapeHtml(u.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("aria_name_en"))}">
+        <select class="u-kind" aria-label="${escapeHtml(t("aria_station"))}">${stationChoices(u.station_kind)}</select>
+        <input class="u-printer" type="text" maxlength="40" dir="ltr" value="${escapeHtml(u.printer_key || "")}" placeholder="${escapeHtml(t("unit_printer_key"))}" aria-label="${escapeHtml(t("unit_printer_key"))}">
+        <label><input class="u-print" type="checkbox"${u.print_enabled ? " checked" : ""}> ${escapeHtml(t("unit_print"))}</label>
+        <label><input class="u-kds" type="checkbox"${u.kds_enabled ? " checked" : ""}> ${escapeHtml(t("unit_kds"))}</label>
+        <label><input class="u-default" type="checkbox"${u.is_default ? " checked disabled" : ""}> ${escapeHtml(t("unit_default"))}</label>
+        <button class="btn btn-sm" data-unit-action="save">${escapeHtml(t("save"))}</button>
+        ${u.is_default ? "" : `<button class="btn btn-sm btn-danger" data-unit-action="delete">${escapeHtml(t("delete"))}</button>`}
+      </div>`
+    )
+    .join("");
+}
+
+async function loadUnits() {
+  const res = await fetch("/api/production-units", { headers: OpUI.authHeaders() });
+  if (OpUI.handleUnauthorized(res)) return;
+  units = res.ok ? (await res.json()).units || [] : [];
+  renderUnits();
+}
+
+async function loadAutoTickets() {
+  const res = await fetch("/api/production-units/settings", { headers: OpUI.authHeaders() });
+  if (!res.ok) return;
+  document.getElementById("autoTickets").checked = Boolean((await res.json()).auto_kitchen_tickets);
+}
+
+document.getElementById("autoTickets").addEventListener("change", async (event) => {
+  const box = event.target;
+  const wanted = box.checked;
+  const result = await OpUI.api("PATCH", "/api/production-units/settings", {
+    auto_kitchen_tickets: wanted,
+  });
+  if (result.ok) {
+    OpUI.showMsg("msg", t("auto_tickets_saved"));
+  } else {
+    box.checked = !wanted;
+    OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+  }
+});
+
+document.getElementById("unitForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  const body = { name: (data.name || "").trim(), station_kind: data.station_kind };
+  if (!body.name) return OpUI.showMsg("msg", t("unit_enter_name"), true);
+  if (data.name_en && data.name_en.trim()) body.name_en = data.name_en.trim();
+  if (data.printer_key && data.printer_key.trim()) body.printer_key = data.printer_key.trim();
+  const result = await OpUI.api("POST", "/api/production-units", body);
+  if (result.ok) {
+    OpUI.showMsg("msg", t("unit_added"));
+    form.reset();
+    await loadUnits();
+  } else {
+    OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+  }
+});
+
+document.getElementById("unitsList").addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-unit-action]");
+  if (!button) return;
+  const row = button.closest(".unit-row");
+  const id = row.dataset.unitId;
+
+  if (button.dataset.unitAction === "delete") {
+    if (!confirm(t("unit_delete_confirm"))) return;
+    const result = await OpUI.api("DELETE", `/api/production-units/${id}`);
+    if (result.ok) {
+      OpUI.showMsg("msg", t(result.data.deactivated ? "unit_deactivated" : "unit_deleted"));
+      await loadUnits();
+    } else {
+      OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+    }
+    return;
+  }
+
+  const name = row.querySelector(".u-name").value.trim();
+  if (!name) return OpUI.showMsg("msg", t("unit_enter_name"), true);
+  const printerKey = row.querySelector(".u-printer").value.trim();
+  const body = {
+    name,
+    name_en: row.querySelector(".u-name-en").value.trim() || null,
+    station_kind: row.querySelector(".u-kind").value,
+    printer_key: printerKey || null,
+    print_enabled: row.querySelector(".u-print").checked,
+    kds_enabled: row.querySelector(".u-kds").checked,
+  };
+  const result = await OpUI.api("PATCH", `/api/production-units/${id}`, body);
+  if (result.ok) {
+    OpUI.showMsg("msg", t("unit_updated"));
+    await loadUnits();
+  } else {
+    OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+  }
+});
+
+// ---- cancel and recall reasons ----
+
+let cancelReasons = [];
+
+async function loadCancelReasons() {
+  const res = await fetch("/api/cancel-reasons?include_inactive=1", { headers: OpUI.authHeaders() });
+  if (OpUI.handleUnauthorized(res)) return;
+  cancelReasons = res.ok ? (await res.json()).reasons || [] : [];
+  renderCancelReasons();
+}
+
+// One list serves the cancel dialog and the recall dialog; the usage select
+// says in which of them the reason appears.
+const REASON_USAGES = [
+  ["cancel", "cancel_reason_usage_cancel"],
+  ["recall", "cancel_reason_usage_recall"],
+  ["both", "cancel_reason_usage_both"],
+];
+
+function usageOptions(selected) {
+  return REASON_USAGES.map(
+    ([value, key]) =>
+      `<option value="${value}"${value === selected ? " selected" : ""}>${escapeHtml(t(key))}</option>`
+  ).join("");
+}
+
+function renderCancelReasons() {
+  const list = document.getElementById("cancelReasonsList");
+  if (!list) return;
+  list.innerHTML = cancelReasons
+    .map(
+      (r) => `<div class="unit-row" data-reason-code="${escapeHtml(r.code)}">
+        <code dir="ltr">${escapeHtml(r.code)}</code>
+        <input class="r-name" type="text" maxlength="80" value="${escapeHtml(r.name)}" aria-label="${escapeHtml(t("name"))}">
+        <input class="r-name-en" type="text" maxlength="80" value="${escapeHtml(r.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("name_en"))}">
+        <select class="r-usage" aria-label="${escapeHtml(t("cancel_reason_usage"))}">${usageOptions(r.usage || "cancel")}</select>
+        <label><input class="r-manager" type="checkbox"${r.requires_manager ? " checked" : ""}> ${escapeHtml(t("cancel_reason_manager"))}</label>
+        <label><input class="r-active" type="checkbox"${r.is_active ? " checked" : ""}> ${escapeHtml(t("cancel_reason_active"))}</label>
+        <button class="btn btn-sm" data-reason-action="save" data-reason-id="${escapeHtml(r.id)}">${escapeHtml(t("save"))}</button>
+      </div>`
+    )
+    .join("");
+}
+
+document.getElementById("cancelReasonForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  const body = { code: (data.code || "").trim(), name: (data.name || "").trim() };
+  if (!body.code || !body.name) return OpUI.showMsg("msg", t("cancel_reason_add"), true);
+  if (data.name_en && data.name_en.trim()) body.name_en = data.name_en.trim();
+  body.requires_manager = Boolean(data.requires_manager);
+  body.usage = data.usage || "cancel";
+  const result = await OpUI.api("POST", "/api/cancel-reasons", body);
+  if (result.ok) {
+    OpUI.showMsg("msg", t("cancel_reason_added"));
+    form.reset();
+    await loadCancelReasons();
+  } else {
+    OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+  }
+});
+
+document.getElementById("cancelReasonsList").addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-reason-action]");
+  if (!button) return;
+  const row = button.closest(".unit-row");
+  const body = {
+    name: row.querySelector(".r-name").value.trim(),
+    name_en: row.querySelector(".r-name-en").value.trim() || null,
+    requires_manager: row.querySelector(".r-manager").checked,
+    is_active: row.querySelector(".r-active").checked,
+    usage: row.querySelector(".r-usage").value,
+  };
+  if (!body.name) return OpUI.showMsg("msg", t("cancel_reason_add"), true);
+  const result = await OpUI.api("PATCH", `/api/cancel-reasons/${button.dataset.reasonId}`, body);
+  if (result.ok) {
+    OpUI.showMsg("msg", t("cancel_reason_updated"));
+    await loadCancelReasons();
+  } else {
+    OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+  }
+});
+
+// Role-based access is enforced once by the page guard in nav.js.
+if (!OpUI.currentUser()) {
+  window.location.href = "/login.html";
+} else {
+  document.getElementById("unitKindSelect").innerHTML = stationChoices();
+  loadUnits();
+  loadAutoTickets();
+  loadCancelReasons();
+}
+
+if (window.RManI18n && window.RManI18n.onChange) {
+  window.RManI18n.onChange(() => {
+    renderUnits();
+    renderCancelReasons();
+    const kindSelect = document.getElementById("unitKindSelect");
+    if (kindSelect) kindSelect.innerHTML = stationChoices(kindSelect.value);
+  });
+}
