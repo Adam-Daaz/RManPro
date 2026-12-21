@@ -1246,7 +1246,7 @@ async function buildRecalls(restaurantId, from, to, branchId) {
         AND EXISTS (
           SELECT 1 FROM inventory_transactions t
            WHERE t.restaurant_id = $1
-             AND t.idempotency_key = 'item_cancel:' || oi.id || ':waste')
+             AND t.idempotency_key LIKE 'item_cancel:' || oi.id || ':waste%')
         AND (COALESCE(oi.cancelled_at, o.created_at) AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
         AND ($4::uuid IS NULL OR o.branch_id = $4::uuid)`,
     [restaurantId, from, to, branchId]

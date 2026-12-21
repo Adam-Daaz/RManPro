@@ -122,6 +122,7 @@ MIGRATIONS="
 74_recall_scope.sql
 75_ledger_waste.sql
 76_cancel_default_mode.sql
+77_cancel_keys_per_item.sql
 "
 
 psql_run() {
