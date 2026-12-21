@@ -120,6 +120,7 @@ MIGRATIONS="
 72_log_purge.sql
 73_cancel_reasons.sql
 74_recall_scope.sql
+75_ledger_waste.sql
 "
 
 psql_run() {

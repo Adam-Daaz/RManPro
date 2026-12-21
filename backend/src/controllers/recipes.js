@@ -1286,11 +1286,11 @@ async function getWasteReport(req, res) {
     const expectedTotal = Math.round(byRecipe.reduce((s, r) => s + r.expected_waste, 0) * 100) / 100;
     const actualRes = await pool.query(
       `SELECT it.inventory_item_id AS material_id, i.name, i.unit,
-              SUM(ABS(it.qty_change))::numeric AS qty,
-              SUM(ABS(it.qty_change) * COALESCE(it.unit_cost, i.unit_cost, 0))::numeric AS cost
-         FROM inventory_transactions it
+              SUM(it.waste_qty)::numeric AS qty,
+              SUM(it.waste_qty * COALESCE(it.unit_cost, i.unit_cost, 0))::numeric AS cost
+         FROM inventory_waste_movements it
          JOIN inventory_items i ON i.id = it.inventory_item_id
-        WHERE it.restaurant_id = $1 AND it.type = 'waste'
+        WHERE it.restaurant_id = $1
           AND (it.created_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date BETWEEN $2::date AND $3::date
         GROUP BY it.inventory_item_id, i.name, i.unit
         ORDER BY cost DESC`,

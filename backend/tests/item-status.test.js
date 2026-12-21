@@ -255,11 +255,14 @@ describe("cancelling a line", () => {
     expect(res.status).toBe(200);
     expect(await stockOf()).toBe(before - 200);
 
+    // The waste is informational: qty_change stays 0 so the ledger sums to the
+    // real stock change, and the quantity is on informational_qty.
     const waste = await pool.query(
-      "SELECT qty_change FROM inventory_transactions WHERE order_id = $1 AND type = 'waste'",
+      "SELECT qty_change, informational_qty FROM inventory_transactions WHERE order_id = $1 AND type = 'cancel_waste'",
       [id]
     );
-    expect(Number(waste.rows[0].qty_change)).toBe(-200);
+    expect(Number(waste.rows[0].qty_change)).toBe(0);
+    expect(Number(waste.rows[0].informational_qty)).toBe(200);
   });
 
   it("returns part of the line and wastes the rest", async () => {
@@ -277,11 +280,14 @@ describe("cancelling a line", () => {
     expect(res.status).toBe(200);
     expect(await stockOf()).toBe(before - 200);
 
+    // The waste is informational: qty_change stays 0 so the ledger sums to the
+    // real stock change, and the quantity is on informational_qty.
     const waste = await pool.query(
-      "SELECT qty_change FROM inventory_transactions WHERE order_id = $1 AND type = 'waste'",
+      "SELECT qty_change, informational_qty FROM inventory_transactions WHERE order_id = $1 AND type = 'cancel_waste'",
       [id]
     );
-    expect(Number(waste.rows[0].qty_change)).toBe(-200);
+    expect(Number(waste.rows[0].qty_change)).toBe(0);
+    expect(Number(waste.rows[0].informational_qty)).toBe(200);
   });
 
   it("takes the cancelled line out of the bill and keeps the scope apart", async () => {

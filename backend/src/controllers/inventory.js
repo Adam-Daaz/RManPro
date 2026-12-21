@@ -746,8 +746,9 @@ async function listInventoryTransactions(req, res) {
 
   const aggResult = await pool.query(
     `SELECT COUNT(*)::int AS c,
-            COALESCE(SUM(CASE WHEN t.type = 'waste' THEN ABS(t.qty_change) * COALESCE(t.unit_cost, 0) ELSE 0 END), 0) AS waste_cost
+            COALESCE(SUM(w.waste_qty * COALESCE(t.unit_cost, 0)), 0) AS waste_cost
        FROM inventory_transactions t
+       LEFT JOIN inventory_waste_movements w ON w.id = t.id
        JOIN inventory_items i ON i.id = t.inventory_item_id
       ${where}`,
     params
@@ -2977,7 +2978,7 @@ async function wasteReport(req, res) {
   const to = req.query.to ? String(req.query.to).trim() : null;
   const branchId = req.query.branch_id ? String(req.query.branch_id).trim() : null;
   try {
-    const conditions = ["it.restaurant_id = $1", "it.type = 'waste'"];
+    const conditions = ["it.restaurant_id = $1"];
     const params = [restaurantId];
     if (from) {
       params.push(from);
@@ -2994,9 +2995,9 @@ async function wasteReport(req, res) {
     const result = await pool.query(
       `SELECT i.id AS item_id, i.name AS item_name, i.unit,
               DATE(it.created_at) AS day,
-              SUM(ABS(it.qty_change))::numeric AS qty,
-              SUM(ABS(it.qty_change) * COALESCE(i.unit_cost,0))::numeric AS cost
-         FROM inventory_transactions it
+              SUM(it.waste_qty)::numeric AS qty,
+              SUM(it.waste_qty * COALESCE(i.unit_cost,0))::numeric AS cost
+         FROM inventory_waste_movements it
          JOIN inventory_items i ON i.id = it.inventory_item_id
         WHERE ${conditions.join(" AND ")}
         GROUP BY i.id, i.name, i.unit, DATE(it.created_at)
