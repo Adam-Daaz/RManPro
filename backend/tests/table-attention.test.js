@@ -130,6 +130,55 @@ describe("late table, decided by the server", () => {
   });
 });
 
+describe("branch late-table limit", () => {
+  const BRANCH = "c0000000-0000-0000-0000-0000000000d2";
+
+  afterAll(async () => {
+    await pool.query("DELETE FROM branches WHERE id = $1", [BRANCH]);
+  });
+
+  it("uses the default branch limit before the restaurant limit", async () => {
+    await pool.query(
+      `INSERT INTO branches (id, restaurant_id, name, is_default, settings)
+       VALUES ($1, $2, 'فرع التأخير', TRUE, '{}'::jsonb)
+       ON CONFLICT (id) DO UPDATE SET settings = '{}'::jsonb, is_default = TRUE`,
+      [BRANCH, RESTAURANT]
+    );
+
+    const saved = await request(app)
+      .patch(`/api/branches/${BRANCH}/settings`)
+      .set(auth())
+      .send({ settings: { table_attention_minutes: 60 } });
+    expect(saved.status).toBe(200);
+    expect(saved.body.settings.table_attention_minutes).toBe(60);
+
+    const relaxed = await request(app).get("/api/tables").set(auth());
+    const late = relaxed.body.tables.find((t) => t.id === lateTableId);
+    expect(late.attention_minutes).toBe(60);
+    expect(late.is_late).toBe(false);
+
+    await request(app)
+      .patch(`/api/branches/${BRANCH}/settings`)
+      .set(auth())
+      .send({ settings: { table_attention_minutes: 10 } });
+    const strict = await request(app).get("/api/tables").set(auth());
+    const again = strict.body.tables.find((t) => t.id === lateTableId);
+    expect(again.attention_minutes).toBe(10);
+    expect(again.is_late).toBe(true);
+  });
+
+  it("rejects a limit outside 5..180 minutes", async () => {
+    for (const minutes of [4, 0, 181, 12.5, "later"]) {
+      const res = await request(app)
+        .patch(`/api/branches/${BRANCH}/settings`)
+        .set(auth())
+        .send({ settings: { table_attention_minutes: minutes } });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_error");
+    }
+  });
+});
+
 describe("prep time per line", () => {
   it("stores prep_seconds when the line turns ready, and clears it on recall", async () => {
     const preparing = await setLineStatus("preparing");

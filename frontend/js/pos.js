@@ -195,17 +195,20 @@ function handleUnauthorized(res) {
 }
 
 // Load tables
-async function loadTables() {
+async function loadTables(options = {}) {
+  // The timer refresh is silent: a dropped network must not paint the till
+  // with an error every few seconds while the cashier is serving.
+  const quiet = options.silent === true;
   let res;
   try {
     res = await fetch("/api/tables", { headers: authHeaders() });
   } catch (err) {
-    showStatus(t("pos_load_tables_fail", { error: err.message }));
+    if (!quiet) showStatus(t("pos_load_tables_fail", { error: err.message }));
     return;
   }
   if (handleUnauthorized(res)) return;
   if (!res.ok) {
-    showStatus(t("pos_load_tables_fail", { error: await parseError(res) }));
+    if (!quiet) showStatus(t("pos_load_tables_fail", { error: await parseError(res) }));
     return;
   }
   const data = await res.json();
@@ -1563,6 +1566,18 @@ connectWs();
 // Init
 loadTables().catch((err) => showStatus(err.message));
 loadBranches().catch((err) => showStatus(err.message));
+
+// A table turns red while the cashier watches: the board asks the server on a
+// short timer, and at once when the tab becomes visible again.
+function refreshTablesQuietly() {
+  loadTables({ silent: true }).catch(() => {});
+}
+window.setInterval(() => {
+  if (document.visibilityState === "visible") refreshTablesQuietly();
+}, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshTablesQuietly();
+});
 
 // Sales the server rejected during a replay are parked in the queue, not
 // deleted; the cashier has to know before the shift closes.

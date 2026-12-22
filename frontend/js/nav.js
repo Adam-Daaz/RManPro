@@ -210,6 +210,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.782.7",
+      ar: "حد التأخر صار إعدادًا لكل فرع: بطاقة الفروع في لوحة التحكم فيها نموذج يختار منه المدير الفرع ويكتب حد التأخر بالدقائق (5 إلى 180)، والخادم يرفض أي رقم خارج هذا المدى. وشاشة الكاشير تحدّث قائمة الطاولات كل 30 ثانية وعند الرجوع إلى التبويب، فتتحول الطاولة إلى الأحمر أثناء وقوف الكاشير أمامها.",
+      en: "The late limit is now a per-branch setting: the branches card on the dashboard has a form where a manager picks the branch and types the late limit in minutes (5 to 180), and the server rejects any number outside that range. The cashier screen refreshes the table list every 30 seconds and when the tab comes back, so a table turns red while the cashier stands in front of it.",
+    },
+    {
       version: "0.782.6",
       ar: "زمن التحضير لكل بند وتلوين الطاولة المتأخرة: عند انتقال البند إلى «جاهز» يحفظ الخادم زمن تحضيره بالثواني من وقت بدء التحضير، ويمسحه إذا رجع البند للمطبخ. وقائمة الطاولات صارت تلوّن بالأحمر الطاولة التي انتظرت أقدم فاتورة مفتوحة عليها أكثر من الحد (إعداد الفرع، وإلا حد تنبيهات المطعم)، مع عدد الدقائق على الزر.",
       en: "Prep time per line and a late table colour: when a line turns ready the server stores its prep time in seconds from the moment prep started, and clears it if the line goes back to the kitchen. The table list now colours red any table whose oldest open bill waited longer than the limit (the branch setting, else the restaurant alert limit), with the minutes on the button.",

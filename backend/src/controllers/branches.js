@@ -2,6 +2,11 @@
 
 const { pool } = require("../db/pool");
 
+// A late table is a dinner waiting too long, not a stock warning: keep the
+// limit in the same 5..180 minute range as the restaurant alert limit.
+const TABLE_ATTENTION_MIN = 5;
+const TABLE_ATTENTION_MAX = 180;
+
 async function listBranches(req, res) {
   // Managers need the inactive branches too (to re-enable them); the till and
   // other staff pages only see branches they can actually sell from.
@@ -65,13 +70,27 @@ async function updateBranchSettings(req, res) {
   if (!settings || typeof settings !== "object") {
     return res.status(400).json({ error: { code: "validation_error", message: "settings object is required" } });
   }
+  // The server checks the limit, so the till can trust the value it reads.
+  const next = { ...settings };
+  if (next.table_attention_minutes !== undefined) {
+    const minutes = Number(next.table_attention_minutes);
+    if (!Number.isInteger(minutes) || minutes < TABLE_ATTENTION_MIN || minutes > TABLE_ATTENTION_MAX) {
+      return res.status(400).json({
+        error: {
+          code: "validation_error",
+          message: `table_attention_minutes must be an integer from ${TABLE_ATTENTION_MIN} to ${TABLE_ATTENTION_MAX}`,
+        },
+      });
+    }
+    next.table_attention_minutes = minutes;
+  }
   const result = await pool.query(
     `UPDATE branches
         SET settings = settings || $1::jsonb,
             updated_at = now()
       WHERE id = $2 AND restaurant_id = $3
       RETURNING id, settings`,
-    [JSON.stringify(settings), id, req.restaurant_id]
+    [JSON.stringify(next), id, req.restaurant_id]
   );
   if (result.rows.length === 0) {
     return res.status(404).json({ error: { code: "not_found", message: "branch not found" } });

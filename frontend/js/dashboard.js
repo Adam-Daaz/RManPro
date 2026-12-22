@@ -1298,10 +1298,48 @@ function renderBranches() {
     .join("");
 }
 
+// The late-table limit of one branch. The server checks the range; the form
+// checks it too so the manager sees the mistake at once.
+function fillBranchSettingsOptions() {
+  const select = document.getElementById("branchSettingsBranch");
+  if (!select) return;
+  const current = select.value;
+  select.innerHTML = branches
+    .map(
+      (b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`
+    )
+    .join("");
+  if (branches.some((b) => b.id === current)) select.value = current;
+  syncBranchSettingsInput();
+}
+
+function syncBranchSettingsInput() {
+  const form = document.getElementById("branchSettingsForm");
+  const select = document.getElementById("branchSettingsBranch");
+  if (!form || !select) return;
+  const branch = branches.find((b) => b.id === select.value);
+  const minutes = branch && branch.settings ? branch.settings.table_attention_minutes : null;
+  form.elements.table_attention_minutes.value =
+    minutes === undefined || minutes === null ? "" : minutes;
+}
+
+function showBranchMsg(text, isError) {
+  const el = document.getElementById("branchMsg");
+  if (!el) return;
+  el.textContent = text;
+  el.className = `alert show ${isError ? "alert-error" : "alert-success"}`;
+  el.style.display = "block";
+  clearTimeout(showBranchMsg.timer);
+  showBranchMsg.timer = setTimeout(() => {
+    el.style.display = "none";
+  }, 4000);
+}
+
 async function loadBranches() {
   const data = await fetchJson("/api/branches");
   branches = (data && data.branches) || [];
   renderBranches();
+  fillBranchSettingsOptions();
   const staffBranch = document.getElementById("staffBranch");
   if (staffBranch) staffBranch.innerHTML = branchOptions(staffBranch.value);
 
@@ -1373,6 +1411,38 @@ function initBranches() {
         loadBranches();
       } catch (err) {
         showStaffMsg(t("conn_error"), true);
+      }
+    });
+  }
+
+  const settingsForm = document.getElementById("branchSettingsForm");
+  if (settingsForm) {
+    const branchSelect = document.getElementById("branchSettingsBranch");
+    if (branchSelect) branchSelect.addEventListener("change", syncBranchSettingsInput);
+    settingsForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const branchId = settingsForm.elements.branch_id.value;
+      const minutes = Number(settingsForm.elements.table_attention_minutes.value);
+      if (!branchId || !Number.isInteger(minutes) || minutes < 5 || minutes > 180) {
+        showBranchMsg(t("branch_late_limit_invalid"), true);
+        return;
+      }
+      try {
+        const res = await fetch(`/api/branches/${branchId}/settings`, {
+          method: "PATCH",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ settings: { table_attention_minutes: minutes } }),
+        });
+        if (handleUnauthorized(res)) return;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showBranchMsg(data.error?.message || t("branch_update_fail"), true);
+          return;
+        }
+        showBranchMsg(t("branch_late_limit_saved", { minutes }), false);
+        loadBranches();
+      } catch (err) {
+        showBranchMsg(t("conn_error"), true);
       }
     });
   }

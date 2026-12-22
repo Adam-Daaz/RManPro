@@ -304,6 +304,18 @@
         </label>
         <button class="btn" type="submit" data-i18n="branch_create">فرع جديد</button>
       </form>
+      <form id="branchSettingsForm" class="form-row" style="margin-top:1rem">
+        <label class="field"><span data-i18n="branch_settings_branch">الفرع</span>
+          <select id="branchSettingsBranch" name="branch_id" required></select>
+        </label>
+        <label class="field"><span data-i18n="branch_late_limit">حد تأخر الطاولة (دقائق)</span>
+          <input name="table_attention_minutes" type="number" min="5" max="180" step="1" inputmode="numeric" placeholder="20">
+        </label>
+        <button class="btn" type="submit" data-i18n="save">حفظ</button>
+      </form>
+      <p class="muted" style="font-size:0.8rem;margin:0.3rem 0 0" data-i18n="branch_late_limit_hint">
+        تصير الطاولة حمراء في الكاشير عندما ينتظر أقدم فاتورة مفتوحة أكثر من هذا الحد. اتركه فارغًا لاستخدام حد المطعم.
+      </p>
       <div id="branchMsg" class="alert" style="display:none"></div>
       <div id="branchList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
 
