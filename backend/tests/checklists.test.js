@@ -21,9 +21,11 @@ let cashierToken;
 let shiftId;
 let openingRun;
 let closingRun;
-let openingItemId;
-let closingMandatoryId;
 let closingOptionalId;
+// A run copies the template, so the line the cashier ticks has its own id.
+let openingRunItemId;
+let closingRunMandatoryId;
+let closingRunOptionalId;
 
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
@@ -38,6 +40,11 @@ const itemOf = (run, label) => run.items.find((i) => i.label === label);
 
 beforeAll(async () => {
   await pool.query("SELECT 1");
+
+  // This suite owns its restaurant, so a previous run must not change what it
+  // sees: start from no lists and no open shift.
+  await pool.query("DELETE FROM checklists WHERE restaurant_id = $1", [RESTAURANT]);
+  await pool.query("DELETE FROM shifts WHERE restaurant_id = $1", [RESTAURANT]);
 
   await pool.query(
     `INSERT INTO restaurants (id, name, legal_name, vat_number, cr_number, phone, address,
@@ -91,14 +98,12 @@ describe("checklist templates", () => {
       .set(auth(adminToken))
       .send({ label: "فتح الثلاجة", label_en: "Fridge on", is_mandatory: true, sort_order: 1 });
     expect(openingItem.status).toBe(201);
-    openingItemId = openingItem.body.item.id;
 
     const closingOne = await request(app)
       .post(`/api/checklists/${closing.id}/items`)
       .set(auth(adminToken))
       .send({ label: "تنظيف الماكينة", label_en: "Clean the machine", is_mandatory: true, sort_order: 1 });
     expect(closingOne.status).toBe(201);
-    closingMandatoryId = closingOne.body.item.id;
 
     const closingTwo = await request(app)
       .post(`/api/checklists/${closing.id}/items`)
@@ -127,6 +132,9 @@ describe("checklists tied to a shift", () => {
     expect(openingRun.status).toBe("open");
     expect(itemOf(openingRun, "فتح الثلاجة").is_mandatory).toBe(true);
     expect(closingRun.items).toHaveLength(2);
+    openingRunItemId = itemOf(openingRun, "فتح الثلاجة").id;
+    closingRunMandatoryId = itemOf(closingRun, "تنظيف الماكينة").id;
+    closingRunOptionalId = itemOf(closingRun, "إطفاء الأنوار").id;
   });
 
   it("refuses to complete a run while a mandatory line is unticked", async () => {
@@ -140,7 +148,7 @@ describe("checklists tied to a shift", () => {
 
   it("completes the run after the tick, and reopens it when unticked", async () => {
     const tick = await request(app)
-      .patch(`/api/checklists/runs/${openingRun.id}/items/${openingItemId}`)
+      .patch(`/api/checklists/runs/${openingRun.id}/items/${openingRunItemId}`)
       .set(auth(cashierToken))
       .send({ is_checked: true });
     expect(tick.status).toBe(200);
@@ -154,14 +162,14 @@ describe("checklists tied to a shift", () => {
     expect(done.body.run.status).toBe("complete");
 
     const untick = await request(app)
-      .patch(`/api/checklists/runs/${openingRun.id}/items/${openingItemId}`)
+      .patch(`/api/checklists/runs/${openingRun.id}/items/${openingRunItemId}`)
       .set(auth(cashierToken))
       .send({ is_checked: false });
     expect(untick.status).toBe(200);
     expect(untick.body.status).toBe("open");
 
     await request(app)
-      .patch(`/api/checklists/runs/${openingRun.id}/items/${openingItemId}`)
+      .patch(`/api/checklists/runs/${openingRun.id}/items/${openingRunItemId}`)
       .set(auth(cashierToken))
       .send({ is_checked: true });
   });
@@ -176,7 +184,7 @@ describe("checklists tied to a shift", () => {
     expect(blocked.body.error.missing_items).toEqual(["تنظيف الماكينة"]);
 
     const tickOptional = await request(app)
-      .patch(`/api/checklists/runs/${closingRun.id}/items/${closingOptionalId}`)
+      .patch(`/api/checklists/runs/${closingRun.id}/items/${closingRunOptionalId}`)
       .set(auth(cashierToken))
       .send({ is_checked: false, remarks: "غرفة المخزن" });
     expect(tickOptional.status).toBe(200);
@@ -192,7 +200,7 @@ describe("checklists tied to a shift", () => {
 
   it("closes the shift after the mandatory closing line is ticked", async () => {
     const tick = await request(app)
-      .patch(`/api/checklists/runs/${closingRun.id}/items/${closingMandatoryId}`)
+      .patch(`/api/checklists/runs/${closingRun.id}/items/${closingRunMandatoryId}`)
       .set(auth(cashierToken))
       .send({ is_checked: true });
     expect(tick.status).toBe(200);

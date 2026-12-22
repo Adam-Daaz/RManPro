@@ -11,6 +11,14 @@ const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 const ITEM_COLUMNS = "id, checklist_id, label, label_en, is_mandatory, is_active, sort_order, created_at, updated_at";
 const RUN_ITEM_COLUMNS =
   "id, run_id, item_id, label, is_mandatory, is_checked, remarks, checked_by, checked_at, sort_order";
+// Actions with a second table in FROM must name their own columns, or `id`
+// is ambiguous.
+const RETURNING_ITEM = ITEM_COLUMNS.split(", ")
+  .map((c) => `i.${c}`)
+  .join(", ");
+const RETURNING_RUN_ITEM = RUN_ITEM_COLUMNS.split(", ")
+  .map((c) => `i.${c}`)
+  .join(", ");
 
 const labelField = z.string().trim().min(1, "label is required").max(120);
 
@@ -131,7 +139,7 @@ async function updateItem(req, res) {
               updated_at = now()
          FROM checklists c
         WHERE i.id = $1 AND c.id = i.checklist_id AND c.restaurant_id = $2
-        RETURNING ${ITEM_COLUMNS}`,
+        RETURNING ${RETURNING_ITEM}`,
       [
         itemId,
         req.restaurant_id,
@@ -159,7 +167,7 @@ async function deactivateItem(req, res) {
           SET is_active = FALSE, updated_at = now()
          FROM checklists c
         WHERE i.id = $1 AND c.id = i.checklist_id AND c.restaurant_id = $2
-        RETURNING ${ITEM_COLUMNS}`,
+        RETURNING ${RETURNING_ITEM}`,
       [itemId, req.restaurant_id]
     );
     if (upd.rows.length === 0) return fail(res, 404, "not_found", "item not found");
@@ -303,7 +311,7 @@ async function checkRunItem(req, res) {
               checked_at = CASE WHEN $3 THEN now() END
          FROM checklist_runs r
         WHERE i.id = $1 AND i.run_id = $2 AND r.id = i.run_id AND r.restaurant_id = $5
-        RETURNING ${RUN_ITEM_COLUMNS}`,
+        RETURNING ${RETURNING_RUN_ITEM}`,
       [itemId, runId, data.is_checked, data.remarks ?? null, req.restaurant_id, req.user.sub || null]
     );
     if (upd.rows.length === 0) return fail(res, 404, "not_found", "item not found");
