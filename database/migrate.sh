@@ -125,6 +125,7 @@ MIGRATIONS="
 77_cancel_keys_per_item.sql
 78_production_unit_warning_minutes.sql
 79_checklists.sql
+80_prep_time.sql
 "
 
 psql_run() {

@@ -210,6 +210,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.782.6",
+      ar: "زمن التحضير لكل بند وتلوين الطاولة المتأخرة: عند انتقال البند إلى «جاهز» يحفظ الخادم زمن تحضيره بالثواني من وقت بدء التحضير، ويمسحه إذا رجع البند للمطبخ. وقائمة الطاولات صارت تلوّن بالأحمر الطاولة التي انتظرت أقدم فاتورة مفتوحة عليها أكثر من الحد (إعداد الفرع، وإلا حد تنبيهات المطعم)، مع عدد الدقائق على الزر.",
+      en: "Prep time per line and a late table colour: when a line turns ready the server stores its prep time in seconds from the moment prep started, and clears it if the line goes back to the kitchen. The table list now colours red any table whose oldest open bill waited longer than the limit (the branch setting, else the restaurant alert limit), with the minutes on the button.",
+    },
+    {
       version: "0.782.5",
       ar: "قوائم الافتتاح والإغلاق صارت مربوطة بالوردية: المدير يضيف بنودًا إلزامية أو اختيارية في صفحة إعدادات التشغيل، وكل وردية تأخذ نسخة منها عند الفتح، ويعلّمها الكاشير من شاشة الوردية. والخادم يرفض إغلاق الوردية إذا بقي بند إلزامي غير معلَّم، ويقرأ بنود التشغيل نفسها فلا يوقف الإغلاق بندٌ أُضيف للقالب بعد بدء الوردية. وأضفنا تنبيه تأخير مستقلًّا لكل وحدة إنتاج.",
       en: "Opening and closing checklists are tied to the shift: a manager adds mandatory or optional lines on the operations settings page, each shift takes a copy of them when it opens, and the cashier ticks them on the shift page. The server refuses to close a shift while a mandatory line is unticked, and it reads the run's own lines, so a line added to the template after the shift started does not stop the close. Each production unit also has its own delay warning now.",

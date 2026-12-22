@@ -6,16 +6,49 @@ const { pool } = require("../db/pool");
 const ALLOWED_STATUSES = ["free", "occupied", "reserved", "cleaning"];
 
 /**
- * GET /api/tables - List all tables for the restaurant
+ * GET /api/tables - List all tables for the restaurant.
+ *
+ * A table is late when its oldest open bill has waited longer than the
+ * attention limit: the branch setting, else the restaurant alert limit.
+ * The server decides, so the till only has to colour the button.
  */
 async function listTables(req, res) {
   const restaurantId = req.restaurant_id;
 
   const result = await pool.query(
-    `SELECT id, table_number, capacity, area, status, is_active
-       FROM tables
-      WHERE restaurant_id = $1 AND is_active = TRUE
-      ORDER BY table_number`,
+    `WITH limits AS (
+       SELECT COALESCE(
+         (SELECT NULLIF(b.settings->>'table_attention_minutes', '')::int
+            FROM branches b
+           WHERE b.restaurant_id = $1 AND b.is_default
+           LIMIT 1),
+         (SELECT NULLIF(r.settings->'alerts'->>'overdue_minutes', '')::int
+            FROM restaurants r
+           WHERE r.id = $1),
+         20) AS minutes
+     )
+     SELECT t.id, t.table_number, t.capacity, t.area, t.status, t.is_active,
+            o.id AS open_order_id,
+            CASE WHEN o.id IS NULL THEN NULL
+                 ELSE FLOOR(EXTRACT(EPOCH FROM (now() - o.created_at)) / 60)::int
+            END AS open_minutes,
+            l.minutes AS attention_minutes,
+            (o.id IS NOT NULL
+              AND now() - o.created_at >= make_interval(mins => l.minutes)) AS is_late
+       FROM tables t
+       CROSS JOIN limits l
+       LEFT JOIN LATERAL (
+         SELECT o.id, o.created_at
+           FROM orders o
+          WHERE o.table_id = t.id
+            AND o.restaurant_id = t.restaurant_id
+            AND o.payment_status <> 'paid'
+            AND o.status NOT IN ('paid', 'cancelled', 'served', 'delivered', 'failed')
+          ORDER BY o.created_at
+          LIMIT 1
+       ) o ON TRUE
+      WHERE t.restaurant_id = $1 AND t.is_active = TRUE
+      ORDER BY t.table_number`,
     [restaurantId]
   );
 

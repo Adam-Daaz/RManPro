@@ -222,6 +222,19 @@ async function loadTables() {
     // payment both refresh this list).
     if (table.id === currentTable) btn.classList.add("selected");
     btn.textContent = t("table_option", { number: table.table_number, capacity: table.capacity });
+    // The server marks a table late when its oldest open bill passed the
+    // attention limit; the till only shows it.
+    if (table.is_late) {
+      btn.classList.add("late");
+      const badge = document.createElement("span");
+      badge.className = "table-late";
+      badge.textContent = t("table_late_badge", { minutes: table.open_minutes });
+      btn.appendChild(badge);
+      btn.title = t("table_late_title", {
+        minutes: table.open_minutes,
+        limit: table.attention_minutes,
+      });
+    }
     btn.addEventListener("click", () => selectTable(table, btn));
     container.appendChild(btn);
   });

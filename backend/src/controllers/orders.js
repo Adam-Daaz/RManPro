@@ -1082,11 +1082,18 @@ function lineStatusUpdate(client, lineId, status) {
             ready_at = CASE WHEN $2 = 'ready' THEN now()
                             WHEN $2 = 'preparing' THEN NULL
                             ELSE ready_at END,
+            -- Prep time is fixed when the line turns ready, and cleared if it
+            -- goes back to the kitchen.
+            prep_seconds = CASE WHEN $2 = 'ready' THEN
+                                 GREATEST(0, FLOOR(EXTRACT(EPOCH FROM
+                                   (now() - COALESCE(preparing_at, created_at))))::int)
+                            WHEN $2 = 'preparing' THEN NULL
+                            ELSE prep_seconds END,
             served_at = CASE WHEN $2 = 'served' THEN now()
                              WHEN $2 IN ('preparing', 'ready') THEN NULL
                              ELSE served_at END
       WHERE id = $1
-      RETURNING id, status, preparing_at, ready_at, served_at`,
+      RETURNING id, status, preparing_at, ready_at, prep_seconds, served_at`,
     [lineId, status]
   );
 }

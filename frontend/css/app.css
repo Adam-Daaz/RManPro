@@ -835,6 +835,18 @@ td.empty,
   border-color: color-mix(in srgb, var(--warn) 45%, transparent);
   color: var(--warn);
 }
+/* An open bill that passed the attention limit: red, with its minutes. */
+.table-btn.late {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
+}
+.table-btn .table-late {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
 
 .menu-item {
   padding: var(--step-3) var(--step-4);
