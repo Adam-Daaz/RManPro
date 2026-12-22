@@ -48,6 +48,7 @@ function renderUnits() {
         <input class="u-name-en" type="text" maxlength="80" value="${escapeHtml(u.name_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("aria_name_en"))}">
         <select class="u-kind" aria-label="${escapeHtml(t("aria_station"))}">${stationChoices(u.station_kind)}</select>
         <input class="u-printer" type="text" maxlength="40" dir="ltr" value="${escapeHtml(u.printer_key || "")}" placeholder="${escapeHtml(t("unit_printer_key"))}" aria-label="${escapeHtml(t("unit_printer_key"))}">
+        <input class="u-warning" type="number" min="1" max="720" step="1" inputmode="numeric" value="${escapeHtml(u.warning_minutes ?? "")}" placeholder="${escapeHtml(t("unit_warning_minutes"))}" aria-label="${escapeHtml(t("unit_warning_minutes"))}">
         <label><input class="u-print" type="checkbox"${u.print_enabled ? " checked" : ""}> ${escapeHtml(t("unit_print"))}</label>
         <label><input class="u-kds" type="checkbox"${u.kds_enabled ? " checked" : ""}> ${escapeHtml(t("unit_kds"))}</label>
         <label><input class="u-default" type="checkbox"${u.is_default ? " checked disabled" : ""}> ${escapeHtml(t("unit_default"))}</label>
@@ -93,6 +94,7 @@ document.getElementById("unitForm").addEventListener("submit", async (event) => 
   if (!body.name) return OpUI.showMsg("msg", t("unit_enter_name"), true);
   if (data.name_en && data.name_en.trim()) body.name_en = data.name_en.trim();
   if (data.printer_key && data.printer_key.trim()) body.printer_key = data.printer_key.trim();
+  if (data.warning_minutes) body.warning_minutes = Number(data.warning_minutes);
   const result = await OpUI.api("POST", "/api/production-units", body);
   if (result.ok) {
     OpUI.showMsg("msg", t("unit_added"));
@@ -124,11 +126,13 @@ document.getElementById("unitsList").addEventListener("click", async (event) => 
   const name = row.querySelector(".u-name").value.trim();
   if (!name) return OpUI.showMsg("msg", t("unit_enter_name"), true);
   const printerKey = row.querySelector(".u-printer").value.trim();
+  const warning = row.querySelector(".u-warning").value.trim();
   const body = {
     name,
     name_en: row.querySelector(".u-name-en").value.trim() || null,
     station_kind: row.querySelector(".u-kind").value,
     printer_key: printerKey || null,
+    warning_minutes: warning ? Number(warning) : null,
     print_enabled: row.querySelector(".u-print").checked,
     kds_enabled: row.querySelector(".u-kds").checked,
   };
@@ -228,6 +232,107 @@ document.getElementById("cancelReasonsList").addEventListener("click", async (ev
   }
 });
 
+// ---- opening and closing checklists ----
+
+let checklists = [];
+
+async function loadChecklists() {
+  const res = await fetch("/api/checklists", { headers: OpUI.authHeaders() });
+  if (OpUI.handleUnauthorized(res)) return;
+  checklists = res.ok ? (await res.json()).checklists || [] : [];
+  renderChecklists();
+}
+
+function renderChecklists() {
+  const wrap = document.getElementById("checklistsWrap");
+  if (!wrap) return;
+  wrap.innerHTML = checklists
+    .map((list) => {
+      const titleKey = list.kind === "opening" ? "checklist_kind_opening" : "checklist_kind_closing";
+      const rows = (list.items || [])
+        .map(
+          (item) => `<div class="unit-row checklist" data-item-id="${escapeHtml(item.id)}">
+            <input class="c-label" type="text" maxlength="120" value="${escapeHtml(item.label)}" aria-label="${escapeHtml(t("checklist_item_label"))}">
+            <input class="c-label-en" type="text" maxlength="120" value="${escapeHtml(item.label_en || "")}" placeholder="${escapeHtml(t("name_en"))}" aria-label="${escapeHtml(t("name_en"))}">
+            <label><input class="c-mandatory" type="checkbox"${item.is_mandatory ? " checked" : ""}> ${escapeHtml(t("checklist_mandatory"))}</label>
+            <label><input class="c-active" type="checkbox"${item.is_active ? " checked" : ""}> ${escapeHtml(t("checklist_active"))}</label>
+            <button class="btn btn-sm" data-checklist-action="save-item">${escapeHtml(t("save"))}</button>
+            <button class="btn btn-sm btn-danger" data-checklist-action="hide-item">${escapeHtml(t("delete"))}</button>
+          </div>`
+        )
+        .join("");
+      return `<div class="checklist-block" data-list-id="${escapeHtml(list.id)}">
+        <h3 style="margin:.6rem 0 .2rem;font-size:1rem">${escapeHtml(t(titleKey))}</h3>
+        ${rows || `<p class="muted">${escapeHtml(t("checklist_no_items"))}</p>`}
+        <form class="form-row checklist-add" data-list-id="${escapeHtml(list.id)}">
+          <label class="field"><span>${escapeHtml(t("checklist_item_label"))}</span>
+            <input name="label" required maxlength="120">
+          </label>
+          <label class="field"><span>${escapeHtml(t("name_en"))}</span>
+            <input name="label_en" maxlength="120">
+          </label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:.5rem">
+            <input type="checkbox" name="is_mandatory">
+            <span>${escapeHtml(t("checklist_mandatory"))}</span>
+          </label>
+          <button class="btn" type="submit">${escapeHtml(t("checklist_add_item"))}</button>
+        </form>
+      </div>`;
+    })
+    .join("");
+}
+
+document.getElementById("checklistsWrap").addEventListener("submit", async (event) => {
+  const form = event.target.closest("form.checklist-add");
+  if (!form) return;
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(form).entries());
+  const label = (data.label || "").trim();
+  if (!label) return OpUI.showMsg("msg", t("checklist_item_label"), true);
+  const body = { label, is_mandatory: Boolean(data.is_mandatory) };
+  if (data.label_en && data.label_en.trim()) body.label_en = data.label_en.trim();
+  const result = await OpUI.api("POST", `/api/checklists/${form.dataset.listId}/items`, body);
+  if (result.ok) {
+    OpUI.showMsg("msg", t("checklist_item_added"));
+    await loadChecklists();
+  } else {
+    OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+  }
+});
+
+document.getElementById("checklistsWrap").addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-checklist-action]");
+  if (!button) return;
+  const row = button.closest(".unit-row");
+  const itemId = row.dataset.itemId;
+  if (button.dataset.checklistAction === "hide-item") {
+    if (!confirm(t("checklist_hide_confirm"))) return;
+    const result = await OpUI.api("DELETE", `/api/checklists/items/${itemId}`);
+    if (result.ok) {
+      OpUI.showMsg("msg", t("checklist_item_hidden"));
+      await loadChecklists();
+    } else {
+      OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+    }
+    return;
+  }
+  const label = row.querySelector(".c-label").value.trim();
+  if (!label) return OpUI.showMsg("msg", t("checklist_item_label"), true);
+  const body = {
+    label,
+    label_en: row.querySelector(".c-label-en").value.trim() || null,
+    is_mandatory: row.querySelector(".c-mandatory").checked,
+    is_active: row.querySelector(".c-active").checked,
+  };
+  const result = await OpUI.api("PATCH", `/api/checklists/items/${itemId}`, body);
+  if (result.ok) {
+    OpUI.showMsg("msg", t("checklist_item_saved"));
+    await loadChecklists();
+  } else {
+    OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+  }
+});
+
 // Role-based access is enforced once by the page guard in nav.js.
 if (!OpUI.currentUser()) {
   window.location.href = "/login.html";
@@ -236,12 +341,14 @@ if (!OpUI.currentUser()) {
   loadUnits();
   loadAutoTickets();
   loadCancelReasons();
+  loadChecklists();
 }
 
 if (window.RManI18n && window.RManI18n.onChange) {
   window.RManI18n.onChange(() => {
     renderUnits();
     renderCancelReasons();
+    renderChecklists();
     const kindSelect = document.getElementById("unitKindSelect");
     if (kindSelect) kindSelect.innerHTML = stationChoices(kindSelect.value);
   });

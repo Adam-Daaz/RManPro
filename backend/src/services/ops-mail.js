@@ -32,12 +32,25 @@ function canMail(settings) {
 async function notifyOverdueOrders() {
   const result = await pool.query(
     `SELECT o.id, o.restaurant_id, o.created_at, o.order_type, o.grand_total,
+            w.unit_name, w.warning_minutes,
             r.name AS restaurant_name, r.settings
        FROM orders o
        JOIN restaurants r ON r.id = o.restaurant_id
+       -- The strictest warning time among the units on this order. No extra
+       -- table: the unit is already frozen on each order line.
+       LEFT JOIN LATERAL (
+            SELECT pu.name AS unit_name, pu.warning_minutes
+              FROM order_items oi
+              JOIN production_units pu ON pu.id = oi.production_unit_id
+             WHERE oi.order_id = o.id
+               AND oi.status <> 'cancelled'
+               AND pu.warning_minutes IS NOT NULL
+             ORDER BY pu.warning_minutes
+             LIMIT 1
+       ) w ON TRUE
       WHERE o.status IN ('pending', 'confirmed', 'preparing')
         AND o.overdue_notified_at IS NULL
-        AND o.created_at < now() - interval '5 minutes'
+        AND o.created_at < now() - interval '1 minute'
       ORDER BY o.created_at ASC
       LIMIT 200`
   );
@@ -49,7 +62,10 @@ async function notifyOverdueOrders() {
     if (!canMail(settings)) continue;
     const alerts = alertConfig(settings);
     if (alerts.overdue === false) continue;
-    const limit = Number(alerts.overdue_minutes) || DEFAULT_OVERDUE_MINUTES;
+    const restaurantLimit = Number(alerts.overdue_minutes) || DEFAULT_OVERDUE_MINUTES;
+    // A unit can warn sooner than the restaurant limit, never later.
+    const unitLimit = Number(order.warning_minutes) || null;
+    const limit = unitLimit ? Math.min(unitLimit, restaurantLimit) : restaurantLimit;
     const ageMinutes = Math.floor((now - new Date(order.created_at).getTime()) / 60000);
     if (ageMinutes < limit) continue;
     if (!groups.has(order.restaurant_id)) {
@@ -63,7 +79,8 @@ async function notifyOverdueOrders() {
     const lines = group.orders.map(
       (order) =>
         `- ${String(order.id).slice(0, 8)} · ${order.order_type} · ${money(order.grand_total)} · ` +
-        `منتظر ${order.ageMinutes} دقيقة`
+        `منتظر ${order.ageMinutes} دقيقة` +
+        (order.unit_name && order.warning_minutes ? ` (${order.unit_name})` : "")
     );
     const mail = await sendEmail(group.settings.smtp, {
       to: alertConfig(group.settings).email,

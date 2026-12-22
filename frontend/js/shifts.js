@@ -25,6 +25,7 @@ const REASON_KEYS = {
 
 let drawer = null;
 let currentShift = null;
+let checklistRuns = [];
 
 function t(key, vars) {
   return window.RManI18n.t(key, vars);
@@ -73,10 +74,105 @@ async function api(method, path, body) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const message = (data.error && data.error.message) || "HTTP " + res.status;
-    throw new Error(message);
+    const err = new Error((data.error && data.error.message) || "HTTP " + res.status);
+    err.code = data.error && data.error.code;
+    err.missing = (data.error && data.error.missing_items) || [];
+    throw err;
   }
   return data;
+}
+
+// One checklist panel per run: the opening list and the closing list. The tick
+// saves at once, so a half-filled list is already on the server.
+function renderChecklists() {
+  const wrap = document.getElementById("checklistRuns");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  if (checklistRuns.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = t("checklist_no_items");
+    wrap.appendChild(empty);
+    return;
+  }
+  checklistRuns.forEach((run) => {
+    const box = document.createElement("div");
+    box.className = "checklist-block";
+    box.dataset.runId = run.id;
+
+    const title = document.createElement("h4");
+    const name = document.createElement("span");
+    name.textContent = t(run.kind === "opening" ? "checklist_kind_opening" : "checklist_kind_closing");
+    const status = document.createElement("span");
+    status.className = "run-status" + (run.status === "complete" ? " complete" : "");
+    status.textContent = t(
+      run.status === "complete" ? "checklist_status_complete" : "checklist_status_open"
+    );
+    title.append(name, status);
+    box.appendChild(title);
+
+    run.items.forEach((item) => {
+      const line = document.createElement("div");
+      line.className = "checklist-line";
+      line.dataset.itemId = item.id;
+
+      const label = document.createElement("label");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = Boolean(item.is_checked);
+      cb.className = "c-check";
+      const text = document.createElement("span");
+      text.textContent = item.label;
+      label.append(cb, text);
+      if (item.is_mandatory) {
+        const req = document.createElement("span");
+        req.className = "req";
+        req.textContent = "*";
+        req.title = t("checklist_mandatory");
+        label.appendChild(req);
+      }
+
+      const remarks = document.createElement("input");
+      remarks.type = "text";
+      remarks.maxLength = 300;
+      remarks.className = "c-remarks";
+      remarks.value = item.remarks || "";
+      remarks.placeholder = t("shift_notes");
+      remarks.setAttribute("aria-label", t("shift_notes"));
+
+      line.append(label, remarks);
+      box.appendChild(line);
+    });
+
+    wrap.appendChild(box);
+  });
+}
+
+async function loadChecklists(shiftId) {
+  if (!shiftId) {
+    checklistRuns = [];
+    renderChecklists();
+    return;
+  }
+  const data = await api("GET", "/api/checklists/shift/" + shiftId);
+  checklistRuns = data.runs || [];
+  renderChecklists();
+}
+
+async function saveChecklistLine(line) {
+  const runId = line.closest(".checklist-block").dataset.runId;
+  const itemId = line.dataset.itemId;
+  const isChecked = line.querySelector(".c-check").checked;
+  const remarks = line.querySelector(".c-remarks").value.trim();
+  try {
+    await api("PATCH", "/api/checklists/runs/" + runId + "/items/" + itemId, {
+      is_checked: isChecked,
+      remarks: remarks || null,
+    });
+    await loadChecklists(currentShift && currentShift.id);
+  } catch (err) {
+    if (err.message !== "unauthorized") showMsg(err.message, "error");
+  }
 }
 
 function stat(labelKey, value, cls) {
@@ -239,6 +335,7 @@ async function loadCurrent() {
   drawer = data.drawer || null;
   renderShift();
   renderMovements(data.cash_movements);
+  await loadChecklists(currentShift && currentShift.id);
 }
 
 async function refresh() {
@@ -344,17 +441,37 @@ function wire() {
         showMsg(t("shift_closed_ok", { diff: money(diff) }), "ok");
         await refresh();
       } catch (err) {
-        showMsg(err.message, "error");
+        if (err.code === "checklist_incomplete") {
+          const missing = (err.missing || []).join(" / ");
+          showMsg(t("shift_checklist_required") + (missing ? " " + missing : ""), "error");
+        } else {
+          showMsg(err.message, "error");
+        }
       } finally {
         closeBtn.disabled = false;
       }
     });
   }
 
+  const runs = document.getElementById("checklistRuns");
+  if (runs) {
+    runs.addEventListener("change", async (event) => {
+      const line = event.target.closest(".checklist-line");
+      if (!line) return;
+      if (event.target.classList.contains("c-check")) await saveChecklistLine(line);
+    });
+    runs.addEventListener("blur", async (event) => {
+      if (!event.target.classList.contains("c-remarks")) return;
+      const line = event.target.closest(".checklist-line");
+      if (line) await saveChecklistLine(line);
+    }, true);
+  }
+
   if (window.RManI18n && window.RManI18n.onChange) {
     window.RManI18n.onChange(() => {
       renderShift();
       renderReasons();
+      renderChecklists();
       loadHistory();
     });
   }

@@ -193,6 +193,31 @@ const ROUTES = [
     roles: MONEY,
     body: { batch_id: MISSING_ID, orders: [] },
   },
+  {
+    method: "get",
+    path: "/api/checklists",
+    roles: ["admin", "manager", "cashier", "waiter", "chef"],
+  },
+  { method: "post", path: `/api/checklists/${MISSING_ID}/items`, roles: MGMT },
+  { method: "patch", path: `/api/checklists/items/${MISSING_ID}`, roles: MGMT },
+  { method: "delete", path: `/api/checklists/items/${MISSING_ID}`, roles: MGMT },
+  {
+    method: "get",
+    path: `/api/checklists/shift/${MISSING_ID}`,
+    roles: ["admin", "manager", "cashier", "waiter", "chef"],
+  },
+  {
+    method: "patch",
+    path: `/api/checklists/runs/${MISSING_ID}/items/${MISSING_ID}`,
+    roles: ["admin", "manager", "cashier", "waiter", "chef"],
+    body: { is_checked: true },
+  },
+  {
+    method: "post",
+    path: `/api/checklists/runs/${MISSING_ID}/complete`,
+    roles: ["admin", "manager", "cashier", "waiter", "chef"],
+  },
+
   { method: "get", path: "/api/shifts/current", roles: MONEY },
   { method: "get", path: "/api/shifts", roles: MONEY },
   { method: "post", path: "/api/shifts/open", roles: MONEY },

@@ -188,6 +188,54 @@ describe("overdue kitchen orders", () => {
     expect(repeated).toBe(false);
   });
 
+  it("uses a unit's own warning time when it comes before the restaurant limit", async () => {
+    await setAlerts({ overdue: true, overdue_minutes: 60 });
+    const unit = await pool.query(
+      "SELECT id, name FROM production_units WHERE restaurant_id = $1 AND is_default LIMIT 1",
+      [RESTAURANT]
+    );
+    const kitchen = unit.rows[0];
+    const item = await pool.query(
+      "SELECT id, name, price FROM menu_items WHERE restaurant_id = $1 ORDER BY sort_order LIMIT 1",
+      [RESTAURANT]
+    );
+    const menuItem = item.rows[0];
+    try {
+      const order = await pool.query(
+        `INSERT INTO orders (restaurant_id, order_type, status, payment_status, created_by,
+                             subtotal, tax_mode, tax_rate, tax_amount, grand_total, created_at)
+         VALUES ($1, 'dine_in', 'preparing', 'unpaid', $2, 0, 'inclusive', 0.15, 0, 0,
+                 now() - interval '12 minutes')
+         RETURNING id`,
+        [RESTAURANT, staffId]
+      );
+      const orderId = order.rows[0].id;
+      createdOrderIds.push(orderId);
+      await pool.query(
+        `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name_snapshot, unit_price, qty, line_total)
+         VALUES ($1, $2, $3, $4, $5, 1, $5)`,
+        [RESTAURANT, orderId, menuItem.id, menuItem.name, menuItem.price]
+      );
+      const assigned = await pool.query("SELECT production_unit_id FROM order_items WHERE order_id = $1", [orderId]);
+      expect(assigned.rows[0].production_unit_id).toBe(kitchen.id);
+
+      // 12 minutes is inside the restaurant's 60-minute limit.
+      await notifyOverdueOrders();
+      const early = sendEmail.mock.calls.some((call) => String(call[1].text || "").includes(String(orderId).slice(0, 8)));
+      expect(early).toBe(false);
+
+      // The unit's own 5-minute limit is the earlier one, so the mail goes out.
+      await pool.query("UPDATE production_units SET warning_minutes = 5 WHERE id = $1", [kitchen.id]);
+      const sent = await notifyOverdueOrders();
+      expect(sent).toBeGreaterThanOrEqual(1);
+      const message = sendEmail.mock.calls.find((call) => String(call[1].text || "").includes(String(orderId).slice(0, 8)));
+      expect(message).toBeTruthy();
+      expect(message[1].text).toContain(kitchen.name);
+    } finally {
+      await pool.query("UPDATE production_units SET warning_minutes = NULL WHERE id = $1", [kitchen.id]);
+    }
+  });
+
   it("stays quiet when the owner turned overdue alerts off", async () => {
     await setAlerts({ overdue: false });
     const order = await pool.query(

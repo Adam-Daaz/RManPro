@@ -9,7 +9,7 @@ const STATION_KINDS = ["kitchen", "bar", "cashier"];
 const PRINTER_KEY_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 
 const UNIT_COLUMNS =
-  "id, branch_id, name, name_en, station_kind, printer_key, print_enabled, kds_enabled, is_default, is_active, sort_order, created_at, updated_at";
+  "id, branch_id, name, name_en, station_kind, printer_key, print_enabled, kds_enabled, warning_minutes, is_default, is_active, sort_order, created_at, updated_at";
 
 const baseShape = {
   name: z.string().trim().min(1, "name is required").max(80),
@@ -24,6 +24,8 @@ const baseShape = {
     .optional(),
   print_enabled: z.boolean().optional(),
   kds_enabled: z.boolean().optional(),
+  // NULL means "use the restaurant overdue limit" (alerts.overdue_minutes).
+  warning_minutes: z.number().int().min(1).max(720).nullable().optional(),
   is_default: z.boolean().optional(),
   sort_order: z.number().int().optional(),
 };
@@ -105,8 +107,8 @@ async function createUnit(req, res) {
 
     const ins = await client.query(
       `INSERT INTO production_units
-         (restaurant_id, branch_id, name, name_en, station_kind, printer_key, print_enabled, kds_enabled, is_default, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         (restaurant_id, branch_id, name, name_en, station_kind, printer_key, print_enabled, kds_enabled, warning_minutes, is_default, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING ${UNIT_COLUMNS}`,
       [
         req.restaurant_id,
@@ -117,6 +119,7 @@ async function createUnit(req, res) {
         d.printer_key || null,
         d.print_enabled ?? true,
         d.kds_enabled ?? true,
+        d.warning_minutes ?? null,
         d.is_default ?? false,
         d.sort_order ?? 0,
       ]
@@ -190,6 +193,7 @@ async function updateUnit(req, res) {
       "printer_key",
       "print_enabled",
       "kds_enabled",
+      "warning_minutes",
       "is_default",
       "is_active",
       "sort_order",

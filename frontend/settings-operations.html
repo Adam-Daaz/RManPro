@@ -24,10 +24,11 @@
     .unit-row{display:grid;gap:.5rem;align-items:center;padding:.5rem 0;border-top:1px solid var(--border)}
     .unit-row.units{grid-template-columns:minmax(8rem,1fr) minmax(8rem,1fr) 6.5rem minmax(6rem,.8fr) auto auto auto auto auto}
     .unit-row.reasons{grid-template-columns:6rem minmax(8rem,1fr) minmax(10rem,1.2fr) 5.5rem 8rem auto auto auto}
+    .unit-row.checklist{grid-template-columns:minmax(8rem,1.2fr) minmax(8rem,1fr) auto auto auto auto}
     .unit-row input[type=text],.unit-row select{width:100%;padding:.3rem}
     .unit-row label{display:inline-flex;align-items:center;gap:.25rem;font-size:.85rem;white-space:nowrap}
     .unit-row button{justify-self:start}
-    @media (max-width:760px){.unit-row.units,.unit-row.reasons{grid-template-columns:1fr 1fr}}
+    @media (max-width:760px){.unit-row.units,.unit-row.reasons,.unit-row.checklist{grid-template-columns:1fr 1fr}}
     .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
     .alert.show{display:block}
   </style>
@@ -61,6 +62,9 @@
         <label class="field"><span data-i18n="unit_printer_key">مفتاح الطابعة</span>
           <input name="printer_key" maxlength="40" pattern="[a-z0-9][a-z0-9_\-]*" placeholder="kitchen-hot" dir="ltr">
         </label>
+        <label class="field"><span data-i18n="unit_warning_minutes">تنبيه التأخير (دقيقة)</span>
+          <input name="warning_minutes" type="number" min="1" max="720" step="1" inputmode="numeric" placeholder="20">
+        </label>
         <button class="btn" type="submit" data-i18n="unit_add">إضافة وحدة</button>
       </form>
     </div>
@@ -92,6 +96,12 @@
         </label>
         <button class="btn" type="submit" data-i18n="cancel_reason_add">إضافة سبب</button>
       </form>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="checklists_heading">قوائم الافتتاح والإغلاق</h2>
+      <p class="muted" data-i18n="checklists_help">تُفتح القائمة مع الوردية. البند الإلزامي غير المعلَّم يمنع إغلاق الوردية من الخادم، لا من الشاشة فقط.</p>
+      <div id="checklistsWrap"></div>
     </div>
   </div>
 

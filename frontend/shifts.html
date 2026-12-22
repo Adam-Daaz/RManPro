@@ -36,6 +36,15 @@
     .list li{display:flex;justify-content:space-between;gap:.5rem;padding:.4rem 0;border-bottom:1px dashed var(--border);font-size:.9rem}
     .list li:last-child{border-bottom:0}
     .muted{color:var(--muted);font-size:.85rem}
+    .checklist-block{border:1px solid var(--border);border-radius:6px;padding:.6rem;margin-bottom:.6rem;background:var(--surface-2)}
+    .checklist-block h4{margin:0 0 .4rem;font-size:.95rem;display:flex;justify-content:space-between;gap:.5rem}
+    .checklist-block .run-status{font-size:.78rem;color:var(--muted);font-weight:600}
+    .checklist-block .run-status.complete{color:var(--ok)}
+    .checklist-line{display:flex;align-items:center;gap:.45rem;padding:.3rem 0;border-bottom:1px dashed var(--border);flex-wrap:wrap}
+    .checklist-line:last-child{border-bottom:0}
+    .checklist-line label{display:inline-flex;align-items:center;gap:.35rem;font-size:.9rem}
+    .checklist-line .req{color:var(--danger);font-weight:700}
+    .checklist-line input[type=text]{flex:1;min-width:120px;font-size:.82rem}
     .table-wrap{overflow-x:auto}
     table{width:100%;border-collapse:collapse;font-size:.85rem}
     th,td{padding:.45rem .4rem;border-bottom:1px solid var(--border);text-align:start;white-space:nowrap}
@@ -101,6 +110,10 @@
           </label>
           <button class="btn btn-secondary" id="moveBtn" data-i18n="shift_add_move_btn">تسجيل الحركة</button>
         </div>
+
+        <h3 style="margin:1rem 0 .3rem;font-size:1rem" data-i18n="shift_checklists">قوائم الافتتاح والإغلاق</h3>
+        <p class="muted" data-i18n="shift_checklists_hint">علّم كل بند أنجزته. البند الإلزامي يمنع إغلاق الوردية حتى يُعلَّم.</p>
+        <div id="checklistRuns"></div>
 
         <h3 style="margin:1rem 0 .3rem;font-size:1rem" data-i18n="shift_close_heading">إغلاق الوردية</h3>
         <p class="muted" data-i18n="shift_close_hint">عدّ النقد في الصندوق وأدخل المبلغ. الفرق = المعدود − المتوقع.</p>

@@ -5,6 +5,7 @@ const { handleError } = require("../lib/http-error");
 const { pool } = require("../db/pool");
 const { recordAudit } = require("../lib/audit");
 const { notifyShiftClosed } = require("../services/ops-mail");
+const { KINDS, ensureRun, closingGate } = require("./checklists");
 
 // A cashier may hand out this much from the drawer before a manager signs it off.
 // Anything unreadable falls back instead of silently disabling the cap.
@@ -137,6 +138,11 @@ async function openShift(req, res) {
         entity_id: result.rows[0].id,
         details: { staff_id: staffId, opening_cash: Number(opening_cash) },
       });
+      // The opening and closing lists start with the shift, with a copy of the
+      // template as it is today. A shift with no configured list gets none.
+      for (const kind of KINDS) {
+        await ensureRun(client, req.restaurant_id, result.rows[0].id, kind, req.user.sub);
+      }
       await client.query("COMMIT");
     } catch (err) {
       await client.query("ROLLBACK").catch(() => {});
@@ -185,6 +191,19 @@ async function closeShift(req, res) {
   if (!["admin", "manager"].includes(req.user.role) && shift.staff_id !== req.user.sub) {
     return res.status(403).json({
       error: { code: "forbidden", message: "you can only close your own shift" },
+    });
+  }
+
+  // The closing list is a condition of the close, checked here and not in the
+  // page: whatever the screen showed, an unchecked mandatory line stops it.
+  const gate = await closingGate(pool, req.restaurant_id, id);
+  if (!gate.ok) {
+    return res.status(409).json({
+      error: {
+        code: "checklist_incomplete",
+        message: "complete the closing checklist first",
+        missing_items: gate.missing,
+      },
     });
   }
 
