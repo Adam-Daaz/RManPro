@@ -126,6 +126,7 @@ MIGRATIONS="
 78_production_unit_warning_minutes.sql
 79_checklists.sql
 80_prep_time.sql
+81_menu_courses.sql
 "
 
 psql_run() {

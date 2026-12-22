@@ -113,6 +113,8 @@ function renderMenu() {
                 ${item.is_available ? "" : `<span class="unavailable">${escapeHtml(t("not_available"))}</span>`}
                 <select class="category-input" aria-label="${escapeHtml(t("aria_item_category"))}">${categoryChoices(category.id)}</select>
                 <select class="item-unit" aria-label="${escapeHtml(t("aria_unit"))}">${unitChoices(item.production_unit_id, "unit_inherit_category")}</select>
+                <input class="item-course" type="text" maxlength="40" value="${escapeHtml(item.course || "")}" placeholder="${escapeHtml(t("course"))}" aria-label="${escapeHtml(t("aria_course"))}">
+                <input class="item-course-sort" type="number" step="1" value="${Number(item.course_sort || 0)}" aria-label="${escapeHtml(t("course_sort"))}">
                 <input class="price-input" type="number" min="0" step="0.01" value="${Number(item.price).toFixed(2)}" aria-label="${escapeHtml(t("aria_item_price"))}">
                 <span class="muted" title="${escapeHtml(t("menu_cost_help"))}">${escapeHtml(t("menu_cost"))}: ${Number(item.computed_cost || 0).toFixed(2)}</span>
                 <button class="btn btn-sm" data-action="save-item" data-item-id="${escapeHtml(item.id)}">${escapeHtml(t("save"))}</button>
@@ -208,6 +210,8 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
     const categoryId = row.querySelector(".category-input").value;
     const price = Number(row.querySelector(".price-input").value);
     const itemUnitId = row.querySelector(".item-unit").value || null;
+    const course = row.querySelector(".item-course").value.trim();
+    const courseSort = Number(row.querySelector(".item-course-sort").value || 0);
     if (!name) {
       showMsg(t("enter_item_name"), true);
       return;
@@ -223,6 +227,8 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
         category_id: categoryId,
         price,
         production_unit_id: itemUnitId,
+        course: course || null,
+        course_sort: Number.isFinite(courseSort) ? courseSort : 0,
       })
     ) {
       showMsg(t("item_updated"));
@@ -256,7 +262,15 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
     showMsg(t("enter_valid_price"), true);
     return;
   }
-  if (await api("POST", "/api/menu/items", { ...data, price })) {
+  const courseSort = Number(data.course_sort || 0);
+  if (
+    await api("POST", "/api/menu/items", {
+      ...data,
+      price,
+      course: (data.course || "").trim() || null,
+      course_sort: Number.isFinite(courseSort) ? courseSort : 0,
+    })
+  ) {
     showMsg(t("item_added"));
     form.reset();
     loadMenu();

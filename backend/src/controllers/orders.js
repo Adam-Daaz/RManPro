@@ -1565,6 +1565,7 @@ async function listOrders(req, res) {
               oi.production_unit_id, pu.name AS production_unit_name, pu.name_en AS production_unit_name_en,
               pu.kds_enabled AS production_unit_kds,
               COALESCE(pu.station_kind, c.station) AS station,
+              mi.course, mi.course_sort,
               COALESCE((
                 SELECT json_agg(oim.name_snapshot ORDER BY oim.created_at)
                   FROM order_item_modifiers oim
@@ -1600,6 +1601,8 @@ async function listOrders(req, res) {
         notes: it.notes || null,
         modifiers: Array.isArray(it.modifiers) ? it.modifiers : [],
         station: it.station || "kitchen",
+        course: it.course || null,
+        course_sort: it.course_sort || 0,
         production_unit_id: it.production_unit_id || null,
         production_unit_name: it.production_unit_name || null,
         production_unit_name_en: it.production_unit_name_en || null,

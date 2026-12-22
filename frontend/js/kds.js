@@ -6,6 +6,18 @@ function setStation(station) {
   loadOrders();
 }
 
+// The course filter. A course is a label the manager puts on a menu item
+// (starters, mains...), and the server sends it with each line. It narrows what
+// the station is looking at; it never starts a course by itself.
+let selectedCourse = "all";
+function setCourse(course) {
+  selectedCourse = course;
+  renderBoard(cachedOrders);
+}
+function itemCourse(it) {
+  return it.course || "";
+}
+
 // i18n.js is a separate script: read the language defensively so the board still
 // renders (in Arabic names) if it has not loaded.
 function currentLang() {
@@ -925,6 +937,7 @@ function renderAllDay(orders) {
     for (const it of order.items || []) {
       if (it.kds_visible === false) continue;
       if (selectedStation !== "all" && unitKey(it) !== selectedStation) continue;
+      if (selectedCourse !== "all" && itemCourse(it) !== selectedCourse) continue;
       if (it.status !== "pending" && it.status !== "preparing") continue;
       const name = it.name || t("item_fallback");
       totals.set(name, (totals.get(name) || 0) + Number(it.quantity || 1));
@@ -1018,9 +1031,41 @@ function renderBoard(allOrders) {
       filter.append(button);
     }
   }
-  const orders = selectedStation === "all"
-    ? allOrders
-    : allOrders.filter((o) => (o.items || []).some((i) => unitKey(i) === selectedStation));
+  // The course bar hides itself until at least one line carries a course, so a
+  // kitchen that never used courses sees the board it had before.
+  const courses = new Map();
+  for (const order of allOrders) {
+    for (const it of order.items || []) {
+      if (it.kds_visible === false) continue;
+      const key = itemCourse(it);
+      const sort = Number(it.course_sort || 0);
+      courses.set(key, Math.min(courses.get(key) ?? Number.MAX_SAFE_INTEGER, sort));
+    }
+  }
+  const hasCourses = [...courses.keys()].some((key) => key !== "");
+  if (!hasCourses) selectedCourse = "all";
+  else if (selectedCourse !== "all" && !courses.has(selectedCourse)) selectedCourse = "all";
+  const courseFilter = document.getElementById("courseFilter");
+  if (courseFilter) {
+    courseFilter.replaceChildren();
+    courseFilter.style.display = hasCourses ? "flex" : "none";
+    if (hasCourses) {
+      const keys = [...courses.keys()].sort(
+        (a, b) => courses.get(a) - courses.get(b) || String(a).localeCompare(String(b))
+      );
+      for (const [key, label] of [["all", t("course_all")], ...keys.map((k) => [k, k || t("course_none")])]) {
+        const active = selectedCourse === key;
+        const button = el("button", { className: `station-btn${active ? " active" : ""}` });
+        button.append(el("span", { text: label }));
+        button.addEventListener("click", () => setCourse(key));
+        courseFilter.append(button);
+      }
+    }
+  }
+
+  const orders = allOrders
+    .filter((o) => selectedStation === "all" || (o.items || []).some((i) => unitKey(i) === selectedStation))
+    .filter((o) => selectedCourse === "all" || (o.items || []).some((i) => itemCourse(i) === selectedCourse));
   renderAllDay(orders);
   const container = document.getElementById("ordersList");
 
@@ -1113,9 +1158,11 @@ function renderBoard(allOrders) {
 
       const items = el("div", { className: "order-items" });
       // A bar screen shows only the bar's lines of a mixed order, not the kitchen's.
-      const orderItems = selectedStation === "all"
-        ? order.items || []
-        : (order.items || []).filter((i) => unitKey(i) === selectedStation);
+      const orderItems = (order.items || []).filter(
+        (i) =>
+          (selectedStation === "all" || unitKey(i) === selectedStation) &&
+          (selectedCourse === "all" || itemCourse(i) === selectedCourse)
+      );
       const unitsInOrder = new Set((order.items || []).map(unitKey));
       if (orderItems.length === 0) {
         items.append(el("div", { className: "order-item" }, [el("span", { text: t("items_none") })]));

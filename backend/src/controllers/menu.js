@@ -18,6 +18,8 @@ const ITEM_FIELDS = [
   "price",
   "is_available",
   "sort_order",
+  "course",
+  "course_sort",
   "production_unit_id",
   "waste_rate_pct",
   "extra_labor",
@@ -95,6 +97,8 @@ const itemCreateSchema = z.object({
   description: z.string().trim().optional(),
   price: z.number().nonnegative(),
   is_available: z.boolean().optional(),
+  course: z.string().trim().max(40).nullable().optional(),
+  course_sort: z.number().int().optional(),
   production_unit_id: z.string().uuid().nullable().optional(),
   sort_order: z.number().int().optional(),
   waste_rate_pct: z.number().min(0).max(100).optional(),
@@ -109,6 +113,8 @@ const itemUpdateSchema = z.object({
   description: z.string().trim().optional(),
   price: z.number().nonnegative().optional(),
   is_available: z.boolean().optional(),
+  course: z.string().trim().max(40).nullable().optional(),
+  course_sort: z.number().int().optional(),
   production_unit_id: z.string().uuid().nullable().optional(),
   sort_order: z.number().int().optional(),
   waste_rate_pct: z.number().min(0).max(100).optional(),
@@ -129,6 +135,7 @@ async function listMenu(req, res) {
             c.station, c.production_unit_id AS category_unit_id, c.sort_order AS category_sort,
             m.id AS item_id, m.name AS item_name, m.name_en AS item_name_en,
             m.price, m.is_available, m.sort_order AS item_sort,
+            m.course, m.course_sort,
             m.production_unit_id AS item_unit_id,
             m.waste_rate_pct, m.extra_labor, m.extra_overhead,
             -- A recipe whose ingredient prices are known wins. Otherwise the
@@ -145,7 +152,7 @@ async function listMenu(req, res) {
         AND m.is_active = TRUE
        LEFT JOIN v_menu_item_cost v ON v.menu_item_id = m.id
       WHERE c.restaurant_id = $1 AND c.is_active = TRUE
-      ORDER BY c.sort_order, c.id, m.sort_order, m.id`,
+      ORDER BY c.sort_order, c.id, m.course_sort, m.sort_order, m.id`,
     [restaurantId]
   );
 
@@ -177,6 +184,8 @@ async function listMenu(req, res) {
         extra_overhead: Number(row.extra_overhead || 0),
         is_available: row.is_available,
         sort_order: row.item_sort,
+        course: row.course || null,
+        course_sort: row.course_sort || 0,
       });
     }
   }
@@ -346,9 +355,10 @@ async function createMenuItem(req, res) {
     }
     const unit = await loadOwnedUnit(pool, req.restaurant_id, data.production_unit_id);
     const insert = await pool.query(
-      `INSERT INTO menu_items (restaurant_id, category_id, name, name_en, description, price, is_available, sort_order, production_unit_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-       RETURNING id, category_id, name, name_en, description, price, is_available, sort_order, production_unit_id`,
+      `INSERT INTO menu_items (restaurant_id, category_id, name, name_en, description, price, is_available, sort_order, course, course_sort, production_unit_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       RETURNING id, category_id, name, name_en, description, price, is_available, sort_order,
+                 course, course_sort, production_unit_id`,
       [
         req.restaurant_id,
         data.category_id,
@@ -358,6 +368,8 @@ async function createMenuItem(req, res) {
         data.price,
         data.is_available !== false,
         data.sort_order || 0,
+        data.course || null,
+        data.course_sort || 0,
         unit ? unit.id : null,
       ]
     );
@@ -428,6 +440,7 @@ async function updateMenuItem(req, res) {
       `UPDATE menu_items SET ${fields.join(", ")}
         WHERE id = $${idx} AND restaurant_id = $${idx + 1}
         RETURNING id, category_id, name, name_en, description, price, is_available, sort_order,
+                  course, course_sort,
                   production_unit_id, waste_rate_pct, extra_labor, extra_overhead`,
       values
     );

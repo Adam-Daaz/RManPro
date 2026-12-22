@@ -47,7 +47,7 @@ const TABLES = {
   },
   items: {
     columns:
-      "id, category_id, code, name, name_en, description, price, is_available, is_active, sort_order, image_url, updated_at",
+      "id, category_id, code, name, name_en, description, price, is_available, is_active, sort_order, course, course_sort, image_url, updated_at",
     table: "menu_items",
     order: "updated_at, id",
   },

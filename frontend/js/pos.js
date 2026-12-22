@@ -28,6 +28,9 @@ let newItems = [];
 // /api/menu. Kept so a live availability push can update it without clearing
 // the till when the cache is empty.
 let displayedMenuCategories = null;
+// The course the cashier chose ("all" or the course text). A course is only a
+// label the manager puts on items, so the filter is built from what is loaded.
+let selectedCourse = "all";
 
 const offlineQueue = new OfflineQueue();
 
@@ -588,15 +591,58 @@ async function loadMenu() {
   document.getElementById("menuSection").style.display = "block";
 }
 
+// Every course in the loaded menu, ordered by its course_sort. Items with no
+// course sit under the empty key so they stay reachable.
+function courseKeys(categories) {
+  const seen = new Map();
+  for (const cat of categories) {
+    for (const mi of cat.items || []) {
+      const key = mi.course || "";
+      const sort = Number(mi.course_sort || 0);
+      if (!seen.has(key) || sort < seen.get(key)) seen.set(key, sort);
+    }
+  }
+  return [...seen.entries()]
+    .sort((a, b) => a[1] - b[1] || String(a[0]).localeCompare(String(b[0])))
+    .map((entry) => entry[0]);
+}
+
 // Render the category/item buttons for a loaded catalog.
 function renderMenu(categories) {
   const container = document.getElementById("menuList");
   container.innerHTML = "";
+
+  // A course bar only appears once a manager filed something under a course.
+  const keys = courseKeys(categories);
+  const hasCourses = keys.some((key) => key !== "");
+  if (!hasCourses) selectedCourse = "all";
+  else if (selectedCourse !== "all" && !keys.includes(selectedCourse)) selectedCourse = "all";
+  if (hasCourses) {
+    const bar = document.createElement("div");
+    bar.className = "course-filter";
+    ["all", ...keys].forEach((key) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `course-btn${selectedCourse === key ? " active" : ""}`;
+      button.textContent = key === "all" ? t("course_all") : key || t("course_none");
+      button.addEventListener("click", () => {
+        selectedCourse = key;
+        renderMenu(categories);
+      });
+      bar.appendChild(button);
+    });
+    container.appendChild(bar);
+  }
+
   categories.forEach((cat) => {
+    const items = (cat.items || []).filter(
+      (mi) => selectedCourse === "all" || (mi.course || "") === selectedCourse
+    );
+    if (items.length === 0) return;
     const catDiv = document.createElement("div");
     catDiv.innerHTML = `<div><strong>${escapeHtml(cat.name)}</strong></div>`;
     container.appendChild(catDiv);
-    (cat.items || []).forEach((mi) => {
+    items.forEach((mi) => {
       const soldOut = mi.is_available === false;
       const el = document.createElement("div");
       el.className = soldOut ? "menu-item sold-out" : "menu-item";

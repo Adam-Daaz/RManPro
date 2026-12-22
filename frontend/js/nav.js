@@ -210,6 +210,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.782.8",
+      ar: "الكورس على الأصناف: كل صنف منيو صار له كورس (مثل مقبلات أو أطباق رئيسية) وترتيب للكورس، يضبطهما المدير من صفحة المنيو. شاشة الكاشير وشاشة المطبخ صار فيهما شريط كورسات يختار منه الموظف كورسًا واحدًا فيظهر ما يخصه فقط، ويبقى الترتيب داخل القائمة حسب ترتيب الكورس. الكورس تصنيف للعرض فقط؛ لا يطلق شيئًا تلقائيًا.",
+      en: "A course on menu items: every menu item now has a course (such as starters or mains) and a course order, set by a manager on the menu page. The cashier screen and the kitchen screen have a course bar that shows one course at a time, and the menu inside stays ordered by the course order. A course is a display label only; it starts nothing by itself.",
+    },
+    {
       version: "0.782.7",
       ar: "حد التأخر صار إعدادًا لكل فرع: بطاقة الفروع في لوحة التحكم فيها نموذج يختار منه المدير الفرع ويكتب حد التأخر بالدقائق (5 إلى 180)، والخادم يرفض أي رقم خارج هذا المدى. وشاشة الكاشير تحدّث قائمة الطاولات كل 30 ثانية وعند الرجوع إلى التبويب، فتتحول الطاولة إلى الأحمر أثناء وقوف الكاشير أمامها.",
       en: "The late limit is now a per-branch setting: the branches card on the dashboard has a form where a manager picks the branch and types the late limit in minutes (5 to 180), and the server rejects any number outside that range. The cashier screen refreshes the table list every 30 seconds and when the tab comes back, so a table turns red while the cashier stands in front of it.",

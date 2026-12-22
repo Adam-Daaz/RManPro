@@ -61,7 +61,12 @@ function toCategories(cache) {
       sort_order: c.sort_order,
       items: cache.items
         .filter((i) => i.category_id === c.id && i.is_active !== false)
-        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.name).localeCompare(String(b.name))),
+        .sort(
+          (a, b) =>
+            (a.course_sort || 0) - (b.course_sort || 0) ||
+            (a.sort_order || 0) - (b.sort_order || 0) ||
+            String(a.name).localeCompare(String(b.name))
+        ),
     }))
     .filter((c) => c.items.length > 0);
 }
