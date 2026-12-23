@@ -98,6 +98,11 @@ function directionQty(type, raw) {
 }
 
 async function lockStock(client, restaurantId, itemId, branchId) {
+  // The primary key is (inventory_item_id, branch_id) without restaurant_id
+  // (see database/56_inventory_stock.sql). That lets two restaurants collide on
+  // one stock row, so the insert and the lock both carry restaurant_id and the
+  // schema migration is tracked separately. Until the key includes
+  // restaurant_id, a conflict here can still hit another tenant's row.
   await client.query(
     `INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id)
      VALUES ($1, $2, $3)
@@ -107,9 +112,9 @@ async function lockStock(client, restaurantId, itemId, branchId) {
   const result = await client.query(
     `SELECT quantity, min_quantity
        FROM inventory_stock
-      WHERE inventory_item_id = $1 AND branch_id = $2
+      WHERE restaurant_id = $1 AND inventory_item_id = $2 AND branch_id = $3
       FOR UPDATE`,
-    [itemId, branchId]
+    [restaurantId, itemId, branchId]
   );
   return result.rows[0];
 }
@@ -280,8 +285,8 @@ async function expireExpiredLots(client, restaurantId, branchId, staffId) {
     const qty = Number(lot.remaining_qty);
     await client.query(
       `UPDATE inventory_stock SET quantity = quantity - $1, updated_at = now()
-        WHERE inventory_item_id = $2 AND branch_id = $3`,
-      [qty, lot.inventory_item_id, lot.branch_id]
+        WHERE restaurant_id = $2 AND inventory_item_id = $3 AND branch_id = $4`,
+      [qty, restaurantId, lot.inventory_item_id, lot.branch_id]
     );
     await client.query(
       `UPDATE inventory_lots SET remaining_qty = 0, updated_at = now() WHERE id = $1`,
@@ -648,7 +653,7 @@ async function updateStockSettings(req, res) {
     const result = await pool.query(
       `INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id, min_quantity)
        VALUES ($1, $2, $3, $4)
-       ON CONFLICT (inventory_item_id, branch_id) DO UPDATE
+       ON CONFLICT (restaurant_id, inventory_item_id, branch_id) DO UPDATE
          SET min_quantity = EXCLUDED.min_quantity, updated_at = now()
        RETURNING inventory_item_id AS id, inventory_item_id, branch_id,
                  quantity AS current_stock, min_quantity AS minimum_stock,

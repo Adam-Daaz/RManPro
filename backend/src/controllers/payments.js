@@ -172,9 +172,9 @@ async function addPayment(req, res) {
       const stockRes = await client.query(
         `SELECT quantity, min_quantity
            FROM inventory_stock
-          WHERE inventory_item_id = $1 AND branch_id = $2
+          WHERE restaurant_id = $1 AND inventory_item_id = $2 AND branch_id = $3
           FOR UPDATE`,
-        [invItemId, stockBranchId]
+        [restaurantId, invItemId, stockBranchId]
       );
       const stock = stockRes.rows[0];
       let currentQty = Number(stock.quantity);
