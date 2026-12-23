@@ -410,14 +410,32 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 **Current: 0.799.0, at `origin/beam`. Stage A done, Stage B open at Phase 5.**
 
-Phase 5 progress on this branch: the recovery-code lookup is now scoped to the
-staff row's restaurant (`d320ebd`). The audit moved two statements from REVIEW
-to SCOPED: 615 SCOPED, 144 REVIEW, 10 UNSCOPED. The cross-tenant test needs a
-database and has not been run yet.
+**Current: 0.799.0, at `origin/beam`. Stage B is mid-Phase 6.**
 
-Version was bumped to 0.799.0 by the last code commit (`74f1bcd`, Phase 7).
-This branch was reset to `origin/beam` so Phase 5 could be redone and reviewed
-closely. The old branch is kept as `scratch-before-rollback-0.799.0`.
+Phases 5 and the first half of 6 are done on this branch:
+
+- **Phase 5 (identity and orders).** The MFA recovery lookup now joins the staff
+  row and filters its restaurant (`d320ebd`). That was a real cross-tenant write:
+  the old lookup matched on staff id and code hash only.
+- **Phase 6 (catalog, stock, reports).** Several inventory stock writes and reads
+  were keyed by `(inventory_item_id, branch_id)` with no restaurant, while the
+  inserts carried it. `lockStock`, `expireExpiredLots`, the payment lock, the
+  min_quantity upsert, the inventory item update and the delete pre-checks are
+  now scoped. `database/91` adds `restaurant_id` to the stock primary key,
+  because the old key let two restaurants share one row.
+
+Audit after those fixes: 769 statements in 107 files, 629 SCOPED, 129 REVIEW,
+11 UNSCOPED, 0 unallowed.
+
+The gate is real: a bad `DELETE FROM orders WHERE id = $1` exits 1, a clean tree
+exits 0. `--pass` used to never fail; it now does. The CI workflow has an audit
+step again.
+
+**Not done in Phase 6:** the stock primary-key migration has not been executed
+(no database here), so the runtime changes and `database/91` are unverified.
+The cross-tenant Phase 5 test is also unverified.
+
+Version stayed 0.799.0. Bump to 0.800.0 when Phase 6 is closed.
 
 ### What is done
 
@@ -426,15 +444,16 @@ closely. The old branch is kept as `scratch-before-rollback-0.799.0`.
 - `docs/tenant-inventory.md`: 79 objects, 75 tables and 4 views. 72
   tenant-scoped, 6 child-of, 1 tenant root, 1 global reference. The generator
   counts the rows it lists, so the header and the list agree.
-- `npm run audit:tenant`: 769 statements in 107 files. 613 SCOPED, 146 REVIEW
-  (ranked), 10 UNSCOPED. All 10 are allowlisted with a one-line reason. No
-  unallowed UNSCOPED.
+- `npm run audit:tenant`: 769 statements in 107 files. 629 SCOPED, 129 REVIEW
+  (ranked), 11 UNSCOPED. All 11 are allowlisted with a reason. No unallowed
+  UNSCOPED. The numbers move as fixes land.
 - `npm run audit:routes`: 284 handlers, 7 public, 74 read a client id.
 - `docs/tenant-surfaces.md` covers WebSocket, public flows, sync, the print
   agent, 10 schedulers and exports.
 - `eslint .` clean.
 - `npm run audit:tenant -- --pass` exits 0. It is a CI gate.
-- `tests/tenant-audit.test.js` runs the same check in Jest. It proves the gate fails on a deliberately unscoped statement. (The test itself currently fails: its probe is not flagged by the checker. See the gap below.)
+- `tests/tenant-audit.test.js` runs the same check in Jest. Both tests pass,
+  including the gate test that injects a bad statement.
 - The Phase 8 Jest config and test were lost in the rollback and are restored
   (`29eb645`).
 
@@ -459,16 +478,32 @@ attempt adds a failing test first, then the smallest fix.
 
 ### Known gaps (do not let these close the phase)
 
-1. **The checker under-reports writes.** A write that filters only by primary
-   key is called REVIEW, not UNSCOPED. Test: `DELETE FROM orders WHERE id = $1`
-   in a new file came back REVIEW, so `--pass` still exited 0. A plain string
-   probe is also not flagged, so the gate test cannot pass as written. This
-   needs the checker changed before Phase 8 can be called done.
-2. `docs/tenant-inventory.md` was not regenerated after the rollback.
-3. `backend/package-lock.json` still says 0.777.117 while package.json is
+1. **Unverified without a database.** Nothing that touches the schema has been
+   executed: `database/91` (the stock primary key) and the scoped inventory
+   writes. Run `npm run audit:inventory` and the test suite before calling
+   Phase 6 closed.
+2. **The checker reads one SQL literal at a time.** A query built from a shared
+   constant such as `TRANSFER_SELECT` is flagged REVIEW even when the finished
+   statement is scoped. It is a false positive, but it hides real ones if the
+   runtime clause drops the tenant filter. Same for the `?` placeholders.
+3. The child-table entries are REVIEW by design. They have no restaurant_id
+   column; their ownership comes from the parent row.
+4. `docs/tenant-inventory.md` was not regenerated after the rollback.
+5. `backend/package-lock.json` still says 0.777.117 while package.json is
    0.799.0. Pre-existing.
 
 ### Next
+
+Phase 6, remaining:
+
+1. Apply and verify `database/91` (stock primary key) on a real database, then
+   run `npm run audit:inventory` and the test suite. If it fails on duplicate
+   `(item, branch)` pairs, merge them by hand before retrying.
+2. The 14 child-table entries in `inventory.js` are REVIEW by design. Check
+   each one names a scoped parent read, then allowlist or move on.
+3. `suppliers.js:154` and `menu.js:621` are joins. Confirm the parent is
+   scoped, then allowlist them.
+4. Then Phase 7 (people, tables, public, sync), and bump to 0.800.0.
 
 1. Write the cross-tenant test for Phase 5 and watch it fail.
 2. Fix only what the test proves is broken.
