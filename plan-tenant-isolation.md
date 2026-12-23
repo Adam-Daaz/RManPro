@@ -424,16 +424,36 @@ Phases 5 and the first half of 6 are done on this branch:
   now scoped. `database/91` adds `restaurant_id` to the stock primary key,
   because the old key let two restaurants share one row.
 
-Audit after those fixes: 769 statements in 107 files, 629 SCOPED, 129 REVIEW,
-11 UNSCOPED, 0 unallowed.
+Audit after those fixes: 769 statements in 107 files, 650 SCOPED, 108 REVIEW,
+11 UNSCOPED, 0 unallowed, with 49 allowlist entries.
 
 The gate is real: a bad `DELETE FROM orders WHERE id = $1` exits 1, a clean tree
 exits 0. `--pass` used to never fail; it now does. The CI workflow has an audit
 step again.
 
-**Not done in Phase 6:** the stock primary-key migration has not been executed
-(no database here), so the runtime changes and `database/91` are unverified.
-The cross-tenant Phase 5 test is also unverified.
+### Phase 6 closed on paper
+
+Every remaining REVIEW in the Phase 6 files was read in the source and is now
+either fixed or allowlisted with a reason:
+
+- **Fixed** in `inventory.js`: the transfer items read/status updates, the
+  lot clear, the purchase-order status updates, the item supplier and expiry
+  writes, the delete pre-checks, the min_quantity writes, and the
+  `getPurchaseOrderItems` join. `postInventoryCount`'s count-item write also
+  gained `count_id`.
+- **Allowlisted**: 11 runtime-built queries (their WHERE starts with
+  `restaurant_id` and is appended at run time), 12 child-table statements
+  (they carry the parent id and the parent is read scoped), and 8 aggregator
+  statements (partner intake keyed by channel/order, where the channel comes
+  from the API key). Plus one false positive in `inventory.js`.
+- Allowlist: 49 entries, all with a one-line reason. 0 unallowed.
+
+**Still not done:** `database/91` (the stock primary key) has not been applied.
+There is no database here, so it and all the runtime scoping above are
+unverified. Apply it, watch for the duplicate-pair guard, then run
+`npm run audit:inventory` and the test suite.
+
+Version stays 0.799.0. Bump to 0.800.0 when the migration is applied.
 
 Version stayed 0.799.0. Bump to 0.800.0 when Phase 6 is closed.
 
@@ -494,16 +514,13 @@ attempt adds a failing test first, then the smallest fix.
 
 ### Next
 
-Phase 6, remaining:
+Phase 6 is closed on paper; only the schema change is outstanding.
 
-1. Apply and verify `database/91` (stock primary key) on a real database, then
-   run `npm run audit:inventory` and the test suite. If it fails on duplicate
-   `(item, branch)` pairs, merge them by hand before retrying.
-2. The 14 child-table entries in `inventory.js` are REVIEW by design. Check
-   each one names a scoped parent read, then allowlist or move on.
-3. `suppliers.js:154` and `menu.js:621` are joins. Confirm the parent is
-   scoped, then allowlist them.
-4. Then Phase 7 (people, tables, public, sync), and bump to 0.800.0.
+1. Apply `database/91` on a real database. If the duplicate-pair guard fires,
+   merge the shared `(item, branch)` rows by hand, then retry.
+2. Run `npm run audit:inventory` and the full test suite. Fix anything that
+   the scoping changes break at runtime.
+3. Then Phase 7 (people, tables, public, sync), and bump to 0.800.0.
 
 1. Write the cross-tenant test for Phase 5 and watch it fail.
 2. Fix only what the test proves is broken.
