@@ -54,6 +54,13 @@ describe("operating settings page", () => {
       if (target === "/api/production-units") return jsonBody({ units });
       if (target === "/api/production-units/settings") return jsonBody({ auto_kitchen_tickets: false });
       if (target.startsWith("/api/cancel-reasons")) return jsonBody({ reasons });
+      if (target === "/api/aggregators" && method === "POST") {
+        return jsonBody({ api_key: "rman_test_key", channel: { id: "ch1", provider: "jahez" } });
+      }
+      if (target === "/api/aggregators") return jsonBody({ channels: [] });
+      if (target === "/api/menu") {
+        return jsonBody({ categories: [{ name: "Food", items: [{ id: "item-1", name: "برجر" }] }] });
+      }
       return jsonBody({});
     });
     window.eval(read("frontend/js/admin-common.js"));
@@ -70,6 +77,20 @@ describe("operating settings page", () => {
     expect(doc.querySelector("#unitsList .u-name").value).toBe("المطبخ الساخن");
     expect(doc.querySelectorAll("#cancelReasonsList .unit-row")).toHaveLength(1);
     expect(doc.querySelector("#cancelReasonsList .r-name").value).toBe("خطأ في المطبخ");
+  });
+
+  it("creates a delivery app channel and shows its key once", async () => {
+    const { window, calls } = await loadPage();
+    const form = window.document.getElementById("aggChannelForm");
+    form.querySelector('[name="provider"]').value = "jahez";
+    form.querySelector('[name="webhook_url"]').value = "https://example.com/hook";
+    form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+    await flush();
+    await flush();
+
+    const post = calls.find((c) => c.method === "POST" && c.target === "/api/aggregators");
+    expect(post.body).toEqual({ provider: "jahez", webhook_url: "https://example.com/hook" });
+    expect(window.document.getElementById("aggKeyBox").textContent).toContain("rman_test_key");
   });
 
   it("saves a unit, the auto ticket switch and a new reason", async () => {

@@ -132,6 +132,13 @@ describe("aggregator intake", () => {
       .send({ external_item_id: "JZ-1", menu_item_id: menuItemId });
     expect(res.status).toBe(200);
     expect(res.body.map.external_item_id).toBe("JZ-1");
+
+    const listed = await request(app)
+      .get(`/api/aggregators/${channelId}/map`)
+      .set(auth(managerToken));
+    expect(listed.status).toBe(200);
+    expect(listed.body.items).toHaveLength(1);
+    expect(listed.body.items[0].item_name).toBeTruthy();
   });
 
   it("takes one partner order once and bills it at the menu price", async () => {

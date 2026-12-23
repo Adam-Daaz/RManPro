@@ -7,6 +7,7 @@ const {
   createChannel,
   updateChannel,
   mapItem,
+  listMap,
   listAggregatorOrders,
   intakeOrder,
 } = require("../controllers/aggregators");
@@ -22,6 +23,7 @@ const mgmt = authorizeRoles("admin", "manager");
 router.get("/", authenticateToken, mgmt, async (req, res) => { await listChannels(req, res); });
 router.post("/", authenticateToken, mgmt, async (req, res) => { await createChannel(req, res); });
 router.patch("/:id", authenticateToken, mgmt, async (req, res) => { await updateChannel(req, res); });
+router.get("/:id/map", authenticateToken, mgmt, async (req, res) => { await listMap(req, res); });
 router.put("/:id/map", authenticateToken, mgmt, async (req, res) => { await mapItem(req, res); });
 router.get("/orders/log", authenticateToken, mgmt, async (req, res) => {
   await listAggregatorOrders(req, res);

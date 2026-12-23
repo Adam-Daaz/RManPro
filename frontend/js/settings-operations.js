@@ -333,6 +333,175 @@ document.getElementById("checklistsWrap").addEventListener("click", async (event
   }
 });
 
+// ---- aggregator channels (Atlas phase 10) ----
+
+let aggChannels = [];
+let aggMenuItems = [];
+
+const AGG_PROVIDERS = {
+  hungerstation: "HungerStation",
+  jahez: "Jahez",
+  talabat: "Talabat",
+};
+
+function renderAggChannels() {
+  const list = document.getElementById("aggChannels");
+  if (!list) return;
+  list.innerHTML = aggChannels.length
+    ? aggChannels
+        .map(
+          (c) => `<div class="unit-row agg" data-channel-id="${escapeHtml(c.id)}">
+            <strong>${escapeHtml(AGG_PROVIDERS[c.provider] || c.provider)}</strong>
+            <input class="a-webhook" type="url" maxlength="300" dir="ltr" value="${escapeHtml(c.webhook_url || "")}" placeholder="https://" aria-label="${escapeHtml(t("agg_webhook"))}">
+            <label><input class="a-enabled" type="checkbox"${c.is_enabled ? " checked" : ""}> ${escapeHtml(t("agg_enabled"))}</label>
+            <span class="muted">${escapeHtml(t("agg_mapped_count", { count: c.mapped_items || 0 }))}</span>
+            <button class="btn btn-sm" type="button" data-agg-action="save">${escapeHtml(t("save"))}</button>
+            <button class="btn btn-sm btn-secondary" type="button" data-agg-action="key">${escapeHtml(t("agg_new_key"))}</button>
+          </div>`
+        )
+        .join("")
+    : `<p class="muted">${escapeHtml(t("agg_none"))}</p>`;
+}
+
+function fillAggChannelSelect() {
+  const select = document.getElementById("aggMapChannel");
+  if (!select) return;
+  const current = select.value;
+  select.innerHTML = aggChannels
+    .map(
+      (c) =>
+        `<option value="${escapeHtml(c.id)}">${escapeHtml(AGG_PROVIDERS[c.provider] || c.provider)}</option>`
+    )
+    .join("");
+  if (aggChannels.some((c) => c.id === current)) select.value = current;
+}
+
+function fillAggMenuSelect() {
+  const select = document.querySelector("#aggMapForm select[name=menu_item_id]");
+  if (!select) return;
+  select.innerHTML = aggMenuItems.length
+    ? aggMenuItems
+        .map(
+          (item) =>
+            `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`
+        )
+        .join("")
+    : `<option value="">${escapeHtml(t("agg_no_items"))}</option>`;
+}
+
+async function loadAggMenuItems() {
+  const res = await fetch("/api/menu", { headers: OpUI.authHeaders() });
+  if (OpUI.handleUnauthorized(res)) return;
+  const data = res.ok ? await res.json() : {};
+  aggMenuItems = (data.categories || [])
+    .flatMap((category) => category.items || [])
+    .map((item) => ({ id: item.id, name: item.name }));
+  fillAggMenuSelect();
+}
+
+async function loadAggChannels() {
+  const res = await fetch("/api/aggregators", { headers: OpUI.authHeaders() });
+  if (OpUI.handleUnauthorized(res)) return;
+  aggChannels = res.ok ? (await res.json()).channels || [] : [];
+  renderAggChannels();
+  fillAggChannelSelect();
+  await loadAggMaps();
+}
+
+async function loadAggMaps() {
+  const wrap = document.getElementById("aggMapsWrap");
+  const select = document.getElementById("aggMapChannel");
+  if (!wrap || !select) return;
+  const channelId = select.value;
+  if (!channelId) {
+    wrap.innerHTML = `<p class="muted">${escapeHtml(t("agg_map_empty"))}</p>`;
+    return;
+  }
+  const res = await fetch(`/api/aggregators/${encodeURIComponent(channelId)}/map`, {
+    headers: OpUI.authHeaders(),
+  });
+  if (OpUI.handleUnauthorized(res)) return;
+  const items = res.ok ? (await res.json()).items || [] : [];
+  wrap.innerHTML = items.length
+    ? items
+        .map(
+          (row) => `<div class="map-row">
+            <span dir="ltr">${escapeHtml(row.external_item_id)}</span>
+            <span>${escapeHtml(row.item_name)}</span>
+          </div>`
+        )
+        .join("")
+    : `<p class="muted">${escapeHtml(t("agg_map_empty"))}</p>`;
+}
+
+function showAggKey(key) {
+  const box = document.getElementById("aggKeyBox");
+  if (!box) return;
+  box.className = "alert alert-success show";
+  box.innerHTML = `<div>${escapeHtml(t("agg_key_once"))}</div><div class="key-box">${escapeHtml(key)}</div>`;
+}
+
+async function createAggChannel(provider, webhookUrl) {
+  const result = await OpUI.api("POST", "/api/aggregators", {
+    provider,
+    webhook_url: webhookUrl || null,
+  });
+  if (!result.ok) return OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+  showAggKey(result.data.api_key);
+  OpUI.showMsg("msg", t("agg_saved"));
+  await loadAggChannels();
+}
+
+if (document.getElementById("aggChannelForm")) {
+  document.getElementById("aggChannelForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target).entries());
+    await createAggChannel(String(data.provider || ""), (data.webhook_url || "").trim());
+  });
+
+  document.getElementById("aggChannels").addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-agg-action]");
+    if (!button) return;
+    const row = button.closest("[data-channel-id]");
+    const id = row.dataset.channelId;
+    const channel = aggChannels.find((c) => c.id === id);
+    if (!channel) return;
+    if (button.dataset.aggAction === "key") {
+      if (!confirm(t("agg_new_key_confirm"))) return;
+      await createAggChannel(channel.provider, row.querySelector(".a-webhook").value.trim());
+      return;
+    }
+    const result = await OpUI.api("PATCH", `/api/aggregators/${id}`, {
+      is_enabled: row.querySelector(".a-enabled").checked,
+      webhook_url: row.querySelector(".a-webhook").value.trim() || null,
+    });
+    if (!result.ok) return OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+    OpUI.showMsg("msg", t("agg_saved"));
+    await loadAggChannels();
+  });
+
+  const aggMapChannel = document.getElementById("aggMapChannel");
+  if (aggMapChannel) aggMapChannel.addEventListener("change", loadAggMaps);
+
+  document.getElementById("aggMapForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target).entries());
+    const channelId = String(data.channel_id || "");
+    const externalItemId = String(data.external_item_id || "").trim();
+    if (!channelId || !externalItemId || !data.menu_item_id) {
+      return OpUI.showMsg("msg", t("agg_map_required"), true);
+    }
+    const result = await OpUI.api("PUT", `/api/aggregators/${channelId}/map`, {
+      external_item_id: externalItemId,
+      menu_item_id: data.menu_item_id,
+    });
+    if (!result.ok) return OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+    OpUI.showMsg("msg", t("agg_mapped_ok"));
+    event.target.reset();
+    await loadAggChannels();
+  });
+}
+
 // Role-based access is enforced once by the page guard in nav.js.
 if (!OpUI.currentUser()) {
   window.location.href = "/login.html";
@@ -342,6 +511,7 @@ if (!OpUI.currentUser()) {
   loadAutoTickets();
   loadCancelReasons();
   loadChecklists();
+  loadAggMenuItems().then(loadAggChannels);
 }
 
 if (window.RManI18n && window.RManI18n.onChange) {
@@ -349,6 +519,7 @@ if (window.RManI18n && window.RManI18n.onChange) {
     renderUnits();
     renderCancelReasons();
     renderChecklists();
+    renderAggChannels();
     const kindSelect = document.getElementById("unitKindSelect");
     if (kindSelect) kindSelect.innerHTML = stationChoices(kindSelect.value);
   });

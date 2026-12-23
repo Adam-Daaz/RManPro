@@ -25,10 +25,14 @@
     .unit-row.units{grid-template-columns:minmax(8rem,1fr) minmax(8rem,1fr) 6.5rem minmax(6rem,.8fr) auto auto auto auto auto}
     .unit-row.reasons{grid-template-columns:6rem minmax(8rem,1fr) minmax(10rem,1.2fr) 5.5rem 8rem auto auto auto}
     .unit-row.checklist{grid-template-columns:minmax(8rem,1.2fr) minmax(8rem,1fr) auto auto auto auto}
+    .unit-row.agg{grid-template-columns:7rem minmax(10rem,2fr) auto auto auto auto}
+    .key-box{font-family:monospace;direction:ltr;text-align:left;word-break:break-all;background:var(--surface-2,#1b1b1b);border:1px dashed var(--border-strong);border-radius:4px;padding:.6rem;margin:.4rem 0;font-size:.85rem}
+    .map-row{display:flex;justify-content:space-between;gap:.5rem;padding:.3rem 0;border-top:1px solid var(--border);font-size:.85rem}
     .unit-row input[type=text],.unit-row select{width:100%;padding:.3rem}
     .unit-row label{display:inline-flex;align-items:center;gap:.25rem;font-size:.85rem;white-space:nowrap}
     .unit-row button{justify-self:start}
-    @media (max-width:760px){.unit-row.units,.unit-row.reasons,.unit-row.checklist{grid-template-columns:1fr 1fr}}
+    @media (max-width:760px){.unit-row.units,.unit-row.reasons,.unit-row.checklist{grid-template-columns:1fr 1fr}
+      .unit-row.agg{grid-template-columns:1fr}}
     .alert{padding:0.5rem;border-radius:4px;margin:0.5rem 0;display:none}
     .alert.show{display:block}
   </style>
@@ -102,6 +106,42 @@
       <h2 data-i18n="checklists_heading">قوائم الافتتاح والإغلاق</h2>
       <p class="muted" data-i18n="checklists_help">تُفتح القائمة مع الوردية. البند الإلزامي غير المعلَّم يمنع إغلاق الوردية من الخادم، لا من الشاشة فقط.</p>
       <div id="checklistsWrap"></div>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="agg_heading">طلبات التطبيقات</h2>
+      <p class="muted" data-i18n="agg_help">اربط قناة لكل تطبيق توصيل. المفتاح يظهر مرة واحدة فقط عند إنشائها أو تجديدها، فاحفظه عند مزوّد التطبيق. اربط رمز كل صنف عندهم بصنف من قائمتك قبل أول طلب.</p>
+      <div id="aggKeyBox" class="alert"></div>
+      <div id="aggChannels"></div>
+      <form id="aggChannelForm" class="form-row">
+        <label class="field"><span data-i18n="agg_provider">التطبيق</span>
+          <select name="provider">
+            <option value="hungerstation">HungerStation</option>
+            <option value="jahez">Jahez</option>
+            <option value="talabat">Talabat</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="agg_webhook">رابط الحالة عندهم</span>
+          <input name="webhook_url" type="url" maxlength="300" dir="ltr" placeholder="https://">
+        </label>
+        <button class="btn" type="submit" data-i18n="agg_add">إنشاء قناة ومفتاح</button>
+      </form>
+
+      <h3 style="font-size:.95rem;margin:1.2rem 0 .4rem" data-i18n="agg_map_heading">ربط أصناف التطبيق</h3>
+      <p class="muted" data-i18n="agg_map_help">اكتب رمز الصنف في تطبيقهم واختر الصنف المقابل في قائمتك.</p>
+      <form id="aggMapForm" class="form-row">
+        <label class="field"><span data-i18n="agg_map_channel">القناة</span>
+          <select name="channel_id" id="aggMapChannel"></select>
+        </label>
+        <label class="field"><span data-i18n="agg_map_code">رمز الصنف عندهم</span>
+          <input name="external_item_id" type="text" maxlength="80" dir="ltr" required placeholder="JZ-123">
+        </label>
+        <label class="field"><span data-i18n="agg_map_item">الصنف عندنا</span>
+          <select name="menu_item_id"></select>
+        </label>
+        <button class="btn" type="submit" data-i18n="agg_map_add">ربط الصنف</button>
+      </form>
+      <div id="aggMapsWrap"></div>
     </div>
   </div>
 

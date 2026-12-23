@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.794.0",
+      ar: "إعدادات طلبات التطبيقات: شاشة في إعدادات التشغيل ينشئ منها المدير قناة لكل تطبيق توصيل، ويرى مفتاحها مرة واحدة، ويوقفها أو يجدده، ويحدد رابط الحالة، ويربط رمز كل صنف عندهم بصنف من القائمة.",
+      en: "Delivery app settings: a screen in operating settings where a manager creates one channel per delivery app, sees its key once, pauses or renews it, sets the status URL, and maps each partner item code to a menu item.",
+    },
+    {
       version: "0.793.0",
       ar: "طلبات التطبيقات: هنقرستيشن وجاهز وطلبات ترسل طلبها إلى نقطة واحدة بمفتاح للقناة. يُربط كل رمز صنف عندهم بصنف من قائمتك، والطلب يدخل كطلب توصيل عادي، ثم يذهب كل تغيير في حالته إلى رابطهم. الطلب المكرر بنفس الرقم لا يُنشئ فاتورة ثانية.",
       en: "Aggregator orders: HungerStation, Jahez and Talabat send orders to one endpoint with a channel key. Each partner item code maps to one of your menu items, the order enters as a normal delivery order, and every status change goes to their webhook. A repeated partner order id never makes a second bill.",

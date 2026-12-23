@@ -180,6 +180,30 @@ async function mapItem(req, res) {
   }
 }
 
+/** GET /api/aggregators/:id/map - the item codes this channel maps. */
+async function listMap(req, res) {
+  try {
+    const channel = await pool.query(
+      "SELECT id FROM aggregator_channels WHERE id = $1 AND restaurant_id = $2",
+      [req.params.id, req.restaurant_id]
+    );
+    if (channel.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "channel not found" } });
+    }
+    const result = await pool.query(
+      `SELECT m.id, m.external_item_id, m.menu_item_id, mi.name AS item_name
+         FROM aggregator_menu_map m
+         JOIN menu_items mi ON mi.id = m.menu_item_id
+        WHERE m.channel_id = $1
+        ORDER BY m.external_item_id`,
+      [req.params.id]
+    );
+    res.json({ items: result.rows });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 /** GET /api/aggregators/orders - the intake log, newest first. */
 async function listAggregatorOrders(req, res) {
   try {
@@ -408,6 +432,7 @@ module.exports = {
   createChannel,
   updateChannel,
   mapItem,
+  listMap,
   listAggregatorOrders,
   intakeOrder,
   queueStatusPush,
