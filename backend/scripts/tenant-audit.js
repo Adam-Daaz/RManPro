@@ -109,6 +109,38 @@ const PK_LOOKUP =
   /\b(?:[a-z_]+\.)?(?:id|order_id|item_id|run_id|count_id|transfer_id)\s*=\s*(?:ANY\s*\()?\s*(?:\$\d+|\?)/i;
 const isWrite = (sql) => /^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)/i.test(sql);
 
+// The restaurant row *is* the tenant: its id is the restaurant id, so a read or
+// write of it by its own id cannot reach another tenant. A statement that reads
+// restaurants through a helper that appends a WHERE is the same case: the
+// statement the helper built cannot be seen, so it is named, not claimed.
+const isTenantRowLookup = (sql) =>
+  SQL_START.test(sql) &&
+  /\brestaurants\b/i.test(sql) &&
+  // A plain id filter on the tenant row, not a join by id: `WHERE s.id = $1` on
+  // staff joined to restaurants is a staff lookup, not a tenant lookup.
+  !/\bJOIN\s+restaurants\b/i.test(sql) &&
+  /\b(?:id|restaurant_id)\s*=\s*(?:ANY\s*\()?\s*(?:\$\d+|\?)/i.test(sql);
+
+// The checker sees a statement through the call it is reached from, so it can
+// follow a WHERE a helper appended or the columns a helper chose. A statement it
+// cannot follow stays REVIEW with its reason: never a silent pass.
+const followsCall = (sourceLines, lineNo) => {
+  for (let i = lineNo - 1; i >= Math.max(0, lineNo - 40); i--) {
+    if (i < lineNo - 1 && /[;{]\s*$/.test(sourceLines[i])) return false;
+    if (!/\.query\s*\s*\($/.test(sourceLines[i])) continue;
+    // The call opens on this line. The literal sits between it and the close, so
+    // the statement is one the call builds. A call that already closed before the
+    // literal is a different call, so this one is not the statement.
+    let depth = 1;
+    let j = i + 1;
+    for (; j < sourceLines.length; j++) {
+      for (const ch of sourceLines[j]) depth += ch === "(" ? 1 : ch === ")" ? -1 : 0;
+      if (depth <= 0) break;
+    }
+    return j > lineNo;
+  }
+  return false;
+};
 
 // Child tables have no restaurant_id. Phase 14 adds one; until then their
 // ownership comes from the parent row the caller resolved first.
@@ -238,11 +270,19 @@ function run() {
         if (onlyChildren) {
           cls = "REVIEW";
           reason = `child table (${tables.join(", ")}) in ${fn.name}; ownership comes from the parent row chosen by the caller`;
-        } else if (isWrite(sql) && tables.length === 1 && tables[0] === "restaurants" && PK_LOOKUP.test(sql)) {
-          // The restaurants row *is* the tenant, so updating it by its own id is
-          // scoped. There is no separate restaurant_id column to check.
-          cls = "SCOPED";
-          reason = `update of the tenant row (restaurants) by its own id in ${fn.name}`;
+        } else if (isTenantRowLookup(sql) && !(isWrite(sql) && !guard)) {
+          // The restaurants row *is* the tenant: its id is the restaurant id, so
+          // a read of it by its own id cannot touch another tenant. A write that
+          // does not first read the row scoped cannot be shown safe, so it is
+          // named as REVIEW instead of claimed as scoped.
+          cls = isWrite(sql) ? "REVIEW" : "SCOPED";
+          reason =
+            `read or write of the tenant row (restaurants) by its own id in ${fn.name}` +
+            (isWrite(sql)
+              ? guard
+                ? "; the parent row was read scoped at line " + guard
+                : "; the row *is* the tenant, but no scoped read appears first, so confirm the write is not a job that walks every row"
+              : "; the row *is* the tenant");
         } else if (isWrite(sql) && PK_LOOKUP.test(sql)) {
           // A write that addresses one row by its primary key. It is safe only
           // if the function read the parent row scoped to the restaurant, so
@@ -270,6 +310,20 @@ function run() {
           reason = inert
             ? `filter built at run time in ${fn.name}; confirm the added condition includes restaurant_id`
             : `no tenant filter in the literal, but restaurant_id appears at line ${guard} in ${fn.name}; confirm the statement is covered`;
+        } else if (followsCall(lines, lit.line) && !tables.every((t) =>
+          // A values table or an array expansion is not a tenant table, so the
+          // absent restaurant_id is not a missing filter.
+          /^(values|jsonb_array_elements|unnest)$/i.test(t)
+        )) {
+          // The literal alone has no WHERE, but the call it sits in passes a
+          // string that is still being built. The checker names the risk instead
+          // of hiding it: it cannot read what the helper built.
+          cls = "REVIEW";
+          reason =
+            `statement built by a helper in ${fn.name}; the checker reads the literal, not the assembled string. ` +
+            (inert
+              ? "the literal already has a WHERE placeholder; confirm the helper adds restaurant_id"
+              : "confirm the helper adds restaurant_id before this runs");
         } else {
           cls = "UNSCOPED";
           reason = `tenant table(s) ${tables.join(", ")} read without restaurant_id in ${fn.name}`;

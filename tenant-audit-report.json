@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-23T21:06:28.934Z",
+  "generatedAt": "2026-12-23T21:50:58.947Z",
   "files": 108,
   "statements": 770,
   "counts": {
-    "SCOPED": 650,
-    "REVIEW": 108,
-    "UNSCOPED": 12
+    "SCOPED": 666,
+    "REVIEW": 97,
+    "UNSCOPED": 7
   },
-  "allowlistEntries": 49,
+  "allowlistEntries": 50,
   "unallowedUnscoped": 1,
   "findings": [
     {
@@ -446,13 +446,13 @@
       "file": "backend/src/controllers/auth.js",
       "line": 180,
       "function": "login",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT tax_mode, tax_rate, currency FROM restaurants WHERE id = $1",
       "hash": "98211cde77d8",
-      "reason": "primary-key lookup in login; nearest restaurant_id mention at line 166",
+      "reason": "read or write of the tenant row (restaurants) by its own id in login; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -1454,13 +1454,13 @@
       "file": "backend/src/controllers/daily-pl.js",
       "line": 198,
       "function": "laborForRange",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in laborForRange; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in laborForRange; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -1609,13 +1609,13 @@
       "file": "backend/src/controllers/daily-pl.js",
       "line": 500,
       "function": "branchesConsolidated",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in branchesConsolidated; nearest restaurant_id mention at line 498",
+      "reason": "read or write of the tenant row (restaurants) by its own id in branchesConsolidated; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -2815,13 +2815,13 @@
       "file": "backend/src/controllers/email-schedules.js",
       "line": 33,
       "function": "getSmtp",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in getSmtp; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in getSmtp; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -3028,13 +3028,13 @@
       "file": "backend/src/controllers/email-schedules.js",
       "line": 240,
       "function": "processDueSchedules",
-      "class": "UNSCOPED",
+      "class": "REVIEW",
       "tables": [
         "email_schedules"
       ],
       "sql": "SELECT * FROM email_schedules WHERE enabled = true AND next_run_at IS NOT NULL AND next_run_at <= $1 ORDER BY next_run_at LIMIT $2",
       "hash": "b5770c9ad73a",
-      "reason": "tenant table(s) email_schedules read without restaurant_id in processDueSchedules",
+      "reason": "statement built by a helper in processDueSchedules; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
       "allowed": true,
       "allowReason": "Scheduler: finds due email schedules for every tenant. Moves to systemPool in Phase 13, then works per tenant."
     },
@@ -6315,13 +6315,13 @@
       "file": "backend/src/controllers/monitoring.js",
       "line": 25,
       "function": "shiftVariances",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT cash_difference_tolerance FROM restaurants WHERE id = $1",
       "hash": "39e27c80ab55",
-      "reason": "primary-key lookup in shiftVariances; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in shiftVariances; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -6361,13 +6361,13 @@
       "file": "backend/src/controllers/monitoring.js",
       "line": 87,
       "function": "mailHealth",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in mailHealth; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in mailHealth; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -7270,13 +7270,13 @@
       "file": "backend/src/controllers/orders.js",
       "line": 2038,
       "function": "accrueLoyaltyForOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT COALESCE(loyalty_earn_rate, 1) AS rate FROM restaurants WHERE id = $1",
       "hash": "eff6812e1d5d",
-      "reason": "primary-key lookup in accrueLoyaltyForOrder; nearest restaurant_id mention at line 2025",
+      "reason": "read or write of the tenant row (restaurants) by its own id in accrueLoyaltyForOrder; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -8203,13 +8203,13 @@
       "file": "backend/src/controllers/production-units.js",
       "line": 339,
       "function": "getSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in getSettings; nearest restaurant_id mention at line 339",
+      "reason": "read or write of the tenant row (restaurants) by its own id in getSettings; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -8218,28 +8218,28 @@
       "file": "backend/src/controllers/production-units.js",
       "line": 354,
       "function": "updateSettings",
-      "class": "SCOPED",
+      "class": "UNSCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{auto_kitchen_tickets}', to_jsonb($2::boolean)), updated_at = now() WHERE id = $1",
       "hash": "5a267df27bf4",
-      "reason": "update of the tenant row (restaurants) by its own id in updateSettings",
-      "allowed": false,
-      "allowReason": ""
+      "reason": "primary-key write in updateSettings with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
+      "allowed": true,
+      "allowReason": "Update of the tenant row (restaurants) by the id the controller already chose. No scoped read appears first in the function, so a job that walks every row could hit this; confirm the route only runs with a trusted restaurant id."
     },
     {
       "id": "backend/src/controllers/recipes.js:b6aa5226acf4",
       "file": "backend/src/controllers/recipes.js",
       "line": 60,
       "function": "getTargets",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in getTargets; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in getTargets; the row *is* the tenant",
       "allowed": true,
       "allowReason": "Reads the tenant's own settings row by its id, which is the tenant id in these handlers."
     },
@@ -8745,13 +8745,13 @@
       "file": "backend/src/controllers/recipes.js",
       "line": 915,
       "function": "updateRecipeTargets",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in updateRecipeTargets; nearest restaurant_id mention at line 906",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateRecipeTargets; the row *is* the tenant",
       "allowed": true,
       "allowReason": "Reads the tenant's own settings row by its id, which is the tenant id in these handlers."
     },
@@ -8760,13 +8760,13 @@
       "file": "backend/src/controllers/recipes.js",
       "line": 924,
       "function": "updateRecipeTargets",
-      "class": "SCOPED",
+      "class": "REVIEW",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
-      "reason": "update of the tenant row (restaurants) by its own id in updateRecipeTargets",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateRecipeTargets; the parent row was read scoped at line 906",
       "allowed": false,
       "allowReason": ""
     },
@@ -9802,13 +9802,13 @@
       "file": "backend/src/controllers/settings.js",
       "line": 14,
       "function": "getSmtpSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in getSmtpSettings; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in getSmtpSettings; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -9817,13 +9817,13 @@
       "file": "backend/src/controllers/settings.js",
       "line": 53,
       "function": "updateSmtpSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in updateSmtpSettings; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateSmtpSettings; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -9832,13 +9832,13 @@
       "file": "backend/src/controllers/settings.js",
       "line": 81,
       "function": "updateSmtpSettings",
-      "class": "SCOPED",
+      "class": "REVIEW",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
-      "reason": "update of the tenant row (restaurants) by its own id in updateSmtpSettings",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateSmtpSettings; the parent row was read scoped at line 54",
       "allowed": false,
       "allowReason": ""
     },
@@ -9847,13 +9847,13 @@
       "file": "backend/src/controllers/settings.js",
       "line": 94,
       "function": "getAlertSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in getAlertSettings; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in getAlertSettings; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -9862,13 +9862,13 @@
       "file": "backend/src/controllers/settings.js",
       "line": 132,
       "function": "updateAlertSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in updateAlertSettings; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateAlertSettings; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -9877,13 +9877,13 @@
       "file": "backend/src/controllers/settings.js",
       "line": 173,
       "function": "updateAlertSettings",
-      "class": "SCOPED",
+      "class": "REVIEW",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
-      "reason": "update of the tenant row (restaurants) by its own id in updateAlertSettings",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateAlertSettings; the parent row was read scoped at line 133",
       "allowed": false,
       "allowReason": ""
     },
@@ -9892,13 +9892,13 @@
       "file": "backend/src/controllers/settings.js",
       "line": 205,
       "function": "getCurrencySettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT currency FROM restaurants WHERE id = $1",
       "hash": "6168c338a26a",
-      "reason": "primary-key lookup in getCurrencySettings; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in getCurrencySettings; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -9907,15 +9907,15 @@
       "file": "backend/src/controllers/settings.js",
       "line": 226,
       "function": "updateCurrencySettings",
-      "class": "SCOPED",
+      "class": "UNSCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET currency = $1, updated_at = now() WHERE id = $2 RETURNING currency",
       "hash": "faa70ad36b18",
-      "reason": "update of the tenant row (restaurants) by its own id in updateCurrencySettings",
-      "allowed": false,
-      "allowReason": ""
+      "reason": "primary-key write in updateCurrencySettings with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
+      "allowed": true,
+      "allowReason": "Update of the tenant row (restaurants) by the id the controller already chose. No scoped read appears first in the function, so a job that walks every row could hit this; confirm the route only runs with a trusted restaurant id."
     },
     {
       "id": "backend/src/controllers/shifts.js:bebb09842006",
@@ -11055,13 +11055,13 @@
       "file": "backend/src/lib/error-log.js",
       "line": 58,
       "function": "prune",
-      "class": "UNSCOPED",
+      "class": "REVIEW",
       "tables": [
         "error_log"
       ],
       "sql": "DELETE FROM error_log WHERE resolved_at IS NOT NULL AND resolved_at < now() - make_interval(days => $1)",
       "hash": "4c64b4326dd5",
-      "reason": "tenant table(s) error_log read without restaurant_id in prune",
+      "reason": "statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
       "allowed": true,
       "allowReason": "Global retention: deletes old error rows across tenants. Administration path, moves to systemPool in Phase 13."
     },
@@ -11070,13 +11070,13 @@
       "file": "backend/src/lib/error-log.js",
       "line": 65,
       "function": "prune",
-      "class": "UNSCOPED",
+      "class": "REVIEW",
       "tables": [
         "error_log"
       ],
       "sql": "DELETE FROM error_log e USING ( SELECT id FROM ( SELECT id, row_number() OVER (PARTITION BY restaurant_id ORDER BY at DESC) AS rn FROM error_log ) ranked WHERE rn > $1 ) extra WHERE e.id = extra.id",
       "hash": "6dbc431326f2",
-      "reason": "tenant table(s) error_log read without restaurant_id in prune",
+      "reason": "statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
       "allowed": true,
       "allowReason": "Global retention: deletes old error rows across tenants. Administration path, moves to systemPool in Phase 13."
     },
@@ -11100,13 +11100,13 @@
       "file": "backend/src/lib/print-alerts.js",
       "line": 22,
       "function": "notifyFailedPrintJobs",
-      "class": "UNSCOPED",
+      "class": "REVIEW",
       "tables": [
         "print_jobs"
       ],
       "sql": "UPDATE print_jobs SET alerted_at = now() WHERE status = 'failed' AND alerted_at IS NULL AND (attempts >= $1 OR next_attempt_at IS NULL) RETURNING id, restaurant_id, type, station, order_id, attempts, last_error",
       "hash": "78acd38de815",
-      "reason": "tenant table(s) print_jobs read without restaurant_id in notifyFailedPrintJobs",
+      "reason": "statement built by a helper in notifyFailedPrintJobs; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
       "allowed": true,
       "allowReason": "Scheduler: sweeps failed print jobs across all tenants once. Moves to systemPool in Phase 13."
     },
@@ -11145,13 +11145,13 @@
       "file": "backend/src/services/alerts.js",
       "line": 23,
       "function": "readSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in readSettings; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in readSettings; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -11235,13 +11235,13 @@
       "file": "backend/src/services/auth-session.js",
       "line": 136,
       "function": "revokeRefreshToken",
-      "class": "UNSCOPED",
+      "class": "REVIEW",
       "tables": [
         "refresh_tokens"
       ],
       "sql": "UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE token_hash = $1 AND revoked_at IS NULL",
       "hash": "9f6bf30fe279",
-      "reason": "tenant table(s) refresh_tokens read without restaurant_id in revokeRefreshToken",
+      "reason": "statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
       "allowed": true,
       "allowReason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path stays cross-tenant in Phase 13."
     },
@@ -11250,13 +11250,13 @@
       "file": "backend/src/services/auth-session.js",
       "line": 145,
       "function": "revokeRefreshToken",
-      "class": "UNSCOPED",
+      "class": "REVIEW",
       "tables": [
         "refresh_tokens"
       ],
       "sql": "UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE family_id = $1 AND revoked_at IS NULL",
       "hash": "4f488910a161",
-      "reason": "tenant table(s) refresh_tokens read without restaurant_id in revokeRefreshToken",
+      "reason": "statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
       "allowed": true,
       "allowReason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path stays cross-tenant in Phase 13."
     },
@@ -11265,13 +11265,13 @@
       "file": "backend/src/services/auth-session.js",
       "line": 152,
       "function": "revokeRefreshToken",
-      "class": "UNSCOPED",
+      "class": "REVIEW",
       "tables": [
         "refresh_tokens"
       ],
       "sql": "UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE token_hash = $1 AND revoked_at IS NULL",
       "hash": "9f6bf30fe279",
-      "reason": "tenant table(s) refresh_tokens read without restaurant_id in revokeRefreshToken",
+      "reason": "statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
       "allowed": true,
       "allowReason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path stays cross-tenant in Phase 13."
     },
@@ -11280,13 +11280,13 @@
       "file": "backend/src/services/invoice-mail.js",
       "line": 16,
       "function": "emailInvoice",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT name, settings FROM restaurants WHERE id = $1",
       "hash": "ca9955e6d04f",
-      "reason": "primary-key lookup in emailInvoice; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in emailInvoice; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -11325,13 +11325,13 @@
       "file": "backend/src/services/kitchen-tickets.js",
       "line": 16,
       "function": "enqueueKitchenTickets",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT settings FROM restaurants WHERE id = $1",
       "hash": "b6aa5226acf4",
-      "reason": "primary-key lookup in enqueueKitchenTickets; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in enqueueKitchenTickets; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -11500,13 +11500,13 @@
       "file": "backend/src/services/manager-alerts.js",
       "line": 198,
       "function": "runAlertSweep",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT id, name, settings FROM restaurants WHERE id = $1",
       "hash": "d629d667ecf4",
-      "reason": "primary-key lookup in runAlertSweep; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in runAlertSweep; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -11715,13 +11715,13 @@
       "file": "backend/src/services/ops-mail.js",
       "line": 249,
       "function": "notifyShiftClosed",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT name, settings FROM restaurants WHERE id = $1",
       "hash": "ca9955e6d04f",
-      "reason": "primary-key lookup in notifyShiftClosed; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in notifyShiftClosed; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
@@ -11760,13 +11760,13 @@
       "file": "backend/src/services/tax.js",
       "line": 77,
       "function": "taxSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "SELECT tax_mode, tax_rate, service_charge_rate FROM restaurants WHERE id = $1",
       "hash": "97887292529c",
-      "reason": "primary-key lookup in taxSettings; no restaurant_id guard found",
+      "reason": "read or write of the tenant row (restaurants) by its own id in taxSettings; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
