@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.795.0",
+      ar: "حماية بيانات كل مطعم: بدأنا فحصًا كاملًا لكل استعلام وكل مسار في الخادم، لنتأكد أن مطعمًا واحدًا لا يرى بيانات مطعم آخر. الخطة في plan-tenant-isolation.md. لا تغيير في الشاشات.",
+      en: "Tenant data protection: we started a full audit of every server query and route, to make sure one restaurant never sees another's data. The plan is in plan-tenant-isolation.md. No screen changes.",
+    },
+    {
       version: "0.794.0",
       ar: "إعدادات طلبات التطبيقات: شاشة في إعدادات التشغيل ينشئ منها المدير قناة لكل تطبيق توصيل، ويرى مفتاحها مرة واحدة، ويوقفها أو يجدده، ويحدد رابط الحالة، ويربط رمز كل صنف عندهم بصنف من القائمة.",
       en: "Delivery app settings: a screen in operating settings where a manager creates one channel per delivery app, sees its key once, pauses or renews it, sets the status URL, and maps each partner item code to a menu item.",

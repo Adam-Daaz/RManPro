@@ -1,0 +1,407 @@
+# Plan: Tenant Isolation Audit and RLS (RManPro)
+
+> Source: worker brief "Tenant Isolation Audit and Row-Level Security" (22 December 2026),
+> plus the five overrides the owner added on 23 December 2026.
+> Previous plans: `plan-ury.md` (complete), `plan-atlas.md` (complete, 10/10).
+> Status: **planned, not started.**
+
+## Goal
+
+One database holds every restaurant. Only a `restaurant_id` column keeps them apart,
+and about 900 hand-written queries must each remember the filter. This plan
+delivers three things:
+
+1. Evidence: an automatic audit of every SQL statement and every route, with a
+   ranked list of real leaks.
+2. A guard: CI fails on a new unscoped query or a new table without isolation.
+3. Defence in depth: PostgreSQL Row-Level Security (RLS), so a missing filter
+   cannot return another tenant's rows.
+
+No new features. Each finding is fixed with the smallest change, behind a
+failing test first.
+
+## Measured facts (checked 23 December 2026, branch `beam` at `839f899`)
+
+| Fact | Value |
+|---|---|
+| Last migration | `90_aggregators.sql` → next free number is **91** (recheck before each new file) |
+| Tables created in migrations | 89 (plus views: `inventory_waste_movements`, `v_menu_item_cost`, `v_recipe_cost`) |
+| Backend test files | 98 |
+| Express route handlers | 281 (127 GET, 90 POST, 38 PATCH, 23 DELETE, 3 PUT) |
+| Tenant root | `restaurants` |
+| Tenant context today | `req.restaurant_id` from the signed JWT, `middleware/auth.js` |
+| Roles today | one owner role, `restaurant_user`, a SUPERUSER (bypasses RLS) |
+| `systemPool` | does not exist |
+| `pool.query('BEGIN')` | must be checked in Phase A; fix if any |
+
+### Tables added after the brief was written (all count in Phase A, the audit, the leak-scan fixture and the RLS batches)
+
+- Atlas phase 8: `suppliers`, `supplier_prices`.
+- Atlas phase 9 and 10: `aggregator_channels`, `aggregator_menu_map`,
+  `aggregator_orders`, `aggregator_status_pushes`.
+- Atlas phase 4 and 7: `margin_alerts`, `alert_log`.
+- plan-ury work: `production_units`, `cancel_reasons`, `order_item_status_log`,
+  `recipe_cost_history`, `recipe_price_changes`, `inventory_waste_movements` (view).
+- Brief override 3: `daily_expenses`, `table_reservations`, `service_requests`,
+  `checklists`, `checklist_items`, `checklist_runs`, `checklist_run_items`.
+- Columns: `menu_items.course`, `menu_items.course_sort`, `menu_items.target_margin_pct`,
+  `order_items.prep_seconds`, `staff.hourly_rate`, `table_reservations.seated_at`,
+  `restaurants.settings.alerts`.
+
+Phase 1 builds the list from the live database, not from this table.
+
+### Baseline measured on 23 December 2026 (Phase 1, before any change)
+
+| Item | Result |
+|---|---|
+| Suites | 95 (98 test files; 3 are setup/helper files) |
+| Tests | 1596 total: **1589 pass, 7 fail** |
+| Failing suites | `sub-recipes` (4), `unit-model` (2), `pos-availability` (1) |
+| `inventory-lots-fifo` | passes — the brief listed it as failing, but it does not |
+| `pos-availability` | fails alone too, so it is not a flake. `ReferenceError: URLSearchParams is not defined` in the vm harness at line 1624 of the POS page script |
+| `inventory-suggestions` | passes alone (known flake, clear) |
+| Lint | `npx eslint .` exits 0, zero errors (the old `menuRes` error is already gone) |
+| `pool.query('BEGIN')` | none in `backend/src`, `scripts` or `print-agent` |
+| Unconfirmed cancel, no disposition | `tests/cancel-multi-ingredient.test.js:297` exists and is strong: stock unchanged, no ledger rows, line cancelled. No new test needed |
+
+These 7 failures are the baseline for every later phase. A new failure is a
+regression; a fixed one is a gain to record.
+
+### What is already done (do not redo)
+
+- The brief says "seven known failures" from 21 December. **This is outdated.**
+  Phase 1 measures the real baseline and names every failing suite. Do not carry
+  the seven into the report.
+- The brief says migrations up to 76 and version 0.782.0. The truth is 90 and
+  0.794.0.
+- Brief override 6 is already written: `tests/cancel-multi-ingredient.test.js:297`
+  — "cancelling an unconfirmed order with no disposition behaves as keep".
+  Phase 1 only verifies that it passes and that it checks the stock is unchanged.
+
+## Branch and delivery rules
+
+- Start: `git fetch origin && git checkout -b feature/tenant-isolation origin/beam`.
+- Before **each** phase: `git merge origin/beam`, resolve conflicts, run the suite.
+- Commit once per phase. Never force push. Never push to `beam`.
+- At the end: push `feature/tenant-isolation` and open one pull request into
+  `beam`. The report is the description.
+- One version bump only, at Phase 18: `backend/package.json` 0.794.0 → 0.795.0 and
+  a changelog entry (Arabic + English) at the top of `frontend/js/nav.js`.
+  No user-visible change, so no bump in the other phases.
+
+## Stages
+
+| Stage | Phases | Question it answers |
+|---|---|---|
+| **0 — Ground** | 1 | What is the real baseline, and is the tree safe to start? |
+| **A — Evidence** | 2–4 | Where can one tenant see or change another tenant's data? |
+| **B — Fixes** | 5–7 | Close every real leak, with a test that fails first. |
+| **C — Guards** | 8–10 | How do we stop this from coming back? |
+| **D — Context** | 11–13 | Which role runs the API, and how does it carry the tenant? |
+| **E — RLS** | 14–16 | Make the database refuse another tenant's rows. |
+| **F — Proof** | 17 | Is it fast and provably closed? |
+| **G — Ship** | 18 | Docs, report, pull request. |
+
+## Phases
+
+Each phase ends with: full suite run, exact pass/fail counts recorded, one
+commit, push of the branch, and a one-line milestone note.
+
+### Stage 0 — Ground
+
+**Phase 1 — Baseline, branch and the two small checks**
+- Create `feature/tenant-isolation` from `origin/beam`.
+- Install from the lockfile, start PostgreSQL, create `restaurant_test`, run
+  `database/migrate.sh --with-seed`.
+- Run the full suite. Record exact pass/fail counts and name each failing suite.
+  Run `inventory-suggestions` alone again (known flake). Run aggregator tests with
+  `--forceExit` (known hang).
+- Run `npm run lint`. Fix the reported error if it is still there
+  (`menuRes` unused in `tests/inventory-materials.test.js`).
+- Verify `tests/cancel-multi-ingredient.test.js:297` passes and asserts that stock
+  did not move. If its assertions are weak, tighten them. This is the only test
+  this phase may add.
+- Record whether `pool.query('BEGIN')` exists anywhere.
+- **Done when:** baseline is written down, lint is clean, and the branch is pushed.
+
+### Stage A — Evidence (no behaviour change)
+
+**Phase 2 — Table inventory**
+- `docs/tenant-inventory.md`: every table and view from the live schema.
+  Classify each as:
+  - tenant-scoped (has `restaurant_id`),
+  - child-of (scoped only through a parent — name the parent and the join key),
+  - global reference (name each one, e.g. `schema_migrations`),
+  - tenant root (`restaurants`).
+- For each table: the controllers, services and scripts that touch it
+  (`code_search` over `backend/src`, `print-agent`, `scripts`).
+- Include every table from the list above, every Atlas table, and every table a
+  future migration adds.
+- **Done when:** the count of tables in the doc equals the count in
+  `information_schema`, and no row says "unknown".
+
+**Phase 3 — Static SQL audit script**
+- `backend/scripts/tenant-audit.js`: extract every SQL string in `backend/src`
+  (literals, template literals, concatenation). Use a small careful extractor;
+  `acorn` as a dev dependency only if the extractor cannot cope, with a
+  justification in the report.
+- Classify each statement that touches a tenant table:
+  - SCOPED: a `restaurant_id` predicate, or a join to an already scoped table.
+  - REVIEW: a primary-key lookup that is safe only because of an earlier
+    ownership check in the same function. Name that check.
+  - UNSCOPED: everything else.
+- Write `tenant-audit-report.md` (counts per file; every UNSCOPED and REVIEW with
+  `file:line` and an SQL excerpt) and the JSON version.
+- Safe entries go in `backend/scripts/tenant-audit-allowlist.json`, one line of
+  justification each.
+- Explain the old mismatch files one by one: `controllers/inventory.js`,
+  `orders.js`, `splits.js`, `print.js`, `mfa.js`.
+- **Done when:** every statement has a class, and the report has a ranked
+  findings list (id, severity, `file:line`).
+
+**Phase 4 — Route and surface audit**
+- Enumerate all 281 route handlers: authentication, roles, ids taken from
+  `req.params` / `req.query` / `req.body`, and where ownership is checked.
+- List every unauthenticated route and how it resolves its tenant (slug, token,
+  order number). Confirm no route reads `restaurant_id` from body, query or header.
+- Other surfaces:
+  - WebSocket: is the room `restaurant:<id>` derived from the verified token
+    only? Can a client join another room? (`ws-auth.test.js` is the base.)
+  - Public flows: `public-order`, self-order, aggregator intake (`x-api-key`).
+  - `controllers/sync.js` pull and push (pull filters by `req.restaurant_id`;
+    push writes `restaurant_id` from the token — confirm no body override).
+  - `print-agent/worker-core.js` reads `print_jobs` from the database directly:
+    decide in this phase whether it can be scoped by configuration.
+  - Schedulers and background jobs that loop over restaurants.
+  - Exports (CSV, PDF, email), file and image URLs.
+  - `GET` endpoints reachable by order number or other guessable keys.
+- **Done when:** every route and surface has a verdict, and stop triggers S3/S4
+  are either cleared or written up.
+
+### Stage B — Fixes (test first)
+
+Rules for phases 5–7: two private tenants per suite; a failing
+`tests/tenant-isolation-<area>.test.js` first; then the smallest fix; then green.
+Severity: read another tenant's data = High; write or delete = Critical; only
+existence or counts = Medium. A Critical finding stops the phase, goes to the top
+of the report, and continues after its fix.
+
+**Phase 5 — Fix: identity and orders**
+- `controllers/mfa.js` (21 queries, 1 mention): scope through the staff row's
+  restaurant. Start with a cross-tenant test on device and recovery-code lookup.
+- `controllers/orders.js`: order lookup by id, status changes, line cancel,
+  recall. Every id from the body must resolve through a scoped order first.
+- `controllers/splits.js`, `controllers/payments.js`, `controllers/invoices.js`.
+- `controllers/print.js` and print jobs.
+- **Done when:** the audit's High/Critical list for these areas is empty or in
+  the allowlist with a reason.
+
+**Phase 6 — Fix: catalog, stock and reports**
+- `controllers/inventory.js` (the biggest file: 197 queries, 142 mentions):
+  explain each REVIEW entry, fix the UNSCOPED ones.
+- `controllers/recipes.js`, `controllers/menu.js`, `controllers/reports.js`,
+  `controllers/dashboard.js`, `controllers/aggregators.js`, `controllers/suppliers.js`.
+- Exports: a CSV or PDF must be built from the same scoped query as the screen.
+- **Done when:** same rule as Phase 5.
+
+**Phase 7 — Fix: people, tables, public and sync**
+- `controllers/staff.js`, `auth.js` (login and refresh are the legitimate
+  cross-tenant paths — mark them for `systemPool` in Phase 13, do not scope them).
+- `controllers/tables.js`, `reservations.js`, `checklists.js`, `delivery.js`.
+- `public` order and self-order routes: tenant from slug or device token only.
+- `sync.js`: pull and push cannot accept a tenant from the client.
+- **Done when:** audit reports zero UNSCOPED outside the allowlist; the allowlist
+  has one-line justifications; every REVIEW entry names its ownership check.
+
+### Stage C — Guards (RLS still off)
+
+**Phase 8 — CI audit**
+- `npm run audit:tenant` exits non-zero on any UNSCOPED statement not in the
+  allowlist.
+- `tests/tenant-audit.test.js` runs the same check inside Jest.
+- Add the step to `.github/workflows/ci.yml` before "Test".
+- **Done when:** a deliberately unscoped statement fails both the script and the
+  test locally.
+
+**Phase 9 — Generic leak scanner**
+- `tests/helpers/seed-tenant.js`: create tenant A and tenant B, each with its own
+  admin and staff. Tenant A gets at least one row in **every** table the API can
+  show, including all tables from the override list.
+- `tests/tenant-leak-scan.test.js`:
+  - as B's admin, call every GET route the router exposes (281 handlers, 127 GET),
+    with A's real ids in the path;
+  - deep-scan the JSON for A's ids and marker names;
+  - call every non-GET route with A's ids and expect 403, 404 or 400, then check
+    A's rows are unchanged;
+  - special bodies come from a per-route sample table. A route missing from the
+    table fails the test, so a new route cannot hide.
+- **Done when:** the scanner passes, and removing one sample payload makes it fail.
+
+**Phase 10 — RLS coverage test (report mode)**
+- `tests/rls-coverage.test.js`: every table with `restaurant_id` must have RLS
+  enabled and forced, except an explicit exceptions list with a reason.
+- Report only in this phase; it becomes strict in Phase 16.
+- **Done when:** the test prints the real gap list (expected: every table).
+
+### Stage D — Roles and tenant context (RLS still off)
+
+**Phase 11 — Roles (`91_tenant_roles.sql`)**
+- Create `rman_app` (NOSUPERUSER, NOBYPASSRLS, not an owner) and `rman_system`
+  (NOSUPERUSER, BYPASSRLS). Passwords come from the environment when the
+  migration runs; never in the repo.
+- Grant DML on all tables and USAGE on all sequences to both, plus
+  `ALTER DEFAULT PRIVILEGES` for future tables. No DDL rights.
+- Idempotent; registered in `database/migrate.sh`; tested on a fresh database and
+  on a second run.
+- **Done when:** the app can connect as `rman_app` and read its own tenant's data
+  by hand.
+
+**Phase 12 — Tenant context in the pool**
+- `src/db/pool.js` keeps the `pool.query` / `pool.connect` interface, now as
+  `rman_app`, wrapped in `AsyncLocalStorage`.
+- Set `app.restaurant_id` on every connection before its first statement, and
+  clear it on release. Benchmark the two designs:
+  `set_config(..., false)` + reset on release, or `SET LOCAL` inside transactions
+  plus a wrapped `pool.query`. Pick one; target under 1 ms added median latency.
+- Set the value in `middleware/auth.js` after token verification, and in the
+  public / sync resolvers after they resolve the tenant. Never from body, query
+  or header.
+- Transactions: all use a dedicated client. Fix any `pool.query('BEGIN')` found in
+  Phase 1.
+- **Done when:** full suite passes with `rman_app`, RLS still off, and the
+  benchmark numbers are recorded.
+
+**Phase 13 — `systemPool`, test fixtures and configuration**
+- `src/db/system-pool.js` exports `systemPool` (`rman_system`). Move each
+  legitimate cross-tenant path onto it, with a comment saying why:
+  login and token refresh, public tenant resolution by slug, schedulers that loop
+  over restaurants (then per-tenant work on the normal pool), health checks, and
+  the print agent only if Phase 4 proved it needs cross-tenant reads.
+- Keep the list short. Past 12 paths = stop trigger S1.
+- `tests/helpers/db.js` exports `adminPool` (owner role) for fixtures. Move the
+  suites' fixture code to it; keep the app under test on `rman_app`.
+- Update `.env.example`, `deployment/`, both compose files and
+  `.github/workflows/ci.yml` for `DATABASE_URL`, `DATABASE_URL_SYSTEM`,
+  `DATABASE_URL_MIGRATE`.
+- **Done when:** everything is green with RLS off, and `grep systemPool` shows
+  only the allowlist.
+
+### Stage E — RLS on, in batches
+
+Each batch is its own migration with a documented rollback, followed by a full
+suite run. Batch order is settled at the end of Phase 2.
+
+**Phase 14 — Missing `restaurant_id` columns (`92_tenant_columns.sql`)**
+- Every child table without the column gets: the column, a deterministic backfill
+  from its parent, NOT NULL, an index, and a value on insert (trigger or code).
+- One migration with a verification query that counts NULLs; it must report zero.
+- If a parent link is ambiguous, stop (S3) and write the options.
+- **Done when:** NULL count is zero on a fresh database and after a re-run.
+
+**Phase 15 — Policies batch 1 and 2 (`93_`, `94_`)**
+- Batch 1, low-traffic admin tables: menu and modifiers, `production_units`,
+  `cancel_reasons`, `categories`, settings tables, `audit_log`, `alert_log`,
+  `error_log`, `email_schedules`, `ops_mail_log`, `budgets`, `daily_expenses`.
+- Batch 2, stock and recipes: all `inventory_*`, `recipes`, `recipe_*`,
+  `suppliers`, `supplier_prices`.
+- Policy shape as decided: `USING` and `WITH CHECK` with
+  `restaurant_id = NULLIF(current_setting('app.restaurant_id', true), '')::uuid`,
+  ENABLE + FORCE. A generic `DO` block over `information_schema` for the standard
+  shape; explicit `ALTER`/`CREATE POLICY` for exceptions.
+- **Done when:** both batches pass the full suite, and a hand query as
+  `rman_app` with no setting returns zero rows.
+
+**Phase 16 — Policies batch 3 and 4, indexes, rollback, strict (`95_`, `96_`)**
+- Batch 3: customers, discounts, promotions, `margin_alerts`, aggregator tables,
+  report and log tables, `sync_batches`, `idempotency_keys`.
+- Batch 4: `orders`, `order_items`, `order_item_status_log`, `order_status_log`,
+  `payments`, `refunds`, `invoices`, `invoice_submissions`, `invoice_sequences`,
+  `print_jobs`, `shifts`, `cash_movements`, `tables`, `table_reservations`,
+  `service_requests`, checklist tables, `staff`, `refresh_tokens`, `mfa_*`,
+  `branches`, and `restaurants` itself (`id = current tenant`).
+- Indexes: `restaurant_id` leads an index on every large table filtered by it.
+  Show `EXPLAIN` before and after for the five hottest queries.
+- `database/rollback/disable_rls.sql`: not registered in `migrate.sh`; disables
+  policies per batch; documented.
+- `rls-coverage` becomes strict: a new table without RLS and not on the
+  exceptions list fails the build.
+- **Done when:** coverage is strict and green, and a new table with RLS off fails.
+
+### Stage F — Proof
+
+**Phase 17 — Benchmark and fail-closed proof**
+- `backend/scripts/bench-tenant.js`: list orders, create order, add items, list
+  menu, KDS order list; 200 requests each at concurrency 10. Run at the end of
+  Phase 13 (RLS off) and the end of Phase 16 (RLS on); report p50 and p95.
+  Budget: p95 regression under 10 percent (else S2).
+- Pool bleed test: 50 interleaved requests from two tenants through a pool of
+  size 2 never return the other tenant's rows.
+- A query with no tenant context returns zero rows; a write is rejected.
+- The tenant cannot be changed by data in a request: every query parameterized;
+  any string-built SQL is a finding.
+- A test asserts the API's role has `rolsuper = false` and `rolbypassrls = false`.
+- **Done when:** all of the above pass and the numbers are in the report.
+
+### Stage G — Ship
+
+**Phase 18 — Docs, report, pull request**
+- Update `docs/PROJECT_GUIDE.md`: the tenancy model; the two roles and when
+  `systemPool` is allowed; a checklist for adding a table (column, index, policy,
+  leak-scan sample row, coverage test); how to run the audit; how to roll back.
+- Write the report: findings table (id, severity, `file:line`, description, fix,
+  test); allowlist entries and why; chosen connection design with benchmark
+  numbers; decisions the brief did not settle; what could not be verified
+  (production-size database, real deployment, Coolify); follow-ups.
+- Version bump 0.795.0 and changelog entry.
+- Push the branch, open the pull request into `beam` with the report as its
+  description.
+- **Done when:** every acceptance item below is checked.
+
+## Acceptance checklist
+
+- [ ] Full suite: same as baseline; every new suite passes; exact numbers in the report.
+- [ ] Audit: zero UNSCOPED statements outside a justified allowlist.
+- [ ] Leak scanner passes and covers every route; a missing sample payload fails it.
+- [ ] Every `restaurant_id` table has RLS enabled and forced; coverage is strict; exceptions listed.
+- [ ] API runs as `rman_app`; `systemPool` used by no more than 12 listed, commented paths.
+- [ ] Migrations apply on an empty database with seed and on a second run; backfill NULL count is zero.
+- [ ] Benchmark: p95 regression under 10 percent, numbers in the report.
+- [ ] `npx eslint .` reports zero errors; no `pool.query('BEGIN')`; no secrets committed.
+- [ ] Existing responses unchanged for legitimate requests.
+
+## Stop and report
+
+- **S1:** `systemPool` grows past 12 paths, or a path needs arbitrary tenants.
+- **S2:** p95 regression stays above 10 percent after indexing.
+- **S3:** a child table's parent link is ambiguous, so the backfill cannot be deterministic.
+- **S4:** the print agent needs cross-tenant reads and cannot be scoped by configuration.
+- **S5:** the baseline drops for a reason not traced to our change.
+
+When a trigger fires: write what was found, the options and a recommendation;
+deliver what is complete and tested.
+
+## Commit and message style
+
+`type(scope): short reason` — for example
+`test(tenancy): prove a cashier cannot read another tenant's order`,
+`fix(tenancy): scope mfa lookups through the staff row`,
+`chore(tenancy): add the tenant audit to CI`.
+Each commit body says why, ends with:
+
+```
+🤖 Generated with Freebuff
+Co-Authored-By: Freebuff <noreply@freebuff.com>
+```
+
+## Not in this plan
+
+- Redis pub/sub for WebSocket rooms (brief §8, after this).
+- Subscription and billing layer.
+- Any new feature, screen or endpoint.
+- Changing the JWT shape or login flow; login stays on `systemPool`.
+
+## Milestone
+
+Phase 1 of 18 done. Baseline measured: 1596 tests, 1589 pass, 7 fail in
+`sub-recipes`, `unit-model`, `pos-availability`. Lint clean. Branch
+`feature/tenant-isolation` created.
