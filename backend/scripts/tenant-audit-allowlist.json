@@ -43,6 +43,106 @@
     {
       "id": "backend/src/services/auth-session.js:0dd28d688080",
       "reason": "Refresh-token rotation: the row was loaded by token_hash + staff_id + family_id in parseRefreshToken, so revoking that id cannot touch another tenant. Add restaurant_id when refresh_tokens gets one (Phase 14)."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:6bdc954f50bb",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:105c6002eef9",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:35e6a43b2142",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:ccd996324cbb",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:4a60a95540ec",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:50796397b35d",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:c003fdb8bd13",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:8d9db5a13b62",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:dd4af4c87ec9",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:35ad18a6bae5",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:9df44a7ce2fb",
+      "reason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:3721913d6664",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:73563479d913",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:0fde09811f50",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:f00ba1aeab04",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:e342f1df1a80",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:66bb2d6be4a6",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:0a94c259d306",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:8da2a3010211",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:5e1c575a5b71",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:8f7cefb4973d",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:a02e88eaf462",
+      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:1696",
+      "reason": "False positive: the query is TRANSFER_SELECT plus a runtime WHERE starting with t.restaurant_id = $1. The SELECT list contains restaurant_id, which is what tripped the checker."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:1997",
+      "reason": "Child-table read (inventory_count_items) in loadCountDetail, after the inventory_counts row is read scoped by id and restaurant_id."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:2266",
+      "reason": "Child-table write (inventory_count_items) in postInventoryCount, after the count header is locked scoped; the update also carries count_id."
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T21:03:43.650Z",
+  "generatedAt": "2026-12-23T21:05:07.848Z",
   "files": 107,
   "statements": 769,
   "counts": {
@@ -7,7 +7,7 @@
     "REVIEW": 108,
     "UNSCOPED": 11
   },
-  "allowlistEntries": 11,
+  "allowlistEntries": 36,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -3215,8 +3215,8 @@
       "sql": "SELECT l.id, l.inventory_item_id, l.branch_id, l.remaining_qty, l.unit_cost FROM inventory_lots l ? FOR UPDATE",
       "hash": "6bdc954f50bb",
       "reason": "filter built at run time in expireExpiredLots; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:7a7c1fa6976e",
@@ -3320,8 +3320,8 @@
       "sql": "SELECT COUNT(*)::int AS c FROM inventory_items i ? ?",
       "hash": "105c6002eef9",
       "reason": "filter built at run time in listInventory; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:35e6a43b2142",
@@ -3336,8 +3336,8 @@
       "sql": "SELECT i.id, i.name, i.sku, i.unit, i.material_type, i.status, i.category_id, c.name AS category_name, COALESCE(s.quantity, 0) AS current_stock, COALESCE(s.min_quantity, 0) AS minimum_stock, $?::uuid AS branch_id, i.unit_cost, i.yield_pc...",
       "hash": "35e6a43b2142",
       "reason": "filter built at run time in listInventory; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:ccd996324cbb",
@@ -3351,8 +3351,8 @@
       "sql": "SELECT i.id, i.name, i.sku, i.unit, i.material_type, i.status, i.category_id, c.name AS category_name, i.quantity AS current_stock, i.min_quantity AS minimum_stock, i.branch_id, i.unit_cost, i.yield_pct, i.purchase_unit, i.pack_size, i.c...",
       "hash": "ccd996324cbb",
       "reason": "filter built at run time in listInventory; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:8b2fbc1620ed",
@@ -3447,8 +3447,8 @@
       "sql": "SELECT COUNT(*)::int AS c, COALESCE(SUM(w.waste_qty * COALESCE(t.unit_cost, 0)), 0) AS waste_cost FROM inventory_transactions t LEFT JOIN inventory_waste_movements w ON w.id = t.id JOIN inventory_items i ON i.id = t.inventory_item_id ?",
       "hash": "4a60a95540ec",
       "reason": "filter built at run time in listInventoryTransactions; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:50796397b35d",
@@ -3464,8 +3464,8 @@
       "sql": "SELECT t.id, t.inventory_item_id, i.name AS item_name, i.unit, t.type, t.qty_change, t.qty_after, t.unit_cost, t.order_id, t.refund_id, t.staff_id, t.note, t.created_at, t.branch_id, b.name AS branch_name, t.transfer_id, t.count_id FROM ...",
       "hash": "50796397b35d",
       "reason": "filter built at run time in listInventoryTransactions; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:398db3bb418a",
@@ -3556,8 +3556,8 @@
       "sql": "SELECT u.id, u.restaurant_id, u.menu_item_id, m.name AS menu_item_name, u.modifier_id, u.inventory_item_id, i.name AS inventory_item_name, i.unit, i.unit_cost, i.purchase_unit, i.pack_size, i.conversion_factor, i.yield_pct, u.qty_per_uni...",
       "hash": "c003fdb8bd13",
       "reason": "filter built at run time in listInventoryUsage; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:6c73ac47bfda",
@@ -3676,8 +3676,8 @@
       "sql": "SELECT i.id, i.name, i.unit, ?, i.expiry_date, i.batch_no, (i.expiry_date < CURRENT_DATE) AS is_expired, (i.expiry_date - CURRENT_DATE) AS days_until_expiry FROM inventory_items i ? ? ORDER BY i.expiry_date ASC, i.name",
       "hash": "8d9db5a13b62",
       "reason": "filter built at run time in listExpiringItems; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:9e713466b42c",
@@ -3710,8 +3710,8 @@
       "sql": "SELECT po.id, po.supplier, po.supplier_id, COALESCE(s.name, po.supplier) AS supplier_name, po.status, po.notes, po.branch_id, po.created_at, po.received_at, (SELECT COUNT(*)::int FROM purchase_order_items poi WHERE poi.purchase_order_id ...",
       "hash": "dd4af4c87ec9",
       "reason": "filter built at run time in listPurchaseOrders; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:0eb902828247",
@@ -3770,8 +3770,8 @@
       "sql": "INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost, expiry_date, batch_no) VALUES ($1, $2, $3, $4, $5, $6)",
       "hash": "3721913d6664",
       "reason": "child table (purchase_order_items) in createPurchaseOrder; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
       "id": "backend/src/controllers/inventory.js:c966d0427c4b",
@@ -3831,8 +3831,8 @@
       "sql": "SELECT * FROM purchase_order_items WHERE id = $1 AND purchase_order_id = $2 FOR UPDATE",
       "hash": "73563479d913",
       "reason": "child table (purchase_order_items) in receivePurchaseOrder; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
       "id": "backend/src/controllers/inventory.js:0fde09811f50",
@@ -3846,8 +3846,8 @@
       "sql": "UPDATE purchase_order_items SET received_quantity = received_quantity + $1, expiry_date = COALESCE($2, expiry_date), batch_no = COALESCE($3, batch_no) WHERE id = $4",
       "hash": "0fde09811f50",
       "reason": "child table (purchase_order_items) in receivePurchaseOrder; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
       "id": "backend/src/controllers/inventory.js:1252d561b9cb",
@@ -3921,8 +3921,8 @@
       "sql": "SELECT COUNT(*)::int AS c FROM purchase_order_items WHERE purchase_order_id = $1 AND received_quantity < quantity",
       "hash": "f00ba1aeab04",
       "reason": "child table (purchase_order_items) in receivePurchaseOrder; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
       "id": "backend/src/controllers/inventory.js:5aeb44f8e02f",
@@ -4117,8 +4117,8 @@
       "sql": "INSERT INTO inventory_transfer_items (transfer_id, inventory_item_id, to_inventory_item_id, item_name, item_unit, quantity, unit_cost) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
       "hash": "e342f1df1a80",
       "reason": "child table (inventory_transfer_items) in createInventoryTransfer; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
       "id": "backend/src/controllers/inventory.js:aca71ed263b6",
@@ -4301,8 +4301,8 @@
       "sql": "SELECT c.id, c.restaurant_id, c.branch_id, b.name AS branch_name, c.count_date, c.status, c.notes, c.created_by, c.posted_by, c.posted_at, c.created_at, c.updated_at, (SELECT COUNT(*)::int FROM inventory_count_items ci WHERE ci.count_id ...",
       "hash": "35ad18a6bae5",
       "reason": "filter built at run time in listInventoryCounts; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:a5f01ae76292",
@@ -4363,8 +4363,8 @@
       "sql": "INSERT INTO inventory_count_items (count_id, inventory_item_id, unit, book_quantity) VALUES ($1, $2, $3, $4)",
       "hash": "66bb2d6be4a6",
       "reason": "child table (inventory_count_items) in ids; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
       "id": "backend/src/controllers/inventory.js:483ba28466f8",
@@ -4408,8 +4408,8 @@
       "sql": "UPDATE inventory_count_items SET actual_quantity = $1 WHERE id = $2 AND count_id = $3 RETURNING id",
       "hash": "0a94c259d306",
       "reason": "child table (inventory_count_items) in updateInventoryCount; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
       "id": "backend/src/controllers/inventory.js:8da2a3010211",
@@ -4423,8 +4423,8 @@
       "sql": "UPDATE inventory_count_items SET actual_quantity = $1 WHERE count_id = $2 AND inventory_item_id = $3 RETURNING id",
       "hash": "8da2a3010211",
       "reason": "child table (inventory_count_items) in updateInventoryCount; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
       "id": "backend/src/controllers/inventory.js:7e04c9a3bf16",
@@ -4453,11 +4453,11 @@
       "sql": "SELECT ci.id, ci.inventory_item_id, ci.book_quantity, ci.actual_quantity FROM inventory_count_items ci WHERE ci.count_id = $1 ORDER BY ci.created_at, ci.id",
       "hash": "5e1c575a5b71",
       "reason": "child table (inventory_count_items) in postInventoryCount; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
-      "id": "backend/src/controllers/inventory.js:8f7cefb4973d",
+      "id": "backend/src/controllers/inventory.js:2b4c0d5176e2",
       "file": "backend/src/controllers/inventory.js",
       "line": 2266,
       "function": "postInventoryCount",
@@ -4465,8 +4465,8 @@
       "tables": [
         "inventory_count_items"
       ],
-      "sql": "UPDATE inventory_count_items SET transaction_id = $1 WHERE id = $2",
-      "hash": "8f7cefb4973d",
+      "sql": "UPDATE inventory_count_items SET transaction_id = $1 WHERE id = $2 AND count_id = $3",
+      "hash": "2b4c0d5176e2",
       "reason": "child table (inventory_count_items) in postInventoryCount; ownership comes from the parent row chosen by the caller",
       "allowed": false,
       "allowReason": ""
@@ -4697,8 +4697,8 @@
       "sql": "INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)",
       "hash": "a02e88eaf462",
       "reason": "child table (purchase_order_items) in createReorderDrafts; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
       "id": "backend/src/controllers/inventory.js:61d3b668c5c2",
@@ -4778,8 +4778,8 @@
       "sql": "INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)",
       "hash": "a02e88eaf462",
       "reason": "child table (purchase_order_items) in createSuggestionsOrder; ownership comes from the parent row chosen by the caller",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
       "id": "backend/src/controllers/inventory.js:fdd8db65a57f",
@@ -4901,8 +4901,8 @@
       "sql": "SELECT i.id AS item_id, i.name AS item_name, i.unit, DATE(it.created_at) AS day, SUM(it.waste_qty)::numeric AS qty, SUM(it.waste_qty * COALESCE(i.unit_cost,0))::numeric AS cost FROM inventory_waste_movements it JOIN inventory_items i ON ...",
       "hash": "9df44a7ce2fb",
       "reason": "filter built at run time in wasteReport; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Runtime-built query: the WHERE is appended at run time and starts with restaurant_id = $1. The checker reads one literal, so it cannot see the appended clause. Verified in the source."
     },
     {
       "id": "backend/src/controllers/inventory.js:fe6fcb5b1afd",

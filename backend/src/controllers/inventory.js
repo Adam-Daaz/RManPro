@@ -2263,8 +2263,8 @@ async function postInventoryCount(req, res) {
         countId: count.id,
       });
       await client.query(
-        "UPDATE inventory_count_items SET transaction_id = $1 WHERE id = $2",
-        [moved.tx.id, line.id]
+        "UPDATE inventory_count_items SET transaction_id = $1 WHERE id = $2 AND count_id = $3",
+        [moved.tx.id, line.id, id.trim()]
       );
     }
     await client.query(
