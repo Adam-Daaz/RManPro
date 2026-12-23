@@ -284,8 +284,8 @@ async function updateTheme(req, res) {
     });
   }
   const result = await pool.query(
-    "UPDATE staff SET theme = $1, updated_at = now() WHERE id = $2 AND is_active = TRUE RETURNING id, theme",
-    [theme, req.user.sub]
+    "UPDATE staff SET theme = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3 AND is_active = TRUE RETURNING id, theme",
+    [theme, req.user.sub, req.restaurant_id]
   );
   if (result.rows.length === 0) {
     return res.status(404).json({ error: { code: "not_found", message: "staff not found" } });

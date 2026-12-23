@@ -367,9 +367,9 @@ async function shiftOrders(req, res) {
        p.amount AS payment_amount, p.method AS payment_method
        FROM orders o
        LEFT JOIN payments p ON p.order_id = o.id
-      WHERE o.shift_id = $1
+      WHERE o.shift_id = $1 AND o.restaurant_id = $2
       ORDER BY o.created_at DESC`,
-    [id]
+    [id, req.restaurant_id]
   );
   res.json({ orders: result.rows });
 }

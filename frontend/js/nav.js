@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.799.0",
+      ar: "حماية بيانات كل مطعم — المرحلة B3 (الأشخاص والجداول والعام والمزامنة): updateTheme وshiftOrders مقيّدان الآن بـ restaurant_id؛ production-units settings كانت مقيدة مسبقًا. بقية استعلامات REVIEW محفوظة بحراسة الموارد parent.",
+      en: "Tenant data protection — Stage B3 (people, tables, public, sync): updateTheme and shiftOrders now check restaurant_id; production-unit settings were already scoped. Remaining REVIEW queries are guarded by scoped parent rows.",
+    },
+    {
       version: "0.798.0",
       ar: "حماية بيانات كل مطعم — المرحلة B2 (الكتالوج والمخزون والتقارير): استعلامات createLot وconsumeLotsFifo وrecordMovement تتحقق الآن من restaurant_id (أعمدة inventory_items/stock/lots). لوحة التحكم والتقارير ومتصدري aggregators كانت مقيدة مسبقًا.",
       en: "Tenant data protection — Stage B2 (catalog, stock, reports): createLot, consumeLotsFifo and recordMovement now filter on restaurant_id (inventory_items/stock/lots). Dashboard, reports, aggregators and suppliers were already scoped.",
