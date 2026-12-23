@@ -539,6 +539,9 @@ td.empty,
   border-color: color-mix(in srgb, var(--danger) 30%, transparent);
   color: var(--danger);
 }
+/* .alert.show alone paints the error colour, and two classes beat one, so a
+   shown success needs its own rule after it. */
+.alert.show.alert-success,
 .alert-success,
 .success {
   background: var(--ok-soft);
