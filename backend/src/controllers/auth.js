@@ -124,8 +124,8 @@ async function login(req, res) {
     if (!ok) {
       const hash = require("../services/mfa").hashRecoveryCode(mfa_code);
       const rc = await pool.query(
-        "SELECT id FROM mfa_recovery_codes WHERE staff_id = $1 AND code_hash = $2 AND used_at IS NULL",
-        [user.id, hash]
+        "SELECT rc.id FROM mfa_recovery_codes rc JOIN staff s ON s.id = rc.staff_id WHERE rc.staff_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND s.restaurant_id = $3",
+        [user.id, hash, user.restaurant_id]
       );
       if (rc.rows.length > 0) {
         ok = true;

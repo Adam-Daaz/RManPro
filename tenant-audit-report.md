@@ -4,8 +4,8 @@ Scanned 107 files in `backend/src`: **769 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 613 | filters or inserts `restaurant_id` |
-| REVIEW | 146 | primary-key lookup or run-time WHERE; needs the named guard |
+| SCOPED | 615 | filters or inserts `restaurant_id` |
+| REVIEW | 144 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 10 | no tenant filter in the statement |
 
 Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
@@ -16,7 +16,7 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 |---|---|---|---|---|---|
 | `backend/src/controllers/aggregators.js` | 19 | 11 | 8 | 0 | 0 |
 | `backend/src/controllers/audit.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/controllers/auth.js` | 11 | 5 | 6 | 0 | 0 |
+| `backend/src/controllers/auth.js` | 11 | 6 | 5 | 0 | 0 |
 | `backend/src/controllers/branches.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/controllers/budgets.js` | 10 | 9 | 1 | 0 | 0 |
 | `backend/src/controllers/cancel-reasons.js` | 4 | 4 | 0 | 0 | 0 |
@@ -32,7 +32,7 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/invoices.js` | 28 | 25 | 3 | 0 | 0 |
 | `backend/src/controllers/margin.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/controllers/menu.js` | 19 | 18 | 1 | 0 | 0 |
-| `backend/src/controllers/mfa.js` | 17 | 12 | 5 | 0 | 0 |
+| `backend/src/controllers/mfa.js` | 17 | 13 | 4 | 0 | 0 |
 | `backend/src/controllers/modifiers.js` | 17 | 17 | 0 | 0 | 0 |
 | `backend/src/controllers/monitoring.js` | 7 | 5 | 2 | 0 | 0 |
 | `backend/src/controllers/orders.js` | 64 | 56 | 8 | 0 | 0 |
@@ -154,7 +154,6 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/aggregators.js:269` | intakeOrder | aggregator_menu_map, menu_items | keyed by channel_id (aggregator_channels) in intakeOrder; confirm the parent row was read scoped, nearest restaurant_id at line 252 | `SELECT m.external_item_id, m.menu_item_id, mi.price FROM aggregator_menu_map m JOIN menu_items mi ON mi.id = m.menu_item_id WHERE m.channel_id = $1` |
 | High (read) | `backend/src/controllers/aggregators.js:353` | queueStatusPush | aggregator_orders | primary-key lookup in queueStatusPush; nearest restaurant_id mention at line 353 | `SELECT a.id, a.restaurant_id FROM aggregator_orders a WHERE a.order_id = $1 AND a.status = 'accepted' ORDER BY a.created_at DESC LIMIT 1` |
 | High (read) | `backend/src/controllers/aggregators.js:385` | pushPending | aggregator_channels, aggregator_orders, aggregator_status_pushes | filter built at run time in pushPending; confirm the added condition includes restaurant_id | `SELECT p.id, p.status, p.attempts, a.external_order_id, c.provider, c.webhook_url, c.webhook_token FROM aggregator_status_pushes p JOIN aggregator_orders a ON a.id = p.aggregator_order_id JOIN aggregator_channels c ON c.id = a.channel_id...` |
-| High (read) | `backend/src/controllers/auth.js:127` | login | mfa_recovery_codes | child table (mfa_recovery_codes) in login; ownership comes from the parent row chosen by the caller | `SELECT id FROM mfa_recovery_codes WHERE staff_id = $1 AND code_hash = $2 AND used_at IS NULL` |
 | High (read) | `backend/src/controllers/auth.js:180` | login | restaurants | primary-key lookup in login; nearest restaurant_id mention at line 166 | `SELECT tax_mode, tax_rate, currency FROM restaurants WHERE id = $1` |
 | High (read) | `backend/src/controllers/auth.js:204` | me | restaurants, staff | primary-key lookup in me; nearest restaurant_id mention at line 204 | `SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.phone, s.theme, r.tax_mode, r.tax_rate, r.currency FROM staff s JOIN restaurants r ON r.id = s.restaurant_id WHERE s.id = $1 AND s.is_active = TRUE` |
 | High (read) | `backend/src/controllers/checklists.js:71` | listChecklists | checklist_items | child table (checklist_items) in listChecklists; ownership comes from the parent row chosen by the caller | `SELECT ? FROM checklist_items WHERE checklist_id = ANY($1::uuid[]) ORDER BY sort_order, label` |
@@ -199,7 +198,6 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/invoices.js:433` | listInvoices | invoice_submissions | filter built at run time in listInvoices; confirm the added condition includes restaurant_id | `SELECT id, order_id, invoice_uuid, phase, status, attempts, last_error, environment, csid, zatca_uuid, response_code, response_message, signed_xml_hash, next_retry_at, backoff_seconds, submitted_at, created_at, updated_at FROM invoice_su...` |
 | High (read) | `backend/src/controllers/invoices.js:541` | processDueSubmissions | invoice_submissions | no tenant filter in the literal, but restaurant_id appears at line 541 in processDueSubmissions; confirm the statement is covered | `SELECT id, restaurant_id FROM invoice_submissions WHERE status = 'rejected' AND attempts < 10 AND (next_retry_at IS NULL OR next_retry_at <= now()) ORDER BY next_retry_at NULLS FIRST, created_at LIMIT $1` |
 | High (read) | `backend/src/controllers/menu.js:621` | publicMenu | tables | primary-key lookup in publicMenu; nearest restaurant_id mention at line 621 | `SELECT restaurant_id, table_number FROM tables WHERE id = $1` |
-| High (read) | `backend/src/controllers/mfa.js:97` | disable | mfa_recovery_codes | child table (mfa_recovery_codes) in disable; ownership comes from the parent row chosen by the caller | `SELECT id FROM mfa_recovery_codes WHERE staff_id = $1 AND code_hash = $2 AND used_at IS NULL` |
 | High (read) | `backend/src/controllers/orders.js:900` | changeOrderStatus | inventory_stock | keyed by branch_id (branches) in changeOrderStatus; confirm the parent row was read scoped, nearest restaurant_id at line 887 | `SELECT quantity, min_quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2` |
 | High (read) | `backend/src/controllers/orders.js:908` | changeOrderStatus | inventory_items | primary-key lookup in changeOrderStatus; nearest restaurant_id mention at line 887 | `SELECT name, unit FROM inventory_items WHERE id = $1` |
 | High (read) | `backend/src/controllers/orders.js:1544` | listOrders | orders | filter built at run time in listOrders; confirm the added condition includes restaurant_id | `SELECT COUNT(*)::int AS c FROM orders o ?` |
@@ -232,7 +230,7 @@ The brief said these files already showed tenant mismatches. What the scan finds
 | `backend/src/controllers/orders.js` | 64 | 56 | 8 | 0 | No UNSCOPED statement. The REVIEW entries are primary-key lookups (`id`, `order_id`) and locks; each must resolve through a scoped order first (Phase 5). |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | Every statement carries `restaurant_id`; nothing to fix here. |
 | `backend/src/controllers/print.js` | 12 | 11 | 1 | 0 | `listPrintJobs` builds its WHERE at run time and starts with `restaurant_id = $1` at line 103. `createPrintJob` looks up by primary key; check it in Phase 5. |
-| `backend/src/controllers/mfa.js` | 17 | 12 | 5 | 0 | Every lookup is keyed by `staff_id`, taken from the verified token (`req.user.id`), so no statement needs a tenant filter. Phase 5 still adds a cross-tenant test: a staff id from another tenant must not pass. |
+| `backend/src/controllers/mfa.js` | 17 | 13 | 4 | 0 | Every lookup is keyed by `staff_id`, taken from the verified token (`req.user.id`), so no statement needs a tenant filter. Phase 5 still adds a cross-tenant test: a staff id from another tenant must not pass. |
 
 The scan is static: it proves a filter is in the statement, not that every route reaches it. Stage B tests the routes themselves.
 

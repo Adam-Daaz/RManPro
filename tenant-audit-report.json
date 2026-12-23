@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-23T20:11:18.692Z",
+  "generatedAt": "2026-12-23T20:31:41.486Z",
   "files": 107,
   "statements": 769,
   "counts": {
-    "SCOPED": 613,
-    "REVIEW": 146,
+    "SCOPED": 615,
+    "REVIEW": 144,
     "UNSCOPED": 10
   },
   "allowlistEntries": 10,
@@ -381,17 +381,18 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/auth.js:32501e2c3182",
+      "id": "backend/src/controllers/auth.js:b5aa7eba17dc",
       "file": "backend/src/controllers/auth.js",
       "line": 127,
       "function": "login",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
-        "mfa_recovery_codes"
+        "mfa_recovery_codes",
+        "staff"
       ],
-      "sql": "SELECT id FROM mfa_recovery_codes WHERE staff_id = $1 AND code_hash = $2 AND used_at IS NULL",
-      "hash": "32501e2c3182",
-      "reason": "child table (mfa_recovery_codes) in login; ownership comes from the parent row chosen by the caller",
+      "sql": "SELECT rc.id FROM mfa_recovery_codes rc JOIN staff s ON s.id = rc.staff_id WHERE rc.staff_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND s.restaurant_id = $3",
+      "hash": "b5aa7eba17dc",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -5900,17 +5901,18 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:32501e2c3182",
+      "id": "backend/src/controllers/mfa.js:b5aa7eba17dc",
       "file": "backend/src/controllers/mfa.js",
       "line": 97,
       "function": "disable",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
-        "mfa_recovery_codes"
+        "mfa_recovery_codes",
+        "staff"
       ],
-      "sql": "SELECT id FROM mfa_recovery_codes WHERE staff_id = $1 AND code_hash = $2 AND used_at IS NULL",
-      "hash": "32501e2c3182",
-      "reason": "child table (mfa_recovery_codes) in disable; ownership comes from the parent row chosen by the caller",
+      "sql": "SELECT rc.id FROM mfa_recovery_codes rc JOIN staff s ON s.id = rc.staff_id WHERE rc.staff_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND s.restaurant_id = $3",
+      "hash": "b5aa7eba17dc",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
