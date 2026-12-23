@@ -415,6 +415,7 @@ function fillStaticSelects() {
   UI.fillSelect(document.getElementById("transferToBranch"), branchOpts, choose);
   UI.fillSelect(document.getElementById("stockBranchFilter"), branchOpts, { placeholder: t("inv_all_branches") });
   UI.fillSelect(document.getElementById("txBranchFilter"), branchOpts, { placeholder: t("all") });
+  UI.fillSelect(document.getElementById("svBranch"), branchOpts, { placeholder: t("inv_all_branches") });
 }
 
 async function loadAll() {
@@ -680,6 +681,115 @@ document.getElementById("countCloseBtn").addEventListener("click", () => {
   openCount = null;
   renderCountDetail();
 });
+
+// ---- stock variance (Atlas phase 1) ----
+
+function svDate(value) {
+  return String(value || "").slice(0, 10);
+}
+
+function svDefaultRange() {
+  const from = document.getElementById("svFrom");
+  const to = document.getElementById("svTo");
+  const today = new Date().toISOString().slice(0, 10);
+  if (to && !to.value) to.value = today;
+  if (from && !from.value) {
+    const start = new Date();
+    start.setDate(start.getDate() - 6);
+    from.value = start.toISOString().slice(0, 10);
+  }
+  return { from: from ? from.value : today, to: to ? to.value : today };
+}
+
+function svNumber(value) {
+  return value == null ? "—" : UI.money(value);
+}
+
+function renderStockVariance(data) {
+  const body = document.getElementById("svBody");
+  const summary = document.getElementById("svSummary");
+  if (summary) {
+    const s = (data && data.summary) || {};
+    summary.textContent = t("sv_summary", {
+      measured: s.measured_items || 0,
+      missing: svNumber(s.missing_value || 0),
+      surplus: svNumber(Math.abs(s.surplus_value || 0)),
+      skipped: s.unmeasured_items || 0,
+    });
+  }
+  if (!body) return;
+  const rows = (data && data.rows) || [];
+  body.innerHTML = rows.length
+    ? rows
+        .map((row) => {
+          const value = row.measured ? Number(row.variance_value || 0) : null;
+          const colour = value == null ? "" : value > 0 ? "color:#c0392b" : value < 0 ? "color:#2e7d32" : "";
+          return `<tr>
+            <td data-label="${escapeHtml(t("inv_item"))}">${escapeHtml(row.item)}</td>
+            <td data-label="${escapeHtml(t("sv_opening"))}">${svNumber(row.opening)}</td>
+            <td data-label="${escapeHtml(t("sv_received"))}">${svNumber(row.received)}</td>
+            <td data-label="${escapeHtml(t("sv_theoretical"))}">${svNumber(row.theoretical)}</td>
+            <td data-label="${escapeHtml(t("sv_closing"))}">${svNumber(row.closing)}</td>
+            <td data-label="${escapeHtml(t("sv_actual"))}">${svNumber(row.actual)}</td>
+            <td data-label="${escapeHtml(t("sv_variance"))}">${row.measured ? `${Number(row.variance_qty) > 0 ? "+" : ""}${UI.money(row.variance_qty)}` : escapeHtml(t("sv_not_measured"))}</td>
+            <td data-label="${escapeHtml(t("sv_value"))}" style="${colour}">${row.measured ? UI.money(value) : "—"}</td>
+          </tr>`;
+        })
+        .join("")
+    : `<tr><td colspan="8" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
+}
+
+async function loadStockVariance() {
+  const { from, to } = svDefaultRange();
+  const branch = (document.getElementById("svBranch") || {}).value || "";
+  const query = new URLSearchParams({ from, to });
+  if (branch) query.set("branch_id", branch);
+  const res = await UI.api("GET", `/api/reports/stock-variance?${query.toString()}`);
+  if (!res.ok) return UI.showMsg("msg", res.error, true);
+  renderStockVariance(res.data);
+}
+
+const svRunBtn = document.getElementById("svRunBtn");
+if (svRunBtn) {
+  svRunBtn.addEventListener("click", () => {
+    loadStockVariance();
+  });
+}
+
+const svBranch = document.getElementById("svBranch");
+if (svBranch) {
+  svBranch.addEventListener("change", () => {
+    loadStockVariance();
+  });
+}
+
+const svDownloadBtn = document.getElementById("svDownloadBtn");
+if (svDownloadBtn) {
+  svDownloadBtn.addEventListener("click", async () => {
+    const { from, to } = svDefaultRange();
+    const branch = (document.getElementById("svBranch") || {}).value || "";
+    const query = new URLSearchParams({ report: "stock-variance", format: "csv", from, to });
+    if (branch) query.set("branch_id", branch);
+    try {
+      const res = await fetch(`/api/reports/export?${query.toString()}`, { headers: authHeaders() });
+      if (handleUnauthorized(res)) return;
+      if (!res.ok) return UI.showMsg("msg", t("export_fail"), true);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `stock-variance-${from}-${to}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      UI.showMsg("msg", t("conn_error"), true);
+    }
+  });
+}
+
+svDefaultRange();
 
 document.getElementById("poForm").addEventListener("submit", async (event) => {
   event.preventDefault();

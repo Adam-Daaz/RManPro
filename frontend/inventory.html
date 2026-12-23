@@ -131,6 +131,34 @@
     </div>
 
     <div class="section">
+      <h2 data-i18n="sv_heading">فارق المخزون</h2>
+      <p class="muted" data-i18n="sv_help">
+        الكمية التي كان يجب أن تخرج من الوصفات مقابل الكمية التي خرجت فعلًا من ورقتَي جرد (بداية ونهاية). الفرق الموجب يعني مخزونًا ناقصًا.
+      </p>
+      <div class="form-row">
+        <label class="field"><span data-i18n="sv_from">من</span><input id="svFrom" type="date" style="width:150px"></label>
+        <label class="field"><span data-i18n="sv_to">إلى</span><input id="svTo" type="date" style="width:150px"></label>
+        <label class="field"><span data-i18n="inv_branch">الفرع</span><select id="svBranch"></select></label>
+        <button class="btn" id="svRunBtn" type="button" data-i18n="sv_run">احسب</button>
+        <button class="btn btn-secondary" id="svDownloadBtn" type="button" data-i18n="download_csv">تنزيل CSV</button>
+      </div>
+      <div id="svSummary" class="muted" style="font-size:0.85rem;margin-bottom:0.6rem"></div>
+      <table>
+        <thead><tr>
+          <th data-i18n="inv_item">الخامة</th>
+          <th data-i18n="sv_opening">جرد البداية</th>
+          <th data-i18n="sv_received">المستلم</th>
+          <th data-i18n="sv_theoretical">المفترض</th>
+          <th data-i18n="sv_closing">جرد النهاية</th>
+          <th data-i18n="sv_actual">الفعلي</th>
+          <th data-i18n="sv_variance">الفرق</th>
+          <th data-i18n="sv_value">قيمته</th>
+        </tr></thead>
+        <tbody id="svBody"></tbody>
+      </table>
+    </div>
+
+    <div class="section">
       <h2 data-i18n="inv_stock">أرصدة الفروع</h2>
       <div class="form-row" style="margin-bottom:0.6rem">
         <label class="field"><span data-i18n="inv_branch">الفرع</span><select id="stockBranchFilter" style="width:180px"></select></label>

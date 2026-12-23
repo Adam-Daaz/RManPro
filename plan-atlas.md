@@ -39,7 +39,7 @@ entry in `frontend/js/nav.js`, commit and push to `beam`, then a milestone repor
 
 | # | Phase | Scope | New migration | Version |
 |---|---|---|---|---|
-| 1 | **Stock variance** | Count sessions and lines (`stock_counts`, `stock_count_lines`). For a period: expected use from recipes × sold quantity, actual use from opening + received − closing, gap in quantity and money. Report `stock-variance` with CSV. | `84_stock_counts.sql` | 0.784.0 |
+| 1 ✅ | **Stock variance** | Count sheets already existed (`inventory_counts`), so no new table. For a period: expected use from recipes × sold quantity, actual use from opening + received − closing, gap in quantity and money. Report `stock-variance` with CSV. | none | 0.784.0 |
 | 2 | **P&L over a period** | Turn the daily P&L into a range (day, week, month, custom). Compare with the `budgets` rows and with the previous period. Trend table per day. Download as PDF with `pdfkit` next to the CSV. | none (queries only) | 0.785.0 |
 | 3 | **Labour cost** | Worked hours from `shifts` × pay from `staff.monthly_salary`, converted with a restaurant setting for paid hours per month. Add `labor` line to the P&L and labour as a % of sales. | `85_labor_cost.sql` | 0.786.0 |
 | 4 | **Margin guardrails** | `menu_items.target_margin_pct`. A check run after lot price, recipe or menu price change. Rows in `margin_alerts` when the real margin falls under target, with a suggested price. Mail through `ops-mail.js`, screen in `menu-admin`. | `86_margin_alerts.sql` | 0.787.0 |
@@ -82,4 +82,4 @@ entry in `frontend/js/nav.js`, commit and push to `beam`, then a milestone repor
 
 ## Milestone
 
-0 of 10 phases done. 10 left.
+1 of 10 phases done. 9 left.

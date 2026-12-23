@@ -659,6 +659,23 @@ async function exportReport(req, res) {
       );
       columns = ["created_at", "entry_type", "reference", "method", "amount", "staff_name", "shift_id"];
       rows = lr.rows;
+    } else if (report === "stock-variance") {
+      const { computeStockVariance } = require("./stock-variance");
+      const variance = await computeStockVariance(req.restaurant_id, branch.branchId, from, to);
+      columns = [
+        "item",
+        "unit",
+        "opening",
+        "received",
+        "theoretical",
+        "closing",
+        "actual",
+        "variance_qty",
+        "variance_value",
+        "measured",
+      ];
+      rows = variance.rows;
+      filename = `stock-variance.${format === "pdf" ? "pdf" : "csv"}`;
     } else {
       return res.status(400).json({ error: { code: "validation_error", message: "unknown report" } });
     }
