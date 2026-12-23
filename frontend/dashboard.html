@@ -214,7 +214,15 @@
         <label><span data-i18n="pl_date">اليوم</span>
           <input type="date" id="plDate">
         </label>
+        <label><span data-i18n="pl_period">الفترة</span>
+          <select id="plPeriod">
+            <option value="day" data-i18n="pl_period_day">يوم</option>
+            <option value="week" data-i18n="pl_period_week">7 أيام</option>
+            <option value="month" data-i18n="pl_period_month">الشهر</option>
+          </select>
+        </label>
         <button class="btn btn-sm" type="button" id="plDownloadBtn" data-i18n="download_csv">تنزيل CSV</button>
+        <button class="btn btn-sm btn-secondary" type="button" id="plPdfBtn" data-i18n="download_pdf">تنزيل PDF</button>
       </div>
       <div class="grid" style="margin-bottom:1rem">
         <div class="metric" id="plRevenue">
@@ -243,6 +251,8 @@
         </div>
       </div>
       <div id="plDetail" class="muted" style="font-size:0.85rem;margin-bottom:1rem"></div>
+      <div id="plBudget" class="muted" style="font-size:0.85rem;margin-bottom:1rem"></div>
+      <div id="plTrend" style="margin-bottom:1rem"></div>
 
       <h3 style="font-size:0.95rem;margin:0 0 0.5rem" data-i18n="pl_add_expense">إضافة مصروف</h3>
       <form id="plExpenseForm" class="form-row">

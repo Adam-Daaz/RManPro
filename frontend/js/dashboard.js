@@ -1645,10 +1645,74 @@ function showPlMsg(text, isError) {
 
 let dailyPlData = null;
 
+// Day, 7 days or the month that ends on the chosen date.
+function plQuery() {
+  const to = plDateValue();
+  const period = (document.getElementById("plPeriod") || {}).value || "day";
+  const start = new Date(`${to}T00:00:00Z`);
+  if (period === "week") start.setUTCDate(start.getUTCDate() - 6);
+  else if (period === "month") start.setUTCDate(1);
+  return { from: start.toISOString().slice(0, 10), to, period };
+}
+
+function renderPlBudget(data) {
+  const box = document.getElementById("plBudget");
+  if (!box) return;
+  const budget = data.budget || {};
+  if (!budget.has_budget) {
+    box.textContent = t("pl_budget_none");
+    return;
+  }
+  const line = (labelKey, entry) => {
+    if (!entry) return null;
+    const sign = Number(entry.variance) > 0 ? "+" : "";
+    return `${t(labelKey)}: ${Number(entry.actual).toFixed(2)} / ${Number(entry.budget).toFixed(2)} (${sign}${Number(entry.variance).toFixed(2)})`;
+  };
+  const parts = [
+    line("pl_budget_revenue", budget.revenue),
+    line("pl_budget_cogs", budget.food_cost),
+    line("pl_budget_expenses", budget.overhead),
+  ].filter(Boolean);
+  box.textContent = parts.join("  ·  ");
+}
+
+function renderPlTrend(data) {
+  const box = document.getElementById("plTrend");
+  if (!box) return;
+  const rows = data.trend || [];
+  if (rows.length <= 1) {
+    box.innerHTML = "";
+    return;
+  }
+  box.innerHTML =
+    `<h3 style="font-size:0.95rem;margin:0 0 0.5rem">${escapeHtml(t("pl_trend"))}</h3>` +
+    `<table><thead><tr>
+      <th>${escapeHtml(t("date"))}</th>
+      <th>${escapeHtml(t("pl_revenue"))}</th>
+      <th>${escapeHtml(t("pl_cogs"))}</th>
+      <th>${escapeHtml(t("pl_expenses"))}</th>
+      <th>${escapeHtml(t("pl_net"))}</th>
+    </tr></thead><tbody>` +
+    rows
+      .map(
+        (row) => `<tr>
+          <td data-label="${escapeHtml(t("date"))}">${escapeHtml(row.date)}</td>
+          <td data-label="${escapeHtml(t("pl_revenue"))}">${Number(row.revenue).toFixed(2)}</td>
+          <td data-label="${escapeHtml(t("pl_cogs"))}">${Number(row.cogs).toFixed(2)}</td>
+          <td data-label="${escapeHtml(t("pl_expenses"))}">${Number(row.expenses).toFixed(2)}</td>
+          <td data-label="${escapeHtml(t("pl_net"))}" class="${Number(row.net_profit) < 0 ? "metric-negative" : ""}">${Number(row.net_profit).toFixed(2)}</td>
+        </tr>`
+      )
+      .join("") +
+    "</tbody></table>";
+}
+
 async function loadDailyPl() {
-  const date = plDateValue();
-  if (!date) return;
-  const data = await fetchJson(withBranch(`/api/reports/daily-pl?date=${encodeURIComponent(date)}`));
+  const { from, to } = plQuery();
+  if (!to) return;
+  const data = await fetchJson(
+    withBranch(`/api/reports/daily-pl?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
+  );
   if (!data) return;
   const expenses = data.expenses || {};
   dailyPlData = data;
@@ -1667,6 +1731,8 @@ async function loadDailyPl() {
       missing: (data.items_without_recipe || []).length,
     });
   }
+  renderPlBudget(data);
+  renderPlTrend(data);
   const materials = document.getElementById("plMaterials");
   if (materials) {
     const rows = data.top_materials || [];
@@ -1735,6 +1801,22 @@ async function initDailyPl() {
 
   const dateInput = document.getElementById("plDate");
   if (dateInput) dateInput.addEventListener("change", refreshDailyPl);
+
+  const periodSelect = document.getElementById("plPeriod");
+  if (periodSelect) periodSelect.addEventListener("change", refreshDailyPl);
+
+  const pdfBtn = document.getElementById("plPdfBtn");
+  if (pdfBtn) {
+    pdfBtn.addEventListener("click", () => {
+      const { from, to } = plQuery();
+      downloadCsv("daily-pl", {
+        format: "pdf",
+        from,
+        to,
+        branch_id: (document.getElementById("plExpenseBranch") || {}).value || "",
+      });
+    });
+  }
 
   const form = document.getElementById("plExpenseForm");
   if (form) {
@@ -1814,7 +1896,7 @@ async function initDailyPl() {
       const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
       const link = document.createElement("a");
       link.href = url;
-      link.download = `daily-pl-${d.date}.csv`;
+      link.download = `daily-pl-${d.from}-${d.to}.csv`;
       document.body.appendChild(link);
       link.click();
       link.remove();

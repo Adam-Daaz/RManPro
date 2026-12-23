@@ -659,6 +659,31 @@ async function exportReport(req, res) {
       );
       columns = ["created_at", "entry_type", "reference", "method", "amount", "staff_name", "shift_id"];
       rows = lr.rows;
+    } else if (report === "daily-pl") {
+      const { computePl } = require("./daily-pl");
+      const pl = await computePl(req.restaurant_id, branch.branchId, from, to);
+      columns = [
+        "date",
+        "orders_count",
+        "revenue",
+        "cogs",
+        "gross_profit",
+        "expenses",
+        "net_profit",
+      ];
+      rows = [
+        {
+          date: `${from} → ${to}`,
+          orders_count: pl.orders_count,
+          revenue: pl.revenue,
+          cogs: pl.cogs,
+          gross_profit: pl.gross_profit,
+          expenses: pl.expenses.total,
+          net_profit: pl.net_profit,
+        },
+        ...pl.trend,
+      ];
+      filename = `daily-pl.${format === "pdf" ? "pdf" : "csv"}`;
     } else if (report === "stock-variance") {
       const { computeStockVariance } = require("./stock-variance");
       const variance = await computeStockVariance(req.restaurant_id, branch.branchId, from, to);

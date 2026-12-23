@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.785.0",
+      ar: "تقرير الأرباح لفترة: بطاقة الأرباح في لوحة التحكم صار لها اختيار الفترة (يوم، 7 أيام، الشهر). تعرض جدول اليوم بيوم ومقارنة مع الميزانية الشهرية، والفرق بالسالب أو الموجب. وصار فيه زر تنزيل PDF بجانب CSV.",
+      en: "Profit and loss over a period: the profit card on the dashboard now has a period choice (day, 7 days, this month). It shows a day-by-day table and a comparison with the monthly budget, with the difference up or down. A PDF download button sits next to the CSV one.",
+    },
+    {
       version: "0.784.0",
       ar: "فارق المخزون: بطاقة جديدة في صفحة المخزون. تختار فترة جرد (بداية ونهاية) وفرعًا، فتعرض لكل خامة الكمية المفترضة من الوصفات والكمية الفعلية من ورقتَي الجرد، والفرق وقيمته بالريال. الخامة التي لا جرد لها في أحد الطرفين تظهر «بلا جرد» ولا تُحسب صفرًا. الزر ينزّل CSV.",
       en: "Stock variance: a new card on the inventory page. Pick a counted period (start and end) and a branch, and it shows for each material the quantity the recipes expect, the quantity the two count sheets show, and the gap with its value. A material with no count at one end shows as not measured and is never counted as zero. A button downloads the CSV.",
