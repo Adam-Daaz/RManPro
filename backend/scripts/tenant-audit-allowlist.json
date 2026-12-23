@@ -1,0 +1,44 @@
+{
+  "entries": [
+    {
+      "id": "backend/src/controllers/email-schedules.js:b5770c9ad73a",
+      "reason": "Scheduler: finds due email schedules for every tenant. Moves to systemPool in Phase 13, then works per tenant."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:7a96537543f8",
+      "reason": "Scheduler: runExpirySweep lists restaurants and calls expireExpiredLots per tenant. Moves to systemPool in Phase 13."
+    },
+    {
+      "id": "backend/src/lib/error-log.js:4c64b4326dd5",
+      "reason": "Global retention: deletes old error rows across tenants. Administration path, moves to systemPool in Phase 13."
+    },
+    {
+      "id": "backend/src/lib/error-log.js:6dbc431326f2",
+      "reason": "Global retention: deletes old error rows across tenants. Administration path, moves to systemPool in Phase 13."
+    },
+    {
+      "id": "backend/src/lib/print-alerts.js:78acd38de815",
+      "reason": "Scheduler: sweeps failed print jobs across all tenants once. Moves to systemPool in Phase 13."
+    },
+    {
+      "id": "backend/src/services/auth-session.js:9f6bf30fe279",
+      "reason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path stays cross-tenant in Phase 13."
+    },
+    {
+      "id": "backend/src/services/auth-session.js:4f488910a161",
+      "reason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path stays cross-tenant in Phase 13."
+    },
+    {
+      "id": "backend/src/services/auth-session.js:9f6bf30fe279",
+      "reason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path stays cross-tenant in Phase 13."
+    },
+    {
+      "id": "backend/src/services/manager-alerts.js:035a5e0e769b",
+      "reason": "Scheduler: lists restaurants to run the alert sweep per tenant. Moves to systemPool in Phase 13."
+    },
+    {
+      "id": "backend/src/services/ops-mail.js:035a5e0e769b",
+      "reason": "Scheduler: lists restaurants to send the ops mail per tenant. Moves to systemPool in Phase 13."
+    }
+  ]
+}

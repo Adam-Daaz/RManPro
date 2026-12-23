@@ -64,7 +64,11 @@ Phase 1 builds the list from the live database, not from this table.
 | `pool.query('BEGIN')` | none in `backend/src`, `scripts` or `print-agent` |
 | Unconfirmed cancel, no disposition | `tests/cancel-multi-ingredient.test.js:297` exists and is strong: stock unchanged, no ledger rows, line cancelled. No new test needed |
 
-These 7 failures are the baseline for every later phase. A new failure is a
+Phase 2 and Phase 3 runs: 1589/1596, then 1595/1596. `unit-model` and
+`sub-recipes` failed only on the first run and passed later with the same
+code, so they are order- or data-dependent flakes, not a base of 7 failures.
+The one real, repeatable failure is `pos-availability` (test harness lacks
+`URLSearchParams`). These 7 failures are the baseline for every later phase. A new failure is a
 regression; a fixed one is a gain to record.
 
 ### What is already done (do not redo)
@@ -401,6 +405,12 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 - Changing the JWT shape or login flow; login stays on `systemPool`.
 
 ## Milestone
+
+Phase 3 of 18 done (Stage A). Suite: 1595/1596, only `pos-availability`
+fails (harness). `npm run audit:tenant`: 769 statements touch a
+tenant table — 583 SCOPED, 176 REVIEW (ranked), 10 UNSCOPED and all 10 on the
+allowlist with a reason (schedulers, global retention, refresh-token paths).
+Reports: `tenant-audit-report.md` and `.json`.
 
 Phase 2 of 18 done (Stage A). `docs/tenant-inventory.md`: 79 live objects
 (75 tables + 4 views), 72 tenant-scoped, 6 child-of, 1 tenant root, 1 global
