@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.786.0",
+      ar: "تكلفة العمل في تقرير الأرباح: ساعات الورديات المغلقة مضروبة في أجر الساعة، إما أجر ساعة مباشر للموظف أو راتبه الشهري مقسومًا على ساعات العمل في الشهر. تظهر التكلفة ونسبتها من الإيراد وعدد الساعات في بطاقة الأرباح، ومقارنتها بالميزانية.",
+      en: "Labour cost in the profit report: the hours of the closed shifts times the hourly pay, either an hourly rate on the person or the monthly salary over the paid hours per month. The card shows the cost, its share of sales, the worked hours, and the budget comparison.",
+    },
+    {
       version: "0.785.0",
       ar: "تقرير الأرباح لفترة: بطاقة الأرباح في لوحة التحكم صار لها اختيار الفترة (يوم، 7 أيام، الشهر). تعرض جدول اليوم بيوم ومقارنة مع الميزانية الشهرية، والفرق بالسالب أو الموجب. وصار فيه زر تنزيل PDF بجانب CSV.",
       en: "Profit and loss over a period: the profit card on the dashboard now has a period choice (day, 7 days, this month). It shows a day-by-day table and a comparison with the monthly budget, with the difference up or down. A PDF download button sits next to the CSV one.",

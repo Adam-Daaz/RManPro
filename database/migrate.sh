@@ -129,6 +129,7 @@ MIGRATIONS="
 81_menu_courses.sql
 82_daily_expenses.sql
 83_reservations_service_requests.sql
+85_labor_cost.sql
 "
 
 psql_run() {

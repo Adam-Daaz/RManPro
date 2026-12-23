@@ -188,6 +188,70 @@ async function budgetForRange(restaurantId, branchId, from, to) {
   return { has_budget: totals.size > 0, categories };
 }
 
+/**
+ * Labour cost for the range: each shift overlaps the range by some hours, and
+ * those hours cost the worker's hourly rate. The rate is the optional
+ * `staff.hourly_rate`, else the monthly salary over the paid hours per month
+ * (restaurant setting `labor_hours_per_month`, default 240).
+ */
+async function laborForRange(restaurantId, from, to) {
+  const settingsRes = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [
+    restaurantId,
+  ]);
+  const settings = (settingsRes.rows[0] && settingsRes.rows[0].settings) || {};
+  const configured = Number(settings.labor_hours_per_month);
+  const hoursPerMonth = Number.isFinite(configured) && configured >= 1 && configured <= 744 ? configured : 240;
+
+  const result = await pool.query(
+    `SELECT st.id AS staff_id, st.name, st.hourly_rate, st.monthly_salary,
+            s.id AS shift_id,
+            GREATEST(0, EXTRACT(EPOCH FROM (
+              LEAST(COALESCE(s.closed_at, now()), ($3::date + 1)::timestamptz)
+              - GREATEST(s.opened_at, $2::date::timestamptz)
+            )) / 3600) AS hours
+       FROM shifts s
+       JOIN staff st ON st.id = s.staff_id
+      WHERE s.restaurant_id = $1
+        AND s.opened_at < ($3::date + 1)::timestamptz
+        AND COALESCE(s.closed_at, now()) >= $2::date::timestamptz`,
+    [restaurantId, from, to]
+  );
+
+  const byStaff = new Map();
+  let hours = 0;
+  let cost = 0;
+  let withoutPay = 0;
+  for (const row of result.rows) {
+    const shiftHours = Number(row.hours || 0);
+    const hourly = row.hourly_rate != null && Number(row.hourly_rate) >= 0
+      ? Number(row.hourly_rate)
+      : row.monthly_salary != null
+        ? Number(row.monthly_salary) / hoursPerMonth
+        : 0;
+    if (hourly === 0) withoutPay += 1;
+    const shiftCost = shiftHours * hourly;
+    hours += shiftHours;
+    cost += shiftCost;
+    const entry = byStaff.get(row.staff_id) || { id: row.staff_id, name: row.name, hours: 0, cost: 0 };
+    entry.hours += shiftHours;
+    entry.cost += shiftCost;
+    byStaff.set(row.staff_id, entry);
+  }
+
+  const staffRows = [...byStaff.values()]
+    .map((r) => ({ ...r, hours: Math.round(r.hours * 10) / 10, cost: money(r.cost) }))
+    .sort((a, b) => b.cost - a.cost);
+
+  return {
+    hours: Math.round(hours * 10) / 10,
+    cost: money(cost),
+    hours_per_month: hoursPerMonth,
+    shifts: result.rows.length,
+    staff_without_pay: withoutPay,
+    by_staff: staffRows,
+  };
+}
+
 function budgetLine(budgetAmount, actual) {
   if (budgetAmount === undefined) return null;
   const variance = money(Number(actual) - Number(budgetAmount));
@@ -347,6 +411,9 @@ async function computePl(restaurantId, branchId, from, to) {
 
   const grossProfit = money(revenue - cogs);
   const netProfit = money(grossProfit - expensesTotal);
+  // Labour is restaurant-wide: shifts carry no branch, and a worker may move
+  // between branches in one shift.
+  const labor = await laborForRange(restaurantId, from, to);
   const budget = await budgetForRange(restaurantId, branchId, from, to);
 
   return {
@@ -369,6 +436,13 @@ async function computePl(restaurantId, branchId, from, to) {
     },
     net_profit: netProfit,
     net_margin_pct: pct(netProfit, revenue),
+    // The old net_profit stays as it was: a salaries line in daily_expenses is
+    // already inside expenses, and adding labour to net would count it twice.
+    labor: {
+      ...labor,
+      pct_of_sales: pct(labor.cost, revenue),
+      net_after_labor: money(netProfit - labor.cost),
+    },
     items_with_recipe: withRecipe,
     items_without_recipe: [...withoutRecipe.values()],
     top_materials: topMaterials,
@@ -378,7 +452,7 @@ async function computePl(restaurantId, branchId, from, to) {
       revenue: budgetLine(budget.categories.revenue, revenue),
       food_cost: budgetLine(budget.categories.food_cost, cogs),
       overhead: budgetLine(budget.categories.overhead, expensesTotal),
-      labor: budgetLine(budget.categories.labor, null),
+      labor: budgetLine(budget.categories.labor, labor.cost),
     },
   };
 }

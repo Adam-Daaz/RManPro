@@ -1721,7 +1721,19 @@ async function loadDailyPl() {
   setPlMetric("plGross", data.gross_profit);
   setPlMetric("plExpenses", expenses.total);
   setPlMetric("plElectricity", expenses.electricity);
+  const labor = data.labor || {};
+  setPlMetric("plLabour", labor.cost);
   setPlMetric("plNet", data.net_profit);
+  const laborBox = document.getElementById("plLaborDetail");
+  if (laborBox) {
+    laborBox.textContent =
+      `${t("pl_labor_detail", {
+        hours: labor.hours == null ? "—" : labor.hours,
+        pct: labor.pct_of_sales == null ? "—" : labor.pct_of_sales,
+        staff: (labor.by_staff || []).length,
+      })}` +
+      (Number(labor.staff_without_pay) > 0 ? ` — ${t("pl_labor_no_pay")}` : "");
+  }
   const detail = document.getElementById("plDetail");
   if (detail) {
     detail.textContent = t("pl_detail", {
