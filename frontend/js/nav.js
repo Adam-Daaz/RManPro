@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.798.0",
+      ar: "حماية بيانات كل مطعم — المرحلة B2 (الكتالوج والمخزون والتقارير): استعلامات createLot وconsumeLotsFifo وrecordMovement تتحقق الآن من restaurant_id (أعمدة inventory_items/stock/lots). لوحة التحكم والتقارير ومتصدري aggregators كانت مقيدة مسبقًا.",
+      en: "Tenant data protection — Stage B2 (catalog, stock, reports): createLot, consumeLotsFifo and recordMovement now filter on restaurant_id (inventory_items/stock/lots). Dashboard, reports, aggregators and suppliers were already scoped.",
+    },
+    {
       version: "0.797.0",
       ar: "حماية بيانات كل مطعم — المرحلة B1 (الهوية والطلبات): كل استعلام MFA وحالات الطلب وإلغاء البند وقفل الطلب ودفعات الطلب وفواتير ZATCA ووظائف الطباعة صار يتحقق من مطعم المستخدم (restaurant_id) before أي قراءة أو كتابة. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage B1 (identity and orders): every MFA, order status, line cancel, order lock, payment, ZATCA invoice and print-job query now checks the user's restaurant (restaurant_id) before any read or write. No screen changes.",

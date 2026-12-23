@@ -132,8 +132,8 @@ async function createLot(client, opts) {
   let m = {};
   if (expiry == null || batch == null || unitCost == null) {
     const meta = await client.query(
-      "SELECT expiry_date, batch_no, unit_cost FROM inventory_items WHERE id = $1",
-      [itemId]
+      "SELECT expiry_date, batch_no, unit_cost FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+      [itemId, restaurantId]
     );
     m = meta.rows[0] || {};
   }
@@ -158,25 +158,25 @@ async function createLot(client, opts) {
 /**
  * Consume lots FIFO by expiry for an outbound quantity. Returns consumed batches.
  */
-async function consumeLotsFifo(client, itemId, branchId, qty) {
+async function consumeLotsFifo(client, restaurantId, itemId, branchId, qty) {
   const consumed = [];
   if (!qty || qty <= 0) return consumed;
   let need = qty;
   const lots = await client.query(
     `SELECT id, batch_no, expiry_date, unit_cost, remaining_qty
        FROM inventory_lots
-      WHERE inventory_item_id = $1 AND branch_id = $2 AND remaining_qty > 0
+      WHERE inventory_item_id = $1 AND branch_id = $2 AND restaurant_id = $3 AND remaining_qty > 0
       ORDER BY expiry_date ASC NULLS LAST, created_at ASC
       FOR UPDATE`,
-    [itemId, branchId]
+    [itemId, branchId, restaurantId]
   );
   for (const lot of lots.rows) {
     if (need <= 0) break;
     const take = Math.min(Number(lot.remaining_qty), need);
     await client.query(
       `UPDATE inventory_lots SET remaining_qty = remaining_qty - $1, updated_at = now()
-        WHERE id = $2`,
-      [take, lot.id]
+        WHERE id = $2 AND restaurant_id = $3`,
+      [take, lot.id, restaurantId]
     );
     consumed.push({
       batch_no: lot.batch_no,
@@ -208,7 +208,7 @@ async function transferLots(client, opts) {
     noteIn = null,
   } = opts;
   if (!(qty > 0)) return;
-  const consumed = await consumeLotsFifo(client, itemId, fromBranch, qty);
+  const consumed = await consumeLotsFifo(client, restaurantId, itemId, fromBranch, qty);
   const srcAfter = await client.query(
     "SELECT inventory_apply_stock_delta($1, $2, $3) AS q",
     [itemId, fromBranch, -qty]
@@ -335,12 +335,12 @@ async function recordMovement(client, opts) {
   if (!allowNegative && newQty < 0) {
     throw httpError(409, "insufficient_stock", `only ${Number(stock.quantity)} on hand`);
   }
-  await client.query(
-    `UPDATE inventory_stock
+      await client.query(
+      `UPDATE inventory_stock
         SET quantity = $1, updated_at = now()
-      WHERE inventory_item_id = $2 AND branch_id = $3`,
-    [newQty, itemId, branchId]
-  );
+      WHERE inventory_item_id = $2 AND branch_id = $3 AND restaurant_id = $4`,
+      [newQty, itemId, branchId, restaurantId]
+    );
 
   // Lot (batch) tracking for FIFO consumption and expiry waste.
   if (qty > 0) {
@@ -355,7 +355,7 @@ async function recordMovement(client, opts) {
       poItemId: lotPoItemId,
     });
   } else if (qty < 0) {
-    await consumeLotsFifo(client, itemId, branchId, -qty);
+    await consumeLotsFifo(client, restaurantId, itemId, branchId, -qty);
   }
 
   const key = idempotencyKey || crypto.randomUUID();
