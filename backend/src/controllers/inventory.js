@@ -2484,8 +2484,11 @@ async function updateInventoryItem(req, res) {
     if (sets.length === 0) {
       return res.json({ ok: true });
     }
-    params.push(id);
-    await pool.query(`UPDATE inventory_items SET ${sets.join(", ")} WHERE id = $${params.length}`, params);
+    params.push(id, restaurantId);
+    await pool.query(
+      `UPDATE inventory_items SET ${sets.join(", ")} WHERE id = $${params.length - 1} AND restaurant_id = $${params.length}`,
+      params
+    );
     // Keep the supplier row in step with the printed name.
     if (supplier !== undefined) {
       const supplierId = await supplierIdForName(pool, restaurantId, supplier);
