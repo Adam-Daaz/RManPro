@@ -1,0 +1,308 @@
+"use strict";
+
+/**
+ * Table reservations and service requests (phase 6 of the URY plan).
+ *
+ * A reservation is a booking on the book: guest, party size, time and an
+ * optional table. The cashier moves its status; nothing is sent and no
+ * reminder exists, which matches URY and the plan.
+ *
+ * A service request is a call from a table (waiter, bill, water, help). The
+ * partial unique index in the database keeps one open request per table and
+ * kind, so a second tap returns the open row instead of adding a duplicate.
+ */
+
+const { pool } = require("../db/pool");
+const { handleError } = require("../lib/http-error");
+const config = require("../config");
+
+const REPORT_TIME_ZONE = config.reportTimeZone;
+const RESERVATION_STATUSES = ["requested", "confirmed", "completed", "cancelled", "no_show"];
+const OPEN_RESERVATION_STATUSES = ["requested", "confirmed"];
+const SERVICE_KINDS = ["waiter", "bill", "water", "help"];
+
+function todayInZone() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: REPORT_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function isIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+function validationError(res, message) {
+  return res.status(400).json({ error: { code: "validation_error", message } });
+}
+
+async function branchIdFor(req) {
+  const asked = req.query.branch_id || req.body?.branch_id || null;
+  if (!asked) return null;
+  const check = await pool.query(
+    "SELECT 1 FROM branches WHERE id = $1 AND restaurant_id = $2",
+    [asked, req.restaurant_id]
+  );
+  return check.rows.length > 0 ? asked : undefined;
+}
+
+async function tableBelongsTo(req, tableId) {
+  const check = await pool.query(
+    "SELECT 1 FROM tables WHERE id = $1 AND restaurant_id = $2",
+    [tableId, req.restaurant_id]
+  );
+  return check.rows.length > 0;
+}
+
+/**
+ * GET /api/reservations?date=&status=
+ * The day is read in the restaurant time zone, like the daily reports.
+ */
+async function listReservations(req, res) {
+  const date = req.query.date || todayInZone();
+  if (!isIsoDate(date)) return validationError(res, "invalid date");
+  const status = req.query.status || null;
+  if (status && !RESERVATION_STATUSES.includes(status)) {
+    return validationError(res, `status must be one of: ${RESERVATION_STATUSES.join(", ")}`);
+  }
+  const branchId = await branchIdFor(req);
+  if (branchId === undefined) return validationError(res, "invalid branch for this restaurant");
+
+  try {
+    const params = [req.restaurant_id, date, status, branchId];
+    const result = await pool.query(
+      `SELECT r.id, r.branch_id, r.table_id, r.guest_name, r.guest_phone,
+              r.party_size, r.reserved_at, r.status, r.note, r.order_id,
+              r.created_at, t.table_number
+         FROM table_reservations r
+         LEFT JOIN tables t ON t.id = r.table_id
+        WHERE r.restaurant_id = $1
+          AND (r.reserved_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date = $2::date
+          AND ($3::text IS NULL OR r.status = $3::text)
+          AND ($4::uuid IS NULL OR r.branch_id = $4::uuid)
+        ORDER BY r.reserved_at, r.guest_name`,
+      params
+    );
+    const open = await pool.query(
+      `SELECT COUNT(*)::int AS count
+         FROM table_reservations
+        WHERE restaurant_id = $1
+          AND status = ANY($2::text[])
+          AND (reserved_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date = $3::date`,
+      [req.restaurant_id, OPEN_RESERVATION_STATUSES, date]
+    );
+    res.json({ date, reservations: result.rows, open_count: open.rows[0].count });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+/** POST /api/reservations */
+async function createReservation(req, res) {
+  const {
+    guest_name = "",
+    guest_phone = null,
+    party_size,
+    reserved_at,
+    table_id = null,
+    note = null,
+  } = req.body || {};
+
+  const name = String(guest_name).trim();
+  if (!name) return validationError(res, "guest_name is required");
+  const party = Number(party_size);
+  if (!Number.isInteger(party) || party < 1 || party > 200) {
+    return validationError(res, "party_size must be a whole number from 1 to 200");
+  }
+  const when = reserved_at ? new Date(reserved_at) : null;
+  if (!when || Number.isNaN(when.getTime())) {
+    return validationError(res, "reserved_at must be a valid date and time");
+  }
+  const branchId = await branchIdFor(req);
+  if (branchId === undefined) return validationError(res, "invalid branch for this restaurant");
+  if (table_id && !(await tableBelongsTo(req, table_id))) {
+    return validationError(res, "table not found for this restaurant");
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO table_reservations
+         (restaurant_id, branch_id, table_id, guest_name, guest_phone,
+          party_size, reserved_at, note, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, branch_id, table_id, guest_name, guest_phone, party_size,
+                 reserved_at, status, note, order_id, created_at`,
+      [
+        req.restaurant_id,
+        branchId,
+        table_id,
+        name,
+        guest_phone ? String(guest_phone).trim() : null,
+        party,
+        when.toISOString(),
+        note ? String(note).trim() : null,
+        req.user?.id || null,
+      ]
+    );
+    res.status(201).json({ reservation: result.rows[0] });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+/** PATCH /api/reservations/:id — move the booking through its states. */
+async function updateReservation(req, res) {
+  const { status } = req.body || {};
+  if (!status || !RESERVATION_STATUSES.includes(status)) {
+    return validationError(res, `status must be one of: ${RESERVATION_STATUSES.join(", ")}`);
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE table_reservations
+          SET status = $1, updated_at = now()
+        WHERE id = $2 AND restaurant_id = $3
+        RETURNING id, table_id, guest_name, party_size, reserved_at, status, note`,
+      [status, req.params.id, req.restaurant_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "reservation not found" } });
+    }
+    res.json({ reservation: result.rows[0] });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+/** DELETE /api/reservations/:id */
+async function deleteReservation(req, res) {
+  try {
+    const result = await pool.query(
+      "DELETE FROM table_reservations WHERE id = $1 AND restaurant_id = $2 RETURNING id",
+      [req.params.id, req.restaurant_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "reservation not found" } });
+    }
+    res.json({ deleted: true });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+/** GET /api/service-requests?status=open */
+async function listServiceRequests(req, res) {
+  const status = req.query.status || "open";
+  if (!["open", "done", "cancelled", "all"].includes(status)) {
+    return validationError(res, "status must be open, done, cancelled or all");
+  }
+  const branchId = await branchIdFor(req);
+  if (branchId === undefined) return validationError(res, "invalid branch for this restaurant");
+
+  try {
+    const result = await pool.query(
+      `SELECT s.id, s.branch_id, s.table_id, s.order_id, s.kind, s.status, s.note,
+              s.created_at, s.closed_at, t.table_number,
+              FLOOR(EXTRACT(EPOCH FROM (now() - s.created_at)) / 60)::int AS open_minutes
+         FROM service_requests s
+         JOIN tables t ON t.id = s.table_id
+        WHERE s.restaurant_id = $1
+          AND ($2::text = 'all' OR s.status = $2::text)
+          AND ($3::uuid IS NULL OR s.branch_id = $3::uuid)
+        ORDER BY s.created_at`,
+      [req.restaurant_id, status, branchId]
+    );
+    res.json({ status, requests: result.rows });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+/**
+ * POST /api/service-requests
+ * A table tapping the same button twice while the request is open gets the
+ * open row back (200, duplicate true) instead of a second row.
+ */
+async function createServiceRequest(req, res) {
+  const { table_id, kind, note = null, order_id = null } = req.body || {};
+  if (!SERVICE_KINDS.includes(kind)) {
+    return validationError(res, `kind must be one of: ${SERVICE_KINDS.join(", ")}`);
+  }
+  const branchId = await branchIdFor(req);
+  if (branchId === undefined) return validationError(res, "invalid branch for this restaurant");
+  if (!table_id) return validationError(res, "table_id is required");
+  if (!(await tableBelongsTo(req, table_id))) {
+    return validationError(res, "table not found for this restaurant");
+  }
+
+  try {
+    const inserted = await pool.query(
+      `INSERT INTO service_requests
+         (restaurant_id, branch_id, table_id, order_id, kind, note, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (restaurant_id, table_id, kind) WHERE status = 'open' DO NOTHING
+       RETURNING id, table_id, order_id, kind, status, note, created_at`,
+      [
+        req.restaurant_id,
+        branchId,
+        table_id,
+        order_id,
+        kind,
+        note ? String(note).trim() : null,
+        req.user?.id || null,
+      ]
+    );
+    if (inserted.rows.length > 0) {
+      return res.status(201).json({ request: inserted.rows[0], duplicate: false });
+    }
+    const existing = await pool.query(
+      `SELECT id, table_id, order_id, kind, status, note, created_at
+         FROM service_requests
+        WHERE restaurant_id = $1 AND table_id = $2 AND kind = $3 AND status = 'open'`,
+      [req.restaurant_id, table_id, kind]
+    );
+    res.json({ request: existing.rows[0] || null, duplicate: true });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+/** PATCH /api/service-requests/:id — close it as done or cancelled. */
+async function closeServiceRequest(req, res) {
+  const { status = "done" } = req.body || {};
+  if (!["done", "cancelled"].includes(status)) {
+    return validationError(res, "status must be done or cancelled");
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE service_requests
+          SET status = $1, closed_at = now(), closed_by = $2
+        WHERE id = $3 AND restaurant_id = $4 AND status = 'open'
+        RETURNING id, table_id, kind, status, closed_at`,
+      [status, req.user?.id || null, req.params.id, req.restaurant_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        error: { code: "not_found", message: "open service request not found" },
+      });
+    }
+    res.json({ request: result.rows[0] });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+module.exports = {
+  listReservations,
+  createReservation,
+  updateReservation,
+  deleteReservation,
+  listServiceRequests,
+  createServiceRequest,
+  closeServiceRequest,
+  RESERVATION_STATUSES,
+  SERVICE_KINDS,
+};

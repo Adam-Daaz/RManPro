@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <style id="rman-no-hscroll">html,body{max-width:100%;overflow-x:hidden}@supports (overflow-x:clip){html,body{overflow-x:clip}}</style>
+  <meta charset="utf-8">
+  <title data-i18n="res_title">الحجوزات وطلبات الخدمة — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    body{font-family:'Cairo',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
+    .max{max-width:1080px;margin:auto}
+    .section{background:var(--surface);padding:1rem;border-radius:6px;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+    .section h3{margin:0 0 .6rem;font-size:1.15rem}
+    .heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.6rem}
+    .heading h3{margin:0}
+    .hint{margin:.2rem 0 .8rem;font-size:.85rem;color:var(--muted);line-height:1.6}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.6rem}
+    .field{display:flex;flex-direction:column;gap:.25rem;font-size:.85rem}
+    .field input,.field select,.field textarea{min-height:40px;padding:.4rem .6rem;border:1px solid var(--border);border-radius:4px;font-family:inherit;font-size:.95rem;background:var(--surface);color:var(--text)}
+    .field textarea{min-height:60px}
+    .actions{margin-top:.8rem;display:flex;gap:.5rem;flex-wrap:wrap}
+    .btn-primary,.btn-secondary{min-height:40px;padding:.45rem 1rem;border-radius:4px;font-family:inherit;font-size:.95rem;cursor:pointer}
+    .btn-primary{background:var(--accent);color:var(--accent-on);border:none}
+    .btn-secondary{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+    .alert{padding:.5rem;border-radius:4px;margin:.5rem 0}
+    .alert-error{background:var(--danger-soft);color:var(--danger);border:1px solid color-mix(in srgb, var(--danger) 30%, transparent)}
+    .alert-success{background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb, var(--ok) 30%, transparent)}
+    .list{display:flex;flex-direction:column;gap:.5rem}
+    .row{border:1px solid var(--border);border-radius:6px;padding:.6rem .75rem;background:var(--surface-2);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between}
+    .row-main{display:flex;flex-direction:column;gap:.15rem;min-width:180px}
+    .row-title{font-weight:600}
+    .row-meta{font-size:.82rem;color:var(--muted)}
+    .row-actions{display:flex;gap:.35rem;flex-wrap:wrap}
+    .row-actions button{min-height:34px;padding:.3rem .7rem;font-size:.82rem}
+    .chip{font-size:.75rem;font-weight:600;padding:.15rem .55rem;border-radius:999px;border:1px solid var(--border);background:var(--surface)}
+    .chip.requested{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+    .chip.confirmed{background:var(--info-soft);color:var(--info);border-color:var(--info)}
+    .chip.completed{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+    .chip.cancelled,.chip.no_show{background:var(--danger-soft);color:var(--danger);border-color:var(--danger)}
+    .muted{color:var(--muted);font-size:.9rem}
+  </style>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+
+    <div id="resStatus" class="alert" role="status" aria-live="polite" style="display:none"></div>
+
+    <div class="section" id="reservationsSection">
+      <div class="heading">
+        <h3 data-i18n="res_heading">حجوزات الطاولات</h3>
+        <button type="button" class="btn-secondary" id="resRefreshBtn" data-i18n="res_refresh">تحديث</button>
+      </div>
+      <p class="hint" data-i18n="res_help">سجّل الحجز، ثم أكّده عند وصول الضيف أو أكمل الجلسة أو ألغِه. لا تذكيرات ولا إشعارات.</p>
+
+      <div class="grid">
+        <label class="field">
+          <span data-i18n="res_name">اسم الضيف</span>
+          <input id="resName" maxlength="120" autocomplete="off">
+        </label>
+        <label class="field">
+          <span data-i18n="res_phone">الجوال (اختياري)</span>
+          <input id="resPhone" maxlength="20" inputmode="tel" autocomplete="off">
+        </label>
+        <label class="field">
+          <span data-i18n="res_party">عدد الأشخاص</span>
+          <input id="resParty" type="number" min="1" max="200" value="2">
+        </label>
+        <label class="field">
+          <span data-i18n="res_time">وقت الحجز</span>
+          <input id="resWhen" type="datetime-local">
+        </label>
+        <label class="field">
+          <span data-i18n="res_table">الطاولة (اختياري)</span>
+          <select id="resTable">
+            <option value="" data-i18n="res_no_table">بلا طاولة</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="res_note">ملاحظة (اختياري)</span>
+          <input id="resNote" maxlength="200" autocomplete="off">
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="resAddBtn" data-i18n="res_add">تسجيل الحجز</button>
+      </div>
+
+      <div class="heading" style="margin-top:1.2rem">
+        <h3 data-i18n="res_list_heading">حجوزات اليوم</h3>
+        <input id="resDate" type="date" aria-label="اليوم" data-i18n-attr="aria-label:res_date" style="min-height:38px;padding:.3rem .5rem;border:1px solid var(--border);border-radius:4px;font-family:inherit">
+      </div>
+      <div class="list" id="resList"></div>
+    </div>
+
+    <div class="section" id="serviceSection">
+      <div class="heading">
+        <h3 data-i18n="sr_heading">طلبات الخدمة</h3>
+        <button type="button" class="btn-secondary" id="srRefreshBtn" data-i18n="res_refresh">تحديث</button>
+      </div>
+      <p class="hint" data-i18n="sr_help">كل طلب مفتوح واحد لكل طاولة ولكل نوع. الطلب المكرر لا يُسجّل مرتين.</p>
+
+      <div class="grid">
+        <label class="field">
+          <span data-i18n="sr_table">الطاولة</span>
+          <select id="srTable"></select>
+        </label>
+        <label class="field">
+          <span data-i18n="sr_kind">نوع الطلب</span>
+          <select id="srKind">
+            <option value="waiter" data-i18n="sr_kind_waiter">نادل</option>
+            <option value="bill" data-i18n="sr_kind_bill">الفاتورة</option>
+            <option value="water" data-i18n="sr_kind_water">ماء</option>
+            <option value="help" data-i18n="sr_kind_help">مساعدة</option>
+          </select>
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="srAddBtn" data-i18n="sr_add">تسجيل الطلب</button>
+      </div>
+
+      <h3 style="margin-top:1.2rem" data-i18n="sr_open_heading">الطلبات المفتوحة</h3>
+      <div class="list" id="srList"></div>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+  <script src="/js/reservations.js" defer></script>
+</body>
+</html>

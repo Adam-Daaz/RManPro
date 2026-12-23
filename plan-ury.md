@@ -52,6 +52,6 @@
 | 3 ✅ | زمن التحضير وتلوين الطاولة المتأخرة | `database/80_prep_time.sql` (`order_items.prep_seconds` مع تعبئة القديم)، `orders.js` يكتبه عند `ready` ويمسحه عند `preparing`، `tables.js` يقرر `is_late` من أقدم فاتورة مفتوحة (حد الفرع `settings.table_attention_minutes` وإلا `alerts.overdue_minutes`)، وتلوين في `pos.js`/`pos.html` |
 | 4 | الكورس وترتيب العرض | `menu_items.course` + `course_sort` + تصفية/سايدبار في `pos.html` و`kds.html` |
 | 5 ✅ | P&L يومي | تقرير فقط: COGS من `recipes` + `inventory_lots`، مصروفات، فرق كهرباء. بلا جداول جديدة إلا `daily_expenses` إن لزم |
-| 6 | حجز طاولات + طلبات خدمة | `table_reservations`، `service_requests` (بفهرس فريد جزئي للطلب المفتوح) + شاشة كاشير |
+| 6 ✅ | حجز طاولات + طلبات خدمة | `table_reservations`، `service_requests` (بفهرس فريد جزئي للطلب المفتوح) + شاشة كاشير |
 
-المرحلة 2 هي التالية. المرحلة 3 صغيرة ويمكن دمجها معها.
+كل المراحل الست مكتملة.

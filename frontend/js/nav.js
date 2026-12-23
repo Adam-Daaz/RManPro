@@ -43,6 +43,12 @@
       roles: ["admin", "manager", "cashier"],
     },
     {
+      href: "/reservations.html",
+      label: "الحجوزات والخدمة",
+      i18nKey: "nav_reservations",
+      roles: ["admin", "manager", "cashier", "waiter"],
+    },
+    {
       href: "/tables-qr.html",
       label: "رموز الطاولات",
       i18nKey: "nav_tables_qr",
@@ -209,6 +215,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.783.0",
+      ar: "حجز الطاولات وطلبات الخدمة: صفحة جديدة يفتحها الكاشير والنادل. تسجّل حجزًا باسم الضيف وجواله وعدد الأشخاص ووقت الحجز وطاولة اختيارية، ثم تؤكد الحجز أو تكمل الجلسة أو تسجله لم يحضر أو تلغيه. وفيها أيضًا طلبات الخدمة من الطاولة (نادل، فاتورة، ماء، مساعدة) مع زر «تم» لكل طلب، ولا يُسجَّل الطلب نفسه مرتين ما دام مفتوحًا. لا تذكيرات ولا إشعارات.",
+      en: "Table reservations and service requests: a new page for the cashier and the waiter. You record a booking with the guest name, phone, party size, time and an optional table, then confirm it, complete the visit, mark a no show or cancel it. It also holds the service requests from a table (waiter, bill, water, help) with a Done button for each, and the same request is never saved twice while it is open. There are no reminders and no messages.",
+    },
     {
       version: "0.782.9",
       ar: "تقرير الأرباح اليومي: لوحة التحكم فيها بطاقة جديدة تختار منها يومًا فتعرض إيراد اليوم، وتكلفة المواد من الوصفات مع سعر الشراء في دفعات المخزون، ومصروفات اليوم. لكل مصروف بند (كهرباء أو رواتب أو إيجار أو غيرها) ومبلغ وملاحظة وفرع اختياري، ويظهر الربح الإجمالي والصافي مباشرة. لا يُحفظ أي رقم محسوب؛ التقرير يُحسب من الطلبات والوصفات والدفعات والمصروفات عند كل عرض.",
