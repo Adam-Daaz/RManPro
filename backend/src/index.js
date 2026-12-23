@@ -94,6 +94,17 @@ server.listen(PORT, HOST, () => {
     interval.unref();
   }
 
+  // Seated-or-no-show sweep (Atlas 6). A booking that passed its grace time
+  // without a seat becomes no_show. Disable with RESERVATION_WORKER=false.
+  if (process.env.RESERVATION_WORKER !== "false") {
+    const { markNoShows } = require("./controllers/reservations");
+    const run = () =>
+      markNoShows().catch((err) => console.error(`reservation no-show sweep: ${err.message}`));
+    run();
+    const interval = setInterval(run, Number(process.env.RESERVATION_SWEEP_INTERVAL_MS) || 300000);
+    interval.unref();
+  }
+
   // Automatic expiry waste (FIFO lots). Disable with EXPIRY_WASTE_WORKER=false.
   if (process.env.EXPIRY_WASTE_WORKER !== "false") {
     const { runExpirySweep } = require("./controllers/inventory");

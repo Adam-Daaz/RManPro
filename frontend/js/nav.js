@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.789.0",
+      ar: "من الحجز إلى الطلب: زر «إجلاس وفتح الطلب» في صفحة الحجوزات يفتح طلبًا فارغًا على طاولة الحجز ويحوّل الطاولة إلى مشغولة، ثم يفتح الكاشير على نفس الطاولة. الحجز الذي لم يصل صاحبه بعد مهلة السماح (20 دقيقة افتراضيًا وتُضبط في إعدادات المطعم) يصبح «لم يحضر» تلقائيًا.",
+      en: "Reservation to order: a Seat and open order button on the reservations page opens an empty order on the booked table, marks the table busy and takes the till to that table. A booking whose guest is late past the grace time (20 minutes by default, set in the restaurant settings) becomes no-show by itself.",
+    },
+    {
       version: "0.788.0",
       ar: "زمن التحضير المتوقع: يحسب النظام متوسط زمن تحضير كل صنف من آخر 30 يومًا، ويعرض «حوالي 12 دقيقة» في شاشة المطبخ وعلى سطر الطلب في الكاشير وفي صفحة الطلب بالـ QR. الصنف الذي لم يُحضّر بعد لا يعرض زمنًا.",
       en: "Prep-time estimate: the system averages each item's kitchen time over the last 30 days and shows \"about 12 minutes\" on the KDS ticket, on the POS order line and on the QR order page. An item with no cooked history shows no time.",

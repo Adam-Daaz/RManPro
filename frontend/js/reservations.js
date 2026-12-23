@@ -160,6 +160,20 @@ function reservationRow(reservation) {
 
   const actions = document.createElement("div");
   actions.className = "row-actions";
+  // One tap seats the party: an empty order opens on its table and the table
+  // turns busy. Only a booking with a table and an open state can do this.
+  if (
+    reservation.table_id &&
+    !reservation.seated_at &&
+    (reservation.status === "requested" || reservation.status === "confirmed")
+  ) {
+    const seat = document.createElement("button");
+    seat.type = "button";
+    seat.className = "btn-primary";
+    seat.textContent = t("res_seat");
+    seat.addEventListener("click", () => seatReservation(reservation, seat));
+    actions.appendChild(seat);
+  }
   const moves = [
     { status: "confirmed", key: "res_confirm", show: ["requested"] },
     { status: "completed", key: "res_complete", show: ["requested", "confirmed"] },
@@ -265,6 +279,28 @@ async function createReservation() {
     await loadReservations();
   } catch (err) {
     showStatus(t("res_add_fail"), "error");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function seatReservation(reservation, button) {
+  if (button) button.disabled = true;
+  try {
+    const res = await fetch("/api/reservations/" + reservation.id + "/seat", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+    });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) {
+      showStatus(t("res_seat_fail") + " " + (await parseError(res)), "error");
+      return;
+    }
+    showStatus(t("res_seated"), "success");
+    // The till opens the new bill on that table, ready for the first order.
+    window.location.href = "/pos.html?table=" + encodeURIComponent(reservation.table_id);
+  } catch (err) {
+    showStatus(t("res_seat_fail"), "error");
   } finally {
     if (button) button.disabled = false;
   }

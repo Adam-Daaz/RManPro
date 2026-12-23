@@ -15,11 +15,14 @@
 const { pool } = require("../db/pool");
 const { handleError } = require("../lib/http-error");
 const config = require("../config");
+const { insertOrderWithItems } = require("./orders");
 
 const REPORT_TIME_ZONE = config.reportTimeZone;
 const RESERVATION_STATUSES = ["requested", "confirmed", "completed", "cancelled", "no_show"];
 const OPEN_RESERVATION_STATUSES = ["requested", "confirmed"];
 const SERVICE_KINDS = ["waiter", "bill", "water", "help"];
+// A guest who has not arrived this long after the booking is a no-show.
+const DEFAULT_GRACE_MINUTES = 20;
 
 function todayInZone() {
   return new Intl.DateTimeFormat("en-CA", {
@@ -77,7 +80,7 @@ async function listReservations(req, res) {
     const result = await pool.query(
       `SELECT r.id, r.branch_id, r.table_id, r.guest_name, r.guest_phone,
               r.party_size, r.reserved_at, r.status, r.note, r.order_id,
-              r.created_at, t.table_number
+              r.seated_at, r.created_at, t.table_number
          FROM table_reservations r
          LEFT JOIN tables t ON t.id = r.table_id
         WHERE r.restaurant_id = $1
@@ -175,6 +178,92 @@ async function updateReservation(req, res) {
   } catch (err) {
     handleError(res, err, req);
   }
+}
+
+/**
+ * POST /api/reservations/:id/seat
+ *
+ * One tap turns the booking into a real table: an empty dine-in order opens on
+ * that table, the table becomes occupied and the booking remembers the order.
+ * A second tap returns the same order, so a double click cannot open two bills.
+ */
+async function seatReservation(req, res) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query(
+      `SELECT id, table_id, branch_id, party_size, guest_name, status, order_id, seated_at
+         FROM table_reservations
+        WHERE id = $1 AND restaurant_id = $2
+        FOR UPDATE`,
+      [req.params.id, req.restaurant_id]
+    );
+    if (found.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: { code: "not_found", message: "reservation not found" } });
+    }
+    const reservation = found.rows[0];
+    if (reservation.status === "cancelled" || reservation.status === "no_show") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        error: { code: "invalid_status", message: "a closed booking cannot be seated" },
+      });
+    }
+    if (reservation.order_id) {
+      await client.query("COMMIT");
+      return res.json({ reservation, order_id: reservation.order_id, duplicate: true });
+    }
+    if (!reservation.table_id) {
+      await client.query("ROLLBACK");
+      return validationError(res, "the booking has no table");
+    }
+
+    const { orderId } = await insertOrderWithItems(client, {
+      restaurantId: req.restaurant_id,
+      userId: req.user?.id || req.user?.sub || null,
+      table_id: reservation.table_id,
+      orderType: "dine_in",
+      branch_id: reservation.branch_id || null,
+      notes: `reservation ${reservation.id}`,
+      items: [],
+    });
+
+    const updated = await client.query(
+      `UPDATE table_reservations
+          SET status = 'confirmed', seated_at = now(), order_id = $2, updated_at = now()
+        WHERE id = $1 AND restaurant_id = $3
+        RETURNING id, table_id, guest_name, party_size, reserved_at, status, seated_at, order_id`,
+      [reservation.id, orderId, req.restaurant_id]
+    );
+    await client.query("COMMIT");
+    res.status(201).json({ reservation: updated.rows[0], order_id: orderId, duplicate: false });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    handleError(res, err, req);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Background sweep: an unseated booking that passed the grace time is a
+ * no-show. The grace comes from restaurants.settings, so each restaurant keeps
+ * its own. Returns the number of bookings that changed.
+ */
+async function markNoShows() {
+  const result = await pool.query(
+    `UPDATE table_reservations r
+        SET status = 'no_show', updated_at = now()
+       FROM restaurants ro
+      WHERE r.restaurant_id = ro.id
+        AND r.status IN ('requested', 'confirmed')
+        AND r.seated_at IS NULL
+        AND r.reserved_at < now() - make_interval(mins => COALESCE(
+              NULLIF(regexp_replace(COALESCE(ro.settings->>'reservation_grace_minutes', ''), '\\D', '', 'g'), '')::int,
+              ${DEFAULT_GRACE_MINUTES}))
+      RETURNING r.id`
+  );
+  return result.rowCount;
 }
 
 /** DELETE /api/reservations/:id */
@@ -299,6 +388,8 @@ module.exports = {
   listReservations,
   createReservation,
   updateReservation,
+  seatReservation,
+  markNoShows,
   deleteReservation,
   listServiceRequests,
   createServiceRequest,

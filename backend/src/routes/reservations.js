@@ -6,6 +6,7 @@ const {
   listReservations,
   createReservation,
   updateReservation,
+  seatReservation,
   deleteReservation,
   listServiceRequests,
   createServiceRequest,
@@ -26,6 +27,10 @@ router.post("/", authenticateToken, posRoles, async (req, res) => {
 });
 router.patch("/:id", authenticateToken, posRoles, async (req, res) => {
   await updateReservation(req, res);
+});
+// Seat the party: opens a dine-in order on its table and marks the table busy.
+router.post("/:id/seat", authenticateToken, posRoles, async (req, res) => {
+  await seatReservation(req, res);
 });
 router.delete("/:id", authenticateToken, posRoles, async (req, res) => {
   await deleteReservation(req, res);

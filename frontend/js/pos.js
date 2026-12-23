@@ -1620,6 +1620,16 @@ connectWs();
 
 // Init
 loadTables().catch((err) => showStatus(err.message));
+// A seated reservation lands here with ?table=<id>: open that table at once.
+const seatTableId = new URLSearchParams(window.location.search).get("table");
+if (seatTableId) {
+  loadTables()
+    .then(() => {
+      const btn = document.querySelector(`.table-btn[data-table-id="${seatTableId}"]`);
+      if (btn) btn.click();
+    })
+    .catch(() => {});
+}
 loadBranches().catch((err) => showStatus(err.message));
 
 // A table turns red while the cashier watches: the board asks the server on a
