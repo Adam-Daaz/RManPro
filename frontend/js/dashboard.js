@@ -1622,6 +1622,26 @@ function plDateValue() {
   return input.value;
 }
 
+// The metric labels name the period, so they never say "today" for a week.
+const PL_LABEL_KEYS = {
+  plRevenue: { day: "pl_revenue_day", week: "pl_revenue_week", month: "pl_revenue_month" },
+  plExpenses: { day: "pl_expenses_day", week: "pl_expenses_week", month: "pl_expenses_month" },
+};
+
+function setPlLabel(id, key) {
+  const box = document.getElementById(id);
+  const el = box && box.querySelector(".metric-label");
+  if (!el) return;
+  el.setAttribute("data-i18n", key);
+  el.textContent = t(key);
+}
+
+function applyPlPeriodLabels(period) {
+  const key = period === "week" || period === "month" ? period : "day";
+  setPlLabel("plRevenue", PL_LABEL_KEYS.plRevenue[key]);
+  setPlLabel("plExpenses", PL_LABEL_KEYS.plExpenses[key]);
+}
+
 function setPlMetric(id, value) {
   const box = document.getElementById(id);
   if (!box) return;
@@ -1708,8 +1728,9 @@ function renderPlTrend(data) {
 }
 
 async function loadDailyPl() {
-  const { from, to } = plQuery();
+  const { from, to, period } = plQuery();
   if (!to) return;
+  applyPlPeriodLabels(period);
   const data = await fetchJson(
     withBranch(`/api/reports/daily-pl?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
   );
@@ -1724,6 +1745,10 @@ async function loadDailyPl() {
   const labor = data.labor || {};
   setPlMetric("plLabour", labor.cost);
   setPlMetric("plNet", data.net_profit);
+  // Labour comes from shifts, which have no branch, so it stays restaurant-wide.
+  // Name that in the label whenever the rest of the card is one branch.
+  const laborWide = labor.scope === "restaurant";
+  setPlLabel("plLabour", laborWide && data.branch_id ? "pl_labor_all_branches" : "pl_labor");
   const laborBox = document.getElementById("plLaborDetail");
   if (laborBox) {
     laborBox.textContent =
@@ -1732,7 +1757,8 @@ async function loadDailyPl() {
         pct: labor.pct_of_sales == null ? "—" : labor.pct_of_sales,
         staff: (labor.by_staff || []).length,
       })}` +
-      (Number(labor.staff_without_pay) > 0 ? ` — ${t("pl_labor_no_pay")}` : "");
+      (Number(labor.staff_without_pay) > 0 ? ` — ${t("pl_labor_no_pay")}` : "") +
+      (laborWide && data.branch_id ? ` — ${t("pl_labor_scope")}` : "");
   }
   const detail = document.getElementById("plDetail");
   if (detail) {

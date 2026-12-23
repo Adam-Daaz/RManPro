@@ -105,6 +105,9 @@ describe("labour cost", () => {
     expect(hourly.cost).toBe(30);
     expect(Number(res.body.labor.cost)).toBeGreaterThanOrEqual(70);
     expect(res.body.labor.hours_per_month).toBe(240);
+    // Labour is restaurant-wide, so it never reads as a branch number.
+    expect(res.body.labor.scope).toBe("restaurant");
+    expect(res.body.labor.branch_id).toBeNull();
     expect(res.body.labor.net_after_labor).toBe(
       Number((res.body.net_profit - res.body.labor.cost).toFixed(2))
     );

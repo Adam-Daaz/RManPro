@@ -440,6 +440,10 @@ async function computePl(restaurantId, branchId, from, to) {
     // already inside expenses, and adding labour to net would count it twice.
     labor: {
       ...labor,
+      // Shifts carry no branch, so this number is always restaurant-wide. The
+      // scope makes that clear next to a branch-filtered P&L.
+      scope: "restaurant",
+      branch_id: null,
       pct_of_sales: pct(labor.cost, revenue),
       net_after_labor: money(netProfit - labor.cost),
     },
