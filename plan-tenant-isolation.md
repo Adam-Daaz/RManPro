@@ -25,7 +25,7 @@ failing test first.
 | Fact | Value |
 |---|---|
 | Last migration | `90_aggregators.sql` → next free number is **91** (recheck before each new file) |
-| Tables created in migrations | 89 (plus views: `inventory_waste_movements`, `v_menu_item_cost`, `v_recipe_cost`) |
+| Tables created in migrations | 75, plus 4 views (`inventory_waste_movements`, `v_inventory_alerts`, `v_inventory_stock_alerts`, `v_menu_item_cost`). Phase 2 corrected the earlier 89 |
 | Backend test files | 98 |
 | Express route handlers | 281 (127 GET, 90 POST, 38 PATCH, 23 DELETE, 3 PUT) |
 | Tenant root | `restaurants` |
@@ -402,6 +402,8 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-Phase 1 of 18 done. Baseline measured: 1596 tests, 1589 pass, 7 fail in
+Phase 2 of 18 done (Stage A). `docs/tenant-inventory.md`: 79 live objects
+(75 tables + 4 views), 72 tenant-scoped, 6 child-of, 1 tenant root, 1 global
+reference. Regenerate with `npm run audit:inventory`. Baseline measured: 1596 tests, 1589 pass, 7 fail in
 `sub-recipes`, `unit-model`, `pos-availability`. Lint clean. Branch
 `feature/tenant-isolation` created.

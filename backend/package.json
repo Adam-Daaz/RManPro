@@ -15,7 +15,8 @@
     "test:cov": "jest --coverage",
     "check:mobile": "node scripts/mobile-check.js",
     "lint": "eslint .",
-    "create-admin": "node scripts/create-admin.js"
+    "create-admin": "node scripts/create-admin.js",
+    "audit:inventory": "node scripts/tenant-inventory.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.0",
