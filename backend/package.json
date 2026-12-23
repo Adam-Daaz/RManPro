@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "create-admin": "node scripts/create-admin.js",
     "audit:inventory": "node scripts/tenant-inventory.js",
-    "audit:tenant": "node scripts/tenant-audit.js"
+    "audit:tenant": "node scripts/tenant-audit.js",
+    "audit:routes": "node scripts/tenant-routes.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.0",

@@ -406,6 +406,11 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
+Phase 4 of 18 done (Stage A, all of Stage A). `npm run audit:routes`:
+284 handlers, 7 public, 74 read a client id. `docs/tenant-surfaces.md` covers
+WebSocket, public flows, sync, the print agent, 10 schedulers and exports.
+S4 cleared (`RESTAURANT_ID`), S3 not hit.
+
 Phase 3 of 18 done (Stage A). Suite: 1595/1596, only `pos-availability`
 fails (harness). `npm run audit:tenant`: 769 statements touch a
 tenant table — 583 SCOPED, 176 REVIEW (ranked), 10 UNSCOPED and all 10 on the
