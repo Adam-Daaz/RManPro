@@ -289,12 +289,12 @@ async function expireExpiredLots(client, restaurantId, branchId, staffId) {
       [qty, restaurantId, lot.inventory_item_id, lot.branch_id]
     );
     await client.query(
-      `UPDATE inventory_lots SET remaining_qty = 0, updated_at = now() WHERE id = $1`,
-      [lot.id]
+      `UPDATE inventory_lots SET remaining_qty = 0, updated_at = now() WHERE id = $1 AND restaurant_id = $2`,
+      [lot.id, restaurantId]
     );
     const stock = await client.query(
-      `SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2`,
-      [lot.inventory_item_id, lot.branch_id]
+      `SELECT quantity FROM inventory_stock WHERE restaurant_id = $1 AND inventory_item_id = $2 AND branch_id = $3`,
+      [restaurantId, lot.inventory_item_id, lot.branch_id]
     );
     const newQty = stock.rows.length ? Number(stock.rows[0].quantity) : 0;
     await client.query(
@@ -1346,9 +1346,10 @@ async function getPurchaseOrder(req, res) {
   if (po.rows.length === 0) return res.status(404).json({ error: { code: "not_found", message: "purchase order not found" } });
   const items = await pool.query(
     `SELECT poi.*, i.name AS item_name, i.unit
-       FROM purchase_order_items poi JOIN inventory_items i ON i.id = poi.inventory_item_id
-      WHERE poi.purchase_order_id = $1`,
-    [id.trim()]
+       FROM purchase_order_items poi
+       JOIN inventory_items i ON i.id = poi.inventory_item_id AND i.restaurant_id = poi.restaurant_id
+      WHERE poi.purchase_order_id = $1 AND poi.restaurant_id = $2`,
+    [id.trim(), restaurantId]
   );
   res.json({ purchase_order: po.rows[0], items: items.rows });
 }
@@ -1445,20 +1446,20 @@ async function receivePurchaseOrder(req, res) {
           poId: id.trim(),
         });
         await client.query(
-          "UPDATE inventory_items SET supplier_id = COALESCE(supplier_id, $1) WHERE id = $2",
-          [po.rows[0].supplier_id, row.inventory_item_id]
+          "UPDATE inventory_items SET supplier_id = COALESCE(supplier_id, $1) WHERE id = $2 AND restaurant_id = $3",
+          [po.rows[0].supplier_id, row.inventory_item_id, restaurantId]
         );
       }
 
       // weighted-average unit cost on receive
       const oldStockRes = await client.query(
-        "SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1",
-        [row.inventory_item_id]
+        "SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1 AND restaurant_id = $2",
+        [row.inventory_item_id, restaurantId]
       );
       const oldQty = Number(oldStockRes.rows[0].q);
       const oldCostRes = await client.query(
-        "SELECT unit_cost FROM inventory_items WHERE id = $1",
-        [row.inventory_item_id]
+        "SELECT unit_cost FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+        [row.inventory_item_id, restaurantId]
       );
       const oldCost = Number(oldCostRes.rows[0].unit_cost || 0);
       const newCost = it.unit_cost != null ? Number(it.unit_cost) : Number(row.unit_cost || 0);
@@ -1467,8 +1468,8 @@ async function receivePurchaseOrder(req, res) {
 
       // item metadata only; quantity comes from inventory_stock
       await client.query(
-        "UPDATE inventory_items SET expiry_date = COALESCE($1, expiry_date), batch_no = COALESCE($2, batch_no), unit_cost = $3 WHERE id = $4",
-        [it.expiry_date || row.expiry_date || null, it.batch_no ? String(it.batch_no).trim() : row.batch_no, avgCost, row.inventory_item_id]
+        "UPDATE inventory_items SET expiry_date = COALESCE($1, expiry_date), batch_no = COALESCE($2, batch_no), unit_cost = $3 WHERE id = $4 AND restaurant_id = $5",
+        [it.expiry_date || row.expiry_date || null, it.batch_no ? String(it.batch_no).trim() : row.batch_no, avgCost, row.inventory_item_id, restaurantId]
       );
     }
 
@@ -1479,13 +1480,13 @@ async function receivePurchaseOrder(req, res) {
     );
     if (remaining.rows[0].c === 0) {
       await client.query(
-        "UPDATE purchase_orders SET status = 'received', received_at = now(), updated_at = now() WHERE id = $1",
-        [id.trim()]
+        "UPDATE purchase_orders SET status = 'received', received_at = now(), updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+        [id.trim(), restaurantId]
       );
     } else {
       await client.query(
-        "UPDATE purchase_orders SET status = 'ordered', updated_at = now() WHERE id = $1 AND status = 'draft'",
-        [id.trim()]
+        "UPDATE purchase_orders SET status = 'ordered', updated_at = now() WHERE id = $1 AND restaurant_id = $2 AND status = 'draft'",
+        [id.trim(), restaurantId]
       );
     }
 
@@ -1633,9 +1634,10 @@ async function createInventoryItem(req, res) {
     if (supplier) {
       const supplierId = await supplierIdForName(client, restaurantId, supplier);
       if (supplierId) {
-        await client.query("UPDATE inventory_items SET supplier_id = $1 WHERE id = $2", [
+        await client.query("UPDATE inventory_items SET supplier_id = $1 WHERE id = $2 AND restaurant_id = $3", [
           supplierId,
           item.id,
+          restaurantId,
         ]);
       }
     }
@@ -1644,12 +1646,12 @@ async function createInventoryItem(req, res) {
     await lockStock(client, restaurantId, item.id, branchId);
     await client.query(
       `UPDATE inventory_stock SET min_quantity = $1, updated_at = now()
-        WHERE inventory_item_id = $2 AND branch_id = $3`,
-      [minQty, item.id, branchId]
+        WHERE restaurant_id = $2 AND inventory_item_id = $3 AND branch_id = $4`,
+      [minQty, restaurantId, item.id, branchId]
     );
     await client.query(
-      "UPDATE inventory_items SET min_quantity = $1 WHERE id = $2",
-      [minQty, item.id]
+      "UPDATE inventory_items SET min_quantity = $1 WHERE id = $2 AND restaurant_id = $3",
+      [minQty, item.id, restaurantId]
     );
 
     let moved = null;
@@ -1805,8 +1807,8 @@ async function createInventoryTransfer(req, res) {
 
       if (immediate) {
         const stock = await client.query(
-          "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
-          [itemId, fromId]
+          "SELECT quantity FROM inventory_stock WHERE restaurant_id = $1 AND inventory_item_id = $2 AND branch_id = $3",
+          [restaurantId, itemId, fromId]
         );
         const onHand = stock.rows.length ? Number(stock.rows[0].quantity) : 0;
         if (onHand < qty) {
@@ -1847,8 +1849,8 @@ async function createInventoryTransfer(req, res) {
 
     if (immediate) {
       await client.query(
-        "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1",
-        [transferId]
+        "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+        [transferId, restaurantId]
       );
     }
 
@@ -1895,15 +1897,15 @@ async function receiveInventoryTransfer(req, res) {
       return res.status(200).json({ message: "transfer already " + transfer.status, transfer: { id: transfer.id, status: transfer.status } });
     }
     const items = await client.query(
-      "SELECT id, inventory_item_id, to_inventory_item_id, quantity, item_name, item_unit, unit_cost FROM inventory_transfer_items WHERE transfer_id = $1",
-      [id.trim()]
+      "SELECT id, inventory_item_id, to_inventory_item_id, quantity, item_name, item_unit, unit_cost FROM inventory_transfer_items WHERE transfer_id = $1 AND restaurant_id = $2",
+      [id.trim(), restaurantId]
     );
     for (const it of items.rows) {
       const qty = Number(it.quantity);
       const itemId = it.inventory_item_id;
       const stock = await client.query(
-        "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
-        [itemId, transfer.from_branch_id]
+        "SELECT quantity FROM inventory_stock WHERE restaurant_id = $1 AND inventory_item_id = $2 AND branch_id = $3",
+        [restaurantId, itemId, transfer.from_branch_id]
       );
       const onHand = stock.rows.length ? Number(stock.rows[0].quantity) : 0;
       if (onHand < qty) {
@@ -1929,13 +1931,13 @@ async function receiveInventoryTransfer(req, res) {
         noteIn: `Transfer ${id} in`,
       });
       await client.query(
-        "UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2",
-        [itemId, it.id]
+        "UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2 AND restaurant_id = $3",
+        [itemId, it.id, restaurantId]
       );
     }
     await client.query(
-      "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1",
-      [id.trim()]
+      "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+      [id.trim(), restaurantId]
     );
     await client.query("COMMIT");
     res.json({ message: "transfer received", transfer: { id: id.trim(), status: "completed" } });
@@ -2165,11 +2167,12 @@ async function updateInventoryCount(req, res) {
             SET notes = COALESCE($1, notes),
                 count_date = COALESCE($2::date, count_date),
                 updated_at = now()
-          WHERE id = $3`,
+          WHERE id = $3 AND restaurant_id = $4`,
         [
           body.notes !== undefined ? (body.notes ? String(body.notes).trim() : null) : null,
           body.count_date != null ? String(body.count_date) : null,
           id.trim(),
+          restaurantId,
         ]
       );
     }
@@ -2267,8 +2270,8 @@ async function postInventoryCount(req, res) {
     await client.query(
       `UPDATE inventory_counts
           SET status = 'posted', posted_by = $1, posted_at = now(), updated_at = now()
-        WHERE id = $2`,
-      [req.user ? req.user.sub : null, id.trim()]
+        WHERE id = $2 AND restaurant_id = $3`,
+      [req.user ? req.user.sub : null, id.trim(), restaurantId]
     );
     const detail = await loadCountDetail(client, restaurantId, id.trim());
     await client.query("COMMIT");
@@ -2365,9 +2368,9 @@ async function updateInventoryItem(req, res) {
         return res.status(409).json({ error: { code: "conflict", message: `cannot ${action} an item with stock on hand` } });
       }
       const usageRes = await pool.query(
-        `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1)
-              + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c`,
-        [id]
+        `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1 AND restaurant_id = $2)
+              + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1 AND restaurant_id = $2) AS c`,
+        [id, restaurantId]
       );
       if (usageRes.rows[0].c > 0) {
         return res.status(409).json({ error: { code: "conflict", message: `cannot ${action} an item used in a recipe` } });

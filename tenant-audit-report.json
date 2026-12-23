@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-23T20:51:04.744Z",
+  "generatedAt": "2026-12-23T21:03:43.650Z",
   "files": 107,
   "statements": 769,
   "counts": {
-    "SCOPED": 629,
-    "REVIEW": 129,
+    "SCOPED": 650,
+    "REVIEW": 108,
     "UNSCOPED": 11
   },
   "allowlistEntries": 11,
@@ -3234,32 +3234,32 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:dce78a8d47ce",
+      "id": "backend/src/controllers/inventory.js:7e4712680823",
       "file": "backend/src/controllers/inventory.js",
       "line": 292,
       "function": "expireExpiredLots",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_lots"
       ],
-      "sql": "UPDATE inventory_lots SET remaining_qty = 0, updated_at = now() WHERE id = $1",
-      "hash": "dce78a8d47ce",
-      "reason": "primary-key write in expireExpiredLots; the parent row was read scoped at line 288",
+      "sql": "UPDATE inventory_lots SET remaining_qty = 0, updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+      "hash": "7e4712680823",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:23ffa69637a8",
+      "id": "backend/src/controllers/inventory.js:c7ffd2a4e0a6",
       "file": "backend/src/controllers/inventory.js",
       "line": 296,
       "function": "expireExpiredLots",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_stock"
       ],
-      "sql": "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
-      "hash": "23ffa69637a8",
-      "reason": "keyed by branch_id (branches) in expireExpiredLots; confirm the parent row was read scoped, nearest restaurant_id at line 288",
+      "sql": "SELECT quantity FROM inventory_stock WHERE restaurant_id = $1 AND inventory_item_id = $2 AND branch_id = $3",
+      "hash": "c7ffd2a4e0a6",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -3789,25 +3789,25 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:ccb8f8795afc",
+      "id": "backend/src/controllers/inventory.js:95eb6f04ba6b",
       "file": "backend/src/controllers/inventory.js",
       "line": 1348,
       "function": "getPurchaseOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_items",
         "purchase_order_items"
       ],
-      "sql": "SELECT poi.*, i.name AS item_name, i.unit FROM purchase_order_items poi JOIN inventory_items i ON i.id = poi.inventory_item_id WHERE poi.purchase_order_id = $1",
-      "hash": "ccb8f8795afc",
-      "reason": "keyed by purchase_order_id (purchase_orders) in getPurchaseOrder; confirm the parent row was read scoped, nearest restaurant_id at line 1343",
+      "sql": "SELECT poi.*, i.name AS item_name, i.unit FROM purchase_order_items poi JOIN inventory_items i ON i.id = poi.inventory_item_id AND i.restaurant_id = poi.restaurant_id WHERE poi.purchase_order_id = $1 AND poi.restaurant_id = $2",
+      "hash": "95eb6f04ba6b",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:fd5c7a601a5a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1372,
+      "line": 1373,
       "function": "receivePurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3822,7 +3822,7 @@
     {
       "id": "backend/src/controllers/inventory.js:73563479d913",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1391,
+      "line": 1392,
       "function": "receivePurchaseOrder",
       "class": "REVIEW",
       "tables": [
@@ -3837,7 +3837,7 @@
     {
       "id": "backend/src/controllers/inventory.js:0fde09811f50",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1418,
+      "line": 1419,
       "function": "receivePurchaseOrder",
       "class": "REVIEW",
       "tables": [
@@ -3850,69 +3850,69 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:1d4ba8602f1b",
+      "id": "backend/src/controllers/inventory.js:1252d561b9cb",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1448,
+      "line": 1449,
       "function": "receivePurchaseOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_items"
       ],
-      "sql": "UPDATE inventory_items SET supplier_id = COALESCE(supplier_id, $1) WHERE id = $2",
-      "hash": "1d4ba8602f1b",
-      "reason": "primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1372",
+      "sql": "UPDATE inventory_items SET supplier_id = COALESCE(supplier_id, $1) WHERE id = $2 AND restaurant_id = $3",
+      "hash": "1252d561b9cb",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:159abe92e895",
+      "id": "backend/src/controllers/inventory.js:fe6fcb5b1afd",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1455,
+      "line": 1456,
       "function": "receivePurchaseOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_stock"
       ],
-      "sql": "SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1",
-      "hash": "159abe92e895",
-      "reason": "keyed by inventory_item_id (inventory_items) in receivePurchaseOrder; confirm the parent row was read scoped, nearest restaurant_id at line 1372",
+      "sql": "SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1 AND restaurant_id = $2",
+      "hash": "fe6fcb5b1afd",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:0c381e238773",
+      "id": "backend/src/controllers/inventory.js:208703fcf0f0",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1460,
+      "line": 1461,
       "function": "receivePurchaseOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_items"
       ],
-      "sql": "SELECT unit_cost FROM inventory_items WHERE id = $1",
-      "hash": "0c381e238773",
-      "reason": "primary-key lookup in receivePurchaseOrder; nearest restaurant_id mention at line 1372",
+      "sql": "SELECT unit_cost FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+      "hash": "208703fcf0f0",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:44b7fa76ef7b",
+      "id": "backend/src/controllers/inventory.js:cd8a43841631",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1470,
+      "line": 1471,
       "function": "receivePurchaseOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_items"
       ],
-      "sql": "UPDATE inventory_items SET expiry_date = COALESCE($1, expiry_date), batch_no = COALESCE($2, batch_no), unit_cost = $3 WHERE id = $4",
-      "hash": "44b7fa76ef7b",
-      "reason": "primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1372",
+      "sql": "UPDATE inventory_items SET expiry_date = COALESCE($1, expiry_date), batch_no = COALESCE($2, batch_no), unit_cost = $3 WHERE id = $4 AND restaurant_id = $5",
+      "hash": "cd8a43841631",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:f00ba1aeab04",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1477,
+      "line": 1478,
       "function": "receivePurchaseOrder",
       "class": "REVIEW",
       "tables": [
@@ -3925,39 +3925,39 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:db16671d3811",
+      "id": "backend/src/controllers/inventory.js:5aeb44f8e02f",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1482,
+      "line": 1483,
       "function": "receivePurchaseOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "purchase_orders"
       ],
-      "sql": "UPDATE purchase_orders SET status = 'received', received_at = now(), updated_at = now() WHERE id = $1",
-      "hash": "db16671d3811",
-      "reason": "primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1372",
+      "sql": "UPDATE purchase_orders SET status = 'received', received_at = now(), updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+      "hash": "5aeb44f8e02f",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:73cb6e9bbb57",
+      "id": "backend/src/controllers/inventory.js:00ea31b69040",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1487,
+      "line": 1488,
       "function": "receivePurchaseOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "purchase_orders"
       ],
-      "sql": "UPDATE purchase_orders SET status = 'ordered', updated_at = now() WHERE id = $1 AND status = 'draft'",
-      "hash": "73cb6e9bbb57",
-      "reason": "primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1372",
+      "sql": "UPDATE purchase_orders SET status = 'ordered', updated_at = now() WHERE id = $1 AND restaurant_id = $2 AND status = 'draft'",
+      "hash": "00ea31b69040",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:a8593b7593af",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1579,
+      "line": 1580,
       "function": "createInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -3972,7 +3972,7 @@
     {
       "id": "backend/src/controllers/inventory.js:dd4fb857bb44",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1588,
+      "line": 1589,
       "function": "createInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -3987,7 +3987,7 @@
     {
       "id": "backend/src/controllers/inventory.js:5c14350fded1",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1602,
+      "line": 1603,
       "function": "createInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4000,54 +4000,54 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:9d7c57780c1a",
+      "id": "backend/src/controllers/inventory.js:a545a158d857",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1636,
+      "line": 1637,
       "function": "createInventoryItem",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_items"
       ],
-      "sql": "UPDATE inventory_items SET supplier_id = $1 WHERE id = $2",
-      "hash": "9d7c57780c1a",
-      "reason": "primary-key write in createInventoryItem; the parent row was read scoped at line 1603",
+      "sql": "UPDATE inventory_items SET supplier_id = $1 WHERE id = $2 AND restaurant_id = $3",
+      "hash": "a545a158d857",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:7a81920b57d1",
+      "id": "backend/src/controllers/inventory.js:00972d815057",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1646,
+      "line": 1648,
       "function": "createInventoryItem",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_stock"
       ],
-      "sql": "UPDATE inventory_stock SET min_quantity = $1, updated_at = now() WHERE inventory_item_id = $2 AND branch_id = $3",
-      "hash": "7a81920b57d1",
-      "reason": "keyed by branch_id (branches) in createInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 1603",
+      "sql": "UPDATE inventory_stock SET min_quantity = $1, updated_at = now() WHERE restaurant_id = $2 AND inventory_item_id = $3 AND branch_id = $4",
+      "hash": "00972d815057",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:71ad3eb01848",
+      "id": "backend/src/controllers/inventory.js:e45863652af3",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1651,
+      "line": 1653,
       "function": "createInventoryItem",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_items"
       ],
-      "sql": "UPDATE inventory_items SET min_quantity = $1 WHERE id = $2",
-      "hash": "71ad3eb01848",
-      "reason": "primary-key write in createInventoryItem; the parent row was read scoped at line 1603",
+      "sql": "UPDATE inventory_items SET min_quantity = $1 WHERE id = $2 AND restaurant_id = $3",
+      "hash": "e45863652af3",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:a2d40b69e821",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1694,
+      "line": 1696,
       "function": "pickBranchId",
       "class": "REVIEW",
       "tables": [
@@ -4056,14 +4056,14 @@
       ],
       "sql": "SELECT t.id, t.restaurant_id, t.from_branch_id, t.to_branch_id, t.status, t.notes, t.created_by, t.created_at, t.updated_at, t.received_at, COALESCE((SELECT json_agg(json_build_object( 'id', i.id, 'inventory_item_id', i.inventory_item_id...",
       "hash": "a2d40b69e821",
-      "reason": "no tenant filter in the literal, but restaurant_id appears at line 1694 in pickBranchId; confirm the statement is covered",
+      "reason": "no tenant filter in the literal, but restaurant_id appears at line 1696 in pickBranchId; confirm the statement is covered",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:80cac878e051",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1786,
+      "line": 1788,
       "function": "createInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4078,7 +4078,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6405cc79a10a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1797,
+      "line": 1799,
       "function": "createInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4091,24 +4091,24 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:23ffa69637a8",
+      "id": "backend/src/controllers/inventory.js:c7ffd2a4e0a6",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1808,
+      "line": 1810,
       "function": "createInventoryTransfer",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_stock"
       ],
-      "sql": "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
-      "hash": "23ffa69637a8",
-      "reason": "keyed by branch_id (branches) in createInventoryTransfer; confirm the parent row was read scoped, nearest restaurant_id at line 1797",
+      "sql": "SELECT quantity FROM inventory_stock WHERE restaurant_id = $1 AND inventory_item_id = $2 AND branch_id = $3",
+      "hash": "c7ffd2a4e0a6",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:e342f1df1a80",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1819,
+      "line": 1821,
       "function": "createInventoryTransfer",
       "class": "REVIEW",
       "tables": [
@@ -4121,24 +4121,24 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:7a15fd93ec79",
+      "id": "backend/src/controllers/inventory.js:aca71ed263b6",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1850,
+      "line": 1852,
       "function": "createInventoryTransfer",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_transfers"
       ],
-      "sql": "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1",
-      "hash": "7a15fd93ec79",
-      "reason": "primary-key write in createInventoryTransfer; the parent row was read scoped at line 1797",
+      "sql": "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+      "hash": "aca71ed263b6",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:1f42059ba8a5",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1885,
+      "line": 1887,
       "function": "receiveInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4151,39 +4151,39 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:78a78fe04e0a",
+      "id": "backend/src/controllers/inventory.js:e2dd8cd920a5",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1898,
+      "line": 1900,
       "function": "receiveInventoryTransfer",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_transfer_items"
       ],
-      "sql": "SELECT id, inventory_item_id, to_inventory_item_id, quantity, item_name, item_unit, unit_cost FROM inventory_transfer_items WHERE transfer_id = $1",
-      "hash": "78a78fe04e0a",
-      "reason": "child table (inventory_transfer_items) in receiveInventoryTransfer; ownership comes from the parent row chosen by the caller",
+      "sql": "SELECT id, inventory_item_id, to_inventory_item_id, quantity, item_name, item_unit, unit_cost FROM inventory_transfer_items WHERE transfer_id = $1 AND restaurant_id = $2",
+      "hash": "e2dd8cd920a5",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:23ffa69637a8",
+      "id": "backend/src/controllers/inventory.js:c7ffd2a4e0a6",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1905,
+      "line": 1907,
       "function": "receiveInventoryTransfer",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_stock"
       ],
-      "sql": "SELECT quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2",
-      "hash": "23ffa69637a8",
-      "reason": "keyed by branch_id (branches) in receiveInventoryTransfer; confirm the parent row was read scoped, nearest restaurant_id at line 1885",
+      "sql": "SELECT quantity FROM inventory_stock WHERE restaurant_id = $1 AND inventory_item_id = $2 AND branch_id = $3",
+      "hash": "c7ffd2a4e0a6",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:208703fcf0f0",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1914,
+      "line": 1916,
       "function": "receiveInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4196,39 +4196,39 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:bb62b00f2434",
+      "id": "backend/src/controllers/inventory.js:4dd5fc40eeb7",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1932,
+      "line": 1934,
       "function": "receiveInventoryTransfer",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_transfer_items"
       ],
-      "sql": "UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2",
-      "hash": "bb62b00f2434",
-      "reason": "child table (inventory_transfer_items) in receiveInventoryTransfer; ownership comes from the parent row chosen by the caller",
+      "sql": "UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2 AND restaurant_id = $3",
+      "hash": "4dd5fc40eeb7",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:7a15fd93ec79",
+      "id": "backend/src/controllers/inventory.js:aca71ed263b6",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1937,
+      "line": 1939,
       "function": "receiveInventoryTransfer",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_transfers"
       ],
-      "sql": "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1",
-      "hash": "7a15fd93ec79",
-      "reason": "primary-key write in receiveInventoryTransfer; the parent row was read scoped at line 1914",
+      "sql": "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+      "hash": "aca71ed263b6",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:76bd3ccdc9af",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1956,
+      "line": 1958,
       "function": "cancelInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4243,7 +4243,7 @@
     {
       "id": "backend/src/controllers/inventory.js:9807f03f433d",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1970,
+      "line": 1972,
       "function": "cancelInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4258,7 +4258,7 @@
     {
       "id": "backend/src/controllers/inventory.js:fcc73483286a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1985,
+      "line": 1987,
       "function": "loadCountDetail",
       "class": "SCOPED",
       "tables": [
@@ -4274,7 +4274,7 @@
     {
       "id": "backend/src/controllers/inventory.js:0c026653dfe4",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1995,
+      "line": 1997,
       "function": "loadCountDetail",
       "class": "REVIEW",
       "tables": [
@@ -4283,14 +4283,14 @@
       ],
       "sql": "SELECT ci.id, ci.count_id, ci.inventory_item_id, i.name AS item_name, ci.unit, ci.book_quantity, ci.actual_quantity, ci.difference, ci.transaction_id FROM inventory_count_items ci JOIN inventory_items i ON i.id = ci.inventory_item_id WHE...",
       "hash": "0c026653dfe4",
-      "reason": "primary-key lookup in loadCountDetail; nearest restaurant_id mention at line 1990",
+      "reason": "primary-key lookup in loadCountDetail; nearest restaurant_id mention at line 1992",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:35ad18a6bae5",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2029,
+      "line": 2031,
       "function": "listInventoryCounts",
       "class": "REVIEW",
       "tables": [
@@ -4307,7 +4307,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a5f01ae76292",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2070,
+      "line": 2072,
       "function": "createInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4322,7 +4322,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6e0332d7291c",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2081,
+      "line": 2083,
       "function": "ids",
       "class": "SCOPED",
       "tables": [
@@ -4338,7 +4338,7 @@
     {
       "id": "backend/src/controllers/inventory.js:4581e5e47259",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2091,
+      "line": 2093,
       "function": "ids",
       "class": "SCOPED",
       "tables": [
@@ -4354,7 +4354,7 @@
     {
       "id": "backend/src/controllers/inventory.js:66bb2d6be4a6",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2102,
+      "line": 2104,
       "function": "ids",
       "class": "REVIEW",
       "tables": [
@@ -4369,7 +4369,7 @@
     {
       "id": "backend/src/controllers/inventory.js:483ba28466f8",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2151,
+      "line": 2153,
       "function": "updateInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4382,24 +4382,24 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:27e23d63c122",
+      "id": "backend/src/controllers/inventory.js:ca6ae0307995",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2164,
+      "line": 2166,
       "function": "updateInventoryCount",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_counts"
       ],
-      "sql": "UPDATE inventory_counts SET notes = COALESCE($1, notes), count_date = COALESCE($2::date, count_date), updated_at = now() WHERE id = $3",
-      "hash": "27e23d63c122",
-      "reason": "primary-key write in updateInventoryCount; the parent row was read scoped at line 2151",
+      "sql": "UPDATE inventory_counts SET notes = COALESCE($1, notes), count_date = COALESCE($2::date, count_date), updated_at = now() WHERE id = $3 AND restaurant_id = $4",
+      "hash": "ca6ae0307995",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:0a94c259d306",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2180,
+      "line": 2183,
       "function": "updateInventoryCount",
       "class": "REVIEW",
       "tables": [
@@ -4414,7 +4414,7 @@
     {
       "id": "backend/src/controllers/inventory.js:8da2a3010211",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2190,
+      "line": 2193,
       "function": "updateInventoryCount",
       "class": "REVIEW",
       "tables": [
@@ -4429,7 +4429,7 @@
     {
       "id": "backend/src/controllers/inventory.js:7e04c9a3bf16",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2224,
+      "line": 2227,
       "function": "postInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4444,7 +4444,7 @@
     {
       "id": "backend/src/controllers/inventory.js:5e1c575a5b71",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2242,
+      "line": 2245,
       "function": "postInventoryCount",
       "class": "REVIEW",
       "tables": [
@@ -4459,7 +4459,7 @@
     {
       "id": "backend/src/controllers/inventory.js:8f7cefb4973d",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2263,
+      "line": 2266,
       "function": "postInventoryCount",
       "class": "REVIEW",
       "tables": [
@@ -4472,24 +4472,24 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:a0968b7443b1",
+      "id": "backend/src/controllers/inventory.js:d1719b6fb790",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2268,
+      "line": 2271,
       "function": "postInventoryCount",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_counts"
       ],
-      "sql": "UPDATE inventory_counts SET status = 'posted', posted_by = $1, posted_at = now(), updated_at = now() WHERE id = $2",
-      "hash": "a0968b7443b1",
-      "reason": "primary-key write in postInventoryCount; the parent row was read scoped at line 2224",
+      "sql": "UPDATE inventory_counts SET status = 'posted', posted_by = $1, posted_at = now(), updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+      "hash": "d1719b6fb790",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:45c0f36d25a3",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2290,
+      "line": 2293,
       "function": "cancelInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4504,7 +4504,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6fbf7be38c8c",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2300,
+      "line": 2303,
       "function": "cancelInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4519,7 +4519,7 @@
     {
       "id": "backend/src/controllers/inventory.js:c3ce5d7574e8",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2351,
+      "line": 2354,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4534,7 +4534,7 @@
     {
       "id": "backend/src/controllers/inventory.js:f0a7091a186b",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2361,
+      "line": 2364,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4547,25 +4547,25 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:9dd1fb274849",
+      "id": "backend/src/controllers/inventory.js:19824376e727",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2368,
+      "line": 2371,
       "function": "updateInventoryItem",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_usage",
         "recipe_lines"
       ],
-      "sql": "SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1) + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c",
-      "hash": "9dd1fb274849",
-      "reason": "keyed by inventory_item_id (inventory_items) in updateInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 2361",
+      "sql": "SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1 AND restaurant_id = $2) + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1 AND restaurant_id = $2) AS c",
+      "hash": "19824376e727",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:0d94c3cb1d9e",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2378,
+      "line": 2381,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4580,7 +4580,7 @@
     {
       "id": "backend/src/controllers/inventory.js:92f6316888a4",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2387,
+      "line": 2390,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4595,7 +4595,7 @@
     {
       "id": "backend/src/controllers/inventory.js:bb0cb375b530",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2494,
+      "line": 2497,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4610,7 +4610,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a545a158d857",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2501,
+      "line": 2504,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4625,7 +4625,7 @@
     {
       "id": "backend/src/controllers/inventory.js:c7f37da243e0",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2518,
+      "line": 2521,
       "function": "supplierPerformance",
       "class": "SCOPED",
       "tables": [
@@ -4642,7 +4642,7 @@
     {
       "id": "backend/src/controllers/inventory.js:454802b10f69",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2581,
+      "line": 2584,
       "function": "createReorderDrafts",
       "class": "SCOPED",
       "tables": [
@@ -4658,7 +4658,7 @@
     {
       "id": "backend/src/controllers/inventory.js:7ff1cfcfbb44",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2598,
+      "line": 2601,
       "function": "createReorderDrafts",
       "class": "SCOPED",
       "tables": [
@@ -4673,7 +4673,7 @@
     {
       "id": "backend/src/controllers/inventory.js:3e9ff8fbe89a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2609,
+      "line": 2612,
       "function": "createReorderDrafts",
       "class": "SCOPED",
       "tables": [
@@ -4688,7 +4688,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a02e88eaf462",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2617,
+      "line": 2620,
       "function": "createReorderDrafts",
       "class": "REVIEW",
       "tables": [
@@ -4703,7 +4703,7 @@
     {
       "id": "backend/src/controllers/inventory.js:61d3b668c5c2",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2663,
+      "line": 2666,
       "function": "inventoryForecast",
       "class": "SCOPED",
       "tables": [
@@ -4719,7 +4719,7 @@
     {
       "id": "backend/src/controllers/inventory.js:cb739e7fe88e",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2712,
+      "line": 2715,
       "function": "computeSuggestions",
       "class": "SCOPED",
       "tables": [
@@ -4739,7 +4739,7 @@
     {
       "id": "backend/src/controllers/inventory.js:c0966988e773",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2839,
+      "line": 2842,
       "function": "createSuggestionsOrder",
       "class": "SCOPED",
       "tables": [
@@ -4754,7 +4754,7 @@
     {
       "id": "backend/src/controllers/inventory.js:448245a769ab",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2849,
+      "line": 2852,
       "function": "createSuggestionsOrder",
       "class": "SCOPED",
       "tables": [
@@ -4769,7 +4769,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a02e88eaf462",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2856,
+      "line": 2859,
       "function": "createSuggestionsOrder",
       "class": "REVIEW",
       "tables": [
@@ -4784,7 +4784,7 @@
     {
       "id": "backend/src/controllers/inventory.js:fdd8db65a57f",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2897,
+      "line": 2900,
       "function": "listLots",
       "class": "SCOPED",
       "tables": [
@@ -4801,7 +4801,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6b1682a9c85a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2947,
+      "line": 2950,
       "function": "materialsKpi",
       "class": "SCOPED",
       "tables": [
@@ -4816,7 +4816,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6e7c7882c37d",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2978,
+      "line": 2981,
       "function": "listInventoryCategories",
       "class": "SCOPED",
       "tables": [
@@ -4831,7 +4831,7 @@
     {
       "id": "backend/src/controllers/inventory.js:38eca4fe07ee",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3002,
+      "line": 3005,
       "function": "createInventoryCategory",
       "class": "SCOPED",
       "tables": [
@@ -4846,7 +4846,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6e9779c8e383",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3025,
+      "line": 3028,
       "function": "deleteInventoryCategory",
       "class": "SCOPED",
       "tables": [
@@ -4861,7 +4861,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6de2b3d48290",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3032,
+      "line": 3035,
       "function": "deleteInventoryCategory",
       "class": "SCOPED",
       "tables": [
@@ -4876,7 +4876,7 @@
     {
       "id": "backend/src/controllers/inventory.js:7a96537543f8",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3046,
+      "line": 3049,
       "function": "runExpirySweep",
       "class": "UNSCOPED",
       "tables": [
@@ -4891,7 +4891,7 @@
     {
       "id": "backend/src/controllers/inventory.js:9df44a7ce2fb",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3076,
+      "line": 3079,
       "function": "wasteReport",
       "class": "REVIEW",
       "tables": [
@@ -4907,7 +4907,7 @@
     {
       "id": "backend/src/controllers/inventory.js:fe6fcb5b1afd",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3100,
+      "line": 3103,
       "function": "deleteInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4922,7 +4922,7 @@
     {
       "id": "backend/src/controllers/inventory.js:14fce7ccff12",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3107,
+      "line": 3110,
       "function": "deleteInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4938,7 +4938,7 @@
     {
       "id": "backend/src/controllers/inventory.js:ac1fa598f8a9",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3115,
+      "line": 3118,
       "function": "deleteInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4953,7 +4953,7 @@
     {
       "id": "backend/src/controllers/inventory.js:e301b62ca489",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3121,
+      "line": 3124,
       "function": "deleteInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4968,7 +4968,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a8593b7593af",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3300,
+      "line": 3303,
       "function": "validRows",
       "class": "SCOPED",
       "tables": [
@@ -4983,7 +4983,7 @@
     {
       "id": "backend/src/controllers/inventory.js:dd4fb857bb44",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3310,
+      "line": 3313,
       "function": "validRows",
       "class": "SCOPED",
       "tables": [
@@ -4998,7 +4998,7 @@
     {
       "id": "backend/src/controllers/inventory.js:b1e10052081b",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3320,
+      "line": 3323,
       "function": "validRows",
       "class": "SCOPED",
       "tables": [
