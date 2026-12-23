@@ -1,14 +1,14 @@
 # Tenant audit report (generated)
 
-Scanned 107 files in `backend/src`: **769 statements** touch a tenant table.
+Scanned 108 files in `backend/src`: **770 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 615 | filters or inserts `restaurant_id` |
-| REVIEW | 144 | primary-key lookup or run-time WHERE; needs the named guard |
-| UNSCOPED | 10 | no tenant filter in the statement |
+| SCOPED | 622 | filters or inserts `restaurant_id` |
+| REVIEW | 136 | primary-key lookup or run-time WHERE; needs the named guard |
+| UNSCOPED | 12 | no tenant filter in the statement |
 
-Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
+Allowlist: 11 entries. Unallowed UNSCOPED: **1**.
 
 ## Findings by file
 
@@ -39,11 +39,11 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/payments.js` | 27 | 26 | 1 | 0 | 0 |
 | `backend/src/controllers/prep-estimate.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/controllers/print.js` | 12 | 11 | 1 | 0 | 0 |
-| `backend/src/controllers/production-units.js` | 16 | 10 | 6 | 0 | 0 |
-| `backend/src/controllers/recipes.js` | 53 | 48 | 5 | 0 | 0 |
+| `backend/src/controllers/production-units.js` | 16 | 11 | 5 | 0 | 0 |
+| `backend/src/controllers/recipes.js` | 53 | 49 | 4 | 0 | 0 |
 | `backend/src/controllers/reports.js` | 32 | 32 | 0 | 0 | 0 |
 | `backend/src/controllers/reservations.js` | 14 | 14 | 0 | 0 | 0 |
-| `backend/src/controllers/settings.js` | 8 | 0 | 8 | 0 | 0 |
+| `backend/src/controllers/settings.js` | 8 | 3 | 5 | 0 | 0 |
 | `backend/src/controllers/shifts.js` | 16 | 13 | 3 | 0 | 0 |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | 0 |
 | `backend/src/controllers/staff.js` | 16 | 14 | 2 | 0 | 0 |
@@ -51,6 +51,7 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/suppliers.js` | 9 | 8 | 1 | 0 | 0 |
 | `backend/src/controllers/sync.js` | 4 | 4 | 0 | 0 | 0 |
 | `backend/src/controllers/tables.js` | 3 | 3 | 0 | 0 | 0 |
+| `backend/src/controllers/tenant-audit-probe.js` | 1 | 0 | 0 | 1 | 1 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/error-log.js` | 6 | 4 | 0 | 2 | 0 |
@@ -58,58 +59,55 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/lib/print-health.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/routes/orders.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/services/alerts.js` | 2 | 1 | 1 | 0 | 0 |
-| `backend/src/services/auth-session.js` | 7 | 1 | 3 | 3 | 0 |
+| `backend/src/services/auth-session.js` | 7 | 1 | 2 | 4 | 0 |
 | `backend/src/services/invoice-mail.js` | 3 | 1 | 2 | 0 | 0 |
 | `backend/src/services/kitchen-tickets.js` | 5 | 3 | 2 | 0 | 0 |
 | `backend/src/services/manager-alerts.js` | 9 | 7 | 1 | 1 | 0 |
 | `backend/src/services/ops-mail.js` | 13 | 9 | 3 | 1 | 0 |
 | `backend/src/services/receipts.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/services/tax.js` | 3 | 0 | 3 | 0 | 0 |
+| `backend/src/services/tax.js` | 3 | 2 | 1 | 0 | 0 |
 
 ## Unallowed UNSCOPED (ranked: write/delete first)
 
 | # | Severity | Location | Tables | SQL |
 |---|---|---|---|---|
+| 1 | High | `backend/src/controllers/tenant-audit-probe.js:1` ((module top level)) | restaurants | `SELECT id, name FROM restaurants` |
 
 ## REVIEW entries (ranked: writes, then lookups with no guard)
 
 | Severity | Location | Function | Tables | Why it may be safe | SQL |
 |---|---|---|---|---|---|
-| Critical (write) | `backend/src/controllers/production-units.js:354` | updateSettings | restaurants | primary-key lookup in updateSettings; no restaurant_id guard found | `UPDATE restaurants SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{auto_kitchen_tickets}', to_jsonb($2::boolean)), updated_at = now() WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/settings.js:226` | updateCurrencySettings | restaurants | primary-key lookup in updateCurrencySettings; no restaurant_id guard found | `UPDATE restaurants SET currency = $1, updated_at = now() WHERE id = $2 RETURNING currency` |
-| Critical (write) | `backend/src/services/auth-session.js:115` | parseRefreshToken | refresh_tokens | primary-key lookup in parseRefreshToken; no restaurant_id guard found | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'rotated' WHERE id = $1` |
-| Critical (write) | `backend/src/services/tax.js:150` | grosses | order_items | primary-key lookup in grosses; no restaurant_id guard found | `UPDATE order_items SET line_total = $1, line_tax_amount = $2, line_tax_rate = $3 WHERE id = $4` |
-| Critical (write) | `backend/src/controllers/aggregators.js:415` | pushPending | aggregator_status_pushes | primary-key lookup in pushPending; nearest restaurant_id mention at line 382 | `UPDATE aggregator_status_pushes SET pushed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/aggregators.js:421` | pushPending | aggregator_status_pushes | primary-key lookup in pushPending; nearest restaurant_id mention at line 382 | `UPDATE aggregator_status_pushes SET attempts = attempts + 1, last_error = $2 WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/auth.js:90` | login | staff | primary-key lookup in login; nearest restaurant_id mention at line 53 | `UPDATE staff SET failed_login_attempts = $1, locked_until = $2, updated_at = now() WHERE id = $3` |
+| Critical (write) | `backend/src/controllers/aggregators.js:415` | pushPending | aggregator_status_pushes | primary-key write in pushPending; the parent row was read scoped at line 382 | `UPDATE aggregator_status_pushes SET pushed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/aggregators.js:421` | pushPending | aggregator_status_pushes | primary-key write in pushPending; the parent row was read scoped at line 382 | `UPDATE aggregator_status_pushes SET attempts = attempts + 1, last_error = $2 WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/auth.js:90` | login | staff | primary-key write in login; the parent row was read scoped at line 53 | `UPDATE staff SET failed_login_attempts = $1, locked_until = $2, updated_at = now() WHERE id = $3` |
 | Critical (write) | `backend/src/controllers/auth.js:132` | login | mfa_recovery_codes | child table (mfa_recovery_codes) in login; ownership comes from the parent row chosen by the caller | `UPDATE mfa_recovery_codes SET used_at = now() WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/auth.js:154` | login | staff | primary-key lookup in login; nearest restaurant_id mention at line 144 | `UPDATE staff SET last_login_at = now(), failed_login_attempts = 0, locked_until = NULL WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/budgets.js:41` | upsertBudget | budgets | primary-key lookup in upsertBudget; nearest restaurant_id mention at line 34 | `UPDATE budgets SET amount = $1, updated_at = now() WHERE id = $2 RETURNING id, branch_id, period, category, amount` |
+| Critical (write) | `backend/src/controllers/auth.js:154` | login | staff | primary-key write in login; the parent row was read scoped at line 144 | `UPDATE staff SET last_login_at = now(), failed_login_attempts = 0, locked_until = NULL WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/budgets.js:41` | upsertBudget | budgets | primary-key write in upsertBudget; the parent row was read scoped at line 34 | `UPDATE budgets SET amount = $1, updated_at = now() WHERE id = $2 RETURNING id, branch_id, period, category, amount` |
 | Critical (write) | `backend/src/controllers/checklists.js:227` | ensureRun | checklist_items, checklist_run_items | child table (checklist_items, checklist_run_items) in ensureRun; ownership comes from the parent row chosen by the caller | `INSERT INTO checklist_run_items (run_id, item_id, label, is_mandatory, sort_order) SELECT $1, i.id, i.label, i.is_mandatory, i.sort_order FROM checklist_items i WHERE i.checklist_id = $2 AND i.is_active ORDER BY i.sort_order, i.label` |
-| Critical (write) | `backend/src/controllers/checklists.js:343` | completeRun | checklist_runs, staff | primary-key lookup in completeRun; nearest restaurant_id mention at line 331 | `UPDATE checklist_runs SET status = 'complete', completed_by = (SELECT id FROM staff WHERE id = $2::uuid), completed_at = now(), updated_at = now() WHERE id = $1 RETURNING id, shift_id, kind, status, completed_by, completed_at` |
-| Critical (write) | `backend/src/controllers/email-schedules.js:116` | summary | email_schedules | primary-key lookup in summary; nearest restaurant_id mention at line 107 | `UPDATE email_schedules SET last_sent_at = now(), next_run_at = $1, updated_at = now() WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/email-schedules.js:125` | summary | email_schedules | primary-key lookup in summary; nearest restaurant_id mention at line 107 | `UPDATE email_schedules SET next_run_at = $1, updated_at = now() WHERE id = $2` |
+| Critical (write) | `backend/src/controllers/checklists.js:343` | completeRun | checklist_runs, staff | primary-key write in completeRun; the parent row was read scoped at line 331 | `UPDATE checklist_runs SET status = 'complete', completed_by = (SELECT id FROM staff WHERE id = $2::uuid), completed_at = now(), updated_at = now() WHERE id = $1 RETURNING id, shift_id, kind, status, completed_by, completed_at` |
+| Critical (write) | `backend/src/controllers/email-schedules.js:116` | summary | email_schedules | primary-key write in summary; the parent row was read scoped at line 107 | `UPDATE email_schedules SET last_sent_at = now(), next_run_at = $1, updated_at = now() WHERE id = $2` |
+| Critical (write) | `backend/src/controllers/email-schedules.js:125` | summary | email_schedules | primary-key write in summary; the parent row was read scoped at line 107 | `UPDATE email_schedules SET next_run_at = $1, updated_at = now() WHERE id = $2` |
 | Critical (write) | `backend/src/controllers/inventory.js:282` | expireExpiredLots | inventory_stock | keyed by branch_id (branches) in expireExpiredLots; confirm the parent row was read scoped, nearest restaurant_id at line 265 | `UPDATE inventory_stock SET quantity = quantity - $1, updated_at = now() WHERE inventory_item_id = $2 AND branch_id = $3` |
-| Critical (write) | `backend/src/controllers/inventory.js:287` | expireExpiredLots | inventory_lots | primary-key lookup in expireExpiredLots; nearest restaurant_id mention at line 265 | `UPDATE inventory_lots SET remaining_qty = 0, updated_at = now() WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/inventory.js:287` | expireExpiredLots | inventory_lots | primary-key write in expireExpiredLots; the parent row was read scoped at line 265 | `UPDATE inventory_lots SET remaining_qty = 0, updated_at = now() WHERE id = $1` |
 | Critical (write) | `backend/src/controllers/inventory.js:1308` | createPurchaseOrder | purchase_order_items | child table (purchase_order_items) in createPurchaseOrder; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost, expiry_date, batch_no) VALUES ($1, $2, $3, $4, $5, $6)` |
 | Critical (write) | `backend/src/controllers/inventory.js:1413` | receivePurchaseOrder | purchase_order_items | child table (purchase_order_items) in receivePurchaseOrder; ownership comes from the parent row chosen by the caller | `UPDATE purchase_order_items SET received_quantity = received_quantity + $1, expiry_date = COALESCE($2, expiry_date), batch_no = COALESCE($3, batch_no) WHERE id = $4` |
-| Critical (write) | `backend/src/controllers/inventory.js:1443` | receivePurchaseOrder | inventory_items | primary-key lookup in receivePurchaseOrder; nearest restaurant_id mention at line 1367 | `UPDATE inventory_items SET supplier_id = COALESCE(supplier_id, $1) WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/inventory.js:1465` | receivePurchaseOrder | inventory_items | primary-key lookup in receivePurchaseOrder; nearest restaurant_id mention at line 1367 | `UPDATE inventory_items SET expiry_date = COALESCE($1, expiry_date), batch_no = COALESCE($2, batch_no), unit_cost = $3 WHERE id = $4` |
-| Critical (write) | `backend/src/controllers/inventory.js:1477` | receivePurchaseOrder | purchase_orders | primary-key lookup in receivePurchaseOrder; nearest restaurant_id mention at line 1367 | `UPDATE purchase_orders SET status = 'received', received_at = now(), updated_at = now() WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/inventory.js:1482` | receivePurchaseOrder | purchase_orders | primary-key lookup in receivePurchaseOrder; nearest restaurant_id mention at line 1367 | `UPDATE purchase_orders SET status = 'ordered', updated_at = now() WHERE id = $1 AND status = 'draft'` |
-| Critical (write) | `backend/src/controllers/inventory.js:1631` | createInventoryItem | inventory_items | primary-key lookup in createInventoryItem; nearest restaurant_id mention at line 1598 | `UPDATE inventory_items SET supplier_id = $1 WHERE id = $2` |
+| Critical (write) | `backend/src/controllers/inventory.js:1443` | receivePurchaseOrder | inventory_items | primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1367 | `UPDATE inventory_items SET supplier_id = COALESCE(supplier_id, $1) WHERE id = $2` |
+| Critical (write) | `backend/src/controllers/inventory.js:1465` | receivePurchaseOrder | inventory_items | primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1367 | `UPDATE inventory_items SET expiry_date = COALESCE($1, expiry_date), batch_no = COALESCE($2, batch_no), unit_cost = $3 WHERE id = $4` |
+| Critical (write) | `backend/src/controllers/inventory.js:1477` | receivePurchaseOrder | purchase_orders | primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1367 | `UPDATE purchase_orders SET status = 'received', received_at = now(), updated_at = now() WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/inventory.js:1482` | receivePurchaseOrder | purchase_orders | primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1367 | `UPDATE purchase_orders SET status = 'ordered', updated_at = now() WHERE id = $1 AND status = 'draft'` |
+| Critical (write) | `backend/src/controllers/inventory.js:1631` | createInventoryItem | inventory_items | primary-key write in createInventoryItem; the parent row was read scoped at line 1598 | `UPDATE inventory_items SET supplier_id = $1 WHERE id = $2` |
 | Critical (write) | `backend/src/controllers/inventory.js:1641` | createInventoryItem | inventory_stock | keyed by branch_id (branches) in createInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 1598 | `UPDATE inventory_stock SET min_quantity = $1, updated_at = now() WHERE inventory_item_id = $2 AND branch_id = $3` |
-| Critical (write) | `backend/src/controllers/inventory.js:1646` | createInventoryItem | inventory_items | primary-key lookup in createInventoryItem; nearest restaurant_id mention at line 1598 | `UPDATE inventory_items SET min_quantity = $1 WHERE id = $2` |
+| Critical (write) | `backend/src/controllers/inventory.js:1646` | createInventoryItem | inventory_items | primary-key write in createInventoryItem; the parent row was read scoped at line 1598 | `UPDATE inventory_items SET min_quantity = $1 WHERE id = $2` |
 | Critical (write) | `backend/src/controllers/inventory.js:1814` | createInventoryTransfer | inventory_transfer_items | child table (inventory_transfer_items) in createInventoryTransfer; ownership comes from the parent row chosen by the caller | `INSERT INTO inventory_transfer_items (transfer_id, inventory_item_id, to_inventory_item_id, item_name, item_unit, quantity, unit_cost) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id` |
-| Critical (write) | `backend/src/controllers/inventory.js:1845` | createInventoryTransfer | inventory_transfers | primary-key lookup in createInventoryTransfer; nearest restaurant_id mention at line 1792 | `UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/inventory.js:1845` | createInventoryTransfer | inventory_transfers | primary-key write in createInventoryTransfer; the parent row was read scoped at line 1792 | `UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1` |
 | Critical (write) | `backend/src/controllers/inventory.js:1927` | receiveInventoryTransfer | inventory_transfer_items | child table (inventory_transfer_items) in receiveInventoryTransfer; ownership comes from the parent row chosen by the caller | `UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/inventory.js:1932` | receiveInventoryTransfer | inventory_transfers | primary-key lookup in receiveInventoryTransfer; nearest restaurant_id mention at line 1909 | `UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/inventory.js:1932` | receiveInventoryTransfer | inventory_transfers | primary-key write in receiveInventoryTransfer; the parent row was read scoped at line 1909 | `UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1` |
 | Critical (write) | `backend/src/controllers/inventory.js:2097` | ids | inventory_count_items | child table (inventory_count_items) in ids; ownership comes from the parent row chosen by the caller | `INSERT INTO inventory_count_items (count_id, inventory_item_id, unit, book_quantity) VALUES ($1, $2, $3, $4)` |
-| Critical (write) | `backend/src/controllers/inventory.js:2159` | updateInventoryCount | inventory_counts | primary-key lookup in updateInventoryCount; nearest restaurant_id mention at line 2146 | `UPDATE inventory_counts SET notes = COALESCE($1, notes), count_date = COALESCE($2::date, count_date), updated_at = now() WHERE id = $3` |
+| Critical (write) | `backend/src/controllers/inventory.js:2159` | updateInventoryCount | inventory_counts | primary-key write in updateInventoryCount; the parent row was read scoped at line 2146 | `UPDATE inventory_counts SET notes = COALESCE($1, notes), count_date = COALESCE($2::date, count_date), updated_at = now() WHERE id = $3` |
 | Critical (write) | `backend/src/controllers/inventory.js:2175` | updateInventoryCount | inventory_count_items | child table (inventory_count_items) in updateInventoryCount; ownership comes from the parent row chosen by the caller | `UPDATE inventory_count_items SET actual_quantity = $1 WHERE id = $2 AND count_id = $3 RETURNING id` |
 | Critical (write) | `backend/src/controllers/inventory.js:2185` | updateInventoryCount | inventory_count_items | child table (inventory_count_items) in updateInventoryCount; ownership comes from the parent row chosen by the caller | `UPDATE inventory_count_items SET actual_quantity = $1 WHERE count_id = $2 AND inventory_item_id = $3 RETURNING id` |
 | Critical (write) | `backend/src/controllers/inventory.js:2258` | postInventoryCount | inventory_count_items | child table (inventory_count_items) in postInventoryCount; ownership comes from the parent row chosen by the caller | `UPDATE inventory_count_items SET transaction_id = $1 WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/inventory.js:2263` | postInventoryCount | inventory_counts | primary-key lookup in postInventoryCount; nearest restaurant_id mention at line 2219 | `UPDATE inventory_counts SET status = 'posted', posted_by = $1, posted_at = now(), updated_at = now() WHERE id = $2` |
+| Critical (write) | `backend/src/controllers/inventory.js:2263` | postInventoryCount | inventory_counts | primary-key write in postInventoryCount; the parent row was read scoped at line 2219 | `UPDATE inventory_counts SET status = 'posted', posted_by = $1, posted_at = now(), updated_at = now() WHERE id = $2` |
 | Critical (write) | `backend/src/controllers/inventory.js:2488` | updateInventoryItem | inventory_items | filter built at run time in updateInventoryItem; confirm the added condition includes restaurant_id | `UPDATE inventory_items SET ? WHERE id = $?` |
 | Critical (write) | `backend/src/controllers/inventory.js:2609` | createReorderDrafts | purchase_order_items | child table (purchase_order_items) in createReorderDrafts; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
 | Critical (write) | `backend/src/controllers/inventory.js:2848` | createSuggestionsOrder | purchase_order_items | child table (purchase_order_items) in createSuggestionsOrder; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
@@ -117,14 +115,11 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | Critical (write) | `backend/src/controllers/mfa.js:63` | verifyEnrollment | mfa_recovery_codes | child table (mfa_recovery_codes) in verifyEnrollment; ownership comes from the parent row chosen by the caller | `INSERT INTO mfa_recovery_codes (staff_id, code_hash) VALUES ($1, $2)` |
 | Critical (write) | `backend/src/controllers/mfa.js:102` | disable | mfa_recovery_codes | child table (mfa_recovery_codes) in disable; ownership comes from the parent row chosen by the caller | `UPDATE mfa_recovery_codes SET used_at = now() WHERE id = $1` |
 | Critical (write) | `backend/src/controllers/mfa.js:115` | disable | mfa_recovery_codes | child table (mfa_recovery_codes) in disable; ownership comes from the parent row chosen by the caller | `DELETE FROM mfa_recovery_codes WHERE staff_id = $1` |
-| Critical (write) | `backend/src/controllers/production-units.js:284` | deleteUnit | production_units | primary-key lookup in deleteUnit; nearest restaurant_id mention at line 282 | `UPDATE production_units SET is_active = FALSE WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/production-units.js:286` | deleteUnit | production_units | primary-key lookup in deleteUnit; nearest restaurant_id mention at line 282 | `DELETE FROM production_units WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/production-units.js:284` | deleteUnit | production_units | primary-key write in deleteUnit; the parent row was read scoped at line 282 | `UPDATE production_units SET is_active = FALSE WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/production-units.js:286` | deleteUnit | production_units | primary-key write in deleteUnit; the parent row was read scoped at line 282 | `DELETE FROM production_units WHERE id = $1` |
 | Critical (write) | `backend/src/controllers/recipes.js:731` | placeholders | recipes | filter built at run time in placeholders; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (?) RETURNING id` |
-| Critical (write) | `backend/src/controllers/recipes.js:924` | updateRecipeTargets | restaurants | primary-key lookup in updateRecipeTargets; nearest restaurant_id mention at line 906 | `UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2` |
 | Critical (write) | `backend/src/controllers/recipes.js:1695` | defaultDish | recipes | filter built at run time in defaultDish; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (${cols.map((_, i) =>` |
-| Critical (write) | `backend/src/controllers/settings.js:81` | updateSmtpSettings | restaurants | primary-key lookup in updateSmtpSettings; nearest restaurant_id mention at line 54 | `UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/settings.js:173` | updateAlertSettings | restaurants | primary-key lookup in updateAlertSettings; nearest restaurant_id mention at line 133 | `UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2` |
-| Critical (write) | `backend/src/services/ops-mail.js:95` | notifyOverdueOrders | orders | primary-key lookup in notifyOverdueOrders; nearest restaurant_id mention at line 74 | `UPDATE orders SET overdue_notified_at = now() WHERE id = ANY($1::uuid[])` |
+| Critical (write) | `backend/src/services/ops-mail.js:95` | notifyOverdueOrders | orders | primary-key write in notifyOverdueOrders; the parent row was read scoped at line 74 | `UPDATE orders SET overdue_notified_at = now() WHERE id = ANY($1::uuid[])` |
 | High (read) | `backend/src/controllers/checklists.js:278` | refreshRunStatus | checklist_run_items, checklist_runs, staff | primary-key lookup in refreshRunStatus; no restaurant_id guard found | `WITH state AS ( SELECT COUNT(*) FILTER (WHERE is_mandatory AND NOT is_checked)::int AS left_mandatory FROM checklist_run_items WHERE run_id = $1 ) UPDATE checklist_runs r SET status = CASE WHEN s.left_mandatory = 0 THEN 'complete' ELSE '...` |
 | High (read) | `backend/src/controllers/daily-pl.js:198` | laborForRange | restaurants | primary-key lookup in laborForRange; no restaurant_id guard found | `SELECT settings FROM restaurants WHERE id = $1` |
 | High (read) | `backend/src/controllers/discounts.js:637` | itemIds | menu_items | primary-key lookup in itemIds; no restaurant_id guard found | `SELECT id, category_id FROM menu_items WHERE id = ANY($1::uuid[])` |
@@ -147,7 +142,6 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/services/manager-alerts.js:198` | runAlertSweep | restaurants | primary-key lookup in runAlertSweep; no restaurant_id guard found | `SELECT id, name, settings FROM restaurants WHERE id = $1` |
 | High (read) | `backend/src/services/ops-mail.js:249` | notifyShiftClosed | restaurants | primary-key lookup in notifyShiftClosed; no restaurant_id guard found | `SELECT name, settings FROM restaurants WHERE id = $1` |
 | High (read) | `backend/src/services/tax.js:77` | taxSettings | restaurants | primary-key lookup in taxSettings; no restaurant_id guard found | `SELECT tax_mode, tax_rate, service_charge_rate FROM restaurants WHERE id = $1` |
-| High (read) | `backend/src/services/tax.js:131` | applyDiscountToLines | order_items | primary-key lookup in applyDiscountToLines; no restaurant_id guard found | `SELECT id, unit_price, qty, modifier_delta, line_discount FROM order_items WHERE order_id = $1 ORDER BY created_at, id` |
 | High (read) | `backend/src/controllers/aggregators.js:194` | listMap | aggregator_menu_map, menu_items | keyed by channel_id (aggregator_channels) in listMap; confirm the parent row was read scoped, nearest restaurant_id at line 188 | `SELECT m.id, m.external_item_id, m.menu_item_id, mi.name AS item_name FROM aggregator_menu_map m JOIN menu_items mi ON mi.id = m.menu_item_id WHERE m.channel_id = $1 ORDER BY m.external_item_id` |
 | High (read) | `backend/src/controllers/aggregators.js:252` | intakeOrder | aggregator_channels | no tenant filter in the literal, but restaurant_id appears at line 252 in intakeOrder; confirm the statement is covered | `SELECT id, restaurant_id, branch_id, is_enabled FROM aggregator_channels WHERE provider = $1 AND api_key_hash = $2` |
 | High (read) | `backend/src/controllers/aggregators.js:261` | intakeOrder | aggregator_orders | keyed by channel_id (aggregator_channels) in intakeOrder; confirm the parent row was read scoped, nearest restaurant_id at line 252 | `SELECT order_id FROM aggregator_orders WHERE channel_id = $1 AND external_order_id = $2` |
@@ -248,3 +242,4 @@ The scan is static: it proves a filter is in the statement, not that every route
 | `backend/src/services/auth-session.js:9f6bf30fe279` | Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path stays cross-tenant in Phase 13. |
 | `backend/src/services/manager-alerts.js:035a5e0e769b` | Scheduler: lists restaurants to run the alert sweep per tenant. Moves to systemPool in Phase 13. |
 | `backend/src/services/ops-mail.js:035a5e0e769b` | Scheduler: lists restaurants to send the ops mail per tenant. Moves to systemPool in Phase 13. |
+| `backend/src/services/auth-session.js:0dd28d688080` | Refresh-token rotation: the row was loaded by token_hash + staff_id + family_id in parseRefreshToken, so revoking that id cannot touch another tenant. Add restaurant_id when refresh_tokens gets one (Phase 14). |

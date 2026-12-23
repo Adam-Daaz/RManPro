@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-23T20:31:41.486Z",
-  "files": 107,
-  "statements": 769,
+  "generatedAt": "2026-12-23T20:41:55.900Z",
+  "files": 108,
+  "statements": 770,
   "counts": {
-    "SCOPED": 615,
-    "REVIEW": 144,
-    "UNSCOPED": 10
+    "SCOPED": 622,
+    "REVIEW": 136,
+    "UNSCOPED": 12
   },
-  "allowlistEntries": 10,
-  "unallowedUnscoped": 0,
+  "allowlistEntries": 11,
+  "unallowedUnscoped": 1,
   "findings": [
     {
       "id": "backend/src/controllers/aggregators.js:cca8ad0b3903",
@@ -285,7 +285,7 @@
       ],
       "sql": "UPDATE aggregator_status_pushes SET pushed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = $1",
       "hash": "16584edef471",
-      "reason": "primary-key lookup in pushPending; nearest restaurant_id mention at line 382",
+      "reason": "primary-key write in pushPending; the parent row was read scoped at line 382",
       "allowed": false,
       "allowReason": ""
     },
@@ -300,7 +300,7 @@
       ],
       "sql": "UPDATE aggregator_status_pushes SET attempts = attempts + 1, last_error = $2 WHERE id = $1",
       "hash": "b3abb33032b7",
-      "reason": "primary-key lookup in pushPending; nearest restaurant_id mention at line 382",
+      "reason": "primary-key write in pushPending; the parent row was read scoped at line 382",
       "allowed": false,
       "allowReason": ""
     },
@@ -361,7 +361,7 @@
       ],
       "sql": "UPDATE staff SET failed_login_attempts = $1, locked_until = $2, updated_at = now() WHERE id = $3",
       "hash": "b176528f373e",
-      "reason": "primary-key lookup in login; nearest restaurant_id mention at line 53",
+      "reason": "primary-key write in login; the parent row was read scoped at line 53",
       "allowed": false,
       "allowReason": ""
     },
@@ -422,7 +422,7 @@
       ],
       "sql": "UPDATE staff SET last_login_at = now(), failed_login_attempts = 0, locked_until = NULL WHERE id = $1",
       "hash": "6cc93e4f148a",
-      "reason": "primary-key lookup in login; nearest restaurant_id mention at line 144",
+      "reason": "primary-key write in login; the parent row was read scoped at line 144",
       "allowed": false,
       "allowReason": ""
     },
@@ -603,7 +603,7 @@
       ],
       "sql": "UPDATE budgets SET amount = $1, updated_at = now() WHERE id = $2 RETURNING id, branch_id, period, category, amount",
       "hash": "3340319caccd",
-      "reason": "primary-key lookup in upsertBudget; nearest restaurant_id mention at line 34",
+      "reason": "primary-key write in upsertBudget; the parent row was read scoped at line 34",
       "allowed": false,
       "allowReason": ""
     },
@@ -1070,7 +1070,7 @@
       ],
       "sql": "UPDATE checklist_runs SET status = 'complete', completed_by = (SELECT id FROM staff WHERE id = $2::uuid), completed_at = now(), updated_at = now() WHERE id = $1 RETURNING id, shift_id, kind, status, completed_by, completed_at",
       "hash": "64a0df87ac36",
-      "reason": "primary-key lookup in completeRun; nearest restaurant_id mention at line 331",
+      "reason": "primary-key write in completeRun; the parent row was read scoped at line 331",
       "allowed": false,
       "allowReason": ""
     },
@@ -2914,7 +2914,7 @@
       ],
       "sql": "UPDATE email_schedules SET last_sent_at = now(), next_run_at = $1, updated_at = now() WHERE id = $2",
       "hash": "49a35f38575d",
-      "reason": "primary-key lookup in summary; nearest restaurant_id mention at line 107",
+      "reason": "primary-key write in summary; the parent row was read scoped at line 107",
       "allowed": false,
       "allowReason": ""
     },
@@ -2929,7 +2929,7 @@
       ],
       "sql": "UPDATE email_schedules SET next_run_at = $1, updated_at = now() WHERE id = $2",
       "hash": "893973a2bcdc",
-      "reason": "primary-key lookup in summary; nearest restaurant_id mention at line 107",
+      "reason": "primary-key write in summary; the parent row was read scoped at line 107",
       "allowed": false,
       "allowReason": ""
     },
@@ -3244,7 +3244,7 @@
       ],
       "sql": "UPDATE inventory_lots SET remaining_qty = 0, updated_at = now() WHERE id = $1",
       "hash": "dce78a8d47ce",
-      "reason": "primary-key lookup in expireExpiredLots; nearest restaurant_id mention at line 265",
+      "reason": "primary-key write in expireExpiredLots; the parent row was read scoped at line 265",
       "allowed": false,
       "allowReason": ""
     },
@@ -3860,7 +3860,7 @@
       ],
       "sql": "UPDATE inventory_items SET supplier_id = COALESCE(supplier_id, $1) WHERE id = $2",
       "hash": "1d4ba8602f1b",
-      "reason": "primary-key lookup in receivePurchaseOrder; nearest restaurant_id mention at line 1367",
+      "reason": "primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1367",
       "allowed": false,
       "allowReason": ""
     },
@@ -3905,7 +3905,7 @@
       ],
       "sql": "UPDATE inventory_items SET expiry_date = COALESCE($1, expiry_date), batch_no = COALESCE($2, batch_no), unit_cost = $3 WHERE id = $4",
       "hash": "44b7fa76ef7b",
-      "reason": "primary-key lookup in receivePurchaseOrder; nearest restaurant_id mention at line 1367",
+      "reason": "primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1367",
       "allowed": false,
       "allowReason": ""
     },
@@ -3935,7 +3935,7 @@
       ],
       "sql": "UPDATE purchase_orders SET status = 'received', received_at = now(), updated_at = now() WHERE id = $1",
       "hash": "db16671d3811",
-      "reason": "primary-key lookup in receivePurchaseOrder; nearest restaurant_id mention at line 1367",
+      "reason": "primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1367",
       "allowed": false,
       "allowReason": ""
     },
@@ -3950,7 +3950,7 @@
       ],
       "sql": "UPDATE purchase_orders SET status = 'ordered', updated_at = now() WHERE id = $1 AND status = 'draft'",
       "hash": "73cb6e9bbb57",
-      "reason": "primary-key lookup in receivePurchaseOrder; nearest restaurant_id mention at line 1367",
+      "reason": "primary-key write in receivePurchaseOrder; the parent row was read scoped at line 1367",
       "allowed": false,
       "allowReason": ""
     },
@@ -4010,7 +4010,7 @@
       ],
       "sql": "UPDATE inventory_items SET supplier_id = $1 WHERE id = $2",
       "hash": "9d7c57780c1a",
-      "reason": "primary-key lookup in createInventoryItem; nearest restaurant_id mention at line 1598",
+      "reason": "primary-key write in createInventoryItem; the parent row was read scoped at line 1598",
       "allowed": false,
       "allowReason": ""
     },
@@ -4040,7 +4040,7 @@
       ],
       "sql": "UPDATE inventory_items SET min_quantity = $1 WHERE id = $2",
       "hash": "71ad3eb01848",
-      "reason": "primary-key lookup in createInventoryItem; nearest restaurant_id mention at line 1598",
+      "reason": "primary-key write in createInventoryItem; the parent row was read scoped at line 1598",
       "allowed": false,
       "allowReason": ""
     },
@@ -4131,7 +4131,7 @@
       ],
       "sql": "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1",
       "hash": "7a15fd93ec79",
-      "reason": "primary-key lookup in createInventoryTransfer; nearest restaurant_id mention at line 1792",
+      "reason": "primary-key write in createInventoryTransfer; the parent row was read scoped at line 1792",
       "allowed": false,
       "allowReason": ""
     },
@@ -4221,7 +4221,7 @@
       ],
       "sql": "UPDATE inventory_transfers SET status = 'completed', received_at = now(), updated_at = now() WHERE id = $1",
       "hash": "7a15fd93ec79",
-      "reason": "primary-key lookup in receiveInventoryTransfer; nearest restaurant_id mention at line 1909",
+      "reason": "primary-key write in receiveInventoryTransfer; the parent row was read scoped at line 1909",
       "allowed": false,
       "allowReason": ""
     },
@@ -4392,7 +4392,7 @@
       ],
       "sql": "UPDATE inventory_counts SET notes = COALESCE($1, notes), count_date = COALESCE($2::date, count_date), updated_at = now() WHERE id = $3",
       "hash": "27e23d63c122",
-      "reason": "primary-key lookup in updateInventoryCount; nearest restaurant_id mention at line 2146",
+      "reason": "primary-key write in updateInventoryCount; the parent row was read scoped at line 2146",
       "allowed": false,
       "allowReason": ""
     },
@@ -4482,7 +4482,7 @@
       ],
       "sql": "UPDATE inventory_counts SET status = 'posted', posted_by = $1, posted_at = now(), updated_at = now() WHERE id = $2",
       "hash": "a0968b7443b1",
-      "reason": "primary-key lookup in postInventoryCount; nearest restaurant_id mention at line 2219",
+      "reason": "primary-key write in postInventoryCount; the parent row was read scoped at line 2219",
       "allowed": false,
       "allowReason": ""
     },
@@ -8149,7 +8149,7 @@
       ],
       "sql": "UPDATE production_units SET is_active = FALSE WHERE id = $1",
       "hash": "2150c4b8ce26",
-      "reason": "primary-key lookup in deleteUnit; nearest restaurant_id mention at line 282",
+      "reason": "primary-key write in deleteUnit; the parent row was read scoped at line 282",
       "allowed": false,
       "allowReason": ""
     },
@@ -8164,7 +8164,7 @@
       ],
       "sql": "DELETE FROM production_units WHERE id = $1",
       "hash": "1e78bb45119c",
-      "reason": "primary-key lookup in deleteUnit; nearest restaurant_id mention at line 282",
+      "reason": "primary-key write in deleteUnit; the parent row was read scoped at line 282",
       "allowed": false,
       "allowReason": ""
     },
@@ -8218,13 +8218,13 @@
       "file": "backend/src/controllers/production-units.js",
       "line": 354,
       "function": "updateSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{auto_kitchen_tickets}', to_jsonb($2::boolean)), updated_at = now() WHERE id = $1",
       "hash": "5a267df27bf4",
-      "reason": "primary-key lookup in updateSettings; no restaurant_id guard found",
+      "reason": "update of the tenant row (restaurants) by its own id in updateSettings",
       "allowed": false,
       "allowReason": ""
     },
@@ -8760,13 +8760,13 @@
       "file": "backend/src/controllers/recipes.js",
       "line": 924,
       "function": "updateRecipeTargets",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
-      "reason": "primary-key lookup in updateRecipeTargets; nearest restaurant_id mention at line 906",
+      "reason": "update of the tenant row (restaurants) by its own id in updateRecipeTargets",
       "allowed": false,
       "allowReason": ""
     },
@@ -9832,13 +9832,13 @@
       "file": "backend/src/controllers/settings.js",
       "line": 81,
       "function": "updateSmtpSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
-      "reason": "primary-key lookup in updateSmtpSettings; nearest restaurant_id mention at line 54",
+      "reason": "update of the tenant row (restaurants) by its own id in updateSmtpSettings",
       "allowed": false,
       "allowReason": ""
     },
@@ -9877,13 +9877,13 @@
       "file": "backend/src/controllers/settings.js",
       "line": 173,
       "function": "updateAlertSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
-      "reason": "primary-key lookup in updateAlertSettings; nearest restaurant_id mention at line 133",
+      "reason": "update of the tenant row (restaurants) by its own id in updateAlertSettings",
       "allowed": false,
       "allowReason": ""
     },
@@ -9907,13 +9907,13 @@
       "file": "backend/src/controllers/settings.js",
       "line": 226,
       "function": "updateCurrencySettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET currency = $1, updated_at = now() WHERE id = $2 RETURNING currency",
       "hash": "faa70ad36b18",
-      "reason": "primary-key lookup in updateCurrencySettings; no restaurant_id guard found",
+      "reason": "update of the tenant row (restaurants) by its own id in updateCurrencySettings",
       "allowed": false,
       "allowReason": ""
     },
@@ -10960,6 +10960,21 @@
       "allowReason": ""
     },
     {
+      "id": "backend/src/controllers/tenant-audit-probe.js:69123464ed8a",
+      "file": "backend/src/controllers/tenant-audit-probe.js",
+      "line": 1,
+      "function": "(module top level)",
+      "class": "UNSCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT id, name FROM restaurants",
+      "hash": "69123464ed8a",
+      "reason": "tenant table(s) restaurants read without restaurant_id in (module top level)",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/lib/audit.js:79ef952df275",
       "file": "backend/src/lib/audit.js",
       "line": 15,
@@ -11205,15 +11220,15 @@
       "file": "backend/src/services/auth-session.js",
       "line": 115,
       "function": "parseRefreshToken",
-      "class": "REVIEW",
+      "class": "UNSCOPED",
       "tables": [
         "refresh_tokens"
       ],
       "sql": "UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'rotated' WHERE id = $1",
       "hash": "0dd28d688080",
-      "reason": "primary-key lookup in parseRefreshToken; no restaurant_id guard found",
-      "allowed": false,
-      "allowReason": ""
+      "reason": "primary-key write in parseRefreshToken with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
+      "allowed": true,
+      "allowReason": "Refresh-token rotation: the row was loaded by token_hash + staff_id + family_id in parseRefreshToken, so revoking that id cannot touch another tenant. Add restaurant_id when refresh_tokens gets one (Phase 14)."
     },
     {
       "id": "backend/src/services/auth-session.js:9f6bf30fe279",
@@ -11554,7 +11569,7 @@
       ],
       "sql": "UPDATE orders SET overdue_notified_at = now() WHERE id = ANY($1::uuid[])",
       "hash": "4024abee973a",
-      "reason": "primary-key lookup in notifyOverdueOrders; nearest restaurant_id mention at line 74",
+      "reason": "primary-key write in notifyOverdueOrders; the parent row was read scoped at line 74",
       "allowed": false,
       "allowReason": ""
     },
@@ -11756,32 +11771,32 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/services/tax.js:63f997c4bdad",
+      "id": "backend/src/services/tax.js:0ed23642a90c",
       "file": "backend/src/services/tax.js",
       "line": 131,
       "function": "applyDiscountToLines",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "order_items"
       ],
-      "sql": "SELECT id, unit_price, qty, modifier_delta, line_discount FROM order_items WHERE order_id = $1 ORDER BY created_at, id",
-      "hash": "63f997c4bdad",
-      "reason": "primary-key lookup in applyDiscountToLines; no restaurant_id guard found",
+      "sql": "SELECT id, unit_price, qty, modifier_delta, line_discount FROM order_items WHERE order_id = $1 AND restaurant_id = $2 ORDER BY created_at, id",
+      "hash": "0ed23642a90c",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/services/tax.js:2100d4d2f899",
+      "id": "backend/src/services/tax.js:f97d250d1887",
       "file": "backend/src/services/tax.js",
       "line": 150,
       "function": "grosses",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "order_items"
       ],
-      "sql": "UPDATE order_items SET line_total = $1, line_tax_amount = $2, line_tax_rate = $3 WHERE id = $4",
-      "hash": "2100d4d2f899",
-      "reason": "primary-key lookup in grosses; no restaurant_id guard found",
+      "sql": "UPDATE order_items SET line_total = $1, line_tax_amount = $2, line_tax_rate = $3 WHERE id = $4 AND restaurant_id = $5",
+      "hash": "f97d250d1887",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     }

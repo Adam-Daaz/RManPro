@@ -129,9 +129,9 @@ async function applyDiscountToLines(client, { orderId, restaurantId, discountTot
   const { taxMode, taxRate } = await taxSettings(client, restaurantId);
   const lines = await client.query(
     `SELECT id, unit_price, qty, modifier_delta, line_discount
-       FROM order_items WHERE order_id = $1
+       FROM order_items WHERE order_id = $1 AND restaurant_id = $2
       ORDER BY created_at, id`,
-    [orderId]
+    [orderId, restaurantId]
   );
   if (lines.rows.length === 0) return;
 
@@ -147,8 +147,8 @@ async function applyDiscountToLines(client, { orderId, restaurantId, discountTot
   for (let i = 0; i < lines.rows.length; i += 1) {
     const split = computeLineTax({ gross: shares[i], taxRate, taxMode });
     await client.query(
-      "UPDATE order_items SET line_total = $1, line_tax_amount = $2, line_tax_rate = $3 WHERE id = $4",
-      [split.net, split.tax, split.rate, lines.rows[i].id]
+      "UPDATE order_items SET line_total = $1, line_tax_amount = $2, line_tax_rate = $3 WHERE id = $4 AND restaurant_id = $5",
+      [split.net, split.tax, split.rate, lines.rows[i].id, restaurantId]
     );
   }
 }

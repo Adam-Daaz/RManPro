@@ -39,6 +39,10 @@
     {
       "id": "backend/src/services/ops-mail.js:035a5e0e769b",
       "reason": "Scheduler: lists restaurants to send the ops mail per tenant. Moves to systemPool in Phase 13."
+    },
+    {
+      "id": "backend/src/services/auth-session.js:0dd28d688080",
+      "reason": "Refresh-token rotation: the row was loaded by token_hash + staff_id + family_id in parseRefreshToken, so revoking that id cannot touch another tenant. Add restaurant_id when refresh_tokens gets one (Phase 14)."
     }
   ]
 }

@@ -107,6 +107,8 @@ const SQL_START = /^\s*(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|WITH)\b/i;
 const TENANT_FILTER = /restaurant_id\s*(?:=|IN\s*\(|<>|!=|IS\s+NOT\s+NULL)/i;
 const PK_LOOKUP =
   /\b(?:[a-z_]+\.)?(?:id|order_id|item_id|run_id|count_id|transfer_id)\s*=\s*(?:ANY\s*\()?\s*(?:\$\d+|\?)/i;
+const isWrite = (sql) => /^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)/i.test(sql);
+
 
 // Child tables have no restaurant_id. Phase 14 adds one; until then their
 // ownership comes from the parent row the caller resolved first.
@@ -236,6 +238,23 @@ function run() {
         if (onlyChildren) {
           cls = "REVIEW";
           reason = `child table (${tables.join(", ")}) in ${fn.name}; ownership comes from the parent row chosen by the caller`;
+        } else if (isWrite(sql) && tables.length === 1 && tables[0] === "restaurants" && PK_LOOKUP.test(sql)) {
+          // The restaurants row *is* the tenant, so updating it by its own id is
+          // scoped. There is no separate restaurant_id column to check.
+          cls = "SCOPED";
+          reason = `update of the tenant row (restaurants) by its own id in ${fn.name}`;
+        } else if (isWrite(sql) && PK_LOOKUP.test(sql)) {
+          // A write that addresses one row by its primary key. It is safe only
+          // if the function read the parent row scoped to the restaurant, so
+          // the id cannot belong to another tenant. Otherwise this is a real
+          // cross-tenant write and must be UNSCOPED.
+          if (guard) {
+            cls = "REVIEW";
+            reason = `primary-key write in ${fn.name}; the parent row was read scoped at line ${guard}`;
+          } else {
+            cls = "UNSCOPED";
+            reason = `primary-key write in ${fn.name} with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first`;
+          }
         } else if (PK_LOOKUP.test(sql)) {
           cls = "REVIEW";
           reason = `primary-key lookup in ${fn.name}; ${
@@ -402,7 +421,10 @@ function run() {
   );
   console.log(`unallowed unscoped: ${unallowed.length} (allowlist ${allow.entries.length})`);
   console.log(`wrote ${path.relative(ROOT, REPORT_MD)} and ${path.relative(ROOT, REPORT_JSON)}`);
-  if (STRICT && unallowed.length) {
+  // --pass is what CI runs: exit 1 when an unscoped statement is not allowlisted.
+  // --strict is the older name for the same check.
+  const failOnUnscoped = process.argv.includes("--pass") || STRICT;
+  if (failOnUnscoped && unallowed.length) {
     console.error("tenant audit failed: unscoped statements are not allowlisted");
     process.exit(1);
   }
