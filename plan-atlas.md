@@ -42,7 +42,7 @@ entry in `frontend/js/nav.js`, commit and push to `beam`, then a milestone repor
 | 1 ✅ | **Stock variance** | Count sheets already existed (`inventory_counts`), so no new table. For a period: expected use from recipes × sold quantity, actual use from opening + received − closing, gap in quantity and money. Report `stock-variance` with CSV. | none | 0.784.0 |
 | 2 ✅ | **P&L over a period** | The P&L takes `from` + `to` or a preset (day, week, month). Monthly `budgets` are prorated to the range. Day-by-day trend table. PDF next to the CSV, through the existing export route. | none (queries only) | 0.785.0 |
 | 3 ✅ | **Labour cost** | Worked hours from `shifts` × pay: an optional `staff.hourly_rate`, else `monthly_salary` over `labor_hours_per_month` (setting, default 240). `labor` block in the P&L with hours, cost, % of sales, per-person rows and the budget line. Restaurant-wide, because shifts carry no branch. | `85_labor_cost.sql` | 0.786.0 |
-| 4 | **Margin guardrails** | `menu_items.target_margin_pct`. A check run after lot price, recipe or menu price change. Rows in `margin_alerts` when the real margin falls under target, with a suggested price. Mail through `ops-mail.js`, screen in `menu-admin`. | `86_margin_alerts.sql` | 0.787.0 |
+| 4 ✅ | **Margin guardrails** | `menu_items.target_margin_pct`, `margin_alerts` with one open row per item. Real margin from the recipe at the lot price; suggested price to hit the target. Check runs after a menu price change and a purchase receipt, and on demand; screen in `menu-admin`. Mail is left to phase 7, where the alert channels land. | `86_margin_alerts.sql` | 0.787.0 |
 | 5 | **Prep-time estimate** | Average `prep_seconds` per menu item over the last N days. Show "about 12 minutes" on the KDS ticket, the POS order and the QR order page. No new tables. | none | 0.788.0 |
 | 6 | **Reservation to order** | Link a reservation to a table and to an order. One tap "seat" sets the table busy and opens the order. A job marks `no_show` when the grace time passes. | `87_reservation_seating.sql` | 0.789.0 |
 | 7 | **Manager alerts** | Alert settings per restaurant and an `alert_log` with a cooldown. Triggers: late ticket, service request open too long, cash short at shift close, stock under reorder point, margin alert. Channels: mail today, Telegram bot next. | `88_alert_settings.sql` | 0.790.0 |
@@ -82,4 +82,4 @@ entry in `frontend/js/nav.js`, commit and push to `beam`, then a milestone repor
 
 ## Milestone
 
-3 of 10 phases done. 7 left.
+4 of 10 phases done. 6 left. Stage A is complete.

@@ -556,6 +556,8 @@ module.exports = {
   createDailyExpense,
   deleteDailyExpense,
   computePl,
+  lotCostsByMaterial,
+  materialFallbackCosts,
   plRange,
   daysBetween,
   EXPENSE_CATEGORIES,

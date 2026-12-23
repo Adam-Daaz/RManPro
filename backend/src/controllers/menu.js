@@ -20,6 +20,7 @@ const ITEM_FIELDS = [
   "sort_order",
   "course",
   "course_sort",
+  "target_margin_pct",
   "production_unit_id",
   "waste_rate_pct",
   "extra_labor",
@@ -99,6 +100,7 @@ const itemCreateSchema = z.object({
   is_available: z.boolean().optional(),
   course: z.string().trim().max(40).nullable().optional(),
   course_sort: z.number().int().optional(),
+  target_margin_pct: z.number().min(0).max(99.99).nullable().optional(),
   production_unit_id: z.string().uuid().nullable().optional(),
   sort_order: z.number().int().optional(),
   waste_rate_pct: z.number().min(0).max(100).optional(),
@@ -115,6 +117,7 @@ const itemUpdateSchema = z.object({
   is_available: z.boolean().optional(),
   course: z.string().trim().max(40).nullable().optional(),
   course_sort: z.number().int().optional(),
+  target_margin_pct: z.number().min(0).max(99.99).nullable().optional(),
   production_unit_id: z.string().uuid().nullable().optional(),
   sort_order: z.number().int().optional(),
   waste_rate_pct: z.number().min(0).max(100).optional(),
@@ -135,7 +138,7 @@ async function listMenu(req, res) {
             c.station, c.production_unit_id AS category_unit_id, c.sort_order AS category_sort,
             m.id AS item_id, m.name AS item_name, m.name_en AS item_name_en,
             m.price, m.is_available, m.sort_order AS item_sort,
-            m.course, m.course_sort,
+            m.course, m.course_sort, m.target_margin_pct,
             m.production_unit_id AS item_unit_id,
             m.waste_rate_pct, m.extra_labor, m.extra_overhead,
             -- A recipe whose ingredient prices are known wins. Otherwise the
@@ -186,6 +189,8 @@ async function listMenu(req, res) {
         sort_order: row.item_sort,
         course: row.course || null,
         course_sort: row.course_sort || 0,
+        target_margin_pct:
+          row.target_margin_pct == null ? null : Number(row.target_margin_pct),
       });
     }
   }
@@ -355,10 +360,10 @@ async function createMenuItem(req, res) {
     }
     const unit = await loadOwnedUnit(pool, req.restaurant_id, data.production_unit_id);
     const insert = await pool.query(
-      `INSERT INTO menu_items (restaurant_id, category_id, name, name_en, description, price, is_available, sort_order, course, course_sort, production_unit_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      `INSERT INTO menu_items (restaurant_id, category_id, name, name_en, description, price, is_available, sort_order, course, course_sort, target_margin_pct, production_unit_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        RETURNING id, category_id, name, name_en, description, price, is_available, sort_order,
-                 course, course_sort, production_unit_id`,
+                 course, course_sort, target_margin_pct, production_unit_id`,
       [
         req.restaurant_id,
         data.category_id,
@@ -370,6 +375,7 @@ async function createMenuItem(req, res) {
         data.sort_order || 0,
         data.course || null,
         data.course_sort || 0,
+        data.target_margin_pct ?? null,
         unit ? unit.id : null,
       ]
     );
@@ -440,7 +446,7 @@ async function updateMenuItem(req, res) {
       `UPDATE menu_items SET ${fields.join(", ")}
         WHERE id = $${idx} AND restaurant_id = $${idx + 1}
         RETURNING id, category_id, name, name_en, description, price, is_available, sort_order,
-                  course, course_sort,
+                  course, course_sort, target_margin_pct,
                   production_unit_id, waste_rate_pct, extra_labor, extra_overhead`,
       values
     );
@@ -462,6 +468,11 @@ async function updateMenuItem(req, res) {
 
     await client.query("COMMIT");
     res.json({ item: after });
+    // A new price is exactly when a margin can break. Best-effort: the price is
+    // already saved, and a failed check can be run again from the menu screen.
+    require("./margin")
+      .checkMargins(req.restaurant_id)
+      .catch(() => {});
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
     handleError(res, err, req);

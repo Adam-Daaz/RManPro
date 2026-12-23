@@ -51,6 +51,16 @@ router.delete("/items/:id", authenticateToken, mgmt, async (req, res) => {
   await deleteMenuItem(req, res);
 });
 
+// Margin guardrails (Atlas phase 4): the open alerts, a manual check, and a
+// manager closing an alert after a price change.
+const { runCheck, listAlerts, resolveAlert } = require("../controllers/margin");
+
+router.get("/margin-alerts", authenticateToken, mgmt, (req, res) => listAlerts(req, res));
+router.post("/margin-check", authenticateToken, mgmt, (req, res) => runCheck(req, res));
+router.patch("/margin-alerts/:id/resolve", authenticateToken, mgmt, (req, res) =>
+  resolveAlert(req, res)
+);
+
 // The sold-out switch: any line role, kitchen included, but not the whole menu.
 router.patch(
   "/items/:id/availability",

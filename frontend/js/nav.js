@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.787.0",
+      ar: "حماية هامش الربح: في صفحة القائمة تكتب لكل صنف الهامش الذي يجب أن يبقى. النظام يحسب الهامش الحقيقي من تكلفة الوصفة بسعر آخر شراء، ويعرض تنبيهًا إذا نزل تحت المستهدف مع سعر مقترح. الفحص يعمل بعد تغيير السعر أو استلام أمر شراء، أو بزر «فحص الهوامش»، ولكل تنبيه زر «تم».",
+      en: "Margin guardrails: on the menu page you set the margin each item must keep. The system computes the real margin from the recipe cost at the last purchase price and shows an alert when it falls under the target, with a suggested price. The check runs after a price change or a purchase receipt, by the Check margins button, and each alert has a Done button.",
+    },
+    {
       version: "0.786.0",
       ar: "تكلفة العمل في تقرير الأرباح: ساعات الورديات المغلقة مضروبة في أجر الساعة، إما أجر ساعة مباشر للموظف أو راتبه الشهري مقسومًا على ساعات العمل في الشهر. تظهر التكلفة ونسبتها من الإيراد وعدد الساعات في بطاقة الأرباح، ومقارنتها بالميزانية.",
       en: "Labour cost in the profit report: the hours of the closed shifts times the hourly pay, either an hourly rate on the person or the monthly salary over the paid hours per month. The card shows the cost, its share of sales, the worked hours, and the budget comparison.",

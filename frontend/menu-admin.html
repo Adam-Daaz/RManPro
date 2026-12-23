@@ -84,6 +84,9 @@
         <label class="field"><span data-i18n="course_sort">ترتيب الكورس</span>
           <input name="course_sort" type="number" step="1" value="0" style="width:90px">
         </label>
+        <label class="field"><span data-i18n="mgn_target">الهامش المستهدف %</span>
+          <input name="target_margin_pct" type="number" min="0" max="99.99" step="0.5" placeholder="" style="width:100px">
+        </label>
         <button class="btn" type="submit" data-i18n="add_item">إضافة صنف</button>
       </form>
     </div>
@@ -93,6 +96,28 @@
       <div id="menuList">
         <div class="empty" data-i18n="loading">جارٍ التحميل...</div>
       </div>
+    </div>
+
+    <div class="section">
+      <h2 data-i18n="mgn_heading">هوامش الأرباح</h2>
+      <p class="muted" data-i18n="mgn_help">
+        اكتب لكل صنف الهامش الذي يجب أن يبقى. يحسب النظام الهامش الحقيقي من تكلفة الوصفة بسعر آخر شراء، وينبهك إذا نزل تحت المستهدف ويقترح سعرًا.
+      </p>
+      <div class="form-row">
+        <button class="btn" type="button" id="marginRunBtn" data-i18n="mgn_run">فحص الهوامش</button>
+      </div>
+      <div id="marginMsg" class="alert"></div>
+      <table>
+        <thead><tr>
+          <th data-i18n="mgn_item">الصنف</th>
+          <th data-i18n="mgn_price">السعر</th>
+          <th data-i18n="mgn_cost">التكلفة</th>
+          <th data-i18n="mgn_margin">الهامش</th>
+          <th data-i18n="mgn_suggested">السعر المقترح</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="marginAlertsBody"></tbody>
+      </table>
     </div>
 
     <div class="section">

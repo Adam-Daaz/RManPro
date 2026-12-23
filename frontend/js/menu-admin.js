@@ -115,6 +115,7 @@ function renderMenu() {
                 <select class="item-unit" aria-label="${escapeHtml(t("aria_unit"))}">${unitChoices(item.production_unit_id, "unit_inherit_category")}</select>
                 <input class="item-course" type="text" maxlength="40" value="${escapeHtml(item.course || "")}" placeholder="${escapeHtml(t("course"))}" aria-label="${escapeHtml(t("aria_course"))}">
                 <input class="item-course-sort" type="number" step="1" value="${Number(item.course_sort || 0)}" aria-label="${escapeHtml(t("course_sort"))}">
+                <input class="item-margin" type="number" min="0" max="99.99" step="0.5" value="${item.target_margin_pct == null ? "" : Number(item.target_margin_pct)}" placeholder="${escapeHtml(t("mgn_target"))}" aria-label="${escapeHtml(t("mgn_target"))}" style="width:90px">
                 <input class="price-input" type="number" min="0" step="0.01" value="${Number(item.price).toFixed(2)}" aria-label="${escapeHtml(t("aria_item_price"))}">
                 <span class="muted" title="${escapeHtml(t("menu_cost_help"))}">${escapeHtml(t("menu_cost"))}: ${Number(item.computed_cost || 0).toFixed(2)}</span>
                 <button class="btn btn-sm" data-action="save-item" data-item-id="${escapeHtml(item.id)}">${escapeHtml(t("save"))}</button>
@@ -212,6 +213,7 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
     const itemUnitId = row.querySelector(".item-unit").value || null;
     const course = row.querySelector(".item-course").value.trim();
     const courseSort = Number(row.querySelector(".item-course-sort").value || 0);
+    const marginRaw = row.querySelector(".item-margin").value.trim();
     if (!name) {
       showMsg(t("enter_item_name"), true);
       return;
@@ -229,9 +231,11 @@ document.getElementById("menuList").addEventListener("click", async (event) => {
         production_unit_id: itemUnitId,
         course: course || null,
         course_sort: Number.isFinite(courseSort) ? courseSort : 0,
+        target_margin_pct: marginRaw === "" ? null : Number(marginRaw),
       })
     ) {
       showMsg(t("item_updated"));
+      loadMarginAlerts();
       loadMenu();
     }
   }
@@ -263,12 +267,14 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
     return;
   }
   const courseSort = Number(data.course_sort || 0);
+  const marginRaw = String(data.target_margin_pct || "").trim();
   if (
     await api("POST", "/api/menu/items", {
       ...data,
       price,
       course: (data.course || "").trim() || null,
       course_sort: Number.isFinite(courseSort) ? courseSort : 0,
+      target_margin_pct: marginRaw === "" ? null : Number(marginRaw),
     })
   ) {
     showMsg(t("item_added"));
@@ -458,11 +464,89 @@ document.getElementById("itemLinks").addEventListener("click", async (event) => 
 
 document.getElementById("linkItem").addEventListener("change", showItemLinks);
 
+// ---- margin guardrails (Atlas phase 4) ----
+
+function marginMsgEl() {
+  return document.getElementById("marginMsg");
+}
+
+function showMarginMsg(text, isError) {
+  const el = marginMsgEl();
+  if (!el) return;
+  el.textContent = text;
+  el.className = `alert show ${isError ? "alert-error" : "alert-success"}`;
+}
+
+function renderMarginAlerts(alerts) {
+  const body = document.getElementById("marginAlertsBody");
+  if (!body) return;
+  body.innerHTML = alerts.length
+    ? alerts
+        .map(
+          (row) => `<tr>
+            <td data-label="${escapeHtml(t("mgn_item"))}">${escapeHtml(row.item_name)}</td>
+            <td data-label="${escapeHtml(t("mgn_price"))}">${Number(row.price).toFixed(2)}</td>
+            <td data-label="${escapeHtml(t("mgn_cost"))}">${Number(row.cost).toFixed(2)}</td>
+            <td data-label="${escapeHtml(t("mgn_margin"))}">${Number(row.margin_pct).toFixed(1)}% / ${Number(row.target_pct).toFixed(1)}%</td>
+            <td data-label="${escapeHtml(t("mgn_suggested"))}">${Number(row.suggested_price).toFixed(2)}</td>
+            <td><button class="btn btn-sm btn-secondary" type="button" data-resolve-margin="${escapeHtml(row.id)}">${escapeHtml(t("mgn_resolve"))}</button></td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="6" class="empty">${escapeHtml(t("mgn_empty"))}</td></tr>`;
+}
+
+async function loadMarginAlerts() {
+  const res = await fetch("/api/menu/margin-alerts", { headers: authHeaders() });
+  if (handleUnauthorized(res)) return;
+  if (!res.ok) return;
+  const data = await res.json();
+  renderMarginAlerts((data && data.alerts) || []);
+}
+
+const marginRunBtn = document.getElementById("marginRunBtn");
+if (marginRunBtn) {
+  marginRunBtn.addEventListener("click", async () => {
+    const res = await fetch("/api/menu/margin-check", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+    });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) return showMarginMsg(t("mgn_failed"), true);
+    const data = await res.json();
+    showMarginMsg(
+      t("mgn_checked", {
+        checked: data.checked || 0,
+        opened: data.opened || 0,
+        resolved: data.resolved || 0,
+      }),
+      false
+    );
+    loadMarginAlerts();
+  });
+}
+
+document.getElementById("marginAlertsBody").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-resolve-margin]");
+  if (!button) return;
+  const res = await fetch(
+    `/api/menu/margin-alerts/${encodeURIComponent(button.dataset.resolveMargin)}/resolve`,
+    { method: "PATCH", headers: authHeaders() }
+  );
+  if (handleUnauthorized(res)) return;
+  if (!res.ok) return showMarginMsg(t("mgn_failed"), true);
+  showMarginMsg(t("mgn_resolved_ok"), false);
+  loadMarginAlerts();
+});
+
 // Role-based access is enforced once by the page guard in nav.js.
 if (!currentUser()) {
   window.location.href = "/login.html";
 } else {
-  loadUnits().then(loadMenu);
+  loadUnits().then(() => {
+    loadMenu();
+    loadMarginAlerts();
+  });
 }
 
 if (window.RManI18n && window.RManI18n.onChange) {

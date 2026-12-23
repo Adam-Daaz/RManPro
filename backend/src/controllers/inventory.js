@@ -1437,6 +1437,10 @@ async function receivePurchaseOrder(req, res) {
 
     await client.query("COMMIT");
     res.json({ message: "stock received", purchase_order_id: id.trim() });
+    // A new purchase price can move the portion cost under the margin target.
+    require("./margin")
+      .checkMargins(restaurantId)
+      .catch(() => {});
   } catch (err) {
     await client.query("ROLLBACK");
     sendError(res, req, err);
