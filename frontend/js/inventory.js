@@ -238,7 +238,7 @@ function renderPurchaseOrders(rows) {
     ? rows
         .map(
           (row) => `<tr>
-            <td data-label="${escapeHtml(t("inv_supplier"))}">${escapeHtml(row.supplier || "—")}</td>
+            <td data-label="${escapeHtml(t("inv_supplier"))}">${escapeHtml(row.supplier_name || row.supplier || "—")}</td>
             <td data-label="${escapeHtml(t("status"))}">${escapeHtml(row.status)}</td>
             <td data-label="${escapeHtml(t("inv_total_cost"))}">${UI.money(row.total_cost)}</td>
             <td data-label="${escapeHtml(t("date"))}">${escapeHtml(String(row.created_at || "").slice(0, 16).replace("T", " "))}</td>
@@ -278,6 +278,41 @@ function renderSuppliers(rows) {
         })
         .join("")
     : `<tr><td colspan="6" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
+}
+
+// The supplier book and the price rows it records at each receipt.
+function renderSupplierList(rows) {
+  const body = document.getElementById("supplierListBody");
+  if (!body) return;
+  body.innerHTML = rows.length
+    ? rows
+        .map(
+          (row) => `<tr>
+            <td data-label="${escapeHtml(t("inv_supplier_name"))}">${escapeHtml(row.name)}</td>
+            <td data-label="${escapeHtml(t("inv_supplier_phone"))}">${escapeHtml(row.phone || "—")}</td>
+            <td data-label="${escapeHtml(t("inv_supplier_items"))}">${Number(row.item_count || 0)}</td>
+            <td data-label="${escapeHtml(t("inv_supplier_last_price"))}">${row.last_price == null ? "—" : UI.money(row.last_price)}</td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="4" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
+}
+
+function renderSupplierPrices(rows) {
+  const body = document.getElementById("supplierPricesBody");
+  if (!body) return;
+  body.innerHTML = rows.length
+    ? rows
+        .map(
+          (row) => `<tr>
+            <td data-label="${escapeHtml(t("inv_price_item"))}">${escapeHtml(row.item_name)}</td>
+            <td data-label="${escapeHtml(t("inv_price_supplier"))}">${escapeHtml(row.supplier_name)}</td>
+            <td data-label="${escapeHtml(t("inv_unit_cost"))}">${UI.money(row.unit_cost)}</td>
+            <td data-label="${escapeHtml(t("inv_price_date"))}">${escapeHtml(String(row.recorded_at || "").slice(0, 10))}</td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="4" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
 }
 
 function renderSuggestions(rows) {
@@ -419,7 +454,7 @@ function fillStaticSelects() {
 }
 
 async function loadAll() {
-  const [inventory, stock, transactions, countRes, purchaseOrders, branchList, alerts, reorder, expiring, suppliers, forecast, suggestions] =
+  const [inventory, stock, transactions, countRes, purchaseOrders, branchList, alerts, reorder, expiring, suppliers, forecast, suggestions, supplierBook, supplierPrices] =
     await Promise.all([
       UI.api("GET", "/api/inventory?limit=1000"),
       UI.api("GET", "/api/inventory/stock"),
@@ -433,6 +468,8 @@ async function loadAll() {
       UI.api("GET", "/api/inventory/supplier-performance"),
       UI.api("GET", "/api/inventory/forecast"),
       UI.api("GET", "/api/inventory/suggestions"),
+      UI.api("GET", "/api/inventory/suppliers"),
+      UI.api("GET", "/api/inventory/supplier-prices?limit=50"),
     ]);
   items = (inventory.ok && inventory.data.items) || [];
   stockRows = (stock.ok && stock.data.stock) || [];
@@ -456,6 +493,8 @@ async function loadAll() {
   renderCounts(counts);
   renderPurchaseOrders((purchaseOrders.ok && purchaseOrders.data.purchase_orders) || []);
   renderSuppliers((suppliers.ok && suppliers.data.suppliers) || []);
+  renderSupplierList((supplierBook.ok && supplierBook.data.suppliers) || []);
+  renderSupplierPrices((supplierPrices.ok && supplierPrices.data.prices) || []);
   renderForecast((forecast.ok && forecast.data.items) || []);
   renderSuggestions((suggestions.ok && suggestions.data.items) || []);
   renderInsights(
@@ -464,6 +503,24 @@ async function loadAll() {
     (expiring.ok && expiring.data.items) || []
   );
   await loadStock();
+}
+
+const supplierForm = document.getElementById("supplierForm");
+if (supplierForm) {
+  supplierForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(supplierForm).entries());
+    if (!String(data.name || "").trim()) return UI.showMsg("msg", t("inv_supplier_add_fail"), true);
+    const result = await UI.api("POST", "/api/inventory/suppliers", {
+      name: String(data.name).trim(),
+      phone: data.phone || null,
+      email: data.email || null,
+    });
+    if (!result.ok) return UI.showMsg("msg", result.error, true);
+    supplierForm.reset();
+    UI.showMsg("msg", t("inv_supplier_added"));
+    loadAll();
+  });
 }
 
 const suggestOrderBtn = document.getElementById("suggestOrderBtn");

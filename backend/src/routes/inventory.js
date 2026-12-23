@@ -48,8 +48,29 @@ const {
   importMaterialsTemplate,
 } = require("../controllers/inventory");
 
+const {
+  listSuppliers,
+  createSupplier,
+  updateSupplier,
+  listSupplierPrices,
+} = require("../controllers/suppliers");
+
 const router = express.Router();
 const guard = [authenticateToken, authorizeRoles("admin", "manager")];
+
+// Suppliers and their prices (Atlas 8). The list is the manager's short book.
+router.get("/suppliers", ...guard, async (req, res) => {
+  await listSuppliers(req, res);
+});
+router.post("/suppliers", ...guard, async (req, res) => {
+  await createSupplier(req, res);
+});
+router.patch("/suppliers/:id", ...guard, async (req, res) => {
+  await updateSupplier(req, res);
+});
+router.get("/supplier-prices", ...guard, async (req, res) => {
+  await listSupplierPrices(req, res);
+});
 
 // GET /api/inventory - list all inventory items with stock levels
 router.get("/", ...guard, async (req, res) => {

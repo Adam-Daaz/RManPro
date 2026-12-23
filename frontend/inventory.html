@@ -270,6 +270,41 @@
       </table>
     </div>
 
+    <div class="section" id="suppliersCard">
+      <h2 data-i18n="inv_suppliers_heading">الموردون</h2>
+      <p class="muted" style="font-size:0.82rem;margin:0 0 0.6rem" data-i18n="inv_suppliers_help">
+        المورد صف واحد باسمه وهاتفه. كل استلام أمر شراء يسجل سعر ذلك المورد للخامة، فتظهر الزيادة في السعر.
+      </p>
+      <form id="supplierForm" class="form-row">
+        <label class="field"><span data-i18n="inv_supplier_name">اسم المورد</span><input name="name" maxlength="120" required></label>
+        <label class="field"><span data-i18n="inv_supplier_phone">الهاتف</span><input name="phone" maxlength="30"></label>
+        <label class="field"><span data-i18n="inv_supplier_email">البريد</span><input name="email" type="email" maxlength="320"></label>
+        <button class="btn" type="submit" data-i18n="inv_supplier_add">إضافة مورد</button>
+      </form>
+      <table>
+        <thead><tr>
+          <th data-i18n="inv_supplier_name">اسم المورد</th>
+          <th data-i18n="inv_supplier_phone">الهاتف</th>
+          <th data-i18n="inv_supplier_items">خامات</th>
+          <th data-i18n="inv_supplier_last_price">آخر سعر</th>
+        </tr></thead>
+        <tbody id="supplierListBody"></tbody>
+      </table>
+    </div>
+
+    <div class="section" id="supplierPricesCard">
+      <h2 data-i18n="inv_price_history">سجل أسعار الموردين</h2>
+      <table>
+        <thead><tr>
+          <th data-i18n="inv_price_item">الخامة</th>
+          <th data-i18n="inv_price_supplier">المورد</th>
+          <th data-i18n="inv_unit_cost">سعر الوحدة</th>
+          <th data-i18n="inv_price_date">التاريخ</th>
+        </tr></thead>
+        <tbody id="supplierPricesBody"></tbody>
+      </table>
+    </div>
+
     <div class="section">
       <h2>أداء الموردين</h2>
       <table>

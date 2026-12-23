@@ -4,6 +4,10 @@ const { handleError } = require("../lib/http-error");
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const {
+  supplierIdForName,
+  recordSupplierPrice,
+} = require("./suppliers");
 const { notifyLowStock } = require("../services/alerts");
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
@@ -1222,10 +1226,12 @@ async function listPurchaseOrders(req, res) {
     where += ` AND po.branch_id = $${params.length}`;
   }
   const result = await pool.query(
-    `SELECT po.id, po.supplier, po.status, po.notes, po.branch_id, po.created_at, po.received_at,
+    `SELECT po.id, po.supplier, po.supplier_id, COALESCE(s.name, po.supplier) AS supplier_name,
+            po.status, po.notes, po.branch_id, po.created_at, po.received_at,
             (SELECT COUNT(*)::int FROM purchase_order_items poi WHERE poi.purchase_order_id = po.id) AS item_count,
             (SELECT COALESCE(SUM(poi.quantity * COALESCE(poi.unit_cost,0)),0) FROM purchase_order_items poi WHERE poi.purchase_order_id = po.id) AS total_cost
        FROM purchase_orders po
+       LEFT JOIN suppliers s ON s.id = po.supplier_id
       ${where}
       ORDER BY po.created_at DESC`,
     params
@@ -1238,7 +1244,8 @@ async function listPurchaseOrders(req, res) {
  */
 async function createPurchaseOrder(req, res) {
   const restaurantId = req.restaurant_id;
-  const { supplier, notes, status, items, branch_id, branch } = req.body || {};
+  const { supplier, supplier_id: supplierIdAsked, notes, status, items, branch_id, branch } =
+    req.body || {};
   const poStatus = status && ["draft", "ordered"].includes(status) ? status : "draft";
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: { code: "validation_error", message: "items (non-empty array) are required" } });
@@ -1256,10 +1263,36 @@ async function createPurchaseOrder(req, res) {
   try {
     await client.query("BEGIN");
     const branchId = await resolveBranchId(restaurantId, branch_id || branch, req, client);
+    // A supplier id wins over free text, so the price history has one row to
+    // hang on. A name alone still becomes a row.
+    let supplierId = null;
+    let supplierName = supplier ? String(supplier).trim() : null;
+    if (supplierIdAsked) {
+      if (!isUuid(supplierIdAsked)) {
+        await client.query("ROLLBACK");
+        return res
+          .status(400)
+          .json({ error: { code: "validation_error", message: "invalid supplier_id" } });
+      }
+      const owned = await client.query(
+        "SELECT id, name FROM suppliers WHERE id = $1 AND restaurant_id = $2",
+        [supplierIdAsked.trim(), restaurantId]
+      );
+      if (owned.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res
+          .status(400)
+          .json({ error: { code: "validation_error", message: "invalid supplier" } });
+      }
+      supplierId = owned.rows[0].id;
+      supplierName = owned.rows[0].name;
+    } else {
+      supplierId = supplierName ? await supplierIdForName(client, restaurantId, supplierName) : null;
+    }
     const po = await client.query(
-      `INSERT INTO purchase_orders (restaurant_id, supplier, status, notes, created_by, branch_id)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, status, created_at, branch_id`,
-      [restaurantId, supplier ? String(supplier).trim() : null, poStatus, notes ? String(notes).trim() : null, req.user ? req.user.sub : null, branchId]
+      `INSERT INTO purchase_orders (restaurant_id, supplier, supplier_id, status, notes, created_by, branch_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, status, created_at, branch_id`,
+      [restaurantId, supplierName, supplierId, poStatus, notes ? String(notes).trim() : null, req.user ? req.user.sub : null, branchId]
     );
     const poId = po.rows[0].id;
     for (const it of items) {
@@ -1331,7 +1364,7 @@ async function receivePurchaseOrder(req, res) {
   try {
     await client.query("BEGIN");
     const po = await client.query(
-      "SELECT id, status, branch_id FROM purchase_orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      "SELECT id, status, branch_id, supplier_id FROM purchase_orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
       [id.trim(), restaurantId]
     );
     if (po.rows.length === 0) {
@@ -1395,6 +1428,22 @@ async function receivePurchaseOrder(req, res) {
         lotBatch: it.batch_no ? String(it.batch_no).trim() : (row.batch_no ? String(row.batch_no).trim() : null),
         lotPoItemId: row.id,
       });
+
+      // The price this supplier charged, for the item's price history. It is
+      // the same number that goes into the lot and the weighted average.
+      if (po.rows[0].supplier_id) {
+        await recordSupplierPrice(client, {
+          restaurantId,
+          supplierId: po.rows[0].supplier_id,
+          itemId: row.inventory_item_id,
+          unitCost: it.unit_cost != null ? it.unit_cost : row.unit_cost,
+          poId: id.trim(),
+        });
+        await client.query(
+          "UPDATE inventory_items SET supplier_id = COALESCE(supplier_id, $1) WHERE id = $2",
+          [po.rows[0].supplier_id, row.inventory_item_id]
+        );
+      }
 
       // weighted-average unit cost on receive
       const oldStockRes = await client.query(
@@ -1574,6 +1623,17 @@ async function createInventoryItem(req, res) {
       ]
     );
     const item = result.rows[0];
+    // The old free-text supplier becomes a real row, so the price history has
+    // one supplier to hang on.
+    if (supplier) {
+      const supplierId = await supplierIdForName(client, restaurantId, supplier);
+      if (supplierId) {
+        await client.query("UPDATE inventory_items SET supplier_id = $1 WHERE id = $2", [
+          supplierId,
+          item.id,
+        ]);
+      }
+    }
 
     // Make sure the target branch has a stock row with the requested minimum.
     await lockStock(client, restaurantId, item.id, branchId);
@@ -2426,6 +2486,14 @@ async function updateInventoryItem(req, res) {
     }
     params.push(id);
     await pool.query(`UPDATE inventory_items SET ${sets.join(", ")} WHERE id = $${params.length}`, params);
+    // Keep the supplier row in step with the printed name.
+    if (supplier !== undefined) {
+      const supplierId = await supplierIdForName(pool, restaurantId, supplier);
+      await pool.query(
+        "UPDATE inventory_items SET supplier_id = $1 WHERE id = $2 AND restaurant_id = $3",
+        [supplierId, id, restaurantId]
+      );
+    }
     res.json({ ok: true });
   } catch (err) {
     handleError(res, err, req);

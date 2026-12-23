@@ -46,7 +46,7 @@ entry in `frontend/js/nav.js`, commit and push to `beam`, then a milestone repor
 | 5 ✅ | **Prep-time estimate** | Average `prep_seconds` per menu item over the last N days (default 30, max 180). `GET /api/menu/prep-estimates` plus `prep_minutes` on the menu list and the public QR menu. Shown on the KDS ticket, the POS order line and the QR page; a dish with no cooked history shows no time. | none | 0.788.0 |
 | 6 ✅ | **Reservation to order** | `seated_at` on the booking. `POST /api/reservations/:id/seat` opens an empty dine-in order on the booked table, marks the table busy and stores `order_id`; a second tap returns the same order. The till opens that table (`pos.html?table=<id>`). A sweep marks an unseated booking `no_show` after `reservation_grace_minutes` (default 20). | `87_reservation_seating.sql` | 0.789.0 |
 | 7 ✅ | **Manager alerts** | `alert_log` is the cooldown and the history. One sweep covers five triggers: late ticket, table call open too long, cash short at a shift close, low stock and an open margin alert. One email per kind; settings (switches, limits, cooldown) in `restaurants.settings.alerts`; `POST /api/settings/alerts/run` for a manual sweep. Telegram stays for a later phase. | `88_alert_settings.sql` | 0.790.0 |
-| 8 | **Purchase orders and supplier prices** | `suppliers` table, supplier per item, price history per item and supplier. Receiving a PO writes the lot at the received price, so the P&L cost is exact. Small screen for the receiving step. | `89_suppliers.sql` | 0.791.0 |
+| 8 ✅ | **Purchase orders and supplier prices** | `suppliers` and `supplier_prices`; `supplier_id` on materials and on purchase orders; old text names are backfilled and linked. Receiving a PO records that supplier's price for the material (same number as the lot and the weighted average). Inventory page gets the supplier book and the price history. | `89_suppliers.sql` | 0.791.0 |
 | 9 | **All branches on one screen** | Consolidated P&L, sales and late tables per branch, with a branch switch. Reuses phase 2 and 3 queries. | none | 0.792.0 |
 | 10 | **Aggregator orders** | Intake endpoint for HungerStation, Jahez and Talabat, with menu mapping per aggregator and status push back. Needs partner credentials, so it may split into 10a (intake) and 10b (status push). | `90_aggregators.sql` | 0.793.0 |
 
@@ -82,4 +82,4 @@ entry in `frontend/js/nav.js`, commit and push to `beam`, then a milestone repor
 
 ## Milestone
 
-7 of 10 phases done. 3 left. Stage B is complete.
+8 of 10 phases done. 2 left. Stage C is in progress.

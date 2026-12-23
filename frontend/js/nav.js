@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.791.0",
+      ar: "الموردون وأسعارهم: صفحة المخزون فيها الآن دفتر موردين (اسم وهاتف)، ويُربط كل صنف بمورده. عند استلام أمر شراء يُسجل سعر ذلك المورد للصنف في جدول أسعار، فتظهر الزيادة مع التاريخ.",
+      en: "Suppliers and prices: the inventory page now has a supplier book (name and phone), and each material is linked to its supplier. Receiving a purchase order records that supplier's price for the item in a price table, so a rise shows with its date.",
+    },
+    {
       version: "0.790.0",
       ar: "تنبيهات المدير: فحص دوري يجمع الطلبات المتأخرة في المطبخ وطلبات الخدمة المفتوحة وفرق الصندوق عند إغلاق الوردية ونقص المخزون والهوامش تحت المستهدف، ويرسل بريدًا واحدًا لكل نوع. في صفحة إعدادات البريد تختار كل نوع، ومدة الانتظار قبل تكرار التنبيه، وزر «فحص التنبيهات الآن».",
       en: "Manager alerts: a periodic sweep collects late kitchen tickets, open table calls, cash short at a shift close, low stock and margins under target, and sends one email per kind. The mail settings page has a switch per kind, the cooldown before a repeat, and a Check alerts now button.",
