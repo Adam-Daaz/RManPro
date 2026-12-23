@@ -86,9 +86,11 @@ regression; a fixed one is a gain to record.
 
 - Start: `git fetch origin && git checkout -b feature/tenant-isolation origin/beam`.
 - Before **each** phase: `git merge origin/beam`, resolve conflicts, run the suite.
-- Commit once per phase. Never force push. Never push to `beam`.
-- At the end: push `feature/tenant-isolation` and open one pull request into
-  `beam`. The report is the description.
+- Commit once per phase. Never force push.
+- After each phase: push the commit to `origin/beam` (fast-forward only).
+  (Owner override, 23 December 2026.)
+- At the end: `beam` already holds every phase; no separate pull request is
+  needed. The report is the description if a PR is still desired.
 - One version bump only, at Phase 18: `backend/package.json` 0.794.0 → 0.795.0 and
   a changelog entry (Arabic + English) at the top of `frontend/js/nav.js`.
   No user-visible change, so no bump in the other phases.
@@ -357,8 +359,8 @@ suite run. Batch order is settled at the end of Phase 2.
   numbers; decisions the brief did not settle; what could not be verified
   (production-size database, real deployment, Coolify); follow-ups.
 - Version bump 0.795.0 and changelog entry.
-- Push the branch, open the pull request into `beam` with the report as its
-  description.
+- The branch `beam` already contains all phases (pushed after each phase);
+  attach the report as the description if a PR is still opened.
 - **Done when:** every acceptance item below is checked.
 
 ## Acceptance checklist
