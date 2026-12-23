@@ -134,6 +134,7 @@ MIGRATIONS="
 87_reservation_seating.sql
 88_alert_settings.sql
 89_suppliers.sql
+90_aggregators.sql
 "
 
 psql_run() {

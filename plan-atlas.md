@@ -48,7 +48,7 @@ entry in `frontend/js/nav.js`, commit and push to `beam`, then a milestone repor
 | 7 ✅ | **Manager alerts** | `alert_log` is the cooldown and the history. One sweep covers five triggers: late ticket, table call open too long, cash short at a shift close, low stock and an open margin alert. One email per kind; settings (switches, limits, cooldown) in `restaurants.settings.alerts`; `POST /api/settings/alerts/run` for a manual sweep. Telegram stays for a later phase. | `88_alert_settings.sql` | 0.790.0 |
 | 8 ✅ | **Purchase orders and supplier prices** | `suppliers` and `supplier_prices`; `supplier_id` on materials and on purchase orders; old text names are backfilled and linked. Receiving a PO records that supplier's price for the material (same number as the lot and the weighted average). Inventory page gets the supplier book and the price history. | `89_suppliers.sql` | 0.791.0 |
 | 9 ✅ | **All branches on one screen** | `GET /api/reports/branches?from&to&branch_id` runs the phase 2 P&L for each active branch and adds its late tables (open bills past the attention limit). The dashboard gets a branch card with the totals line and a branch switch. | none | 0.792.0 |
-| 10 | **Aggregator orders** | Intake endpoint for HungerStation, Jahez and Talabat, with menu mapping per aggregator and status push back. Needs partner credentials, so it may split into 10a (intake) and 10b (status push). | `90_aggregators.sql` | 0.793.0 |
+| 10 ✅ | **Aggregator orders** | One intake endpoint for HungerStation, Jahez and Talabat with a per-channel key (stored only as a hash). Each partner item code maps to a menu item, the order is created as a delivery order through the till path, and an outbox worker sends every status change to the partner webhook with retries. A repeated partner order id returns the same bill. | `90_aggregators.sql` | 0.793.0 |
 
 ## Order and reasons
 
@@ -82,4 +82,4 @@ entry in `frontend/js/nav.js`, commit and push to `beam`, then a milestone repor
 
 ## Milestone
 
-9 of 10 phases done. 1 left. Stage C is in progress.
+10 of 10 phases done. Stage C is complete. Atlas is complete.

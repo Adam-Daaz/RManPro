@@ -19,6 +19,7 @@ const docsRouter = require("./docs/swagger");
 
 // Route modules
 const auditRouter = require("./routes/audit");
+const aggregatorsRouter = require("./routes/aggregators");
 const budgetsRouter = require("./routes/budgets");
 const authRouter = require("./routes/auth");
 const branchesRouter = require("./routes/branches");
@@ -165,6 +166,7 @@ app.use("/api", apiLimiter);
 
 // ── API routes (mounted BEFORE catch-all) ────────────────────────────────────
 app.use("/api/audit", auditRouter);
+app.use("/api/aggregators", aggregatorsRouter);
 app.use("/api/branches", branchesRouter);
 app.use("/api/budgets", budgetsRouter);
 app.use("/api/auth", authRouter);

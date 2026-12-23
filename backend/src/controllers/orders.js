@@ -976,6 +976,12 @@ async function changeOrderStatus(req, res) {
       // WebSocket broadcast is optional; ignore.
     }
 
+    // An aggregated order tells its partner the new status. The push row is
+    // queued after commit; a partner outage never fails the status change.
+    require("./aggregators")
+      .queueStatusPush(id, status)
+      .catch(() => {});
+
     res.json({
       order: {
         id: order.id,

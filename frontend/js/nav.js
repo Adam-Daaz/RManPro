@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.793.0",
+      ar: "طلبات التطبيقات: هنقرستيشن وجاهز وطلبات ترسل طلبها إلى نقطة واحدة بمفتاح للقناة. يُربط كل رمز صنف عندهم بصنف من قائمتك، والطلب يدخل كطلب توصيل عادي، ثم يذهب كل تغيير في حالته إلى رابطهم. الطلب المكرر بنفس الرقم لا يُنشئ فاتورة ثانية.",
+      en: "Aggregator orders: HungerStation, Jahez and Talabat send orders to one endpoint with a channel key. Each partner item code maps to one of your menu items, the order enters as a normal delivery order, and every status change goes to their webhook. A repeated partner order id never makes a second bill.",
+    },
+    {
       version: "0.792.0",
       ar: "كل الفروع في شاشة واحدة: بطاقة جديدة في لوحة التحكم تعرض لكل فرع عدد الطلبات والإيراد وتكلفة المواد والربح الإجمالي والمصروفات والربح الصافي والهامش وعدد الطاولات المتأخرة، مع سطر إجمالي ومفتاح لاختيار فرع واحد.",
       en: "All branches on one screen: a new dashboard card shows each branch's orders, revenue, material cost, gross profit, expenses, net profit, margin and late tables, with a total line and a branch switch.",

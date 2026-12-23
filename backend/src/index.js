@@ -116,6 +116,16 @@ server.listen(PORT, HOST, () => {
     interval.unref();
   }
 
+  // Aggregator status outbox (Atlas 10). Pending pushes go to the partner
+  // webhook. Disable with AGGREGATOR_WORKER=false.
+  if (process.env.AGGREGATOR_WORKER !== "false") {
+    const { pushPending } = require("./controllers/aggregators");
+    const run = () =>
+      pushPending().catch((err) => console.error(`aggregator push: ${err.message}`));
+    const interval = setInterval(run, Number(process.env.AGGREGATOR_PUSH_INTERVAL_MS) || 60000);
+    interval.unref();
+  }
+
   // Automatic expiry waste (FIFO lots). Disable with EXPIRY_WASTE_WORKER=false.
   if (process.env.EXPIRY_WASTE_WORKER !== "false") {
     const { runExpirySweep } = require("./controllers/inventory");
