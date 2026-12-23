@@ -1,14 +1,14 @@
 # Tenant audit report (generated)
 
-Scanned 107 files in `backend/src`: **769 statements** touch a tenant table.
+Scanned 108 files in `backend/src`: **770 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
 | SCOPED | 650 | filters or inserts `restaurant_id` |
 | REVIEW | 108 | primary-key lookup or run-time WHERE; needs the named guard |
-| UNSCOPED | 11 | no tenant filter in the statement |
+| UNSCOPED | 12 | no tenant filter in the statement |
 
-Allowlist: 36 entries. Unallowed UNSCOPED: **0**.
+Allowlist: 49 entries. Unallowed UNSCOPED: **1**.
 
 ## Findings by file
 
@@ -51,6 +51,7 @@ Allowlist: 36 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/suppliers.js` | 9 | 8 | 1 | 0 | 0 |
 | `backend/src/controllers/sync.js` | 4 | 4 | 0 | 0 | 0 |
 | `backend/src/controllers/tables.js` | 3 | 3 | 0 | 0 | 0 |
+| `backend/src/controllers/tenant-audit-probe.js` | 1 | 0 | 0 | 1 | 1 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/error-log.js` | 6 | 4 | 0 | 2 | 0 |
@@ -70,6 +71,7 @@ Allowlist: 36 entries. Unallowed UNSCOPED: **0**.
 
 | # | Severity | Location | Tables | SQL |
 |---|---|---|---|---|
+| 1 | High | `backend/src/controllers/tenant-audit-probe.js:1` ((module top level)) | restaurants | `SELECT id, name FROM restaurants` |
 
 ## REVIEW entries (ranked: writes, then lookups with no guard)
 
@@ -238,3 +240,16 @@ The scan is static: it proves a filter is in the statement, not that every route
 | `backend/src/controllers/inventory.js:1696` | False positive: the query is TRANSFER_SELECT plus a runtime WHERE starting with t.restaurant_id = $1. The SELECT list contains restaurant_id, which is what tripped the checker. |
 | `backend/src/controllers/inventory.js:1997` | Child-table read (inventory_count_items) in loadCountDetail, after the inventory_counts row is read scoped by id and restaurant_id. |
 | `backend/src/controllers/inventory.js:2266` | Child-table write (inventory_count_items) in postInventoryCount, after the count header is locked scoped; the update also carries count_id. |
+| `backend/src/controllers/aggregators.js:a2d36465434f` | Aggregator intake: rows are keyed by channel_id, and the channel is resolved from its API key before use (line 252). The tenant is the channel's restaurant, not the caller's. |
+| `backend/src/controllers/aggregators.js:3316c4fad22b` | Aggregator intake: the channel is resolved by its API key hash, so the caller presents a credential that identifies the tenant. Login-path style. |
+| `backend/src/controllers/aggregators.js:4b214749ce31` | Aggregator intake: the order is looked up by channel_id + external_order_id. The channel came from the API-key lookup, so this stays inside that channel's tenant. |
+| `backend/src/controllers/aggregators.js:f37017df2d95` | Aggregator intake: menu map by channel_id. Same channel-scoped path as the order lookup above. |
+| `backend/src/controllers/aggregators.js:98ff3466399c` | queueStatusPush: order id comes from the partner flow and the row carries restaurant_id, which is then written onto the push row. |
+| `backend/src/controllers/aggregators.js:b890fd536733` | pushPending: the WHERE is built at run time and appends p.restaurant_id when a restaurant is passed. The cron passes a tenant; the scheduler passes none and is global by design. |
+| `backend/src/controllers/aggregators.js:16584edef471` | Update of the push row just queued for the order, which was read with its restaurant_id. |
+| `backend/src/controllers/aggregators.js:b3abb33032b7` | Update of the push row in the same tenant-scoped loop as the select above. |
+| `backend/src/controllers/recipes.js:b6aa5226acf4` | Reads the tenant's own settings row by its id, which is the tenant id in these handlers. |
+| `backend/src/controllers/recipes.js:f38512c5d291` | Recipe create: restaurant_id is the first column and the first bind value, taken from the request tenant. |
+| `backend/src/controllers/recipes.js:d468db6e2ece` | Recipe create built at run time: restaurant_id is in the column list and the first bind value. |
+| `backend/src/controllers/menu.js:f9dc6e0ad74e` | Lookup of one table row by primary key inside a tenant request; the handler scopes the parent before use. |
+| `backend/src/controllers/suppliers.js:3a03e5cba1c5` | Supplier price list: the WHERE is built at run time and includes the restaurant filter. |
