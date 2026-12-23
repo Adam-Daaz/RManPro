@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-23T20:41:55.900Z",
-  "files": 108,
-  "statements": 770,
+  "generatedAt": "2026-12-23T20:42:29.932Z",
+  "files": 107,
+  "statements": 769,
   "counts": {
     "SCOPED": 622,
     "REVIEW": 136,
-    "UNSCOPED": 12
+    "UNSCOPED": 11
   },
   "allowlistEntries": 11,
-  "unallowedUnscoped": 1,
+  "unallowedUnscoped": 0,
   "findings": [
     {
       "id": "backend/src/controllers/aggregators.js:cca8ad0b3903",
@@ -10956,21 +10956,6 @@
       "sql": "SELECT id, table_number FROM tables WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
       "hash": "afa23b8b9f2c",
       "reason": "",
-      "allowed": false,
-      "allowReason": ""
-    },
-    {
-      "id": "backend/src/controllers/tenant-audit-probe.js:69123464ed8a",
-      "file": "backend/src/controllers/tenant-audit-probe.js",
-      "line": 1,
-      "function": "(module top level)",
-      "class": "UNSCOPED",
-      "tables": [
-        "restaurants"
-      ],
-      "sql": "SELECT id, name FROM restaurants",
-      "hash": "69123464ed8a",
-      "reason": "tenant table(s) restaurants read without restaurant_id in (module top level)",
       "allowed": false,
       "allowReason": ""
     },

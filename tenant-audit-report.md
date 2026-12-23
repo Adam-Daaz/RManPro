@@ -1,14 +1,14 @@
 # Tenant audit report (generated)
 
-Scanned 108 files in `backend/src`: **770 statements** touch a tenant table.
+Scanned 107 files in `backend/src`: **769 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
 | SCOPED | 622 | filters or inserts `restaurant_id` |
 | REVIEW | 136 | primary-key lookup or run-time WHERE; needs the named guard |
-| UNSCOPED | 12 | no tenant filter in the statement |
+| UNSCOPED | 11 | no tenant filter in the statement |
 
-Allowlist: 11 entries. Unallowed UNSCOPED: **1**.
+Allowlist: 11 entries. Unallowed UNSCOPED: **0**.
 
 ## Findings by file
 
@@ -51,7 +51,6 @@ Allowlist: 11 entries. Unallowed UNSCOPED: **1**.
 | `backend/src/controllers/suppliers.js` | 9 | 8 | 1 | 0 | 0 |
 | `backend/src/controllers/sync.js` | 4 | 4 | 0 | 0 | 0 |
 | `backend/src/controllers/tables.js` | 3 | 3 | 0 | 0 | 0 |
-| `backend/src/controllers/tenant-audit-probe.js` | 1 | 0 | 0 | 1 | 1 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/error-log.js` | 6 | 4 | 0 | 2 | 0 |
@@ -71,7 +70,6 @@ Allowlist: 11 entries. Unallowed UNSCOPED: **1**.
 
 | # | Severity | Location | Tables | SQL |
 |---|---|---|---|---|
-| 1 | High | `backend/src/controllers/tenant-audit-probe.js:1` ((module top level)) | restaurants | `SELECT id, name FROM restaurants` |
 
 ## REVIEW entries (ranked: writes, then lookups with no guard)
 
