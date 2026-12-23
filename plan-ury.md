@@ -50,7 +50,7 @@
 | 1 ✅ | `warning_minutes` لكل وحدة + `Math.min` مع حد المطعم | `78_production_unit_warning_minutes.sql`، `production-units.js`، `ops-mail.js` |
 | 2 ✅ | Checklist افتتاح/إغلاق مربوط بالوردية + تحقق إلزامي في السيرفر | `database/79_checklists.sql` (4 جداول: `checklists`, `checklist_items`, `checklist_runs`, `checklist_run_items`)، `backend/src/controllers/checklists.js`، `routes/checklists.js`، بوابة في `controllers/shifts.js` (فتح ينشئ التشغيل، إغلاق يرفض 409 `checklist_incomplete`)، واجهة في `settings-operations` و`shifts` |
 | 3 ✅ | زمن التحضير وتلوين الطاولة المتأخرة | `database/80_prep_time.sql` (`order_items.prep_seconds` مع تعبئة القديم)، `orders.js` يكتبه عند `ready` ويمسحه عند `preparing`، `tables.js` يقرر `is_late` من أقدم فاتورة مفتوحة (حد الفرع `settings.table_attention_minutes` وإلا `alerts.overdue_minutes`)، وتلوين في `pos.js`/`pos.html` |
-| 4 | الكورس وترتيب العرض | `menu_items.course` + `course_sort` + تصفية/سايدبار في `pos.html` و`kds.html` |
+| 4 ✅ | الكورس وترتيب العرض | `menu_items.course` + `course_sort` + تصفية/سايدبار في `pos.html` و`kds.html` |
 | 5 ✅ | P&L يومي | تقرير فقط: COGS من `recipes` + `inventory_lots`، مصروفات، فرق كهرباء. بلا جداول جديدة إلا `daily_expenses` إن لزم |
 | 6 ✅ | حجز طاولات + طلبات خدمة | `table_reservations`، `service_requests` (بفهرس فريد جزئي للطلب المفتوح) + شاشة كاشير |
 
