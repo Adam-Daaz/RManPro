@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.788.0",
+      ar: "زمن التحضير المتوقع: يحسب النظام متوسط زمن تحضير كل صنف من آخر 30 يومًا، ويعرض «حوالي 12 دقيقة» في شاشة المطبخ وعلى سطر الطلب في الكاشير وفي صفحة الطلب بالـ QR. الصنف الذي لم يُحضّر بعد لا يعرض زمنًا.",
+      en: "Prep-time estimate: the system averages each item's kitchen time over the last 30 days and shows \"about 12 minutes\" on the KDS ticket, on the POS order line and on the QR order page. An item with no cooked history shows no time.",
+    },
+    {
       version: "0.787.0",
       ar: "حماية هامش الربح: في صفحة القائمة تكتب لكل صنف الهامش الذي يجب أن يبقى. النظام يحسب الهامش الحقيقي من تكلفة الوصفة بسعر آخر شراء، ويعرض تنبيهًا إذا نزل تحت المستهدف مع سعر مقترح. الفحص يعمل بعد تغيير السعر أو استلام أمر شراء، أو بزر «فحص الهوامش»، ولكل تنبيه زر «تم».",
       en: "Margin guardrails: on the menu page you set the margin each item must keep. The system computes the real margin from the recipe cost at the last purchase price and shows an alert when it falls under the target, with a suggested price. The check runs after a price change or a purchase receipt, by the Check margins button, and each alert has a Done button.",

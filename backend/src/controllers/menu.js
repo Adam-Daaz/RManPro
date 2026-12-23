@@ -4,6 +4,7 @@ const { handleError } = require("../lib/http-error");
 
 const { pool } = require("../db/pool");
 const { recordAudit } = require("../lib/audit");
+const { prepEstimatesByItem } = require("./prep-estimate");
 const z = require("zod");
 
 const STATIONS = ["kitchen", "bar", "cashier"];
@@ -160,6 +161,7 @@ async function listMenu(req, res) {
   );
 
   const grouped = {};
+  const prepEstimates = await prepEstimatesByItem(restaurantId);
   for (const row of result.rows) {
     if (!grouped[row.category_id]) {
       grouped[row.category_id] = {
@@ -173,11 +175,13 @@ async function listMenu(req, res) {
       };
     }
     if (row.item_id) {
+      const estimate = prepEstimates.get(row.item_id);
       grouped[row.category_id].items.push({
         id: row.item_id,
         name: row.item_name,
         name_en: row.item_name_en,
         price: row.price,
+        prep_minutes: estimate ? estimate.prep_minutes : null,
         production_unit_id: row.item_unit_id || null,
         computed_cost: Number(row.computed_cost || 0),
         food_cost: Number(row.food_cost || 0),
@@ -645,6 +649,7 @@ async function publicMenu(req, res) {
   );
 
   const grouped = {};
+  const prepEstimates = await prepEstimatesByItem(restaurantId);
   for (const row of result.rows) {
     if (!grouped[row.category_id]) {
       grouped[row.category_id] = {
@@ -657,12 +662,14 @@ async function publicMenu(req, res) {
       };
     }
     if (row.item_id) {
+      const estimate = prepEstimates.get(row.item_id);
       grouped[row.category_id].items.push({
         id: row.item_id,
         name: row.item_name,
         name_en: row.item_name_en,
         description: row.description,
         price: row.price,
+        prep_minutes: estimate ? estimate.prep_minutes : null,
         sort_order: row.item_sort,
       });
     }

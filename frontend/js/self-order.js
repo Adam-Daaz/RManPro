@@ -122,6 +122,7 @@
         row.innerHTML =
           '<div class="meta"><div class="name">' + escapeHtml(localizedName(it)) + '</div>' +
           (it.description ? '<div style="font-size:.85rem;color:var(--muted);">' + escapeHtml(it.description) + '</div>' : '') +
+          (it.prep_minutes ? '<div style="font-size:.75rem;color:var(--muted);">' + escapeHtml(t("prep_estimate", { min: it.prep_minutes })) + '</div>' : '') +
           '</div><div class="price">' + Number(it.price).toFixed(2) + '</div>' +
           '<button class="add" data-id="' + it.id + '">+</button>';
         row.querySelector(".add").addEventListener("click", () => addToCart(it));

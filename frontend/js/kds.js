@@ -107,6 +107,24 @@ const RECALL_ERROR_KEYS = {
 let highlightedRecall = null;
 
 let cachedOrders = [];
+// Average minutes per menu item over the last month, from the kitchen's own
+// recorded times. The line shows it while the dish is still to be made.
+let prepEstimates = new Map();
+
+async function loadPrepEstimates() {
+  try {
+    const res = await fetch("/api/menu/prep-estimates", { headers: authHeaders() });
+    if (handleUnauthorized(res)) return;
+    if (!res.ok) return;
+    const data = await res.json();
+    prepEstimates = new Map(
+      ((data && data.items) || []).map((row) => [row.menu_item_id, row.prep_minutes])
+    );
+    renderBoard(cachedOrders);
+  } catch (err) {
+    /* the board keeps its old times */
+  }
+}
 const STATUS_ORDER = ["pending", "confirmed", "preparing", "ready", "served", "paid"];
 
 // Coalesce bursts of WebSocket messages into one reload.
@@ -1184,6 +1202,14 @@ function renderBoard(allOrders) {
               ? [el("span", { className: "unit-tag", text: unitLabel(it) })]
               : []),
             el("span", { className: `item-chip ${it.status || "pending"}`, text: itemStatusLabel(it.status || "pending") }),
+            ...(prepEstimates.has(it.menu_item_id) && (it.status === "pending" || it.status === "preparing")
+              ? [
+                  el("span", {
+                    style: "font-size:0.75rem;color:var(--muted)",
+                    text: t("prep_estimate", { min: prepEstimates.get(it.menu_item_id) }),
+                  }),
+                ]
+              : []),
             el("span", { className: "order-item-qty", text: t("item_unit", { qty: it.quantity || 1 }) }),
           ]);
           // A line owns its own readiness; cancelled and served lines are final.
@@ -1563,6 +1589,9 @@ refreshPrintHealth();
 
 // Slow fallback poll in case the socket drops.
 setInterval(loadOrders, 60000);
+// The average changes slowly; a new dish is picked up within ten minutes.
+loadPrepEstimates();
+setInterval(loadPrepEstimates, 600000);
 window.addEventListener("online", () => {
   flushOfflineQueue();
   renderKdsSyncChip();

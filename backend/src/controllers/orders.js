@@ -1558,7 +1558,7 @@ async function listOrders(req, res) {
 
     const ids = orders.map((o) => o.id);
     const itemsResult = await pool.query(
-      `SELECT oi.id, oi.order_id, oi.name_snapshot, oi.qty, oi.unit_price, oi.line_total, oi.status,
+      `SELECT oi.id, oi.order_id, oi.menu_item_id, oi.name_snapshot, oi.qty, oi.unit_price, oi.line_total, oi.status,
               oi.preparing_at, oi.ready_at, oi.served_at, oi.cancelled_at,
               oi.cancel_reason, oi.cancel_reason_code, oi.cancel_scope,
               oi.notes,
@@ -1584,6 +1584,7 @@ async function listOrders(req, res) {
       if (!itemsByOrder.has(it.order_id)) itemsByOrder.set(it.order_id, []);
       itemsByOrder.get(it.order_id).push({
         id: it.id,
+        menu_item_id: it.menu_item_id || null,
         name: it.name_snapshot,
         quantity: Number(it.qty),
         unit_price: Number(it.unit_price),

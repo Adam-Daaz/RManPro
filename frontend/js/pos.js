@@ -832,6 +832,15 @@ function renderOrder() {
     }
     div.innerHTML = "";
     div.appendChild(line);
+    // Tell the cashier and the guest how long this dish usually takes. An item
+    // with no cooked history has no line.
+    if (it.prep_minutes) {
+      const estimate = document.createElement("div");
+      estimate.className = "muted";
+      estimate.style.fontSize = "0.75rem";
+      estimate.textContent = t("prep_estimate", { min: it.prep_minutes });
+      div.appendChild(estimate);
+    }
     container.appendChild(div);
   });
 

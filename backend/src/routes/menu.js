@@ -51,6 +51,17 @@ router.delete("/items/:id", authenticateToken, mgmt, async (req, res) => {
   await deleteMenuItem(req, res);
 });
 
+// Prep-time estimates (Atlas phase 5): the average minutes per item over the
+// last N days. The KDS, the POS and the QR page all read this.
+const { prepEstimates } = require("../controllers/prep-estimate");
+
+router.get(
+  "/prep-estimates",
+  authenticateToken,
+  authorizeRoles("admin", "manager", "cashier", "waiter", "chef"),
+  (req, res) => prepEstimates(req, res)
+);
+
 // Margin guardrails (Atlas phase 4): the open alerts, a manual check, and a
 // manager closing an alert after a price change.
 const { runCheck, listAlerts, resolveAlert } = require("../controllers/margin");
