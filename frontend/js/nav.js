@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.792.0",
+      ar: "كل الفروع في شاشة واحدة: بطاقة جديدة في لوحة التحكم تعرض لكل فرع عدد الطلبات والإيراد وتكلفة المواد والربح الإجمالي والمصروفات والربح الصافي والهامش وعدد الطاولات المتأخرة، مع سطر إجمالي ومفتاح لاختيار فرع واحد.",
+      en: "All branches on one screen: a new dashboard card shows each branch's orders, revenue, material cost, gross profit, expenses, net profit, margin and late tables, with a total line and a branch switch.",
+    },
+    {
       version: "0.791.0",
       ar: "الموردون وأسعارهم: صفحة المخزون فيها الآن دفتر موردين (اسم وهاتف)، ويُربط كل صنف بمورده. عند استلام أمر شراء يُسجل سعر ذلك المورد للصنف في جدول أسعار، فتظهر الزيادة مع التاريخ.",
       en: "Suppliers and prices: the inventory page now has a supplier book (name and phone), and each material is linked to its supplier. Receiving a purchase order records that supplier's price for the item in a price table, so a rise shows with its date.",

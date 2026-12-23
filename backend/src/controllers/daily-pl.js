@@ -461,6 +461,96 @@ async function computePl(restaurantId, branchId, from, to) {
   };
 }
 
+/**
+ * GET /api/reports/branches?from=&to=&branch_id=
+ * Atlas phase 9: the same P&L for every branch, side by side, with the late
+ * tables of each branch. Labour is not here: shifts carry no branch.
+ */
+async function branchesConsolidated(req, res) {
+  const { from, to } = plRange(req.query);
+  if (!isIsoDate(from) || !isIsoDate(to) || from > to) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid date" } });
+  }
+  if (daysBetween(from, to) > MAX_DAYS) {
+    return res
+      .status(400)
+      .json({ error: { code: "validation_error", message: "range is longer than a year" } });
+  }
+
+  try {
+    const asked = req.query.branch_id || null;
+    if (asked) {
+      const check = await pool.query(
+        "SELECT 1 FROM branches WHERE id = $1 AND restaurant_id = $2",
+        [asked, req.restaurant_id]
+      );
+      if (check.rows.length === 0) {
+        return res
+          .status(400)
+          .json({ error: { code: "validation_error", message: "invalid branch for this restaurant" } });
+      }
+    }
+    const branches = await pool.query(
+      `SELECT id, name FROM branches
+        WHERE restaurant_id = $1 AND is_active = TRUE
+          AND ($2::uuid IS NULL OR id = $2::uuid)
+        ORDER BY name`,
+      [req.restaurant_id, asked]
+    );
+    const settingsRes = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [
+      req.restaurant_id,
+    ]);
+    const settings = settingsRes.rows[0] ? settingsRes.rows[0].settings || {} : {};
+    const attention = Number((settings.alerts || {}).overdue_minutes) || 20;
+
+    const rows = [];
+    for (const branch of branches.rows) {
+      const pl = await computePl(req.restaurant_id, branch.id, from, to);
+      // A table whose oldest open bill passed the attention limit.
+      const late = await pool.query(
+        `SELECT COUNT(DISTINCT o.table_id)::int AS c
+           FROM orders o
+           JOIN tables t ON t.id = o.table_id
+          WHERE o.restaurant_id = $1 AND o.branch_id = $2
+            AND o.payment_status <> 'paid'
+            AND o.status NOT IN ('cancelled', 'paid', 'refunded', 'voided')
+            AND o.created_at < now() - make_interval(mins => $3::int)`,
+        [req.restaurant_id, branch.id, attention]
+      );
+      rows.push({
+        branch_id: branch.id,
+        name: branch.name,
+        orders_count: pl.orders_count,
+        revenue: pl.revenue,
+        cogs: pl.cogs,
+        gross_profit: pl.gross_profit,
+        gross_margin_pct: pl.gross_margin_pct,
+        expenses: pl.expenses.total,
+        net_profit: pl.net_profit,
+        net_margin_pct: pl.net_margin_pct,
+        late_tables: late.rows[0].c,
+      });
+    }
+
+    const sum = (key) => money(rows.reduce((total, row) => total + Number(row[key] || 0), 0));
+    const totals = {
+      orders_count: rows.reduce((total, row) => total + Number(row.orders_count || 0), 0),
+      revenue: sum("revenue"),
+      cogs: sum("cogs"),
+      gross_profit: sum("gross_profit"),
+      expenses: sum("expenses"),
+      net_profit: sum("net_profit"),
+      late_tables: rows.reduce((total, row) => total + Number(row.late_tables || 0), 0),
+    };
+    totals.gross_margin_pct = pct(totals.gross_profit, totals.revenue);
+    totals.net_margin_pct = pct(totals.net_profit, totals.revenue);
+
+    res.json({ from, to, days: daysBetween(from, to), branch_id: asked, branches: rows, totals });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 async function dailyPl(req, res) {
   const { from, to } = plRange(req.query);
   if (!isIsoDate(from) || !isIsoDate(to) || from > to) {
@@ -560,6 +650,7 @@ module.exports = {
   createDailyExpense,
   deleteDailyExpense,
   computePl,
+  branchesConsolidated,
   lotCostsByMaterial,
   materialFallbackCosts,
   plRange,

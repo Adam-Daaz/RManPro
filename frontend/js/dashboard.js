@@ -1814,6 +1814,100 @@ async function refreshDailyPl() {
   await Promise.all([loadDailyPl(), loadDailyExpenses()]);
 }
 
+// ---- all branches on one screen (Atlas phase 9) ----
+
+function bcDateValue() {
+  const input = document.getElementById("bcDate");
+  if (!input) return "";
+  if (!input.value) input.value = new Date().toISOString().slice(0, 10);
+  return input.value;
+}
+
+function bcQuery() {
+  const to = bcDateValue();
+  const period = (document.getElementById("bcPeriod") || {}).value || "day";
+  const start = new Date(`${to}T00:00:00Z`);
+  if (period === "week") start.setUTCDate(start.getUTCDate() - 6);
+  else if (period === "month") start.setUTCDate(1);
+  return { from: start.toISOString().slice(0, 10), to };
+}
+
+async function loadBranchComparison() {
+  const table = document.getElementById("bcBody");
+  if (!table) return;
+  const { from, to } = bcQuery();
+  if (!to) return;
+  const branch = (document.getElementById("bcBranch") || {}).value || "";
+  const url =
+    `/api/reports/branches?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` +
+    (branch ? `&branch_id=${encodeURIComponent(branch)}` : "");
+  const data = await fetchJson(url);
+  if (!data) return;
+  const money = (value) => Number(value || 0).toFixed(2);
+  const rows = data.branches || [];
+  table.innerHTML = rows.length
+    ? rows
+        .map(
+          (row) => `<tr>
+            <td data-label="${escapeHtml(t("bc_branch"))}">${escapeHtml(row.name)}</td>
+            <td data-label="${escapeHtml(t("bc_orders"))}">${Number(row.orders_count || 0)}</td>
+            <td data-label="${escapeHtml(t("pl_revenue"))}">${money(row.revenue)}</td>
+            <td data-label="${escapeHtml(t("pl_cogs"))}">${money(row.cogs)}</td>
+            <td data-label="${escapeHtml(t("pl_gross"))}">${money(row.gross_profit)}</td>
+            <td data-label="${escapeHtml(t("pl_expenses"))}">${money(row.expenses)}</td>
+            <td data-label="${escapeHtml(t("pl_net"))}" class="${Number(row.net_profit) < 0 ? "metric-negative" : ""}">${money(row.net_profit)}</td>
+            <td data-label="${escapeHtml(t("bc_margin"))}">${row.gross_margin_pct == null ? "—" : `${Number(row.gross_margin_pct).toFixed(1)}%`}</td>
+            <td data-label="${escapeHtml(t("bc_late"))}">${Number(row.late_tables || 0)}</td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="9" class="empty">${escapeHtml(t("bc_none"))}</td></tr>`;
+  const totals = data.totals || {};
+  const summary = document.getElementById("bcSummary");
+  if (summary) {
+    summary.textContent = rows.length
+      ? t("bc_total", {
+          orders: totals.orders_count || 0,
+          revenue: money(totals.revenue),
+          net: money(totals.net_profit),
+          late: totals.late_tables || 0,
+        })
+      : "";
+  }
+}
+
+async function initBranchComparison() {
+  const card = document.getElementById("branchesCard");
+  if (!card) return;
+  bcDateValue();
+  const select = document.getElementById("bcBranch");
+  if (select) {
+    try {
+      const res = await fetch("/api/branches", { headers: authHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        for (const branch of data.branches || []) {
+          if (branch.is_active === false) continue;
+          const option = document.createElement("option");
+          option.value = branch.id;
+          option.textContent = branch.name;
+          select.appendChild(option);
+        }
+      }
+    } catch (err) {
+      /* the table still shows every branch from the server */
+    }
+  }
+  if (select) select.addEventListener("change", loadBranchComparison);
+  const dateInput = document.getElementById("bcDate");
+  if (dateInput) dateInput.addEventListener("change", loadBranchComparison);
+  const periodSelect = document.getElementById("bcPeriod");
+  if (periodSelect) periodSelect.addEventListener("change", loadBranchComparison);
+  const loadBtn = document.getElementById("bcLoadBtn");
+  if (loadBtn) loadBtn.addEventListener("click", loadBranchComparison);
+  await loadBranchComparison();
+}
+
 async function initDailyPl() {
   const card = document.getElementById("dailyPlCard");
   if (!card) return;
@@ -2035,6 +2129,7 @@ if (user && (user.role === "manager" || user.role === "admin")) {
   initBranches();
   initBudgets();
   initDailyPl();
+  initBranchComparison();
 }
 
 // Live updates over WebSocket (server pushes on order changes).

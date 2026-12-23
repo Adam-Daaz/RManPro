@@ -288,6 +288,45 @@
       <div id="plMaterials" style="margin-top:1rem"></div>
     </div>
 
+    <!-- all branches on one screen -->
+    <div class="card" id="branchesCard">
+      <h2 data-i18n="bc_heading">كل الفروع في شاشة واحدة</h2>
+      <p class="muted" style="font-size:0.8rem;margin:0 0 0.8rem" data-i18n="bc_help">
+        نفس حساب الأرباح لكل فرع جنبًا إلى جنب، مع عدد الطاولات المتأخرة. اختر فرعًا لعرضه وحده.
+      </p>
+      <div class="toolbar">
+        <label><span data-i18n="pl_date">اليوم</span>
+          <input type="date" id="bcDate">
+        </label>
+        <label><span data-i18n="pl_period">الفترة</span>
+          <select id="bcPeriod">
+            <option value="day" data-i18n="pl_period_day">يوم</option>
+            <option value="week" data-i18n="pl_period_week">7 أيام</option>
+            <option value="month" data-i18n="pl_period_month">الشهر</option>
+          </select>
+        </label>
+        <label><span data-i18n="bc_branch">الفرع</span>
+          <select id="bcBranch"><option value="" data-i18n="bc_all_branches">كل الفروع</option></select>
+        </label>
+        <button class="btn btn-sm" type="button" id="bcLoadBtn" data-i18n="bc_load">عرض</button>
+      </div>
+      <div id="bcSummary" class="muted" style="font-size:0.85rem;margin:0.4rem 0"></div>
+      <table>
+        <thead><tr>
+          <th data-i18n="bc_branch">الفرع</th>
+          <th data-i18n="bc_orders">طلبات</th>
+          <th data-i18n="pl_revenue">الإيراد</th>
+          <th data-i18n="pl_cogs">تكلفة المواد</th>
+          <th data-i18n="pl_gross">الربح الإجمالي</th>
+          <th data-i18n="pl_expenses">المصروفات</th>
+          <th data-i18n="pl_net">الربح الصافي</th>
+          <th data-i18n="bc_margin">الهامش</th>
+          <th data-i18n="bc_late">طاولات متأخرة</th>
+        </tr></thead>
+        <tbody id="bcBody"></tbody>
+      </table>
+    </div>
+
     <!-- budgets -->
     <div class="card" id="budgetsCard" style="display:none">
       <h2 data-i18n="budgets_heading">الميزانية والانحراف</h2>
