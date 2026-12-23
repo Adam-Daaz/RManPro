@@ -132,6 +132,7 @@ MIGRATIONS="
 85_labor_cost.sql
 86_margin_alerts.sql
 87_reservation_seating.sql
+88_alert_settings.sql
 "
 
 psql_run() {

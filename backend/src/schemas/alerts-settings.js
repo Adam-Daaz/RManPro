@@ -20,6 +20,12 @@ const alertsSettingsSchema = z.object({
   daily_summary: z.boolean().optional(),
   shift_summary: z.boolean().optional(),
   summary_hour: z.coerce.number().int().min(0).max(23).optional(),
+  // Manager alerts (Atlas 7): one email per kind, not again inside the cooldown.
+  cooldown_minutes: z.coerce.number().int().min(5).max(1440).optional(),
+  service_request: z.boolean().optional(),
+  service_request_minutes: z.coerce.number().int().min(1).max(120).optional(),
+  cash_short: z.boolean().optional(),
+  margin: z.boolean().optional(),
 });
 
 module.exports = { alertsSettingsSchema };

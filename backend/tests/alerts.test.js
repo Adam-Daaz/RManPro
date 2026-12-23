@@ -56,7 +56,17 @@ describe("owner alert settings", () => {
     const saved = await request(app)
       .patch("/api/settings/alerts")
       .set(auth())
-      .send({ email: "owner@example.com", enabled: true, low_stock: true });
+      .send({
+        email: "owner@example.com",
+        enabled: true,
+        low_stock: true,
+        overdue: true,
+        service_request: true,
+        cash_short: true,
+        margin: true,
+        cooldown_minutes: 60,
+        service_request_minutes: 10,
+      });
     expect(saved.status).toBe(200);
     expect(saved.body.alerts.email).toBe("owner@example.com");
 
@@ -71,6 +81,11 @@ describe("owner alert settings", () => {
       shift_summary: true,
       daily_summary: false,
       summary_hour: 22,
+      cooldown_minutes: 60,
+      service_request: true,
+      service_request_minutes: 10,
+      cash_short: true,
+      margin: true,
     });
   });
 

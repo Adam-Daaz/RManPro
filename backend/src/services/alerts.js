@@ -75,6 +75,15 @@ async function notifyLowStock(restaurantId, items) {
     });
     if (result && result.ok) {
       due.forEach((item) => lastSentAt.set(item.id, now));
+      // The alert log is the shared cooldown with the manager-alert sweep, and
+      // the in-memory map is lost on restart. A failed log write is harmless.
+      await pool
+        .query(
+          `INSERT INTO alert_log (restaurant_id, kind, subject_key, channel)
+           SELECT $1, 'low_stock', key, 'mail' FROM unnest($2::text[]) AS key`,
+          [restaurantId, due.map((item) => item.id)]
+        )
+        .catch(() => {});
       return { sent: true, count: due.length };
     }
     return { sent: false, skipped: true, reason: "smtp failed" };

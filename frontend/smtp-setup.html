@@ -99,6 +99,30 @@
         <label class="field"><span data-i18n="alerts_overdue_minutes">الحد بالدقائق</span>
           <input name="overdue_minutes" type="number" min="5" max="180" step="5" value="20" inputmode="numeric">
         </label>
+        <label class="field"><span data-i18n="alerts_service_request">تنبيه طلب الخدمة المفتوح</span>
+          <select name="service_request">
+            <option value="true" data-i18n="active">مفعّل</option>
+            <option value="false" data-i18n="inactive">معطّل</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="alerts_service_minutes">طلب الخدمة بعد (دقائق)</span>
+          <input name="service_request_minutes" type="number" min="1" max="120" step="1" value="10" inputmode="numeric">
+        </label>
+        <label class="field"><span data-i18n="alerts_cash_short">تنبيه فرق الصندوق عند إغلاق الوردية</span>
+          <select name="cash_short">
+            <option value="true" data-i18n="active">مفعّل</option>
+            <option value="false" data-i18n="inactive">معطّل</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="alerts_margin">تنبيه الهوامش</span>
+          <select name="margin">
+            <option value="true" data-i18n="active">مفعّل</option>
+            <option value="false" data-i18n="inactive">معطّل</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="alerts_cooldown">لا يتكرر التنبيه قبل (دقائق)</span>
+          <input name="cooldown_minutes" type="number" min="5" max="1440" step="5" value="60" inputmode="numeric">
+        </label>
         <label class="field"><span data-i18n="alerts_daily_summary">ملخص يومي بالبريد</span>
           <select name="daily_summary">
             <option value="false" data-i18n="inactive">معطّل</option>
@@ -116,6 +140,7 @@
         </label>
         <div class="form-row">
           <button class="btn" type="submit" data-i18n="save">حفظ</button>
+          <button class="btn" type="button" id="alertRunBtn" data-i18n="alerts_run" style="background:var(--surface-2);color:var(--text)">فحص التنبيهات الآن</button>
           <button class="btn" type="button" id="alertTestBtn" data-i18n="alerts_test" style="background:var(--surface-2);color:var(--text)">إرسال رسالة تجربة</button>
         </div>
       </form>

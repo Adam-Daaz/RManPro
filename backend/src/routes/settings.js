@@ -8,6 +8,7 @@ const {
   getAlertSettings,
   updateAlertSettings,
   sendTestAlertEmail,
+  runAlertsNow,
   getCurrencySettings,
   updateCurrencySettings,
 } = require("../controllers/settings");
@@ -25,6 +26,12 @@ router.patch(
   authenticateToken,
   authorizeRoles("admin", "manager"),
   updateAlertSettings
+);
+router.post(
+  "/alerts/run",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  runAlertsNow
 );
 router.post(
   "/alerts/test",

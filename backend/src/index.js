@@ -94,6 +94,17 @@ server.listen(PORT, HOST, () => {
     interval.unref();
   }
 
+  // Manager alert sweep (Atlas 7): late tickets, open table calls, cash short at
+  // a shift close, low stock and margin alerts. Disable with MANAGER_ALERT_WORKER=false.
+  if (process.env.MANAGER_ALERT_WORKER !== "false") {
+    const { runAlertSweep } = require("./services/manager-alerts");
+    const run = () =>
+      runAlertSweep().catch((err) => console.error(`manager alerts: ${err.message}`));
+    run();
+    const interval = setInterval(run, Number(process.env.MANAGER_ALERT_INTERVAL_MS) || 300000);
+    interval.unref();
+  }
+
   // Seated-or-no-show sweep (Atlas 6). A booking that passed its grace time
   // without a seat becomes no_show. Disable with RESERVATION_WORKER=false.
   if (process.env.RESERVATION_WORKER !== "false") {

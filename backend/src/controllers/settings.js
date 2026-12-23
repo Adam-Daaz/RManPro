@@ -108,6 +108,11 @@ async function getAlertSettings(req, res) {
         daily_summary: alerts.daily_summary === true,
         shift_summary: alerts.shift_summary !== false,
         summary_hour: alerts.summary_hour === undefined ? 22 : Number(alerts.summary_hour),
+        cooldown_minutes: Number(alerts.cooldown_minutes) || 60,
+        service_request: alerts.service_request !== false,
+        service_request_minutes: Number(alerts.service_request_minutes) || 10,
+        cash_short: alerts.cash_short !== false,
+        margin: alerts.margin !== false,
       },
     });
   } catch (err) {
@@ -151,12 +156,35 @@ async function updateAlertSettings(req, res) {
           : existing.summary_hour === undefined
             ? 22
             : Number(existing.summary_hour),
+      cooldown_minutes:
+        body.cooldown_minutes !== undefined
+          ? body.cooldown_minutes
+          : Number(existing.cooldown_minutes) || 60,
+      service_request:
+        body.service_request !== undefined ? body.service_request : existing.service_request !== false,
+      service_request_minutes:
+        body.service_request_minutes !== undefined
+          ? body.service_request_minutes
+          : Number(existing.service_request_minutes) || 10,
+      cash_short: body.cash_short !== undefined ? body.cash_short : existing.cash_short !== false,
+      margin: body.margin !== undefined ? body.margin : existing.margin !== false,
     };
     await pool.query(
       "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       [JSON.stringify(settings), req.restaurant_id]
     );
     res.json({ alerts: settings.alerts });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+// POST /api/settings/alerts/run - one sweep now, so the owner can see it work.
+async function runAlertsNow(req, res) {
+  try {
+    const { runAlertSweep } = require("../services/manager-alerts");
+    const result = await runAlertSweep(req.restaurant_id);
+    res.json({ result });
   } catch (err) {
     handleError(res, err, req);
   }
@@ -213,6 +241,7 @@ module.exports = {
   getAlertSettings,
   updateAlertSettings,
   sendTestAlertEmail,
+  runAlertsNow,
   getCurrencySettings,
   updateCurrencySettings,
 };

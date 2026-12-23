@@ -137,6 +137,11 @@ async function loadAlerts() {
     alertsForm.elements.daily_summary.value = a.daily_summary ? "true" : "false";
     alertsForm.elements.shift_summary.value = a.shift_summary === false ? "false" : "true";
     alertsForm.elements.summary_hour.value = a.summary_hour === undefined ? 22 : a.summary_hour;
+    alertsForm.elements.service_request.value = a.service_request === false ? "false" : "true";
+    alertsForm.elements.service_request_minutes.value = a.service_request_minutes || 10;
+    alertsForm.elements.cash_short.value = a.cash_short === false ? "false" : "true";
+    alertsForm.elements.margin.value = a.margin === false ? "false" : "true";
+    alertsForm.elements.cooldown_minutes.value = a.cooldown_minutes || 60;
   } catch (err) {
     /* the SMTP message above already reports a connection problem */
   }
@@ -157,6 +162,11 @@ alertsForm.addEventListener("submit", async (event) => {
         daily_summary: alertsForm.elements.daily_summary.value === "true",
         shift_summary: alertsForm.elements.shift_summary.value === "true",
         summary_hour: Number(alertsForm.elements.summary_hour.value) || 0,
+        service_request: alertsForm.elements.service_request.value === "true",
+        service_request_minutes: Number(alertsForm.elements.service_request_minutes.value) || 10,
+        cash_short: alertsForm.elements.cash_short.value === "true",
+        margin: alertsForm.elements.margin.value === "true",
+        cooldown_minutes: Number(alertsForm.elements.cooldown_minutes.value) || 60,
       }),
     });
     if (handleUnauthorized(res)) return;
@@ -170,6 +180,35 @@ alertsForm.addEventListener("submit", async (event) => {
     showAlertMsg("alerts_save_fail", true);
   }
 });
+
+// One sweep on demand: the owner changes the setting and sees what it finds.
+const alertRunBtn = document.getElementById("alertRunBtn");
+if (alertRunBtn) {
+  alertRunBtn.addEventListener("click", async () => {
+    alertRunBtn.disabled = true;
+    try {
+      const res = await fetch("/api/settings/alerts/run", {
+        method: "POST",
+        headers: authHeaders(),
+      });
+      if (handleUnauthorized(res)) return;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showAlertMsg("alerts_run_fail", true, data.error && data.error.message);
+        return;
+      }
+      const result = (data && data.result) || {};
+      showAlertMsg(null, false, t("alerts_run_ok", {
+        sent: result.sent || 0,
+        skipped: result.skipped || 0,
+      }));
+    } catch (err) {
+      showAlertMsg("alerts_run_fail", true);
+    } finally {
+      alertRunBtn.disabled = false;
+    }
+  });
+}
 
 document.getElementById("alertTestBtn").addEventListener("click", async () => {
   try {

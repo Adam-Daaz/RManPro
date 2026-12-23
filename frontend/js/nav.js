@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.790.0",
+      ar: "تنبيهات المدير: فحص دوري يجمع الطلبات المتأخرة في المطبخ وطلبات الخدمة المفتوحة وفرق الصندوق عند إغلاق الوردية ونقص المخزون والهوامش تحت المستهدف، ويرسل بريدًا واحدًا لكل نوع. في صفحة إعدادات البريد تختار كل نوع، ومدة الانتظار قبل تكرار التنبيه، وزر «فحص التنبيهات الآن».",
+      en: "Manager alerts: a periodic sweep collects late kitchen tickets, open table calls, cash short at a shift close, low stock and margins under target, and sends one email per kind. The mail settings page has a switch per kind, the cooldown before a repeat, and a Check alerts now button.",
+    },
+    {
       version: "0.789.0",
       ar: "من الحجز إلى الطلب: زر «إجلاس وفتح الطلب» في صفحة الحجوزات يفتح طلبًا فارغًا على طاولة الحجز ويحوّل الطاولة إلى مشغولة، ثم يفتح الكاشير على نفس الطاولة. الحجز الذي لم يصل صاحبه بعد مهلة السماح (20 دقيقة افتراضيًا وتُضبط في إعدادات المطعم) يصبح «لم يحضر» تلقائيًا.",
       en: "Reservation to order: a Seat and open order button on the reservations page opens an empty order on the booked table, marks the table busy and takes the till to that table. A booking whose guest is late past the grace time (20 minutes by default, set in the restaurant settings) becomes no-show by itself.",
