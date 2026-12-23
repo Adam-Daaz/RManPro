@@ -1402,6 +1402,19 @@ async function applySuggestedPrice(req, res) {
   }
 }
 
+// Material quantity per portion for every recipe linked to a POS item. The
+// daily P&L multiplies it by the quantity sold and by the lot price, so a
+// recipe change moves the cost on the next report with nothing to rebuild.
+async function loadRecipeUsageByMenuItem(restaurantId) {
+  const ws = await loadWorkspace(restaurantId);
+  const map = new Map();
+  for (const raw of ws.rawRecipes) {
+    if (!raw.menu_item_id || raw.status === "archived") continue;
+    map.set(raw.menu_item_id, flattenRecipeMaterials(ws.rawRecipes, ws.lines, raw.id));
+  }
+  return map;
+}
+
 // Used by the reports menu-engineering endpoint: portion cost per menu item
 // from the linked recipe (missing when the item has no linked recipe).
 async function loadRecipeCostsByMenuItem(restaurantId) {
@@ -1800,6 +1813,7 @@ module.exports = {
   getRecipeHistory,
   applySuggestedPrice,
   loadRecipeCostsByMenuItem,
+  loadRecipeUsageByMenuItem,
   previewRecipeImport,
   commitRecipeImport,
   recipeImportTemplate,

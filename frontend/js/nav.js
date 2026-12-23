@@ -210,6 +210,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.782.9",
+      ar: "تقرير الأرباح اليومي: لوحة التحكم فيها بطاقة جديدة تختار منها يومًا فتعرض إيراد اليوم، وتكلفة المواد من الوصفات مع سعر الشراء في دفعات المخزون، ومصروفات اليوم. لكل مصروف بند (كهرباء أو رواتب أو إيجار أو غيرها) ومبلغ وملاحظة وفرع اختياري، ويظهر الربح الإجمالي والصافي مباشرة. لا يُحفظ أي رقم محسوب؛ التقرير يُحسب من الطلبات والوصفات والدفعات والمصروفات عند كل عرض.",
+      en: "Daily profit and loss: the dashboard has a new card where you pick a day and see the sales of that day, the material cost from the recipes at the purchase price in the stock lots, and the expenses of the day. Each expense has a category (electricity, salaries, rent and more), an amount, a note and an optional branch, and the gross and net profit show at once. No calculated figure is stored; the report is rebuilt from orders, recipes, lots and expenses each time it is shown.",
+    },
+    {
       version: "0.782.8",
       ar: "الكورس على الأصناف: كل صنف منيو صار له كورس (مثل مقبلات أو أطباق رئيسية) وترتيب للكورس، يضبطهما المدير من صفحة المنيو. شاشة الكاشير وشاشة المطبخ صار فيهما شريط كورسات يختار منه الموظف كورسًا واحدًا فيظهر ما يخصه فقط، ويبقى الترتيب داخل القائمة حسب ترتيب الكورس. الكورس تصنيف للعرض فقط؛ لا يطلق شيئًا تلقائيًا.",
       en: "A course on menu items: every menu item now has a course (such as starters or mains) and a course order, set by a manager on the menu page. The cashier screen and the kitchen screen have a course bar that shows one course at a time, and the menu inside stays ordered by the course order. A course is a display label only; it starts nothing by itself.",

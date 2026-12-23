@@ -1603,6 +1603,228 @@ async function initBudgets() {
   loadBudgets();
 }
 
+// ---- daily P&L ----
+
+const PL_CATEGORY_KEYS = {
+  electricity: "pl_cat_electricity",
+  salaries: "pl_cat_salaries",
+  rent: "pl_cat_rent",
+  utilities: "pl_cat_utilities",
+  supplies: "pl_cat_supplies",
+  maintenance: "pl_cat_maintenance",
+  other: "pl_cat_other",
+};
+
+function plDateValue() {
+  const input = document.getElementById("plDate");
+  if (!input) return "";
+  if (!input.value) input.value = new Date().toISOString().slice(0, 10);
+  return input.value;
+}
+
+function setPlMetric(id, value) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  const el = box.querySelector(".metric-value");
+  if (!el) return;
+  el.textContent = Number(value || 0).toFixed(2);
+  el.className = Number(value) < 0 ? "metric-value metric-negative" : "metric-value";
+}
+
+function showPlMsg(text, isError) {
+  const el = document.getElementById("plMsg");
+  if (!el) return;
+  el.textContent = text;
+  el.className = `alert show ${isError ? "alert-error" : "alert-success"}`;
+  el.style.display = "block";
+  clearTimeout(showPlMsg.timer);
+  showPlMsg.timer = setTimeout(() => {
+    el.style.display = "none";
+  }, 4000);
+}
+
+let dailyPlData = null;
+
+async function loadDailyPl() {
+  const date = plDateValue();
+  if (!date) return;
+  const data = await fetchJson(withBranch(`/api/reports/daily-pl?date=${encodeURIComponent(date)}`));
+  if (!data) return;
+  const expenses = data.expenses || {};
+  dailyPlData = data;
+  setPlMetric("plRevenue", data.revenue);
+  setPlMetric("plCogs", data.cogs);
+  setPlMetric("plGross", data.gross_profit);
+  setPlMetric("plExpenses", expenses.total);
+  setPlMetric("plElectricity", expenses.electricity);
+  setPlMetric("plNet", data.net_profit);
+  const detail = document.getElementById("plDetail");
+  if (detail) {
+    detail.textContent = t("pl_detail", {
+      orders: data.orders_count,
+      margin: data.gross_margin_pct == null ? "—" : data.gross_margin_pct,
+      net: data.net_margin_pct == null ? "—" : data.net_margin_pct,
+      missing: (data.items_without_recipe || []).length,
+    });
+  }
+  const materials = document.getElementById("plMaterials");
+  if (materials) {
+    const rows = data.top_materials || [];
+    materials.innerHTML = rows.length
+      ? `<h3 style="font-size:0.95rem;margin:0 0 0.5rem">${escapeHtml(t("pl_top_materials"))}</h3>` +
+        rows
+          .map(
+            (row) => `<div class="list-row">
+              <span>${escapeHtml(row.name)}</span>
+              <span class="muted">${Number(row.cost).toFixed(2)}</span>
+            </div>`
+          )
+          .join("")
+      : "";
+  }
+}
+
+async function loadDailyExpenses() {
+  const date = plDateValue();
+  const box = document.getElementById("plExpenseList");
+  if (!date || !box) return;
+  const data = await fetchJson(withBranch(`/api/reports/daily-expenses?date=${encodeURIComponent(date)}`));
+  const rows = (data && data.expenses) || [];
+  box.innerHTML = rows.length
+    ? rows
+        .map(
+          (row) => `<div class="staff-row">
+            <span class="grow">${escapeHtml(t(PL_CATEGORY_KEYS[row.category] || "pl_cat_other"))}${
+              row.note ? ` — ${escapeHtml(row.note)}` : ""
+            }</span>
+            <span>${Number(row.amount).toFixed(2)}</span>
+            <span class="muted">${escapeHtml(row.branch_name || t("all_branches"))}</span>
+            <button class="btn btn-sm btn-danger" type="button" data-pl-delete="${escapeHtml(row.id)}">${escapeHtml(t("delete"))}</button>
+          </div>`
+        )
+        .join("")
+    : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("pl_expenses_empty"))}</div>`;
+}
+
+async function refreshDailyPl() {
+  await Promise.all([loadDailyPl(), loadDailyExpenses()]);
+}
+
+async function initDailyPl() {
+  const card = document.getElementById("dailyPlCard");
+  if (!card) return;
+  plDateValue();
+
+  const branchSelect = document.getElementById("plExpenseBranch");
+  if (branchSelect && branchSelect.options.length === 1) {
+    try {
+      const res = await fetch("/api/branches", { headers: authHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        for (const branch of data.branches || []) {
+          const option = document.createElement("option");
+          option.value = branch.id;
+          option.textContent = branch.name;
+          branchSelect.appendChild(option);
+        }
+      }
+    } catch (err) {
+      /* the expense still works with all branches */
+    }
+  }
+
+  const dateInput = document.getElementById("plDate");
+  if (dateInput) dateInput.addEventListener("change", refreshDailyPl);
+
+  const form = document.getElementById("plExpenseForm");
+  if (form) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const raw = Object.fromEntries(new FormData(form).entries());
+      const amount = Number(raw.amount);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        showPlMsg(t("pl_expense_invalid"), true);
+        return;
+      }
+      try {
+        const res = await fetch("/api/reports/daily-expenses", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            date: plDateValue(),
+            category: raw.category,
+            amount,
+            note: raw.note || null,
+            branch_id: raw.branch_id || null,
+          }),
+        });
+        if (handleUnauthorized(res)) return;
+        if (!res.ok) {
+          showPlMsg(t("pl_expense_failed"), true);
+          return;
+        }
+        form.elements.amount.value = "";
+        form.elements.note.value = "";
+        showPlMsg(t("pl_expense_added"), false);
+        refreshDailyPl();
+      } catch (err) {
+        showPlMsg(t("conn_error"), true);
+      }
+    });
+  }
+
+  const list = document.getElementById("plExpenseList");
+  if (list) {
+    list.addEventListener("click", async (event) => {
+      const btn = event.target.closest("[data-pl-delete]");
+      if (!btn) return;
+      try {
+        const res = await fetch(`/api/reports/daily-expenses/${encodeURIComponent(btn.dataset.plDelete)}`, {
+          method: "DELETE",
+          headers: authHeaders(),
+        });
+        if (handleUnauthorized(res)) return;
+        if (!res.ok) {
+          showPlMsg(t("pl_expense_failed"), true);
+          return;
+        }
+        showPlMsg(t("pl_expense_deleted"), false);
+        refreshDailyPl();
+      } catch (err) {
+        showPlMsg(t("conn_error"), true);
+      }
+    });
+  }
+
+  const download = document.getElementById("plDownloadBtn");
+  if (download) {
+    download.addEventListener("click", () => {
+      if (!dailyPlData) return;
+      const d = dailyPlData;
+      const lines = [
+        ["date", d.date],
+        ["revenue", d.revenue],
+        ["cogs", d.cogs],
+        ["gross_profit", d.gross_profit],
+        ["expenses", (d.expenses || {}).total || 0],
+        ["electricity", (d.expenses || {}).electricity || 0],
+        ["net_profit", d.net_profit],
+      ];
+      const csv = lines.map((row) => row.join(",")).join("\n") + "\n";
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `daily-pl-${d.date}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  await refreshDailyPl();
+}
+
 // Initial load
 loadDashboard();
 loadReports();
@@ -1692,6 +1914,7 @@ if (user && (user.role === "manager" || user.role === "admin")) {
   initStaff();
   initBranches();
   initBudgets();
+  initDailyPl();
 }
 
 // Live updates over WebSocket (server pushes on order changes).
@@ -1742,6 +1965,7 @@ if (window.RManI18n && window.RManI18n.onChange) {
   window.RManI18n.onChange(() => {
     loadDashboard();
     loadReports();
+    refreshDailyPl();
     if (document.getElementById("staffCard").style.display !== "none") {
       renderStaff();
       loadSchedules();

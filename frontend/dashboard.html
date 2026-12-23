@@ -204,6 +204,75 @@
       </div>
     </div>
 
+    <!-- daily P&L -->
+    <div class="card" id="dailyPlCard">
+      <h2 data-i18n="pl_heading">تقرير الأرباح اليومي</h2>
+      <p class="muted" style="font-size:0.8rem;margin:0 0 0.8rem" data-i18n="pl_help">
+        إيراد اليوم ناقص تكلفة المواد من الوصفات ومصروفات اليوم. تكلفة المواد تُقرأ من الوصفات وكمية المبيع وسعر الشراء في دفعات المخزون.
+      </p>
+      <div class="toolbar">
+        <label><span data-i18n="pl_date">اليوم</span>
+          <input type="date" id="plDate">
+        </label>
+        <button class="btn btn-sm" type="button" id="plDownloadBtn" data-i18n="download_csv">تنزيل CSV</button>
+      </div>
+      <div class="grid" style="margin-bottom:1rem">
+        <div class="metric" id="plRevenue">
+          <div class="metric-value">0</div>
+          <div class="metric-label" data-i18n="pl_revenue">إيراد اليوم</div>
+        </div>
+        <div class="metric" id="plCogs">
+          <div class="metric-value">0</div>
+          <div class="metric-label" data-i18n="pl_cogs">تكلفة المواد (COGS)</div>
+        </div>
+        <div class="metric" id="plGross">
+          <div class="metric-value">0</div>
+          <div class="metric-label" data-i18n="pl_gross">الربح الإجمالي</div>
+        </div>
+        <div class="metric" id="plExpenses">
+          <div class="metric-value">0</div>
+          <div class="metric-label" data-i18n="pl_expenses">مصروفات اليوم</div>
+        </div>
+        <div class="metric" id="plElectricity">
+          <div class="metric-value">0</div>
+          <div class="metric-label" data-i18n="pl_electricity">منها الكهرباء</div>
+        </div>
+        <div class="metric" id="plNet">
+          <div class="metric-value">0</div>
+          <div class="metric-label" data-i18n="pl_net">الربح الصافي</div>
+        </div>
+      </div>
+      <div id="plDetail" class="muted" style="font-size:0.85rem;margin-bottom:1rem"></div>
+
+      <h3 style="font-size:0.95rem;margin:0 0 0.5rem" data-i18n="pl_add_expense">إضافة مصروف</h3>
+      <form id="plExpenseForm" class="form-row">
+        <label class="field"><span data-i18n="pl_expense_category">البند</span>
+          <select name="category">
+            <option value="electricity" data-i18n="pl_cat_electricity">كهرباء</option>
+            <option value="salaries" data-i18n="pl_cat_salaries">رواتب</option>
+            <option value="rent" data-i18n="pl_cat_rent">إيجار</option>
+            <option value="utilities" data-i18n="pl_cat_utilities">خدمات</option>
+            <option value="supplies" data-i18n="pl_cat_supplies">مستلزمات</option>
+            <option value="maintenance" data-i18n="pl_cat_maintenance">صيانة</option>
+            <option value="other" data-i18n="pl_cat_other">أخرى</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="pl_expense_amount">المبلغ</span>
+          <input name="amount" type="number" min="0.01" step="0.01" required style="width:120px">
+        </label>
+        <label class="field"><span data-i18n="pl_expense_note">ملاحظة (اختياري)</span>
+          <input name="note" maxlength="200" style="width:200px">
+        </label>
+        <label class="field"><span data-i18n="staff_branch">الفرع</span>
+          <select name="branch_id" id="plExpenseBranch"><option value="" data-i18n="all_branches">كل الفروع</option></select>
+        </label>
+        <button class="btn" type="submit" data-i18n="pl_expense_add_btn">تسجيل المصروف</button>
+      </form>
+      <div id="plMsg" class="alert" style="display:none"></div>
+      <div id="plExpenseList"><div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div></div>
+      <div id="plMaterials" style="margin-top:1rem"></div>
+    </div>
+
     <!-- budgets -->
     <div class="card" id="budgetsCard" style="display:none">
       <h2 data-i18n="budgets_heading">الميزانية والانحراف</h2>

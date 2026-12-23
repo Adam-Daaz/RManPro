@@ -127,6 +127,7 @@ MIGRATIONS="
 79_checklists.sql
 80_prep_time.sql
 81_menu_courses.sql
+82_daily_expenses.sql
 "
 
 psql_run() {

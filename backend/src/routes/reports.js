@@ -3,6 +3,7 @@
 const express = require("express");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 const { kpis, sales, topItems, paymentBreakdown, hourly, orderTypes, reconciliation, byBranch, exportReport, menuEngineering, sla, kitchenPerformance, cancellations, recalls, ledger } = require("../controllers/reports");
+const { dailyPl, listDailyExpenses, createDailyExpense, deleteDailyExpense } = require("../controllers/daily-pl");
 
 const router = express.Router();
 
@@ -23,6 +24,10 @@ router.get("/kitchen-performance", authenticateToken, mgmt, async (req, res) => 
 router.get("/cancellations", authenticateToken, mgmt, async (req, res) => { await cancellations(req, res); });
 router.get("/recalls", authenticateToken, mgmt, async (req, res) => { await recalls(req, res); });
 router.get("/ledger", authenticateToken, mgmt, async (req, res) => { await ledger(req, res); });
+router.get("/daily-pl", authenticateToken, mgmt, async (req, res) => { await dailyPl(req, res); });
+router.get("/daily-expenses", authenticateToken, mgmt, async (req, res) => { await listDailyExpenses(req, res); });
+router.post("/daily-expenses", authenticateToken, mgmt, async (req, res) => { await createDailyExpense(req, res); });
+router.delete("/daily-expenses/:id", authenticateToken, mgmt, async (req, res) => { await deleteDailyExpense(req, res); });
 router.get("/export", authenticateToken, mgmt, async (req, res) => { await exportReport(req, res); });
 
 module.exports = router;
