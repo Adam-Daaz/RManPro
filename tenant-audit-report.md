@@ -4,8 +4,8 @@ Scanned 107 files in `backend/src`: **769 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 626 | filters or inserts `restaurant_id` |
-| REVIEW | 132 | primary-key lookup or run-time WHERE; needs the named guard |
+| SCOPED | 629 | filters or inserts `restaurant_id` |
+| REVIEW | 129 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 11 | no tenant filter in the statement |
 
 Allowlist: 11 entries. Unallowed UNSCOPED: **0**.
@@ -28,7 +28,7 @@ Allowlist: 11 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/demo.js` | 26 | 26 | 0 | 0 | 0 |
 | `backend/src/controllers/discounts.js` | 35 | 33 | 2 | 0 | 0 |
 | `backend/src/controllers/email-schedules.js` | 15 | 11 | 3 | 1 | 0 |
-| `backend/src/controllers/inventory.js` | 129 | 79 | 49 | 1 | 0 |
+| `backend/src/controllers/inventory.js` | 129 | 82 | 46 | 1 | 0 |
 | `backend/src/controllers/invoices.js` | 28 | 25 | 3 | 0 | 0 |
 | `backend/src/controllers/margin.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/controllers/menu.js` | 19 | 18 | 1 | 0 | 0 |
@@ -180,9 +180,6 @@ Allowlist: 11 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/inventory.js:2242` | postInventoryCount | inventory_count_items | child table (inventory_count_items) in postInventoryCount; ownership comes from the parent row chosen by the caller | `SELECT ci.id, ci.inventory_item_id, ci.book_quantity, ci.actual_quantity FROM inventory_count_items ci WHERE ci.count_id = $1 ORDER BY ci.created_at, ci.id` |
 | High (read) | `backend/src/controllers/inventory.js:2368` | updateInventoryItem | inventory_usage, recipe_lines | keyed by inventory_item_id (inventory_items) in updateInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 2361 | `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1) + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c` |
 | High (read) | `backend/src/controllers/inventory.js:3076` | wasteReport | inventory_items, inventory_waste_movements | filter built at run time in wasteReport; confirm the added condition includes restaurant_id | `SELECT i.id AS item_id, i.name AS item_name, i.unit, DATE(it.created_at) AS day, SUM(it.waste_qty)::numeric AS qty, SUM(it.waste_qty * COALESCE(i.unit_cost,0))::numeric AS cost FROM inventory_waste_movements it JOIN inventory_items i ON ...` |
-| High (read) | `backend/src/controllers/inventory.js:3099` | deleteInventoryItem | inventory_stock | keyed by inventory_item_id (inventory_items) in deleteInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 3095 | `SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1` |
-| High (read) | `backend/src/controllers/inventory.js:3104` | deleteInventoryItem | inventory_usage, recipe_lines | keyed by inventory_item_id (inventory_items) in deleteInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 3095 | `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1) + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c` |
-| High (read) | `backend/src/controllers/inventory.js:3111` | deleteInventoryItem | inventory_transactions | keyed by inventory_item_id (inventory_items) in deleteInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 3095 | `SELECT COUNT(*)::int AS c FROM inventory_transactions WHERE inventory_item_id = $1` |
 | High (read) | `backend/src/controllers/invoices.js:212` | issueInvoice | invoice_submissions | primary-key lookup in issueInvoice; nearest restaurant_id mention at line 202 | `SELECT id FROM invoice_submissions WHERE order_id = $1 AND phase = 'generation'` |
 | High (read) | `backend/src/controllers/invoices.js:433` | listInvoices | invoice_submissions | filter built at run time in listInvoices; confirm the added condition includes restaurant_id | `SELECT id, order_id, invoice_uuid, phase, status, attempts, last_error, environment, csid, zatca_uuid, response_code, response_message, signed_xml_hash, next_retry_at, backoff_seconds, submitted_at, created_at, updated_at FROM invoice_su...` |
 | High (read) | `backend/src/controllers/invoices.js:541` | processDueSubmissions | invoice_submissions | no tenant filter in the literal, but restaurant_id appears at line 541 in processDueSubmissions; confirm the statement is covered | `SELECT id, restaurant_id FROM invoice_submissions WHERE status = 'rejected' AND attempts < 10 AND (next_retry_at IS NULL OR next_retry_at <= now()) ORDER BY next_retry_at NULLS FIRST, created_at LIMIT $1` |
@@ -214,7 +211,7 @@ The brief said these files already showed tenant mismatches. What the scan finds
 
 | File | Statements | SCOPED | REVIEW | UNSCOPED | What it means |
 |---|---|---|---|---|---|
-| `backend/src/controllers/inventory.js` | 129 | 79 | 49 | 1 | Stock and lot queries are keyed by `inventory_item_id` and `branch_id`, not by `restaurant_id`. Each REVIEW entry must be checked against the item or branch lookup that precedes it (Phase 6). The one UNSCOPED entry is `runExpirySweep`, a scheduler, and is on the allowlist. |
+| `backend/src/controllers/inventory.js` | 129 | 82 | 46 | 1 | Stock and lot queries are keyed by `inventory_item_id` and `branch_id`, not by `restaurant_id`. Each REVIEW entry must be checked against the item or branch lookup that precedes it (Phase 6). The one UNSCOPED entry is `runExpirySweep`, a scheduler, and is on the allowlist. |
 | `backend/src/controllers/orders.js` | 64 | 56 | 8 | 0 | No UNSCOPED statement. The REVIEW entries are primary-key lookups (`id`, `order_id`) and locks; each must resolve through a scoped order first (Phase 5). |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | Every statement carries `restaurant_id`; nothing to fix here. |
 | `backend/src/controllers/print.js` | 12 | 11 | 1 | 0 | `listPrintJobs` builds its WHERE at run time and starts with `restaurant_id = $1` at line 103. `createPrintJob` looks up by primary key; check it in Phase 5. |

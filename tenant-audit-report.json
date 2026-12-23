@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-23T20:49:14.698Z",
+  "generatedAt": "2026-12-23T20:51:04.744Z",
   "files": 107,
   "statements": 769,
   "counts": {
-    "SCOPED": 626,
-    "REVIEW": 132,
+    "SCOPED": 629,
+    "REVIEW": 129,
     "UNSCOPED": 11
   },
   "allowlistEntries": 11,
@@ -4905,55 +4905,55 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:159abe92e895",
+      "id": "backend/src/controllers/inventory.js:fe6fcb5b1afd",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3099,
+      "line": 3100,
       "function": "deleteInventoryItem",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_stock"
       ],
-      "sql": "SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1",
-      "hash": "159abe92e895",
-      "reason": "keyed by inventory_item_id (inventory_items) in deleteInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 3095",
+      "sql": "SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1 AND restaurant_id = $2",
+      "hash": "fe6fcb5b1afd",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:9dd1fb274849",
+      "id": "backend/src/controllers/inventory.js:14fce7ccff12",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3104,
+      "line": 3107,
       "function": "deleteInventoryItem",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_usage",
         "recipe_lines"
       ],
-      "sql": "SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1) + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c",
-      "hash": "9dd1fb274849",
-      "reason": "keyed by inventory_item_id (inventory_items) in deleteInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 3095",
+      "sql": "SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1 AND restaurant_id = $2) + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c",
+      "hash": "14fce7ccff12",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:c9080f66d4ad",
+      "id": "backend/src/controllers/inventory.js:ac1fa598f8a9",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3111,
+      "line": 3115,
       "function": "deleteInventoryItem",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_transactions"
       ],
-      "sql": "SELECT COUNT(*)::int AS c FROM inventory_transactions WHERE inventory_item_id = $1",
-      "hash": "c9080f66d4ad",
-      "reason": "keyed by inventory_item_id (inventory_items) in deleteInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 3095",
+      "sql": "SELECT COUNT(*)::int AS c FROM inventory_transactions WHERE inventory_item_id = $1 AND restaurant_id = $2",
+      "hash": "ac1fa598f8a9",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:e301b62ca489",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3115,
+      "line": 3121,
       "function": "deleteInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4968,7 +4968,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a8593b7593af",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3294,
+      "line": 3300,
       "function": "validRows",
       "class": "SCOPED",
       "tables": [
@@ -4983,7 +4983,7 @@
     {
       "id": "backend/src/controllers/inventory.js:dd4fb857bb44",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3304,
+      "line": 3310,
       "function": "validRows",
       "class": "SCOPED",
       "tables": [
@@ -4998,7 +4998,7 @@
     {
       "id": "backend/src/controllers/inventory.js:b1e10052081b",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3314,
+      "line": 3320,
       "function": "validRows",
       "class": "SCOPED",
       "tables": [

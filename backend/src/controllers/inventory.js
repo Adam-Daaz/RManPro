@@ -3096,19 +3096,25 @@ async function deleteInventoryItem(req, res) {
   const id = String(req.params.id || "").trim();
   if (!isUuid(id)) return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
   try {
-    const stock = await pool.query("SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1", [id]);
+    const stock = await pool.query(
+      "SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1 AND restaurant_id = $2",
+      [id, restaurantId]
+    );
     if (Number(stock.rows[0].q) > 0) {
       return res.status(409).json({ error: { code: "conflict", message: "cannot delete an item with stock on hand" } });
     }
     const usage = await pool.query(
-      `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1)
+      `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1 AND restaurant_id = $2)
             + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c`,
-      [id]
+      [id, restaurantId]
     );
     if (usage.rows[0].c > 0) {
       return res.status(409).json({ error: { code: "conflict", message: "cannot delete an item used in a recipe" } });
     }
-    const tx = await pool.query("SELECT COUNT(*)::int AS c FROM inventory_transactions WHERE inventory_item_id = $1", [id]);
+    const tx = await pool.query(
+      "SELECT COUNT(*)::int AS c FROM inventory_transactions WHERE inventory_item_id = $1 AND restaurant_id = $2",
+      [id, restaurantId]
+    );
     if (tx.rows[0].c > 0) {
       return res.status(409).json({ error: { code: "conflict", message: "cannot delete an item with movement history" } });
     }
