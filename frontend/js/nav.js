@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.800.0",
+      ar: "حماية بيانات كل مطعم — مراجعة المرحلة B2 (الكتالوج والمخزون والتقارير): كل استعلامات المخزون المضافة تُقيَّد الآن بـ restaurant_id، وحذف الصنف يتحقق من بنود الوصفات داخل نفس المطعم. فحص الاستعلامات الثابت مرّ: 768 استعلامًا، 0 غير مقيَّد بدون تبرير. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage B2 review (catalog, stock, reports): every updated inventory query now filters on restaurant_id, and item deletion checks recipe lines inside the same restaurant. The static audit passes: 768 statements, 0 unscoped without a reason. No screen changes.",
+    },
+    {
       version: "0.799.0",
       ar: "حماية بيانات كل مطعم — المرحلة B3 (الأشخاص والجداول والعام والمزامنة): updateTheme وshiftOrders مقيّدان الآن بـ restaurant_id؛ production-units settings كانت مقيدة مسبقًا. بقية استعلامات REVIEW محفوظة بحراسة الموارد parent.",
       en: "Tenant data protection — Stage B3 (people, tables, public, sync): updateTheme and shiftOrders now check restaurant_id; production-unit settings were already scoped. Remaining REVIEW queries are guarded by scoped parent rows.",

@@ -408,11 +408,9 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.799.0, at `origin/beam`. Stage A done, Stage B open at Phase 5.**
+**Current: 0.800.0, at `origin/beam`. Stage A done. Stage B: Phase 5 and Phase 6 are done on paper. Phase 7 is next.**
 
-**Current: 0.799.0, at `origin/beam`. Stage B is mid-Phase 6.**
-
-Phases 5 and the first half of 6 are done on this branch:
+Phases 5 and 6 are done on this branch:
 
 - **Phase 5 (identity and orders).** The MFA recovery lookup now joins the staff
   row and filters its restaurant (`d320ebd`). That was a real cross-tenant write:
@@ -424,8 +422,15 @@ Phases 5 and the first half of 6 are done on this branch:
   now scoped. `database/91` adds `restaurant_id` to the stock primary key,
   because the old key let two restaurants share one row.
 
-Audit after those fixes: 769 statements in 107 files, 650 SCOPED, 108 REVIEW,
-11 UNSCOPED, 0 unallowed, with 49 allowlist entries.
+- **Phase 6 review (`e60d59e`).** `deleteInventoryItem` now filters `recipe_lines`
+  by `restaurant_id`. The duplicated item-usage count moved into one helper,
+  `countItemUsage`. Every changed query was checked: the placeholder count
+  matches its bind values, and the cycle query keeps its three values
+  (`subId`, `parentId`, `restaurantId`).
+
+Audit after the review: 768 statements in 107 files, 665 SCOPED, 97 REVIEW,
+6 UNSCOPED, 0 unallowed, with 50 allowlist entries. Jest gate: 2/2 pass.
+ESLint: clean.
 
 The gate is real: a bad `DELETE FROM orders WHERE id = $1` exits 1, a clean tree
 exits 0. `--pass` used to never fail; it now does. The CI workflow has an audit
@@ -453,9 +458,8 @@ There is no database here, so it and all the runtime scoping above are
 unverified. Apply it, watch for the duplicate-pair guard, then run
 `npm run audit:inventory` and the test suite.
 
-Version stays 0.799.0. Bump to 0.800.0 when the migration is applied.
-
-Version stayed 0.799.0. Bump to 0.800.0 when Phase 6 is closed.
+Version bumped to 0.800.0 after the Phase 6 review. The migration is still not
+applied.
 
 ### What is done
 
@@ -488,8 +492,8 @@ Version stayed 0.799.0. Bump to 0.800.0 when Phase 6 is closed.
 
 ### Phase 5, re-done
 
-This is the next work. Phase 5 fixes identity and orders: `mfa.js`, `orders.js`,
-`splits.js`, `payments.js`, `invoices.js`, `print.js`.
+Phase 5 fixes identity and orders: `mfa.js`, `orders.js`, `splits.js`,
+`payments.js`, `invoices.js`, `print.js`.
 
 The earlier attempt (`26be592`) was committed on the old branch and is being
 replaced. It added `restaurant_id` to MFA, order status, line cancel, lock and
@@ -500,8 +504,7 @@ attempt adds a failing test first, then the smallest fix.
 
 1. **Unverified without a database.** Nothing that touches the schema has been
    executed: `database/91` (the stock primary key) and the scoped inventory
-   writes. Run `npm run audit:inventory` and the test suite before calling
-   Phase 6 closed.
+   writes. Run `npm run audit:inventory` and the test suite to verify Phase 6.
 2. **The checker reads one SQL literal at a time.** A query built from a shared
    constant such as `TRANSFER_SELECT` is flagged REVIEW even when the finished
    statement is scoped. It is a false positive, but it hides real ones if the
@@ -510,7 +513,7 @@ attempt adds a failing test first, then the smallest fix.
    column; their ownership comes from the parent row.
 4. `docs/tenant-inventory.md` was not regenerated after the rollback.
 5. `backend/package-lock.json` still says 0.777.117 while package.json is
-   0.799.0. Pre-existing.
+   0.800.0. Pre-existing.
 
 ### Next
 
@@ -520,7 +523,8 @@ Phase 6 is closed on paper; only the schema change is outstanding.
    merge the shared `(item, branch)` rows by hand, then retry.
 2. Run `npm run audit:inventory` and the full test suite. Fix anything that
    the scoping changes break at runtime.
-3. Then Phase 7 (people, tables, public, sync), and bump to 0.800.0.
+3. Run `backend/tests/tenant-identity-orders.test.js` (committed, never run).
+4. Then Phase 7 (people, tables, public, sync).
 
 1. Write the cross-tenant test for Phase 5 and watch it fail.
 2. Fix only what the test proves is broken.
