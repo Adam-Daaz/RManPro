@@ -4,8 +4,8 @@ Scanned 107 files in `backend/src`: **769 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 583 | filters or inserts `restaurant_id` |
-| REVIEW | 176 | primary-key lookup or run-time WHERE; needs the named guard |
+| SCOPED | 613 | filters or inserts `restaurant_id` |
+| REVIEW | 146 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 10 | no tenant filter in the statement |
 
 Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
@@ -16,7 +16,7 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 |---|---|---|---|---|---|
 | `backend/src/controllers/aggregators.js` | 19 | 11 | 8 | 0 | 0 |
 | `backend/src/controllers/audit.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/controllers/auth.js` | 11 | 4 | 7 | 0 | 0 |
+| `backend/src/controllers/auth.js` | 11 | 5 | 6 | 0 | 0 |
 | `backend/src/controllers/branches.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/controllers/budgets.js` | 10 | 9 | 1 | 0 | 0 |
 | `backend/src/controllers/cancel-reasons.js` | 4 | 4 | 0 | 0 | 0 |
@@ -28,23 +28,23 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/demo.js` | 26 | 26 | 0 | 0 | 0 |
 | `backend/src/controllers/discounts.js` | 35 | 33 | 2 | 0 | 0 |
 | `backend/src/controllers/email-schedules.js` | 15 | 11 | 3 | 1 | 0 |
-| `backend/src/controllers/inventory.js` | 129 | 72 | 56 | 1 | 0 |
-| `backend/src/controllers/invoices.js` | 28 | 22 | 6 | 0 | 0 |
+| `backend/src/controllers/inventory.js` | 129 | 76 | 52 | 1 | 0 |
+| `backend/src/controllers/invoices.js` | 28 | 25 | 3 | 0 | 0 |
 | `backend/src/controllers/margin.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/controllers/menu.js` | 19 | 18 | 1 | 0 | 0 |
-| `backend/src/controllers/mfa.js` | 17 | 1 | 16 | 0 | 0 |
+| `backend/src/controllers/mfa.js` | 17 | 12 | 5 | 0 | 0 |
 | `backend/src/controllers/modifiers.js` | 17 | 17 | 0 | 0 | 0 |
 | `backend/src/controllers/monitoring.js` | 7 | 5 | 2 | 0 | 0 |
-| `backend/src/controllers/orders.js` | 64 | 48 | 16 | 0 | 0 |
-| `backend/src/controllers/payments.js` | 27 | 25 | 2 | 0 | 0 |
+| `backend/src/controllers/orders.js` | 64 | 56 | 8 | 0 | 0 |
+| `backend/src/controllers/payments.js` | 27 | 26 | 1 | 0 | 0 |
 | `backend/src/controllers/prep-estimate.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/controllers/print.js` | 12 | 10 | 2 | 0 | 0 |
+| `backend/src/controllers/print.js` | 12 | 11 | 1 | 0 | 0 |
 | `backend/src/controllers/production-units.js` | 16 | 10 | 6 | 0 | 0 |
 | `backend/src/controllers/recipes.js` | 53 | 48 | 5 | 0 | 0 |
 | `backend/src/controllers/reports.js` | 32 | 32 | 0 | 0 | 0 |
 | `backend/src/controllers/reservations.js` | 14 | 14 | 0 | 0 | 0 |
 | `backend/src/controllers/settings.js` | 8 | 0 | 8 | 0 | 0 |
-| `backend/src/controllers/shifts.js` | 16 | 12 | 4 | 0 | 0 |
+| `backend/src/controllers/shifts.js` | 16 | 13 | 3 | 0 | 0 |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | 0 |
 | `backend/src/controllers/staff.js` | 16 | 14 | 2 | 0 | 0 |
 | `backend/src/controllers/stock-variance.js` | 7 | 7 | 0 | 0 | 0 |
@@ -75,15 +75,6 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 
 | Severity | Location | Function | Tables | Why it may be safe | SQL |
 |---|---|---|---|---|---|
-| Critical (write) | `backend/src/controllers/auth.js:287` | updateTheme | staff | primary-key lookup in updateTheme; no restaurant_id guard found | `UPDATE staff SET theme = $1, updated_at = now() WHERE id = $2 AND is_active = TRUE RETURNING id, theme` |
-| Critical (write) | `backend/src/controllers/inventory.js:177` | consumeLotsFifo | inventory_lots | primary-key lookup in consumeLotsFifo; no restaurant_id guard found | `UPDATE inventory_lots SET remaining_qty = remaining_qty - $1, updated_at = now() WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/inventory.js:339` | recordMovement | inventory_stock | keyed by branch_id (branches) in recordMovement; no restaurant_id guard found in this function | `UPDATE inventory_stock SET quantity = $1, updated_at = now() WHERE inventory_item_id = $2 AND branch_id = $3` |
-| Critical (write) | `backend/src/controllers/mfa.js:29` | enroll | staff | primary-key lookup in enroll; no restaurant_id guard found | `UPDATE staff SET mfa_secret = $1, updated_at = now() WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/mfa.js:57` | verifyEnrollment | staff | primary-key lookup in verifyEnrollment; no restaurant_id guard found | `UPDATE staff SET mfa_enabled = TRUE, mfa_verified_at = now(), updated_at = now() WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/mfa.js:112` | disable | staff | primary-key lookup in disable; no restaurant_id guard found | `UPDATE staff SET mfa_secret = NULL, mfa_enabled = FALSE, mfa_verified_at = NULL, updated_at = now() WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/mfa.js:140` | revokeDevice | staff_devices | primary-key lookup in revokeDevice; no restaurant_id guard found | `UPDATE staff_devices SET revoked_at = now() WHERE id = $1 AND staff_id = $2 RETURNING id` |
-| Critical (write) | `backend/src/controllers/mfa.js:161` | enforceDevice | staff_devices | primary-key lookup in enforceDevice; no restaurant_id guard found | `UPDATE staff_devices SET last_seen_at = now(), device_name = COALESCE($1, device_name) WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/orders.js:1085` | lineStatusUpdate | order_items | primary-key lookup in lineStatusUpdate; no restaurant_id guard found | `UPDATE order_items SET status = $2, preparing_at = CASE WHEN $2 = 'preparing' THEN now() ELSE preparing_at END, ready_at = CASE WHEN $2 = 'ready' THEN now() WHEN $2 = 'preparing' THEN NULL ELSE ready_at END, -- Prep time is fixed when th...` |
 | Critical (write) | `backend/src/controllers/production-units.js:354` | updateSettings | restaurants | primary-key lookup in updateSettings; no restaurant_id guard found | `UPDATE restaurants SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{auto_kitchen_tickets}', to_jsonb($2::boolean)), updated_at = now() WHERE id = $1` |
 | Critical (write) | `backend/src/controllers/settings.js:226` | updateCurrencySettings | restaurants | primary-key lookup in updateCurrencySettings; no restaurant_id guard found | `UPDATE restaurants SET currency = $1, updated_at = now() WHERE id = $2 RETURNING currency` |
 | Critical (write) | `backend/src/services/auth-session.js:115` | parseRefreshToken | refresh_tokens | primary-key lookup in parseRefreshToken; no restaurant_id guard found | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'rotated' WHERE id = $1` |
@@ -122,19 +113,10 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | Critical (write) | `backend/src/controllers/inventory.js:2488` | updateInventoryItem | inventory_items | filter built at run time in updateInventoryItem; confirm the added condition includes restaurant_id | `UPDATE inventory_items SET ? WHERE id = $?` |
 | Critical (write) | `backend/src/controllers/inventory.js:2609` | createReorderDrafts | purchase_order_items | child table (purchase_order_items) in createReorderDrafts; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
 | Critical (write) | `backend/src/controllers/inventory.js:2848` | createSuggestionsOrder | purchase_order_items | child table (purchase_order_items) in createSuggestionsOrder; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
-| Critical (write) | `backend/src/controllers/invoices.js:226` | issueInvoice | invoice_submissions | primary-key lookup in issueInvoice; nearest restaurant_id mention at line 202 | `UPDATE invoice_submissions SET status = $1, attempts = attempts + 1, submitted_at = now(), response_code = $2, response_message = $3, zatca_uuid = $4, next_retry_at = NULL, backoff_seconds = 0, updated_at = now() WHERE id = $5` |
-| Critical (write) | `backend/src/controllers/invoices.js:236` | issueInvoice | invoice_submissions | primary-key lookup in issueInvoice; nearest restaurant_id mention at line 202 | `UPDATE invoice_submissions SET status = 'rejected', attempts = attempts + 1, submitted_at = now(), response_code = $1, response_message = $2, next_retry_at = now() + ($3 \|\| 0) * interval '1 second', backoff_seconds = $3, updated_at = now...` |
 | Critical (write) | `backend/src/controllers/mfa.js:60` | verifyEnrollment | mfa_recovery_codes | child table (mfa_recovery_codes) in verifyEnrollment; ownership comes from the parent row chosen by the caller | `DELETE FROM mfa_recovery_codes WHERE staff_id = $1` |
 | Critical (write) | `backend/src/controllers/mfa.js:63` | verifyEnrollment | mfa_recovery_codes | child table (mfa_recovery_codes) in verifyEnrollment; ownership comes from the parent row chosen by the caller | `INSERT INTO mfa_recovery_codes (staff_id, code_hash) VALUES ($1, $2)` |
 | Critical (write) | `backend/src/controllers/mfa.js:102` | disable | mfa_recovery_codes | child table (mfa_recovery_codes) in disable; ownership comes from the parent row chosen by the caller | `UPDATE mfa_recovery_codes SET used_at = now() WHERE id = $1` |
 | Critical (write) | `backend/src/controllers/mfa.js:115` | disable | mfa_recovery_codes | child table (mfa_recovery_codes) in disable; ownership comes from the parent row chosen by the caller | `DELETE FROM mfa_recovery_codes WHERE staff_id = $1` |
-| Critical (write) | `backend/src/controllers/orders.js:241` | insertOrderWithItems | orders | primary-key lookup in insertOrderWithItems; nearest restaurant_id mention at line 221 | `UPDATE orders SET service_charge = ROUND(subtotal * $2, 2) WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/orders.js:793` | changeOrderStatus | order_items | primary-key lookup in changeOrderStatus; nearest restaurant_id mention at line 779 | `UPDATE order_items SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3, cancel_scope = 'order' WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/orders.js:934` | changeOrderStatus | orders | primary-key lookup in changeOrderStatus; nearest restaurant_id mention at line 887 | `UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/orders.js:1377` | cancelOrderItem | order_items | primary-key lookup in cancelOrderItem; nearest restaurant_id mention at line 1359 | `UPDATE order_items SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3, cancel_reason_code = $4, cancel_scope = 'item' WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/orders.js:2091` | lockOrder | orders | primary-key lookup in lockOrder; nearest restaurant_id mention at line 2075 | `UPDATE orders SET locked_by = $1, locked_at = now() WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/orders.js:2139` | unlockOrder | orders | primary-key lookup in unlockOrder; nearest restaurant_id mention at line 2128 | `UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/payments.js:186` | addPayment | inventory_stock | keyed by branch_id (branches) in addPayment; confirm the parent row was read scoped, nearest restaurant_id at line 167 | `UPDATE inventory_stock SET quantity = $1, updated_at = now() WHERE inventory_item_id = $2 AND branch_id = $3` |
 | Critical (write) | `backend/src/controllers/production-units.js:284` | deleteUnit | production_units | primary-key lookup in deleteUnit; nearest restaurant_id mention at line 282 | `UPDATE production_units SET is_active = FALSE WHERE id = $1` |
 | Critical (write) | `backend/src/controllers/production-units.js:286` | deleteUnit | production_units | primary-key lookup in deleteUnit; nearest restaurant_id mention at line 282 | `DELETE FROM production_units WHERE id = $1` |
 | Critical (write) | `backend/src/controllers/recipes.js:731` | placeholders | recipes | filter built at run time in placeholders; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (?) RETURNING id` |
@@ -147,14 +129,6 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/daily-pl.js:198` | laborForRange | restaurants | primary-key lookup in laborForRange; no restaurant_id guard found | `SELECT settings FROM restaurants WHERE id = $1` |
 | High (read) | `backend/src/controllers/discounts.js:637` | itemIds | menu_items | primary-key lookup in itemIds; no restaurant_id guard found | `SELECT id, category_id FROM menu_items WHERE id = ANY($1::uuid[])` |
 | High (read) | `backend/src/controllers/email-schedules.js:33` | getSmtp | restaurants | primary-key lookup in getSmtp; no restaurant_id guard found | `SELECT settings FROM restaurants WHERE id = $1` |
-| High (read) | `backend/src/controllers/inventory.js:135` | createLot | inventory_items | primary-key lookup in createLot; no restaurant_id guard found | `SELECT expiry_date, batch_no, unit_cost FROM inventory_items WHERE id = $1` |
-| High (read) | `backend/src/controllers/inventory.js:166` | consumeLotsFifo | inventory_lots | keyed by branch_id (branches) in consumeLotsFifo; no restaurant_id guard found in this function | `SELECT id, batch_no, expiry_date, unit_cost, remaining_qty FROM inventory_lots WHERE inventory_item_id = $1 AND branch_id = $2 AND remaining_qty > 0 ORDER BY expiry_date ASC NULLS LAST, created_at ASC FOR UPDATE` |
-| High (read) | `backend/src/controllers/mfa.js:20` | enroll | staff | primary-key lookup in enroll; no restaurant_id guard found | `SELECT id, phone, mfa_enabled, mfa_secret FROM staff WHERE id = $1 AND is_active = TRUE` |
-| High (read) | `backend/src/controllers/mfa.js:40` | verifyEnrollment | staff | primary-key lookup in verifyEnrollment; no restaurant_id guard found | `SELECT mfa_secret FROM staff WHERE id = $1 AND is_active = TRUE` |
-| High (read) | `backend/src/controllers/mfa.js:81` | disable | staff | primary-key lookup in disable; no restaurant_id guard found | `SELECT password_hash, pin_hash, mfa_secret, mfa_enabled FROM staff WHERE id = $1 AND is_active = TRUE` |
-| High (read) | `backend/src/controllers/mfa.js:129` | listDevices | staff_devices | keyed by staff_id (staff) in listDevices; no restaurant_id guard found in this function | `SELECT id, device_id, device_name, last_seen_at, revoked_at, created_at FROM staff_devices WHERE staff_id = $1 ORDER BY last_seen_at DESC` |
-| High (read) | `backend/src/controllers/mfa.js:153` | enforceDevice | staff_devices | keyed by device_id (staff_devices) in enforceDevice; no restaurant_id guard found in this function | `SELECT id, revoked_at FROM staff_devices WHERE staff_id = $1 AND device_id = $2` |
-| High (read) | `backend/src/controllers/mfa.js:167` | enforceDevice | staff_devices | keyed by staff_id (staff) in enforceDevice; no restaurant_id guard found in this function | `SELECT COUNT(*)::int AS c FROM staff_devices WHERE staff_id = $1 AND revoked_at IS NULL` |
 | High (read) | `backend/src/controllers/monitoring.js:25` | shiftVariances | restaurants | primary-key lookup in shiftVariances; no restaurant_id guard found | `SELECT cash_difference_tolerance FROM restaurants WHERE id = $1` |
 | High (read) | `backend/src/controllers/monitoring.js:87` | mailHealth | restaurants | primary-key lookup in mailHealth; no restaurant_id guard found | `SELECT settings FROM restaurants WHERE id = $1` |
 | High (read) | `backend/src/controllers/orders.js:1977` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; no restaurant_id guard found | `SELECT id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
@@ -165,7 +139,6 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/settings.js:132` | updateAlertSettings | restaurants | primary-key lookup in updateAlertSettings; no restaurant_id guard found | `SELECT settings FROM restaurants WHERE id = $1` |
 | High (read) | `backend/src/controllers/settings.js:205` | getCurrencySettings | restaurants | primary-key lookup in getCurrencySettings; no restaurant_id guard found | `SELECT currency FROM restaurants WHERE id = $1` |
 | High (read) | `backend/src/controllers/shifts.js:25` | drawerState | cash_movements, payments, refunds, shifts | primary-key lookup in drawerState; no restaurant_id guard found | `SELECT s.id, s.opening_cash, COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.shift_id = s.id AND p.method = 'cash'), 0) AS cash_sales, COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE r.shift_id = s.id AND r.refund_method = 'ca...` |
-| High (read) | `backend/src/controllers/shifts.js:366` | shiftOrders | orders, payments | keyed by shift_id (shifts) in shiftOrders; no restaurant_id guard found in this function | `SELECT o.id, o.table_id, o.status, o.payment_status, o.grand_total, p.amount AS payment_amount, p.method AS payment_method FROM orders o LEFT JOIN payments p ON p.order_id = o.id WHERE o.shift_id = $1 ORDER BY o.created_at DESC` |
 | High (read) | `backend/src/services/alerts.js:23` | readSettings | restaurants | primary-key lookup in readSettings; no restaurant_id guard found | `SELECT settings FROM restaurants WHERE id = $1` |
 | High (read) | `backend/src/services/auth-session.js:32` | generateRefreshToken | staff | primary-key lookup in generateRefreshToken; no restaurant_id guard found | `SELECT role FROM staff WHERE id = $1 AND is_active = TRUE` |
 | High (read) | `backend/src/services/auth-session.js:95` | parseRefreshToken | refresh_tokens | keyed by staff_id (staff) in parseRefreshToken; no restaurant_id guard found in this function | `SELECT id, revoked_at, expires_at, family_id FROM refresh_tokens WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3` |
@@ -222,7 +195,6 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/inventory.js:3091` | deleteInventoryItem | inventory_stock | keyed by inventory_item_id (inventory_items) in deleteInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 3087 | `SELECT COALESCE(SUM(quantity),0) AS q FROM inventory_stock WHERE inventory_item_id = $1` |
 | High (read) | `backend/src/controllers/inventory.js:3096` | deleteInventoryItem | inventory_usage, recipe_lines | keyed by inventory_item_id (inventory_items) in deleteInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 3087 | `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1) + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c` |
 | High (read) | `backend/src/controllers/inventory.js:3103` | deleteInventoryItem | inventory_transactions | keyed by inventory_item_id (inventory_items) in deleteInventoryItem; confirm the parent row was read scoped, nearest restaurant_id at line 3087 | `SELECT COUNT(*)::int AS c FROM inventory_transactions WHERE inventory_item_id = $1` |
-| High (read) | `backend/src/controllers/invoices.js:38` | fetchOrderWithItems | order_items | primary-key lookup in fetchOrderWithItems; nearest restaurant_id mention at line 31 | `SELECT id, name_snapshot, unit_price, qty, modifier_delta, line_discount, line_tax_rate, line_tax_amount, line_total FROM order_items WHERE order_id = $1 ORDER BY sort_order, created_at` |
 | High (read) | `backend/src/controllers/invoices.js:212` | issueInvoice | invoice_submissions | primary-key lookup in issueInvoice; nearest restaurant_id mention at line 202 | `SELECT id FROM invoice_submissions WHERE order_id = $1 AND phase = 'generation'` |
 | High (read) | `backend/src/controllers/invoices.js:433` | listInvoices | invoice_submissions | filter built at run time in listInvoices; confirm the added condition includes restaurant_id | `SELECT id, order_id, invoice_uuid, phase, status, attempts, last_error, environment, csid, zatca_uuid, response_code, response_message, signed_xml_hash, next_retry_at, backoff_seconds, submitted_at, created_at, updated_at FROM invoice_su...` |
 | High (read) | `backend/src/controllers/invoices.js:541` | processDueSubmissions | invoice_submissions | no tenant filter in the literal, but restaurant_id appears at line 541 in processDueSubmissions; confirm the statement is covered | `SELECT id, restaurant_id FROM invoice_submissions WHERE status = 'rejected' AND attempts < 10 AND (next_retry_at IS NULL OR next_retry_at <= now()) ORDER BY next_retry_at NULLS FIRST, created_at LIMIT $1` |
@@ -235,9 +207,7 @@ Allowlist: 10 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/orders.js:1763` | addOrderItems | orders | primary-key lookup in addOrderItems; nearest restaurant_id mention at line 1757 | `SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1` |
 | High (read) | `backend/src/controllers/orders.js:1823` | createPublicOrder | tables | primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1823 | `SELECT restaurant_id FROM tables WHERE id = $1` |
 | High (read) | `backend/src/controllers/orders.js:2038` | accrueLoyaltyForOrder | restaurants | primary-key lookup in accrueLoyaltyForOrder; nearest restaurant_id mention at line 2025 | `SELECT COALESCE(loyalty_earn_rate, 1) AS rate FROM restaurants WHERE id = $1` |
-| High (read) | `backend/src/controllers/orders.js:2095` | lockOrder | staff | primary-key lookup in lockOrder; nearest restaurant_id mention at line 2075 | `SELECT name FROM staff WHERE id = $1` |
 | High (read) | `backend/src/controllers/payments.js:173` | addPayment | inventory_stock | keyed by branch_id (branches) in addPayment; confirm the parent row was read scoped, nearest restaurant_id at line 167 | `SELECT quantity, min_quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2 FOR UPDATE` |
-| High (read) | `backend/src/controllers/print.js:68` | createPrintJob | orders | primary-key lookup in createPrintJob; nearest restaurant_id mention at line 68 | `SELECT restaurant_id FROM orders WHERE id = $1` |
 | High (read) | `backend/src/controllers/print.js:121` | listPrintJobs | print_jobs | no tenant filter in the literal, but restaurant_id appears at line 103 in listPrintJobs; confirm the statement is covered | `SELECT id, type, station, order_id, status, attempts, last_error, created_at, printed_at, reprint_count, reprint_reason FROM print_jobs` |
 | High (read) | `backend/src/controllers/production-units.js:268` | deleteUnit | categories, menu_items, order_items | keyed by production_unit_id (production_units) in deleteUnit; confirm the parent row was read scoped, nearest restaurant_id at line 255 | `SELECT (SELECT COUNT(*)::int FROM categories WHERE production_unit_id = $1) + (SELECT COUNT(*)::int FROM menu_items WHERE production_unit_id = $1) + (SELECT COUNT(*)::int FROM order_items WHERE production_unit_id = $1) AS n` |
 | High (read) | `backend/src/controllers/production-units.js:325` | resolveUnit | production_units | no tenant filter in the literal, but restaurant_id appears at line 320 in resolveUnit; confirm the statement is covered | `SELECT pu.id, pu.name, pu.station_kind, pu.printer_key FROM production_units pu WHERE pu.id = resolve_production_unit($1, $2, $3)` |
@@ -258,11 +228,11 @@ The brief said these files already showed tenant mismatches. What the scan finds
 
 | File | Statements | SCOPED | REVIEW | UNSCOPED | What it means |
 |---|---|---|---|---|---|
-| `backend/src/controllers/inventory.js` | 129 | 72 | 56 | 1 | Stock and lot queries are keyed by `inventory_item_id` and `branch_id`, not by `restaurant_id`. Each REVIEW entry must be checked against the item or branch lookup that precedes it (Phase 6). The one UNSCOPED entry is `runExpirySweep`, a scheduler, and is on the allowlist. |
-| `backend/src/controllers/orders.js` | 64 | 48 | 16 | 0 | No UNSCOPED statement. The REVIEW entries are primary-key lookups (`id`, `order_id`) and locks; each must resolve through a scoped order first (Phase 5). |
+| `backend/src/controllers/inventory.js` | 129 | 76 | 52 | 1 | Stock and lot queries are keyed by `inventory_item_id` and `branch_id`, not by `restaurant_id`. Each REVIEW entry must be checked against the item or branch lookup that precedes it (Phase 6). The one UNSCOPED entry is `runExpirySweep`, a scheduler, and is on the allowlist. |
+| `backend/src/controllers/orders.js` | 64 | 56 | 8 | 0 | No UNSCOPED statement. The REVIEW entries are primary-key lookups (`id`, `order_id`) and locks; each must resolve through a scoped order first (Phase 5). |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | Every statement carries `restaurant_id`; nothing to fix here. |
-| `backend/src/controllers/print.js` | 12 | 10 | 2 | 0 | `listPrintJobs` builds its WHERE at run time and starts with `restaurant_id = $1` at line 103. `createPrintJob` looks up by primary key; check it in Phase 5. |
-| `backend/src/controllers/mfa.js` | 17 | 1 | 16 | 0 | Every lookup is keyed by `staff_id`, taken from the verified token (`req.user.id`), so no statement needs a tenant filter. Phase 5 still adds a cross-tenant test: a staff id from another tenant must not pass. |
+| `backend/src/controllers/print.js` | 12 | 11 | 1 | 0 | `listPrintJobs` builds its WHERE at run time and starts with `restaurant_id = $1` at line 103. `createPrintJob` looks up by primary key; check it in Phase 5. |
+| `backend/src/controllers/mfa.js` | 17 | 12 | 5 | 0 | Every lookup is keyed by `staff_id`, taken from the verified token (`req.user.id`), so no statement needs a tenant filter. Phase 5 still adds a cross-tenant test: a staff id from another tenant must not pass. |
 
 The scan is static: it proves a filter is in the statement, not that every route reaches it. Stage B tests the routes themselves.
 

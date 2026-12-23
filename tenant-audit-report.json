@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-23T12:03:40.414Z",
+  "generatedAt": "2026-12-23T20:11:18.692Z",
   "files": 107,
   "statements": 769,
   "counts": {
-    "SCOPED": 583,
-    "REVIEW": 176,
+    "SCOPED": 613,
+    "REVIEW": 146,
     "UNSCOPED": 10
   },
   "allowlistEntries": 10,
@@ -472,17 +472,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/auth.js:7a5b4716d371",
+      "id": "backend/src/controllers/auth.js:f78492d3891d",
       "file": "backend/src/controllers/auth.js",
       "line": 287,
       "function": "updateTheme",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "UPDATE staff SET theme = $1, updated_at = now() WHERE id = $2 AND is_active = TRUE RETURNING id, theme",
-      "hash": "7a5b4716d371",
-      "reason": "primary-key lookup in updateTheme; no restaurant_id guard found",
+      "sql": "UPDATE staff SET theme = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3 AND is_active = TRUE RETURNING id, theme",
+      "hash": "f78492d3891d",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -3113,17 +3113,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:4308e841c0ff",
+      "id": "backend/src/controllers/inventory.js:b107aa2517e5",
       "file": "backend/src/controllers/inventory.js",
       "line": 135,
       "function": "createLot",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_items"
       ],
-      "sql": "SELECT expiry_date, batch_no, unit_cost FROM inventory_items WHERE id = $1",
-      "hash": "4308e841c0ff",
-      "reason": "primary-key lookup in createLot; no restaurant_id guard found",
+      "sql": "SELECT expiry_date, batch_no, unit_cost FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+      "hash": "b107aa2517e5",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -3143,32 +3143,32 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:62a9bdfa4779",
+      "id": "backend/src/controllers/inventory.js:72617ae83bae",
       "file": "backend/src/controllers/inventory.js",
       "line": 166,
       "function": "consumeLotsFifo",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_lots"
       ],
-      "sql": "SELECT id, batch_no, expiry_date, unit_cost, remaining_qty FROM inventory_lots WHERE inventory_item_id = $1 AND branch_id = $2 AND remaining_qty > 0 ORDER BY expiry_date ASC NULLS LAST, created_at ASC FOR UPDATE",
-      "hash": "62a9bdfa4779",
-      "reason": "keyed by branch_id (branches) in consumeLotsFifo; no restaurant_id guard found in this function",
+      "sql": "SELECT id, batch_no, expiry_date, unit_cost, remaining_qty FROM inventory_lots WHERE inventory_item_id = $1 AND branch_id = $2 AND restaurant_id = $3 AND remaining_qty > 0 ORDER BY expiry_date ASC NULLS LAST, created_at ASC FOR UPDATE",
+      "hash": "72617ae83bae",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:cdfe154f4b0c",
+      "id": "backend/src/controllers/inventory.js:9051c8f140fb",
       "file": "backend/src/controllers/inventory.js",
       "line": 177,
       "function": "consumeLotsFifo",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_lots"
       ],
-      "sql": "UPDATE inventory_lots SET remaining_qty = remaining_qty - $1, updated_at = now() WHERE id = $2",
-      "hash": "cdfe154f4b0c",
-      "reason": "primary-key lookup in consumeLotsFifo; no restaurant_id guard found",
+      "sql": "UPDATE inventory_lots SET remaining_qty = remaining_qty - $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+      "hash": "9051c8f140fb",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -3278,17 +3278,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:f994b5815ebe",
+      "id": "backend/src/controllers/inventory.js:fdac421de109",
       "file": "backend/src/controllers/inventory.js",
       "line": 339,
       "function": "recordMovement",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_stock"
       ],
-      "sql": "UPDATE inventory_stock SET quantity = $1, updated_at = now() WHERE inventory_item_id = $2 AND branch_id = $3",
-      "hash": "f994b5815ebe",
-      "reason": "keyed by branch_id (branches) in recordMovement; no restaurant_id guard found in this function",
+      "sql": "UPDATE inventory_stock SET quantity = $1, updated_at = now() WHERE inventory_item_id = $2 AND branch_id = $3 AND restaurant_id = $4",
+      "hash": "fdac421de109",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -5026,17 +5026,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/invoices.js:a1cb953ee944",
+      "id": "backend/src/controllers/invoices.js:83ca5fd80c13",
       "file": "backend/src/controllers/invoices.js",
       "line": 38,
       "function": "fetchOrderWithItems",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "order_items"
       ],
-      "sql": "SELECT id, name_snapshot, unit_price, qty, modifier_delta, line_discount, line_tax_rate, line_tax_amount, line_total FROM order_items WHERE order_id = $1 ORDER BY sort_order, created_at",
-      "hash": "a1cb953ee944",
-      "reason": "primary-key lookup in fetchOrderWithItems; nearest restaurant_id mention at line 31",
+      "sql": "SELECT id, name_snapshot, unit_price, qty, modifier_delta, line_discount, line_tax_rate, line_tax_amount, line_total FROM order_items WHERE order_id = $1 AND restaurant_id = $2 ORDER BY sort_order, created_at",
+      "hash": "83ca5fd80c13",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -5146,32 +5146,32 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/invoices.js:ceb0f6369ff7",
+      "id": "backend/src/controllers/invoices.js:06a44ebc8a4d",
       "file": "backend/src/controllers/invoices.js",
       "line": 226,
       "function": "issueInvoice",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "invoice_submissions"
       ],
-      "sql": "UPDATE invoice_submissions SET status = $1, attempts = attempts + 1, submitted_at = now(), response_code = $2, response_message = $3, zatca_uuid = $4, next_retry_at = NULL, backoff_seconds = 0, updated_at = now() WHERE id = $5",
-      "hash": "ceb0f6369ff7",
-      "reason": "primary-key lookup in issueInvoice; nearest restaurant_id mention at line 202",
+      "sql": "UPDATE invoice_submissions SET status = $1, attempts = attempts + 1, submitted_at = now(), response_code = $2, response_message = $3, zatca_uuid = $4, next_retry_at = NULL, backoff_seconds = 0, updated_at = now() WHERE id = $5 AND restau...",
+      "hash": "06a44ebc8a4d",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/invoices.js:01b6d3e6eebc",
+      "id": "backend/src/controllers/invoices.js:e82b80f5cbb4",
       "file": "backend/src/controllers/invoices.js",
       "line": 236,
       "function": "issueInvoice",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "invoice_submissions"
       ],
       "sql": "UPDATE invoice_submissions SET status = 'rejected', attempts = attempts + 1, submitted_at = now(), response_code = $1, response_message = $2, next_retry_at = now() + ($3 || 0) * interval '1 second', backoff_seconds = $3, updated_at = now...",
-      "hash": "01b6d3e6eebc",
-      "reason": "primary-key lookup in issueInvoice; nearest restaurant_id mention at line 202",
+      "hash": "e82b80f5cbb4",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -5795,62 +5795,62 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:9cf945b4bec4",
+      "id": "backend/src/controllers/mfa.js:abaa8a36b192",
       "file": "backend/src/controllers/mfa.js",
       "line": 20,
       "function": "enroll",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "SELECT id, phone, mfa_enabled, mfa_secret FROM staff WHERE id = $1 AND is_active = TRUE",
-      "hash": "9cf945b4bec4",
-      "reason": "primary-key lookup in enroll; no restaurant_id guard found",
+      "sql": "SELECT id, phone, mfa_enabled, mfa_secret FROM staff WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+      "hash": "abaa8a36b192",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:4bd7f68e9c94",
+      "id": "backend/src/controllers/mfa.js:e9ba863894c3",
       "file": "backend/src/controllers/mfa.js",
       "line": 29,
       "function": "enroll",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "UPDATE staff SET mfa_secret = $1, updated_at = now() WHERE id = $2",
-      "hash": "4bd7f68e9c94",
-      "reason": "primary-key lookup in enroll; no restaurant_id guard found",
+      "sql": "UPDATE staff SET mfa_secret = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+      "hash": "e9ba863894c3",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:13d6bf3d78e0",
+      "id": "backend/src/controllers/mfa.js:c77936b16733",
       "file": "backend/src/controllers/mfa.js",
       "line": 40,
       "function": "verifyEnrollment",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "SELECT mfa_secret FROM staff WHERE id = $1 AND is_active = TRUE",
-      "hash": "13d6bf3d78e0",
-      "reason": "primary-key lookup in verifyEnrollment; no restaurant_id guard found",
+      "sql": "SELECT mfa_secret FROM staff WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+      "hash": "c77936b16733",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:4576591d9892",
+      "id": "backend/src/controllers/mfa.js:532d634e74cf",
       "file": "backend/src/controllers/mfa.js",
       "line": 57,
       "function": "verifyEnrollment",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "UPDATE staff SET mfa_enabled = TRUE, mfa_verified_at = now(), updated_at = now() WHERE id = $1",
-      "hash": "4576591d9892",
-      "reason": "primary-key lookup in verifyEnrollment; no restaurant_id guard found",
+      "sql": "UPDATE staff SET mfa_enabled = TRUE, mfa_verified_at = now(), updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+      "hash": "532d634e74cf",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -5885,17 +5885,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:3416612dabda",
+      "id": "backend/src/controllers/mfa.js:6bbbfce08ced",
       "file": "backend/src/controllers/mfa.js",
       "line": 81,
       "function": "disable",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "SELECT password_hash, pin_hash, mfa_secret, mfa_enabled FROM staff WHERE id = $1 AND is_active = TRUE",
-      "hash": "3416612dabda",
-      "reason": "primary-key lookup in disable; no restaurant_id guard found",
+      "sql": "SELECT password_hash, pin_hash, mfa_secret, mfa_enabled FROM staff WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE",
+      "hash": "6bbbfce08ced",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -5930,17 +5930,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:32fa6687ecf9",
+      "id": "backend/src/controllers/mfa.js:85d22a106335",
       "file": "backend/src/controllers/mfa.js",
       "line": 112,
       "function": "disable",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "UPDATE staff SET mfa_secret = NULL, mfa_enabled = FALSE, mfa_verified_at = NULL, updated_at = now() WHERE id = $1",
-      "hash": "32fa6687ecf9",
-      "reason": "primary-key lookup in disable; no restaurant_id guard found",
+      "sql": "UPDATE staff SET mfa_secret = NULL, mfa_enabled = FALSE, mfa_verified_at = NULL, updated_at = now() WHERE id = $1 AND restaurant_id = $2",
+      "hash": "85d22a106335",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -5960,77 +5960,77 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:afc94d949180",
+      "id": "backend/src/controllers/mfa.js:00d6145068a0",
       "file": "backend/src/controllers/mfa.js",
       "line": 129,
       "function": "listDevices",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff_devices"
       ],
-      "sql": "SELECT id, device_id, device_name, last_seen_at, revoked_at, created_at FROM staff_devices WHERE staff_id = $1 ORDER BY last_seen_at DESC",
-      "hash": "afc94d949180",
-      "reason": "keyed by staff_id (staff) in listDevices; no restaurant_id guard found in this function",
+      "sql": "SELECT id, device_id, device_name, last_seen_at, revoked_at, created_at FROM staff_devices WHERE staff_id = $1 AND restaurant_id = $2 ORDER BY last_seen_at DESC",
+      "hash": "00d6145068a0",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:6c09530ce3de",
+      "id": "backend/src/controllers/mfa.js:89d2d0a7fdc5",
       "file": "backend/src/controllers/mfa.js",
       "line": 140,
       "function": "revokeDevice",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff_devices"
       ],
-      "sql": "UPDATE staff_devices SET revoked_at = now() WHERE id = $1 AND staff_id = $2 RETURNING id",
-      "hash": "6c09530ce3de",
-      "reason": "primary-key lookup in revokeDevice; no restaurant_id guard found",
+      "sql": "UPDATE staff_devices SET revoked_at = now() WHERE id = $1 AND staff_id = $2 AND restaurant_id = $3 RETURNING id",
+      "hash": "89d2d0a7fdc5",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:6365e47302cf",
+      "id": "backend/src/controllers/mfa.js:482374d2c7e3",
       "file": "backend/src/controllers/mfa.js",
       "line": 153,
       "function": "enforceDevice",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff_devices"
       ],
-      "sql": "SELECT id, revoked_at FROM staff_devices WHERE staff_id = $1 AND device_id = $2",
-      "hash": "6365e47302cf",
-      "reason": "keyed by device_id (staff_devices) in enforceDevice; no restaurant_id guard found in this function",
+      "sql": "SELECT id, revoked_at FROM staff_devices WHERE staff_id = $1 AND device_id = $2 AND restaurant_id = $3",
+      "hash": "482374d2c7e3",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:3e66a70c0452",
+      "id": "backend/src/controllers/mfa.js:df8d314e33f6",
       "file": "backend/src/controllers/mfa.js",
       "line": 161,
       "function": "enforceDevice",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff_devices"
       ],
-      "sql": "UPDATE staff_devices SET last_seen_at = now(), device_name = COALESCE($1, device_name) WHERE id = $2",
-      "hash": "3e66a70c0452",
-      "reason": "primary-key lookup in enforceDevice; no restaurant_id guard found",
+      "sql": "UPDATE staff_devices SET last_seen_at = now(), device_name = COALESCE($1, device_name) WHERE id = $2 AND restaurant_id = $3",
+      "hash": "df8d314e33f6",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/mfa.js:f9650b6be09e",
+      "id": "backend/src/controllers/mfa.js:086d5ac1633b",
       "file": "backend/src/controllers/mfa.js",
       "line": 167,
       "function": "enforceDevice",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff_devices"
       ],
-      "sql": "SELECT COUNT(*)::int AS c FROM staff_devices WHERE staff_id = $1 AND revoked_at IS NULL",
-      "hash": "f9650b6be09e",
-      "reason": "keyed by staff_id (staff) in enforceDevice; no restaurant_id guard found in this function",
+      "sql": "SELECT COUNT(*)::int AS c FROM staff_devices WHERE staff_id = $1 AND restaurant_id = $2 AND revoked_at IS NULL",
+      "hash": "086d5ac1633b",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -6582,17 +6582,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:9dd2a3bed8f3",
+      "id": "backend/src/controllers/orders.js:74447771e1a8",
       "file": "backend/src/controllers/orders.js",
       "line": 241,
       "function": "insertOrderWithItems",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "orders"
       ],
-      "sql": "UPDATE orders SET service_charge = ROUND(subtotal * $2, 2) WHERE id = $1",
-      "hash": "9dd2a3bed8f3",
-      "reason": "primary-key lookup in insertOrderWithItems; nearest restaurant_id mention at line 221",
+      "sql": "UPDATE orders SET service_charge = ROUND(subtotal * $2, 2) WHERE id = $1 AND restaurant_id = $3",
+      "hash": "74447771e1a8",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -6807,17 +6807,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:b3110b41c197",
+      "id": "backend/src/controllers/orders.js:30b75f12524f",
       "file": "backend/src/controllers/orders.js",
       "line": 793,
       "function": "changeOrderStatus",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "order_items"
       ],
-      "sql": "UPDATE order_items SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3, cancel_scope = 'order' WHERE id = $1",
-      "hash": "b3110b41c197",
-      "reason": "primary-key lookup in changeOrderStatus; nearest restaurant_id mention at line 779",
+      "sql": "UPDATE order_items SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3, cancel_scope = 'order' WHERE id = $1 AND restaurant_id = $4",
+      "hash": "30b75f12524f",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -6898,17 +6898,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:c87b1baf8b0a",
+      "id": "backend/src/controllers/orders.js:e887b815fddc",
       "file": "backend/src/controllers/orders.js",
       "line": 934,
       "function": "changeOrderStatus",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "orders"
       ],
-      "sql": "UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1",
-      "hash": "c87b1baf8b0a",
-      "reason": "primary-key lookup in changeOrderStatus; nearest restaurant_id mention at line 887",
+      "sql": "UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1 AND restaurant_id = $2",
+      "hash": "e887b815fddc",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -6943,17 +6943,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:af9dd58a4e25",
+      "id": "backend/src/controllers/orders.js:f7b8487d1496",
       "file": "backend/src/controllers/orders.js",
       "line": 1085,
       "function": "lineStatusUpdate",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "order_items"
       ],
       "sql": "UPDATE order_items SET status = $2, preparing_at = CASE WHEN $2 = 'preparing' THEN now() ELSE preparing_at END, ready_at = CASE WHEN $2 = 'ready' THEN now() WHEN $2 = 'preparing' THEN NULL ELSE ready_at END, -- Prep time is fixed when th...",
-      "hash": "af9dd58a4e25",
-      "reason": "primary-key lookup in lineStatusUpdate; no restaurant_id guard found",
+      "hash": "f7b8487d1496",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -7003,17 +7003,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:d588acb7dc1e",
+      "id": "backend/src/controllers/orders.js:cfeb8dde02ec",
       "file": "backend/src/controllers/orders.js",
       "line": 1377,
       "function": "cancelOrderItem",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "order_items"
       ],
-      "sql": "UPDATE order_items SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3, cancel_reason_code = $4, cancel_scope = 'item' WHERE id = $1",
-      "hash": "d588acb7dc1e",
-      "reason": "primary-key lookup in cancelOrderItem; nearest restaurant_id mention at line 1359",
+      "sql": "UPDATE order_items SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3, cancel_reason_code = $4, cancel_scope = 'item' WHERE id = $1 AND restaurant_id = $5",
+      "hash": "cfeb8dde02ec",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -7324,32 +7324,32 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:d47a071fe3e3",
+      "id": "backend/src/controllers/orders.js:1fdb852769c8",
       "file": "backend/src/controllers/orders.js",
       "line": 2091,
       "function": "lockOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "orders"
       ],
-      "sql": "UPDATE orders SET locked_by = $1, locked_at = now() WHERE id = $2",
-      "hash": "d47a071fe3e3",
-      "reason": "primary-key lookup in lockOrder; nearest restaurant_id mention at line 2075",
+      "sql": "UPDATE orders SET locked_by = $1, locked_at = now() WHERE id = $2 AND restaurant_id = $3",
+      "hash": "1fdb852769c8",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:312e5579407e",
+      "id": "backend/src/controllers/orders.js:95c2fd6380d6",
       "file": "backend/src/controllers/orders.js",
       "line": 2095,
       "function": "lockOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "SELECT name FROM staff WHERE id = $1",
-      "hash": "312e5579407e",
-      "reason": "primary-key lookup in lockOrder; nearest restaurant_id mention at line 2075",
+      "sql": "SELECT name FROM staff WHERE id = $1 AND restaurant_id = $2",
+      "hash": "95c2fd6380d6",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -7369,17 +7369,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:c87b1baf8b0a",
+      "id": "backend/src/controllers/orders.js:e887b815fddc",
       "file": "backend/src/controllers/orders.js",
       "line": 2139,
       "function": "unlockOrder",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "orders"
       ],
-      "sql": "UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1",
-      "hash": "c87b1baf8b0a",
-      "reason": "primary-key lookup in unlockOrder; nearest restaurant_id mention at line 2128",
+      "sql": "UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1 AND restaurant_id = $2",
+      "hash": "e887b815fddc",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -7550,17 +7550,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/payments.js:f994b5815ebe",
+      "id": "backend/src/controllers/payments.js:fdac421de109",
       "file": "backend/src/controllers/payments.js",
       "line": 186,
       "function": "addPayment",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "inventory_stock"
       ],
-      "sql": "UPDATE inventory_stock SET quantity = $1, updated_at = now() WHERE inventory_item_id = $2 AND branch_id = $3",
-      "hash": "f994b5815ebe",
-      "reason": "keyed by branch_id (branches) in addPayment; confirm the parent row was read scoped, nearest restaurant_id at line 167",
+      "sql": "UPDATE inventory_stock SET quantity = $1, updated_at = now() WHERE inventory_item_id = $2 AND branch_id = $3 AND restaurant_id = $4",
+      "hash": "fdac421de109",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -7820,17 +7820,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/print.js:b2ac86c360c5",
+      "id": "backend/src/controllers/print.js:b761863a6c29",
       "file": "backend/src/controllers/print.js",
       "line": 68,
       "function": "createPrintJob",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "orders"
       ],
-      "sql": "SELECT restaurant_id FROM orders WHERE id = $1",
-      "hash": "b2ac86c360c5",
-      "reason": "primary-key lookup in createPrintJob; nearest restaurant_id mention at line 68",
+      "sql": "SELECT restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+      "hash": "b761863a6c29",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
@@ -10074,18 +10074,18 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/shifts.js:efe780169d18",
+      "id": "backend/src/controllers/shifts.js:3bc85142a4a9",
       "file": "backend/src/controllers/shifts.js",
       "line": 366,
       "function": "shiftOrders",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "orders",
         "payments"
       ],
-      "sql": "SELECT o.id, o.table_id, o.status, o.payment_status, o.grand_total, p.amount AS payment_amount, p.method AS payment_method FROM orders o LEFT JOIN payments p ON p.order_id = o.id WHERE o.shift_id = $1 ORDER BY o.created_at DESC",
-      "hash": "efe780169d18",
-      "reason": "keyed by shift_id (shifts) in shiftOrders; no restaurant_id guard found in this function",
+      "sql": "SELECT o.id, o.table_id, o.status, o.payment_status, o.grand_total, p.amount AS payment_amount, p.method AS payment_method FROM orders o LEFT JOIN payments p ON p.order_id = o.id WHERE o.shift_id = $1 AND o.restaurant_id = $2 ORDER BY o....",
+      "hash": "3bc85142a4a9",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },

@@ -408,6 +408,94 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
+**Current: 0.799.0, at `origin/beam`. Stage A done, Stage B open at Phase 5.**
+
+Version was bumped to 0.799.0 by the last code commit (`74f1bcd`, Phase 7).
+This branch was reset to `origin/beam` so Phase 5 could be redone and reviewed
+closely. The old branch is kept as `scratch-before-rollback-0.799.0`.
+
+### What is done
+
+- Stage A, all of it: inventory (Phase 2), static SQL audit (Phase 3), route and
+  surface audit (Phase 4), route-level `RESTAURANT_ID` audit (S4).
+- `docs/tenant-inventory.md`: 79 objects, 75 tables and 4 views. 72
+  tenant-scoped, 6 child-of, 1 tenant root, 1 global reference. The generator
+  counts the rows it lists, so the header and the list agree.
+- `npm run audit:tenant`: 769 statements in 107 files. 613 SCOPED, 146 REVIEW
+  (ranked), 10 UNSCOPED. All 10 are allowlisted with a one-line reason. No
+  unallowed UNSCOPED.
+- `npm run audit:routes`: 284 handlers, 7 public, 74 read a client id.
+- `docs/tenant-surfaces.md` covers WebSocket, public flows, sync, the print
+  agent, 10 schedulers and exports.
+- `eslint .` clean.
+- `npm run audit:tenant -- --pass` exits 0. It is a CI gate.
+- `tests/tenant-audit.test.js` runs the same check in Jest. It proves the gate
+  fails on a deliberately unscoped statement.
+
+### What is not done
+
+- Full suite: not re-run after the rollback. It needs PostgreSQL, which is not
+  available in this workspace. Last full run was 1596 tests, 1589 pass, 7 fail.
+- `npm run audit:inventory`: not run here, same reason. So `docs/tenant-inventory.md`
+  has not been regenerated since the rollback.
+- `docs/tenant-inventory.md` still carries an old timestamp. Regenerate it before
+  Phase 8 or 9.
+
+### Phase 5, re-done
+
+This is the next work. Phase 5 fixes identity and orders: `mfa.js`, `orders.js`,
+`splits.js`, `payments.js`, `invoices.js`, `print.js`.
+
+The earlier attempt (`26be592`) was committed on the old branch and is being
+replaced. It added `restaurant_id` to MFA, order status, line cancel, lock and
+unlock, payments deduction, ZATCA submissions and print-job lookups. The new
+attempt adds a failing test first, then the smallest fix.
+
+### Next
+
+1. Write the cross-tenant test for Phase 5 and watch it fail.
+2. Fix only what the test proves is broken.
+3. Update this milestone, commit, and bump the version as usual.
+4. Then Phase 6, then Phase 7, then Stages C and D.
+
+## Past entries (kept for history)
+
+Phase 4 of 18 done (Stage A, all of Stage A). `npm run audit:routes`:
+284 handlers, 7 public, 74 read a client id. `docs/tenant-surfaces.md` covers
+WebSocket, public flows, sync, the print agent, 10 schedulers and exports.
+S4 cleared (`RESTAURANT_ID`), S3 not hit.
+
+Phase 3 of 18 done (Stage A). Suite: 1595/1596, only `pos-availability`
+fails (harness). `npm run audit:tenant`: 769 statements touch a
+tenant table — 583 SCOPED, 176 REVIEW (ranked), 10 UNSCOPED and all 10 on the
+allowlist with a reason (schedulers, global retention, refresh-token paths).
+Reports: `tenant-audit-report.md` and `.json`.
+
+Phase 2 of 18 done (Stage A). `docs/tenant-inventory.md`: 79 live objects
+(75 tables + 4 views), 72 tenant-scoped, 6 child-of, 1 tenant root, 1 global
+reference. Regenerate with `npm run audit:inventory`. Baseline measured: 1596
+tests, 1589 pass, 7 fail in `sub-recipes`, `unit-model`, `pos-availability`.
+Lint clean. Branch `feature/tenant-isolation` created.
+
+## Past entries (kept for history)
+
+Phase 4 of 18 done (Stage A, all of Stage A). `npm run audit:routes`:
+284 handlers, 7 public, 74 read a client id. `docs/tenant-surfaces.md` covers
+WebSocket, public flows, sync, the print agent, 10 schedulers and exports.
+S4 cleared (`RESTAURANT_ID`), S3 not hit.
+
+Phase 3 of 18 done (Stage A). Suite: 1595/1596, only `pos-availability`
+fails (harness). `npm run audit:tenant`: 769 statements touch a
+tenant table — 583 SCOPED, 176 REVIEW (ranked), 10 UNSCOPED and all 10 on the
+allowlist with a reason (schedulers, global retention, refresh-token paths).
+Reports: `tenant-audit-report.md` and `.json`.
+
+Phase 2 of 18 done (Stage A). `docs/tenant-inventory.md`: 79 live objects
+(75 tables + 4 views), 72 tenant-scoped, 6 child-of, 1 tenant root, 1 global
+reference. Regenerate with `npm run audit:inventory`. Baseline measured: 1596
+tests, 1589 pass, 7 fail in `sub-recipes`, `unit-model`, `pos-availability`.
+Lint clean. Branch `feature/tenant-isolation` created.
+
 Phase 4 of 18 done (Stage A, all of Stage A). `npm run audit:routes`:
 284 handlers, 7 public, 74 read a client id. `docs/tenant-surfaces.md` covers
 WebSocket, public flows, sync, the print agent, 10 schedulers and exports.
