@@ -50,6 +50,16 @@ async function branchBelongsToRestaurant(restaurantId, branchId, client) {
   return result.rows.length > 0;
 }
 
+/** Count recipe and usage references for one item in one restaurant. */
+async function countItemUsage(q, restaurantId, itemId) {
+  const result = await q.query(
+    `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1 AND restaurant_id = $2)
+          + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1 AND restaurant_id = $2) AS c`,
+    [itemId, restaurantId]
+  );
+  return result.rows[0].c;
+}
+
 /**
  * Branch for a movement: the explicit branch, else the staff member's branch,
  * else the restaurant default branch. A movement always has a branch.
@@ -2367,12 +2377,8 @@ async function updateInventoryItem(req, res) {
       if (Number(stockRes.rows[0]?.quantity || 0) > 0) {
         return res.status(409).json({ error: { code: "conflict", message: `cannot ${action} an item with stock on hand` } });
       }
-      const usageRes = await pool.query(
-        `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1 AND restaurant_id = $2)
-              + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1 AND restaurant_id = $2) AS c`,
-        [id, restaurantId]
-      );
-      if (usageRes.rows[0].c > 0) {
+      const usageCount = await countItemUsage(pool, restaurantId, id);
+      if (usageCount > 0) {
         return res.status(409).json({ error: { code: "conflict", message: `cannot ${action} an item used in a recipe` } });
       }
     }
@@ -3106,12 +3112,8 @@ async function deleteInventoryItem(req, res) {
     if (Number(stock.rows[0].q) > 0) {
       return res.status(409).json({ error: { code: "conflict", message: "cannot delete an item with stock on hand" } });
     }
-    const usage = await pool.query(
-      `SELECT (SELECT COUNT(*)::int FROM inventory_usage WHERE inventory_item_id = $1 AND restaurant_id = $2)
-            + (SELECT COUNT(*)::int FROM recipe_lines WHERE material_id = $1) AS c`,
-      [id, restaurantId]
-    );
-    if (usage.rows[0].c > 0) {
+    const usageCount = await countItemUsage(pool, restaurantId, id);
+    if (usageCount > 0) {
       return res.status(409).json({ error: { code: "conflict", message: "cannot delete an item used in a recipe" } });
     }
     const tx = await pool.query(
