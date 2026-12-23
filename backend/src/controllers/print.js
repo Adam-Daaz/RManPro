@@ -65,8 +65,8 @@ async function createPrintJob(req, res) {
 
     if (order_id) {
       const orderResult = await client.query(
-        "SELECT restaurant_id FROM orders WHERE id = $1",
-        [order_id]
+        "SELECT restaurant_id FROM orders WHERE id = $1 AND restaurant_id = $2",
+        [order_id, restaurantId]
       );
       if (orderResult.rows.length === 0) {
         await client.query("ROLLBACK");

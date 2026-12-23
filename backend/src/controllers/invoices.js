@@ -38,9 +38,9 @@ async function fetchOrderWithItems(orderId, restaurantId, db = pool, { lock = fa
     `SELECT id, name_snapshot, unit_price, qty, modifier_delta, line_discount,
             line_tax_rate, line_tax_amount, line_total
        FROM order_items
-      WHERE order_id = $1
+      WHERE order_id = $1 AND restaurant_id = $2
       ORDER BY sort_order, created_at`,
-    [orderId]
+    [orderId, restaurantId]
   );
   order.items = itemsRes.rows;
   return order;
@@ -227,8 +227,8 @@ async function issueInvoice(req, res) {
               SET status = $1, attempts = attempts + 1, submitted_at = now(),
                   response_code = $2, response_message = $3, zatca_uuid = $4,
                   next_retry_at = NULL, backoff_seconds = 0, updated_at = now()
-            WHERE id = $5`,
-          [result.status || "accepted", result.code, result.message, result.zatcaUuid, submissionId]
+            WHERE id = $5 AND restaurant_id = $6`,
+          [result.status || "accepted", result.code, result.message, result.zatcaUuid, submissionId, restaurantId]
         );
       } else {
         const backoff = computeBackoff(1);
@@ -238,8 +238,8 @@ async function issueInvoice(req, res) {
                   response_code = $1, response_message = $2,
                   next_retry_at = now() + ($3 || 0) * interval '1 second',
                   backoff_seconds = $3, updated_at = now()
-            WHERE id = $4`,
-          [result.code, result.message, backoff, submissionId]
+            WHERE id = $4 AND restaurant_id = $5`,
+          [result.code, result.message, backoff, submissionId, restaurantId]
         );
       }
     }

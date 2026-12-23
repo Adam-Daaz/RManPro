@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.797.0",
+      ar: "حماية بيانات كل مطعم — المرحلة B1 (الهوية والطلبات): كل استعلام MFA وحالات الطلب وإلغاء البند وقفل الطلب ودفعات الطلب وفواتير ZATCA ووظائف الطباعة صار يتحقق من مطعم المستخدم (restaurant_id) before أي قراءة أو كتابة. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage B1 (identity and orders): every MFA, order status, line cancel, order lock, payment, ZATCA invoice and print-job query now checks the user's restaurant (restaurant_id) before any read or write. No screen changes.",
+    },
+    {
       version: "0.796.0",
       ar: "حماية بيانات كل مطعم — المرحلة A (الأدلة): فحص كامل لـ 79 كائنًا (75 جدولًا + 4 عروض) في docs/tenant-inventory.md؛ فحص ساكن لـ 769 استعلام SQL (583 مُقيَّد، 176 للمراجعة، 10 غير مقيَّد مع تبرير) في tenant-audit-report.md؛ فحص 284 مسارًا (7 عامة، 74 تقرأ معرّفًا من العميل) في docs/tenant-surfaces.md. الخط القاعدي: 1596 اختبارًا، 1589 تمر، 7 تفشل (pos-availability في بيئة الاختبار). لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage A (evidence): full audit of 79 live objects (75 tables + 4 views) in docs/tenant-inventory.md; static audit of 769 SQL statements (583 scoped, 176 review, 10 unscoped with justification) in tenant-audit-report.md; audit of 284 routes (7 public, 74 reading a client id) in docs/tenant-surfaces.md. Baseline: 1596 tests, 1589 pass, 7 fail (pos-availability in the test harness). No screen changes.",

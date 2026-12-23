@@ -184,8 +184,8 @@ async function addPayment(req, res) {
         const newQty = currentQty - qty;
         await client.query(
           `UPDATE inventory_stock SET quantity = $1, updated_at = now()
-            WHERE inventory_item_id = $2 AND branch_id = $3`,
-          [newQty, invItemId, stockBranchId]
+            WHERE inventory_item_id = $2 AND branch_id = $3 AND restaurant_id = $4`,
+          [newQty, invItemId, stockBranchId, restaurantId]
         );
         await client.query(
           `INSERT INTO inventory_transactions

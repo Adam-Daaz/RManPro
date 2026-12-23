@@ -238,8 +238,8 @@ async function insertOrderWithItems(
   // fee) according to the restaurant's tax mode.
   if (vat.serviceChargeRate > 0) {
     await client.query(
-      "UPDATE orders SET service_charge = ROUND(subtotal * $2, 2) WHERE id = $1",
-      [orderId, vat.serviceChargeRate]
+      "UPDATE orders SET service_charge = ROUND(subtotal * $2, 2) WHERE id = $1 AND restaurant_id = $3",
+      [orderId, vat.serviceChargeRate, restaurantId]
     );
   }
 
@@ -738,7 +738,7 @@ async function changeOrderStatus(req, res) {
       );
       for (const line of lines.rows) {
         if (!(ITEM_TRANSITIONS[line.status] || []).includes("preparing")) continue;
-        await lineStatusUpdate(client, line.id, "preparing");
+        await lineStatusUpdate(client, line.id, "preparing", req.restaurant_id);
         await insertItemStatusLog(client, {
           restaurantId,
           orderId: id,
@@ -793,8 +793,8 @@ async function changeOrderStatus(req, res) {
           `UPDATE order_items
               SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2,
                   cancel_reason = $3, cancel_scope = 'order'
-            WHERE id = $1`,
-          [line.id, req.user ? req.user.sub : null, note]
+            WHERE id = $1 AND restaurant_id = $4`,
+          [line.id, req.user ? req.user.sub : null, note, req.restaurant_id]
         );
         await client.query(
           `INSERT INTO order_item_status_log
@@ -931,7 +931,7 @@ async function changeOrderStatus(req, res) {
 
     // A finished or cancelled ticket no longer needs a lock.
     if (status === "paid" || status === "cancelled") {
-      await pool.query("UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1", [id]);
+      await pool.query("UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1 AND restaurant_id = $2", [id, restaurantId]);
     }
 
     // Broadcast status changes (including KDS recall) so kitchen screens refresh.
@@ -1080,7 +1080,7 @@ function lineChangeBlocked(res, order) {
   return false;
 }
 
-function lineStatusUpdate(client, lineId, status) {
+function lineStatusUpdate(client, lineId, status, restaurantId) {
   return client.query(
     `UPDATE order_items
         SET status = $2,
@@ -1098,9 +1098,9 @@ function lineStatusUpdate(client, lineId, status) {
             served_at = CASE WHEN $2 = 'served' THEN now()
                              WHEN $2 IN ('preparing', 'ready') THEN NULL
                              ELSE served_at END
-      WHERE id = $1
+      WHERE id = $1 AND restaurant_id = $3
       RETURNING id, status, preparing_at, ready_at, prep_seconds, served_at`,
-    [lineId, status]
+    [lineId, status, restaurantId]
   );
 }
 
@@ -1173,7 +1173,7 @@ async function changeItemStatus(req, res) {
       });
     }
 
-    const updated = await lineStatusUpdate(client, line.id, status);
+    const updated = await lineStatusUpdate(client, line.id, status, req.restaurant_id);
     await insertItemStatusLog(client, {
       restaurantId: req.restaurant_id,
       orderId,
@@ -1251,7 +1251,7 @@ async function changeItemsStatus(req, res) {
     for (const line of lines.rows) {
       if (line.status === status) continue;
       if (!(ITEM_TRANSITIONS[line.status] || []).includes(status)) continue;
-      await lineStatusUpdate(client, line.id, status);
+      await lineStatusUpdate(client, line.id, status, req.restaurant_id);
       await insertItemStatusLog(client, {
         restaurantId: req.restaurant_id,
         orderId,
@@ -1377,8 +1377,8 @@ async function cancelOrderItem(req, res) {
       `UPDATE order_items
           SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2,
               cancel_reason = $3, cancel_reason_code = $4, cancel_scope = 'item'
-        WHERE id = $1`,
-      [line.id, req.user ? req.user.sub : null, note, reasonCode]
+        WHERE id = $1 AND restaurant_id = $5`,
+      [line.id, req.user ? req.user.sub : null, note, reasonCode, req.restaurant_id]
     );
     await insertItemStatusLog(client, {
       restaurantId: req.restaurant_id,
@@ -2088,11 +2088,11 @@ async function lockOrder(req, res) {
       return res.status(409).json({ error: { code: "order_locked", message: "order is locked by another user" } });
     }
     await client.query(
-      "UPDATE orders SET locked_by = $1, locked_at = now() WHERE id = $2",
-      [req.user.sub, id]
+      "UPDATE orders SET locked_by = $1, locked_at = now() WHERE id = $2 AND restaurant_id = $3",
+      [req.user.sub, id, req.restaurant_id]
     );
     await client.query("COMMIT");
-    const nameRes = await pool.query("SELECT name FROM staff WHERE id = $1", [req.user.sub]);
+    const nameRes = await pool.query("SELECT name FROM staff WHERE id = $1 AND restaurant_id = $2", [req.user.sub, req.restaurant_id]);
     const name = (nameRes.rows[0] && nameRes.rows[0].name) || req.user.role || "staff";
     try {
       const ws = require("../ws/server");
@@ -2136,7 +2136,7 @@ async function unlockOrder(req, res) {
       await client.query("ROLLBACK");
       return res.status(403).json({ error: { code: "forbidden", message: "only the locker can unlock" } });
     }
-    await client.query("UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1", [id]);
+    await client.query("UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1 AND restaurant_id = $2", [id, req.restaurant_id]);
     await client.query("COMMIT");
     try {
       const ws = require("../ws/server");
