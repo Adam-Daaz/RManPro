@@ -113,8 +113,8 @@ async function runSchedule(schedule, now = new Date()) {
   });
   if (result.ok) {
     await pool.query(
-      "UPDATE email_schedules SET last_sent_at = now(), next_run_at = $1, updated_at = now() WHERE id = $2",
-      [nextRunAt(schedule.hour_utc, now).toISOString(), schedule.id]
+      "UPDATE email_schedules SET last_sent_at = now(), next_run_at = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+      [nextRunAt(schedule.hour_utc, now).toISOString(), schedule.id, schedule.restaurant_id]
     );
   } else {
     // Not sent (including `skipped` because SMTP is not configured): retry in
@@ -122,8 +122,8 @@ async function runSchedule(schedule, now = new Date()) {
     // dropped and the schedule looks healthy.
     const retry = new Date(now.getTime() + 60 * 60 * 1000);
     await pool.query(
-      "UPDATE email_schedules SET next_run_at = $1, updated_at = now() WHERE id = $2",
-      [retry.toISOString(), schedule.id]
+      "UPDATE email_schedules SET next_run_at = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3",
+      [retry.toISOString(), schedule.id, schedule.restaurant_id]
     );
   }
   return result;

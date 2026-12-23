@@ -39,8 +39,8 @@ async function upsertBudget(req, res) {
     if (existing.rows.length > 0) {
       r = await pool.query(
         `UPDATE budgets SET amount = $1, updated_at = now()
-           WHERE id = $2 RETURNING id, branch_id, period, category, amount`,
-        [amount, existing.rows[0].id]
+           WHERE id = $2 AND restaurant_id = $3 RETURNING id, branch_id, period, category, amount`,
+        [amount, existing.rows[0].id, restaurantId]
       );
     } else {
       r = await pool.query(

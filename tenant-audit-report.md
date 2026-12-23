@@ -1,14 +1,14 @@
 # Tenant audit report (generated)
 
-Scanned 108 files in `backend/src`: **769 statements** touch a tenant table.
+Scanned 107 files in `backend/src`: **768 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 665 | filters or inserts `restaurant_id` |
-| REVIEW | 97 | primary-key lookup or run-time WHERE; needs the named guard |
-| UNSCOPED | 7 | no tenant filter in the statement |
+| SCOPED | 711 | filters or inserts `restaurant_id` |
+| REVIEW | 51 | primary-key lookup or run-time WHERE; needs the named guard |
+| UNSCOPED | 6 | no tenant filter in the statement |
 
-Allowlist: 50 entries. Unallowed UNSCOPED: **1**.
+Allowlist: 55 entries. Unallowed UNSCOPED: **0**.
 
 ## Findings by file
 
@@ -16,42 +16,41 @@ Allowlist: 50 entries. Unallowed UNSCOPED: **1**.
 |---|---|---|---|---|---|
 | `backend/src/controllers/aggregators.js` | 19 | 11 | 8 | 0 | 0 |
 | `backend/src/controllers/audit.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/controllers/auth.js` | 11 | 7 | 4 | 0 | 0 |
+| `backend/src/controllers/auth.js` | 11 | 11 | 0 | 0 | 0 |
 | `backend/src/controllers/branches.js` | 5 | 5 | 0 | 0 | 0 |
-| `backend/src/controllers/budgets.js` | 10 | 9 | 1 | 0 | 0 |
+| `backend/src/controllers/budgets.js` | 10 | 10 | 0 | 0 | 0 |
 | `backend/src/controllers/cancel-reasons.js` | 4 | 4 | 0 | 0 | 0 |
-| `backend/src/controllers/checklists.js` | 20 | 12 | 8 | 0 | 0 |
-| `backend/src/controllers/customers.js` | 20 | 18 | 2 | 0 | 0 |
+| `backend/src/controllers/checklists.js` | 20 | 20 | 0 | 0 | 0 |
+| `backend/src/controllers/customers.js` | 20 | 20 | 0 | 0 | 0 |
 | `backend/src/controllers/daily-pl.js` | 19 | 19 | 0 | 0 | 0 |
 | `backend/src/controllers/dashboard.js` | 6 | 6 | 0 | 0 | 0 |
-| `backend/src/controllers/delivery.js` | 7 | 6 | 1 | 0 | 0 |
+| `backend/src/controllers/delivery.js` | 7 | 7 | 0 | 0 | 0 |
 | `backend/src/controllers/demo.js` | 26 | 26 | 0 | 0 | 0 |
-| `backend/src/controllers/discounts.js` | 35 | 33 | 2 | 0 | 0 |
-| `backend/src/controllers/email-schedules.js` | 15 | 12 | 3 | 0 | 0 |
-| `backend/src/controllers/inventory.js` | 128 | 102 | 25 | 1 | 0 |
-| `backend/src/controllers/invoices.js` | 28 | 25 | 3 | 0 | 0 |
+| `backend/src/controllers/discounts.js` | 35 | 35 | 0 | 0 | 0 |
+| `backend/src/controllers/email-schedules.js` | 15 | 14 | 1 | 0 | 0 |
+| `backend/src/controllers/inventory.js` | 128 | 104 | 23 | 1 | 0 |
+| `backend/src/controllers/invoices.js` | 28 | 27 | 1 | 0 | 0 |
 | `backend/src/controllers/margin.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/controllers/menu.js` | 19 | 18 | 1 | 0 | 0 |
-| `backend/src/controllers/mfa.js` | 17 | 13 | 4 | 0 | 0 |
+| `backend/src/controllers/mfa.js` | 17 | 17 | 0 | 0 | 0 |
 | `backend/src/controllers/modifiers.js` | 17 | 17 | 0 | 0 | 0 |
 | `backend/src/controllers/monitoring.js` | 7 | 7 | 0 | 0 | 0 |
-| `backend/src/controllers/orders.js` | 64 | 57 | 7 | 0 | 0 |
+| `backend/src/controllers/orders.js` | 64 | 62 | 2 | 0 | 0 |
 | `backend/src/controllers/payments.js` | 27 | 27 | 0 | 0 | 0 |
 | `backend/src/controllers/prep-estimate.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/controllers/print.js` | 12 | 11 | 1 | 0 | 0 |
-| `backend/src/controllers/production-units.js` | 16 | 11 | 4 | 1 | 0 |
+| `backend/src/controllers/print.js` | 12 | 12 | 0 | 0 | 0 |
+| `backend/src/controllers/production-units.js` | 16 | 15 | 0 | 1 | 0 |
 | `backend/src/controllers/recipes.js` | 53 | 50 | 3 | 0 | 0 |
 | `backend/src/controllers/reports.js` | 32 | 32 | 0 | 0 | 0 |
 | `backend/src/controllers/reservations.js` | 14 | 14 | 0 | 0 | 0 |
 | `backend/src/controllers/settings.js` | 8 | 5 | 2 | 1 | 0 |
-| `backend/src/controllers/shifts.js` | 16 | 13 | 3 | 0 | 0 |
+| `backend/src/controllers/shifts.js` | 16 | 16 | 0 | 0 | 0 |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | 0 |
-| `backend/src/controllers/staff.js` | 16 | 14 | 2 | 0 | 0 |
+| `backend/src/controllers/staff.js` | 16 | 16 | 0 | 0 | 0 |
 | `backend/src/controllers/stock-variance.js` | 7 | 7 | 0 | 0 | 0 |
 | `backend/src/controllers/suppliers.js` | 9 | 8 | 1 | 0 | 0 |
 | `backend/src/controllers/sync.js` | 4 | 4 | 0 | 0 | 0 |
 | `backend/src/controllers/tables.js` | 3 | 3 | 0 | 0 | 0 |
-| `backend/src/controllers/tenant-audit-probe.js` | 1 | 0 | 0 | 1 | 1 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/error-log.js` | 6 | 4 | 2 | 0 | 0 |
@@ -59,9 +58,9 @@ Allowlist: 50 entries. Unallowed UNSCOPED: **1**.
 | `backend/src/lib/print-health.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/routes/orders.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/services/alerts.js` | 2 | 2 | 0 | 0 | 0 |
-| `backend/src/services/auth-session.js` | 7 | 1 | 5 | 1 | 0 |
-| `backend/src/services/invoice-mail.js` | 3 | 2 | 1 | 0 | 0 |
-| `backend/src/services/kitchen-tickets.js` | 5 | 4 | 1 | 0 | 0 |
+| `backend/src/services/auth-session.js` | 7 | 2 | 4 | 1 | 0 |
+| `backend/src/services/invoice-mail.js` | 3 | 3 | 0 | 0 | 0 |
+| `backend/src/services/kitchen-tickets.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/services/manager-alerts.js` | 9 | 8 | 0 | 1 | 0 |
 | `backend/src/services/ops-mail.js` | 13 | 10 | 2 | 1 | 0 |
 | `backend/src/services/receipts.js` | 1 | 1 | 0 | 0 | 0 |
@@ -71,7 +70,6 @@ Allowlist: 50 entries. Unallowed UNSCOPED: **1**.
 
 | # | Severity | Location | Tables | SQL |
 |---|---|---|---|---|
-| 1 | High | `backend/src/controllers/tenant-audit-probe.js:1` ((module top level)) | restaurants | `SELECT id, name FROM restaurants` |
 
 ## REVIEW entries (ranked: writes, then lookups with no guard)
 
@@ -79,29 +77,14 @@ Allowlist: 50 entries. Unallowed UNSCOPED: **1**.
 |---|---|---|---|---|---|
 | Critical (write) | `backend/src/controllers/aggregators.js:415` | pushPending | aggregator_status_pushes | primary-key write in pushPending; the parent row was read scoped at line 382 | `UPDATE aggregator_status_pushes SET pushed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = $1` |
 | Critical (write) | `backend/src/controllers/aggregators.js:421` | pushPending | aggregator_status_pushes | primary-key write in pushPending; the parent row was read scoped at line 382 | `UPDATE aggregator_status_pushes SET attempts = attempts + 1, last_error = $2 WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/auth.js:90` | login | staff | primary-key write in login; the parent row was read scoped at line 53 | `UPDATE staff SET failed_login_attempts = $1, locked_until = $2, updated_at = now() WHERE id = $3` |
-| Critical (write) | `backend/src/controllers/auth.js:132` | login | mfa_recovery_codes | child table (mfa_recovery_codes) in login; ownership comes from the parent row chosen by the caller | `UPDATE mfa_recovery_codes SET used_at = now() WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/auth.js:154` | login | staff | primary-key write in login; the parent row was read scoped at line 144 | `UPDATE staff SET last_login_at = now(), failed_login_attempts = 0, locked_until = NULL WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/budgets.js:41` | upsertBudget | budgets | primary-key write in upsertBudget; the parent row was read scoped at line 34 | `UPDATE budgets SET amount = $1, updated_at = now() WHERE id = $2 RETURNING id, branch_id, period, category, amount` |
-| Critical (write) | `backend/src/controllers/checklists.js:227` | ensureRun | checklist_items, checklist_run_items | child table (checklist_items, checklist_run_items) in ensureRun; ownership comes from the parent row chosen by the caller | `INSERT INTO checklist_run_items (run_id, item_id, label, is_mandatory, sort_order) SELECT $1, i.id, i.label, i.is_mandatory, i.sort_order FROM checklist_items i WHERE i.checklist_id = $2 AND i.is_active ORDER BY i.sort_order, i.label` |
-| Critical (write) | `backend/src/controllers/checklists.js:343` | completeRun | checklist_runs, staff | primary-key write in completeRun; the parent row was read scoped at line 331 | `UPDATE checklist_runs SET status = 'complete', completed_by = (SELECT id FROM staff WHERE id = $2::uuid), completed_at = now(), updated_at = now() WHERE id = $1 RETURNING id, shift_id, kind, status, completed_by, completed_at` |
-| Critical (write) | `backend/src/controllers/email-schedules.js:116` | summary | email_schedules | primary-key write in summary; the parent row was read scoped at line 107 | `UPDATE email_schedules SET last_sent_at = now(), next_run_at = $1, updated_at = now() WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/email-schedules.js:125` | summary | email_schedules | primary-key write in summary; the parent row was read scoped at line 107 | `UPDATE email_schedules SET next_run_at = $1, updated_at = now() WHERE id = $2` |
 | Critical (write) | `backend/src/controllers/inventory.js:1323` | createPurchaseOrder | purchase_order_items | child table (purchase_order_items) in createPurchaseOrder; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost, expiry_date, batch_no) VALUES ($1, $2, $3, $4, $5, $6)` |
 | Critical (write) | `backend/src/controllers/inventory.js:1429` | receivePurchaseOrder | purchase_order_items | child table (purchase_order_items) in receivePurchaseOrder; ownership comes from the parent row chosen by the caller | `UPDATE purchase_order_items SET received_quantity = received_quantity + $1, expiry_date = COALESCE($2, expiry_date), batch_no = COALESCE($3, batch_no) WHERE id = $4` |
 | Critical (write) | `backend/src/controllers/inventory.js:1831` | createInventoryTransfer | inventory_transfer_items | child table (inventory_transfer_items) in createInventoryTransfer; ownership comes from the parent row chosen by the caller | `INSERT INTO inventory_transfer_items (transfer_id, inventory_item_id, to_inventory_item_id, item_name, item_unit, quantity, unit_cost) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id` |
 | Critical (write) | `backend/src/controllers/inventory.js:2114` | ids | inventory_count_items | child table (inventory_count_items) in ids; ownership comes from the parent row chosen by the caller | `INSERT INTO inventory_count_items (count_id, inventory_item_id, unit, book_quantity) VALUES ($1, $2, $3, $4)` |
 | Critical (write) | `backend/src/controllers/inventory.js:2193` | updateInventoryCount | inventory_count_items | child table (inventory_count_items) in updateInventoryCount; ownership comes from the parent row chosen by the caller | `UPDATE inventory_count_items SET actual_quantity = $1 WHERE id = $2 AND count_id = $3 RETURNING id` |
 | Critical (write) | `backend/src/controllers/inventory.js:2203` | updateInventoryCount | inventory_count_items | child table (inventory_count_items) in updateInventoryCount; ownership comes from the parent row chosen by the caller | `UPDATE inventory_count_items SET actual_quantity = $1 WHERE count_id = $2 AND inventory_item_id = $3 RETURNING id` |
-| Critical (write) | `backend/src/controllers/inventory.js:2276` | postInventoryCount | inventory_count_items | child table (inventory_count_items) in postInventoryCount; ownership comes from the parent row chosen by the caller | `UPDATE inventory_count_items SET transaction_id = $1 WHERE id = $2 AND count_id = $3` |
-| Critical (write) | `backend/src/controllers/inventory.js:2626` | createReorderDrafts | purchase_order_items | child table (purchase_order_items) in createReorderDrafts; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
-| Critical (write) | `backend/src/controllers/inventory.js:2865` | createSuggestionsOrder | purchase_order_items | child table (purchase_order_items) in createSuggestionsOrder; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
-| Critical (write) | `backend/src/controllers/mfa.js:60` | verifyEnrollment | mfa_recovery_codes | child table (mfa_recovery_codes) in verifyEnrollment; ownership comes from the parent row chosen by the caller | `DELETE FROM mfa_recovery_codes WHERE staff_id = $1` |
-| Critical (write) | `backend/src/controllers/mfa.js:63` | verifyEnrollment | mfa_recovery_codes | child table (mfa_recovery_codes) in verifyEnrollment; ownership comes from the parent row chosen by the caller | `INSERT INTO mfa_recovery_codes (staff_id, code_hash) VALUES ($1, $2)` |
-| Critical (write) | `backend/src/controllers/mfa.js:102` | disable | mfa_recovery_codes | child table (mfa_recovery_codes) in disable; ownership comes from the parent row chosen by the caller | `UPDATE mfa_recovery_codes SET used_at = now() WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/mfa.js:115` | disable | mfa_recovery_codes | child table (mfa_recovery_codes) in disable; ownership comes from the parent row chosen by the caller | `DELETE FROM mfa_recovery_codes WHERE staff_id = $1` |
-| Critical (write) | `backend/src/controllers/production-units.js:284` | deleteUnit | production_units | primary-key write in deleteUnit; the parent row was read scoped at line 282 | `UPDATE production_units SET is_active = FALSE WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/production-units.js:286` | deleteUnit | production_units | primary-key write in deleteUnit; the parent row was read scoped at line 282 | `DELETE FROM production_units WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/inventory.js:2628` | createReorderDrafts | purchase_order_items | child table (purchase_order_items) in createReorderDrafts; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
+| Critical (write) | `backend/src/controllers/inventory.js:2867` | createSuggestionsOrder | purchase_order_items | child table (purchase_order_items) in createSuggestionsOrder; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
 | Critical (write) | `backend/src/controllers/recipes.js:731` | placeholders | recipes | filter built at run time in placeholders; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (?) RETURNING id` |
 | Critical (write) | `backend/src/controllers/recipes.js:924` | updateRecipeTargets | restaurants | read or write of the tenant row (restaurants) by its own id in updateRecipeTargets; the parent row was read scoped at line 906 | `UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2` |
 | Critical (write) | `backend/src/controllers/recipes.js:1695` | defaultDish | recipes | filter built at run time in defaultDish; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (${cols.map((_, i) =>` |
@@ -114,11 +97,7 @@ Allowlist: 50 entries. Unallowed UNSCOPED: **1**.
 | Critical (write) | `backend/src/services/auth-session.js:145` | revokeRefreshToken | refresh_tokens | statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE family_id = $1 AND revoked_at IS NULL` |
 | Critical (write) | `backend/src/services/auth-session.js:152` | revokeRefreshToken | refresh_tokens | statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE token_hash = $1 AND revoked_at IS NULL` |
 | Critical (write) | `backend/src/services/ops-mail.js:95` | notifyOverdueOrders | orders | primary-key write in notifyOverdueOrders; the parent row was read scoped at line 74 | `UPDATE orders SET overdue_notified_at = now() WHERE id = ANY($1::uuid[])` |
-| High (read) | `backend/src/controllers/checklists.js:278` | refreshRunStatus | checklist_run_items, checklist_runs, staff | primary-key lookup in refreshRunStatus; no restaurant_id guard found | `WITH state AS ( SELECT COUNT(*) FILTER (WHERE is_mandatory AND NOT is_checked)::int AS left_mandatory FROM checklist_run_items WHERE run_id = $1 ) UPDATE checklist_runs r SET status = CASE WHEN s.left_mandatory = 0 THEN 'complete' ELSE '...` |
-| High (read) | `backend/src/controllers/discounts.js:637` | itemIds | menu_items | primary-key lookup in itemIds; no restaurant_id guard found | `SELECT id, category_id FROM menu_items WHERE id = ANY($1::uuid[])` |
 | High (read) | `backend/src/controllers/orders.js:1977` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; no restaurant_id guard found | `SELECT id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
-| High (read) | `backend/src/controllers/shifts.js:25` | drawerState | cash_movements, payments, refunds, shifts | primary-key lookup in drawerState; no restaurant_id guard found | `SELECT s.id, s.opening_cash, COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.shift_id = s.id AND p.method = 'cash'), 0) AS cash_sales, COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE r.shift_id = s.id AND r.refund_method = 'ca...` |
-| High (read) | `backend/src/services/auth-session.js:32` | generateRefreshToken | staff | primary-key lookup in generateRefreshToken; no restaurant_id guard found | `SELECT role FROM staff WHERE id = $1 AND is_active = TRUE` |
 | High (read) | `backend/src/services/auth-session.js:95` | parseRefreshToken | refresh_tokens | keyed by staff_id (staff) in parseRefreshToken; no restaurant_id guard found in this function | `SELECT id, revoked_at, expires_at, family_id FROM refresh_tokens WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3` |
 | High (read) | `backend/src/controllers/aggregators.js:194` | listMap | aggregator_menu_map, menu_items | keyed by channel_id (aggregator_channels) in listMap; confirm the parent row was read scoped, nearest restaurant_id at line 188 | `SELECT m.id, m.external_item_id, m.menu_item_id, mi.name AS item_name FROM aggregator_menu_map m JOIN menu_items mi ON mi.id = m.menu_item_id WHERE m.channel_id = $1 ORDER BY m.external_item_id` |
 | High (read) | `backend/src/controllers/aggregators.js:252` | intakeOrder | aggregator_channels | no tenant filter in the literal, but restaurant_id appears at line 252 in intakeOrder; confirm the statement is covered | `SELECT id, restaurant_id, branch_id, is_enabled FROM aggregator_channels WHERE provider = $1 AND api_key_hash = $2` |
@@ -126,16 +105,6 @@ Allowlist: 50 entries. Unallowed UNSCOPED: **1**.
 | High (read) | `backend/src/controllers/aggregators.js:269` | intakeOrder | aggregator_menu_map, menu_items | keyed by channel_id (aggregator_channels) in intakeOrder; confirm the parent row was read scoped, nearest restaurant_id at line 252 | `SELECT m.external_item_id, m.menu_item_id, mi.price FROM aggregator_menu_map m JOIN menu_items mi ON mi.id = m.menu_item_id WHERE m.channel_id = $1` |
 | High (read) | `backend/src/controllers/aggregators.js:353` | queueStatusPush | aggregator_orders | primary-key lookup in queueStatusPush; nearest restaurant_id mention at line 353 | `SELECT a.id, a.restaurant_id FROM aggregator_orders a WHERE a.order_id = $1 AND a.status = 'accepted' ORDER BY a.created_at DESC LIMIT 1` |
 | High (read) | `backend/src/controllers/aggregators.js:385` | pushPending | aggregator_channels, aggregator_orders, aggregator_status_pushes | filter built at run time in pushPending; confirm the added condition includes restaurant_id | `SELECT p.id, p.status, p.attempts, a.external_order_id, c.provider, c.webhook_url, c.webhook_token FROM aggregator_status_pushes p JOIN aggregator_orders a ON a.id = p.aggregator_order_id JOIN aggregator_channels c ON c.id = a.channel_id...` |
-| High (read) | `backend/src/controllers/auth.js:204` | me | restaurants, staff | primary-key lookup in me; nearest restaurant_id mention at line 204 | `SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.phone, s.theme, r.tax_mode, r.tax_rate, r.currency FROM staff s JOIN restaurants r ON r.id = s.restaurant_id WHERE s.id = $1 AND s.is_active = TRUE` |
-| High (read) | `backend/src/controllers/checklists.js:71` | listChecklists | checklist_items | child table (checklist_items) in listChecklists; ownership comes from the parent row chosen by the caller | `SELECT ? FROM checklist_items WHERE checklist_id = ANY($1::uuid[]) ORDER BY sort_order, label` |
-| High (read) | `backend/src/controllers/checklists.js:183` | mandatoryLeft | checklist_run_items | child table (checklist_run_items) in mandatoryLeft; ownership comes from the parent row chosen by the caller | `SELECT label FROM checklist_run_items WHERE run_id = $1 AND is_mandatory AND NOT is_checked ORDER BY sort_order, label` |
-| High (read) | `backend/src/controllers/checklists.js:206` | ensureRun | checklist_items | child table (checklist_items) in ensureRun; ownership comes from the parent row chosen by the caller | `SELECT COUNT(*)::int AS n FROM checklist_items WHERE checklist_id = $1 AND is_active` |
-| High (read) | `backend/src/controllers/checklists.js:220` | ensureRun | checklist_runs | keyed by shift_id (shifts) in ensureRun; confirm the parent row was read scoped, nearest restaurant_id at line 212 | `SELECT id FROM checklist_runs WHERE shift_id = $1 AND kind = $2` |
-| High (read) | `backend/src/controllers/checklists.js:247` | runsOfShift | checklist_run_items | child table (checklist_run_items) in runsOfShift; ownership comes from the parent row chosen by the caller | `SELECT ? FROM checklist_run_items WHERE run_id = ANY($1::uuid[]) ORDER BY sort_order, label` |
-| High (read) | `backend/src/controllers/customers.js:52` | listCustomers | customers | filter built at run time in listCustomers; confirm the added condition includes restaurant_id | `SELECT COUNT(*)::int AS total FROM customers ?` |
-| High (read) | `backend/src/controllers/customers.js:59` | listCustomers | customers | filter built at run time in listCustomers; confirm the added condition includes restaurant_id | `SELECT id, name, phone, email, address, loyalty_points, total_spent, orders_count, notes, created_at, updated_at FROM customers ? ORDER BY created_at DESC LIMIT $? OFFSET $?` |
-| High (read) | `backend/src/controllers/delivery.js:26` | listDeliveryOrders | customers, orders, staff | filter built at run time in listDeliveryOrders; confirm the added condition includes restaurant_id | `SELECT o.id, o.order_number, o.status, o.payment_status, o.delivery_address, o.delivery_fee, o.grand_total, o.driver_id, s.name AS driver_name, o.created_at, c.name AS customer_name, c.phone AS customer_phone FROM orders o LEFT JOIN staf...` |
-| High (read) | `backend/src/controllers/discounts.js:842` | autoApplyPromotions | order_discounts | primary-key lookup in autoApplyPromotions; nearest restaurant_id mention at line 839 | `SELECT discount_id FROM order_discounts WHERE order_id = $1 AND discount_id IS NOT NULL` |
 | High (read) | `backend/src/controllers/email-schedules.js:240` | processDueSchedules | email_schedules | statement built by a helper in processDueSchedules; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT * FROM email_schedules WHERE enabled = true AND next_run_at IS NOT NULL AND next_run_at <= $1 ORDER BY next_run_at LIMIT $2` |
 | High (read) | `backend/src/controllers/inventory.js:286` | expireExpiredLots | inventory_lots | filter built at run time in expireExpiredLots; confirm the added condition includes restaurant_id | `SELECT l.id, l.inventory_item_id, l.branch_id, l.remaining_qty, l.unit_cost FROM inventory_lots l ? FOR UPDATE` |
 | High (read) | `backend/src/controllers/inventory.js:492` | listInventory | inventory_items | filter built at run time in listInventory; confirm the added condition includes restaurant_id | `SELECT COUNT(*)::int AS c FROM inventory_items i ? ?` |
@@ -149,30 +118,13 @@ Allowlist: 50 entries. Unallowed UNSCOPED: **1**.
 | High (read) | `backend/src/controllers/inventory.js:1402` | receivePurchaseOrder | purchase_order_items | child table (purchase_order_items) in receivePurchaseOrder; ownership comes from the parent row chosen by the caller | `SELECT * FROM purchase_order_items WHERE id = $1 AND purchase_order_id = $2 FOR UPDATE` |
 | High (read) | `backend/src/controllers/inventory.js:1488` | receivePurchaseOrder | purchase_order_items | child table (purchase_order_items) in receivePurchaseOrder; ownership comes from the parent row chosen by the caller | `SELECT COUNT(*)::int AS c FROM purchase_order_items WHERE purchase_order_id = $1 AND received_quantity < quantity` |
 | High (read) | `backend/src/controllers/inventory.js:1706` | pickBranchId | inventory_transfer_items, inventory_transfers | no tenant filter in the literal, but restaurant_id appears at line 1706 in pickBranchId; confirm the statement is covered | `SELECT t.id, t.restaurant_id, t.from_branch_id, t.to_branch_id, t.status, t.notes, t.created_by, t.created_at, t.updated_at, t.received_at, COALESCE((SELECT json_agg(json_build_object( 'id', i.id, 'inventory_item_id', i.inventory_item_id...` |
-| High (read) | `backend/src/controllers/inventory.js:2007` | loadCountDetail | inventory_count_items, inventory_items | primary-key lookup in loadCountDetail; nearest restaurant_id mention at line 2002 | `SELECT ci.id, ci.count_id, ci.inventory_item_id, i.name AS item_name, ci.unit, ci.book_quantity, ci.actual_quantity, ci.difference, ci.transaction_id FROM inventory_count_items ci JOIN inventory_items i ON i.id = ci.inventory_item_id WHE...` |
 | High (read) | `backend/src/controllers/inventory.js:2041` | listInventoryCounts | branches, inventory_count_items, inventory_counts | filter built at run time in listInventoryCounts; confirm the added condition includes restaurant_id | `SELECT c.id, c.restaurant_id, c.branch_id, b.name AS branch_name, c.count_date, c.status, c.notes, c.created_by, c.posted_by, c.posted_at, c.created_at, c.updated_at, (SELECT COUNT(*)::int FROM inventory_count_items ci WHERE ci.count_id ...` |
 | High (read) | `backend/src/controllers/inventory.js:2255` | postInventoryCount | inventory_count_items | child table (inventory_count_items) in postInventoryCount; ownership comes from the parent row chosen by the caller | `SELECT ci.id, ci.inventory_item_id, ci.book_quantity, ci.actual_quantity FROM inventory_count_items ci WHERE ci.count_id = $1 ORDER BY ci.created_at, ci.id` |
-| High (read) | `backend/src/controllers/inventory.js:3085` | wasteReport | inventory_items, inventory_waste_movements | filter built at run time in wasteReport; confirm the added condition includes restaurant_id | `SELECT i.id AS item_id, i.name AS item_name, i.unit, DATE(it.created_at) AS day, SUM(it.waste_qty)::numeric AS qty, SUM(it.waste_qty * COALESCE(i.unit_cost,0))::numeric AS cost FROM inventory_waste_movements it JOIN inventory_items i ON ...` |
-| High (read) | `backend/src/controllers/invoices.js:212` | issueInvoice | invoice_submissions | primary-key lookup in issueInvoice; nearest restaurant_id mention at line 202 | `SELECT id FROM invoice_submissions WHERE order_id = $1 AND phase = 'generation'` |
-| High (read) | `backend/src/controllers/invoices.js:433` | listInvoices | invoice_submissions | filter built at run time in listInvoices; confirm the added condition includes restaurant_id | `SELECT id, order_id, invoice_uuid, phase, status, attempts, last_error, environment, csid, zatca_uuid, response_code, response_message, signed_xml_hash, next_retry_at, backoff_seconds, submitted_at, created_at, updated_at FROM invoice_su...` |
+| High (read) | `backend/src/controllers/inventory.js:3087` | wasteReport | inventory_items, inventory_waste_movements | filter built at run time in wasteReport; confirm the added condition includes restaurant_id | `SELECT i.id AS item_id, i.name AS item_name, i.unit, DATE(it.created_at) AS day, SUM(it.waste_qty)::numeric AS qty, SUM(it.waste_qty * COALESCE(i.unit_cost,0))::numeric AS cost FROM inventory_waste_movements it JOIN inventory_items i ON ...` |
 | High (read) | `backend/src/controllers/invoices.js:541` | processDueSubmissions | invoice_submissions | no tenant filter in the literal, but restaurant_id appears at line 541 in processDueSubmissions; confirm the statement is covered | `SELECT id, restaurant_id FROM invoice_submissions WHERE status = 'rejected' AND attempts < 10 AND (next_retry_at IS NULL OR next_retry_at <= now()) ORDER BY next_retry_at NULLS FIRST, created_at LIMIT $1` |
 | High (read) | `backend/src/controllers/menu.js:621` | publicMenu | tables | primary-key lookup in publicMenu; nearest restaurant_id mention at line 621 | `SELECT restaurant_id, table_number FROM tables WHERE id = $1` |
-| High (read) | `backend/src/controllers/orders.js:900` | changeOrderStatus | inventory_stock | keyed by branch_id (branches) in changeOrderStatus; confirm the parent row was read scoped, nearest restaurant_id at line 887 | `SELECT quantity, min_quantity FROM inventory_stock WHERE inventory_item_id = $1 AND branch_id = $2` |
-| High (read) | `backend/src/controllers/orders.js:908` | changeOrderStatus | inventory_items | primary-key lookup in changeOrderStatus; nearest restaurant_id mention at line 887 | `SELECT name, unit FROM inventory_items WHERE id = $1` |
-| High (read) | `backend/src/controllers/orders.js:1544` | listOrders | orders | filter built at run time in listOrders; confirm the added condition includes restaurant_id | `SELECT COUNT(*)::int AS c FROM orders o ?` |
-| High (read) | `backend/src/controllers/orders.js:1550` | listOrders | orders, staff | filter built at run time in listOrders; confirm the added condition includes restaurant_id | `SELECT o.id, o.order_number, o.order_type, o.status, o.payment_status, o.table_id, o.subtotal, o.discount_total, o.tax_amount, o.grand_total, o.created_at, o.updated_at, o.version, o.locked_by, o.locked_at, ls.name AS locked_by_name FROM...` |
-| High (read) | `backend/src/controllers/orders.js:1763` | addOrderItems | orders | primary-key lookup in addOrderItems; nearest restaurant_id mention at line 1757 | `SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1` |
 | High (read) | `backend/src/controllers/orders.js:1823` | createPublicOrder | tables | primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1823 | `SELECT restaurant_id FROM tables WHERE id = $1` |
-| High (read) | `backend/src/controllers/print.js:121` | listPrintJobs | print_jobs | no tenant filter in the literal, but restaurant_id appears at line 103 in listPrintJobs; confirm the statement is covered | `SELECT id, type, station, order_id, status, attempts, last_error, created_at, printed_at, reprint_count, reprint_reason FROM print_jobs` |
-| High (read) | `backend/src/controllers/production-units.js:268` | deleteUnit | categories, menu_items, order_items | keyed by production_unit_id (production_units) in deleteUnit; confirm the parent row was read scoped, nearest restaurant_id at line 255 | `SELECT (SELECT COUNT(*)::int FROM categories WHERE production_unit_id = $1) + (SELECT COUNT(*)::int FROM menu_items WHERE production_unit_id = $1) + (SELECT COUNT(*)::int FROM order_items WHERE production_unit_id = $1) AS n` |
-| High (read) | `backend/src/controllers/production-units.js:325` | resolveUnit | production_units | no tenant filter in the literal, but restaurant_id appears at line 320 in resolveUnit; confirm the statement is covered | `SELECT pu.id, pu.name, pu.station_kind, pu.printer_key FROM production_units pu WHERE pu.id = resolve_production_unit($1, $2, $3)` |
-| High (read) | `backend/src/controllers/shifts.js:114` | openShift | shifts | keyed by staff_id (staff) in openShift; confirm the parent row was read scoped, nearest restaurant_id at line 107 | `SELECT id FROM shifts WHERE staff_id = $1 AND status = 'open' LIMIT 1` |
-| High (read) | `backend/src/controllers/shifts.js:284` | closeShift | staff | primary-key lookup in closeShift; nearest restaurant_id mention at line 247 | `SELECT name FROM staff WHERE id = $1` |
-| High (read) | `backend/src/controllers/staff.js:194` | listSchedules | schedules, staff | filter built at run time in listSchedules; confirm the added condition includes restaurant_id | `SELECT s.id, s.staff_id, st.name AS staff_name, s.work_date, s.start_time, s.end_time, s.role, s.notes FROM schedules s JOIN staff st ON st.id = s.staff_id ? ORDER BY s.work_date, s.start_time` |
-| High (read) | `backend/src/controllers/staff.js:325` | getAttendance | attendance | filter built at run time in getAttendance; confirm the added condition includes restaurant_id | `SELECT id, work_date, check_in, check_out, status, minutes_late, notes FROM attendance ? ORDER BY work_date DESC` |
 | High (read) | `backend/src/controllers/suppliers.js:154` | listSupplierPrices | inventory_items, supplier_prices, suppliers | filter built at run time in listSupplierPrices; confirm the added condition includes restaurant_id | `SELECT p.id, p.inventory_item_id, i.name AS item_name, i.unit, p.supplier_id, s.name AS supplier_name, p.unit_cost, p.source, p.purchase_order_id, p.recorded_at FROM supplier_prices p JOIN inventory_items i ON i.id = p.inventory_item_id ...` |
-| High (read) | `backend/src/services/invoice-mail.js:33` | emailInvoice | order_items | primary-key lookup in emailInvoice; nearest restaurant_id mention at line 25 | `SELECT name_snapshot, qty, unit_price, line_total FROM order_items WHERE order_id = $1 ORDER BY name_snapshot` |
-| High (read) | `backend/src/services/kitchen-tickets.js:86` | enqueueKitchenTickets | print_jobs | primary-key lookup in enqueueKitchenTickets; nearest restaurant_id mention at line 47 | `SELECT 1 FROM print_jobs WHERE order_id = $1 AND type = 'kitchen_ticket' AND status <> 'cancelled' AND production_unit_id IS NOT DISTINCT FROM $2::uuid AND ($2::uuid IS NOT NULL OR station = $3) AND COALESCE(payload->>'is_addition', 'fal...` |
 | High (read) | `backend/src/services/ops-mail.js:34` | notifyOverdueOrders | order_items, orders, production_units, restaurants | no tenant filter in the literal, but restaurant_id appears at line 34 in notifyOverdueOrders; confirm the statement is covered | `SELECT o.id, o.restaurant_id, o.created_at, o.order_type, o.grand_total, w.unit_name, w.warning_minutes, r.name AS restaurant_name, r.settings FROM orders o JOIN restaurants r ON r.id = o.restaurant_id -- The strictest warning time among...` |
 
 ## The five files the brief named
@@ -181,11 +133,11 @@ The brief said these files already showed tenant mismatches. What the scan finds
 
 | File | Statements | SCOPED | REVIEW | UNSCOPED | What it means |
 |---|---|---|---|---|---|
-| `backend/src/controllers/inventory.js` | 128 | 102 | 25 | 1 | Stock and lot queries are keyed by `inventory_item_id` and `branch_id`, not by `restaurant_id`. Each REVIEW entry must be checked against the item or branch lookup that precedes it (Phase 6). The one UNSCOPED entry is `runExpirySweep`, a scheduler, and is on the allowlist. |
-| `backend/src/controllers/orders.js` | 64 | 57 | 7 | 0 | No UNSCOPED statement. The REVIEW entries are primary-key lookups (`id`, `order_id`) and locks; each must resolve through a scoped order first (Phase 5). |
+| `backend/src/controllers/inventory.js` | 128 | 104 | 23 | 1 | Stock and lot queries are keyed by `inventory_item_id` and `branch_id`, not by `restaurant_id`. Each REVIEW entry must be checked against the item or branch lookup that precedes it (Phase 6). The one UNSCOPED entry is `runExpirySweep`, a scheduler, and is on the allowlist. |
+| `backend/src/controllers/orders.js` | 64 | 62 | 2 | 0 | No UNSCOPED statement. The REVIEW entries are primary-key lookups (`id`, `order_id`) and locks; each must resolve through a scoped order first (Phase 5). |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | Every statement carries `restaurant_id`; nothing to fix here. |
-| `backend/src/controllers/print.js` | 12 | 11 | 1 | 0 | `listPrintJobs` builds its WHERE at run time and starts with `restaurant_id = $1` at line 103. `createPrintJob` looks up by primary key; check it in Phase 5. |
-| `backend/src/controllers/mfa.js` | 17 | 13 | 4 | 0 | Every lookup is keyed by `staff_id`, taken from the verified token (`req.user.id`), so no statement needs a tenant filter. Phase 5 still adds a cross-tenant test: a staff id from another tenant must not pass. |
+| `backend/src/controllers/print.js` | 12 | 12 | 0 | 0 | `listPrintJobs` builds its WHERE at run time and starts with `restaurant_id = $1` at line 103. `createPrintJob` looks up by primary key; check it in Phase 5. |
+| `backend/src/controllers/mfa.js` | 17 | 17 | 0 | 0 | Every lookup is keyed by `staff_id`, taken from the verified token (`req.user.id`), so no statement needs a tenant filter. Phase 5 still adds a cross-tenant test: a staff id from another tenant must not pass. |
 
 The scan is static: it proves a filter is in the statement, not that every route reaches it. Stage B tests the routes themselves.
 
@@ -223,11 +175,7 @@ The scan is static: it proves a filter is in the statement, not that every route
 | `backend/src/controllers/inventory.js:0a94c259d306` | Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here. |
 | `backend/src/controllers/inventory.js:8da2a3010211` | Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here. |
 | `backend/src/controllers/inventory.js:5e1c575a5b71` | Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here. |
-| `backend/src/controllers/inventory.js:8f7cefb4973d` | Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here. |
 | `backend/src/controllers/inventory.js:a02e88eaf462` | Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here. |
-| `backend/src/controllers/inventory.js:1696` | False positive: the query is TRANSFER_SELECT plus a runtime WHERE starting with t.restaurant_id = $1. The SELECT list contains restaurant_id, which is what tripped the checker. |
-| `backend/src/controllers/inventory.js:1997` | Child-table read (inventory_count_items) in loadCountDetail, after the inventory_counts row is read scoped by id and restaurant_id. |
-| `backend/src/controllers/inventory.js:2266` | Child-table write (inventory_count_items) in postInventoryCount, after the count header is locked scoped; the update also carries count_id. |
 | `backend/src/controllers/aggregators.js:a2d36465434f` | Aggregator intake: rows are keyed by channel_id, and the channel is resolved from its API key before use (line 252). The tenant is the channel's restaurant, not the caller's. |
 | `backend/src/controllers/aggregators.js:3316c4fad22b` | Aggregator intake: the channel is resolved by its API key hash, so the caller presents a credential that identifies the tenant. Login-path style. |
 | `backend/src/controllers/aggregators.js:4b214749ce31` | Aggregator intake: the order is looked up by channel_id + external_order_id. The channel came from the API-key lookup, so this stays inside that channel's tenant. |
@@ -243,3 +191,12 @@ The scan is static: it proves a filter is in the statement, not that every route
 | `backend/src/controllers/suppliers.js:3a03e5cba1c5` | Supplier price list: the WHERE is built at run time and includes the restaurant filter. |
 | `backend/src/controllers/production-units.js:5a267df27bf4` | Update of the tenant row (restaurants) by the id the controller already chose. No scoped read appears first in the function, so a job that walks every row could hit this; confirm the route only runs with a trusted restaurant id. |
 | `backend/src/controllers/settings.js:faa70ad36b18` | Update of the tenant row (restaurants) by the id the controller already chose. No scoped read appears first in the function, so a job that walks every row could hit this; confirm the route only runs with a trusted restaurant id. |
+| `backend/src/controllers/inventory.js:a2d40b69e821` | TRANSFER_SELECT constant: it has no WHERE of its own, and every call site appends WHERE t.restaurant_id = $1 (line 1722). The checker reads the constant alone. |
+| `backend/src/controllers/invoices.js:c9942138b3c1` | Scheduler: processDueSubmissions lists rejected invoice submissions for every tenant and calls processSubmission per row scoped, which checks restaurant_id. Moves to systemPool in Phase 13. |
+| `backend/src/controllers/orders.js:81b63b489bae` | Public self-order: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client. |
+| `backend/src/controllers/orders.js:318448d87967` | Public guest status page: the guest holds the unguessable order id and no tenant is accepted. This is the existing public contract (Phase 13 systemPool). |
+| `backend/src/controllers/recipes.js:642224fe8e41` | Update of the tenant row (restaurants) by req.restaurant_id, after a scoped read of that same row at line 906. The row is the tenant, so no other tenant can match. |
+| `backend/src/controllers/settings.js:642224fe8e41` | Update of the tenant row (restaurants) by req.restaurant_id, after scoped reads of that same row at lines 54 and 133. The row is the tenant. |
+| `backend/src/services/auth-session.js:abf672f1cfe0` | Refresh-token lookup: the caller presents the signed token, so token_hash + staff_id + family_id prove the session. Login path stays cross-tenant until Phase 13. |
+| `backend/src/services/ops-mail.js:b23648de4f5f` | Scheduler: notifyOverdueOrders lists overdue orders for every restaurant, then sends mail per restaurant group. Moves to systemPool in Phase 13. |
+| `backend/src/services/ops-mail.js:4024abee973a` | Scheduler follow-up: marks the orders just reported for one restaurant group, using the ids from that scoped group. |

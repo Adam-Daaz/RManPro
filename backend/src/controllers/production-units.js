@@ -265,10 +265,10 @@ async function deleteUnit(req, res) {
     }
 
     const refs = await client.query(
-      `SELECT (SELECT COUNT(*)::int FROM categories WHERE production_unit_id = $1)
-            + (SELECT COUNT(*)::int FROM menu_items WHERE production_unit_id = $1)
-            + (SELECT COUNT(*)::int FROM order_items WHERE production_unit_id = $1) AS n`,
-      [unit.id]
+      `SELECT (SELECT COUNT(*)::int FROM categories WHERE production_unit_id = $1 AND restaurant_id = $2)
+            + (SELECT COUNT(*)::int FROM menu_items WHERE production_unit_id = $1 AND restaurant_id = $2)
+            + (SELECT COUNT(*)::int FROM order_items WHERE production_unit_id = $1 AND restaurant_id = $2) AS n`,
+      [unit.id, req.restaurant_id]
     );
     const inUse = refs.rows[0].n > 0;
     if (inUse) {
@@ -281,9 +281,9 @@ async function deleteUnit(req, res) {
         "UPDATE menu_items SET production_unit_id = NULL, updated_at = now() WHERE production_unit_id = $1 AND restaurant_id = $2",
         [unit.id, req.restaurant_id]
       );
-      await client.query("UPDATE production_units SET is_active = FALSE WHERE id = $1", [unit.id]);
+      await client.query("UPDATE production_units SET is_active = FALSE WHERE id = $1 AND restaurant_id = $2", [unit.id, req.restaurant_id]);
     } else {
-      await client.query("DELETE FROM production_units WHERE id = $1", [unit.id]);
+      await client.query("DELETE FROM production_units WHERE id = $1 AND restaurant_id = $2", [unit.id, req.restaurant_id]);
     }
     await recordAudit(client, {
       restaurant_id: req.restaurant_id,
@@ -324,7 +324,7 @@ async function resolveUnit(req, res) {
     const r = await pool.query(
       `SELECT pu.id, pu.name, pu.station_kind, pu.printer_key
          FROM production_units pu
-        WHERE pu.id = resolve_production_unit($1, $2, $3)`,
+        WHERE pu.id = resolve_production_unit($1, $2, $3) AND pu.restaurant_id = $1`,
       [req.restaurant_id, branchId, itemId]
     );
     res.json({ unit: r.rows[0] || null });

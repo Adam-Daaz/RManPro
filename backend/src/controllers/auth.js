@@ -91,11 +91,12 @@ async function login(req, res) {
           SET failed_login_attempts = $1,
               locked_until = $2,
               updated_at = now()
-        WHERE id = $3`,
+        WHERE id = $3 AND restaurant_id = $4`,
       [
         shouldLock ? 0 : attempts,
         shouldLock ? new Date(Date.now() + 15 * 60 * 1000) : null,
         user.id,
+        user.restaurant_id,
       ]
     );
     await pool.query(
@@ -129,7 +130,12 @@ async function login(req, res) {
       );
       if (rc.rows.length > 0) {
         ok = true;
-        await pool.query("UPDATE mfa_recovery_codes SET used_at = now() WHERE id = $1", [rc.rows[0].id]);
+        await pool.query(
+          `UPDATE mfa_recovery_codes rc SET used_at = now()
+             FROM staff s
+            WHERE rc.id = $1 AND s.id = rc.staff_id AND s.restaurant_id = $2`,
+          [rc.rows[0].id, user.restaurant_id]
+        );
       }
     }
     if (!ok) {
@@ -153,8 +159,8 @@ async function login(req, res) {
   await pool.query(
     `UPDATE staff
         SET last_login_at = now(), failed_login_attempts = 0, locked_until = NULL
-      WHERE id = $1`,
-    [user.id]
+      WHERE id = $1 AND restaurant_id = $2`,
+    [user.id, user.restaurant_id]
   );
   await pool.query(
     `INSERT INTO login_attempts (restaurant_id, phone, successful)
@@ -205,8 +211,8 @@ async function me(req, res) {
             r.tax_mode, r.tax_rate, r.currency
        FROM staff s
        JOIN restaurants r ON r.id = s.restaurant_id
-      WHERE s.id = $1 AND s.is_active = TRUE`,
-    [req.user.sub]
+      WHERE s.id = $1 AND s.is_active = TRUE AND s.restaurant_id = $2`,
+    [req.user.sub, req.restaurant_id]
   );
 
   if (result.rows.length === 0) {

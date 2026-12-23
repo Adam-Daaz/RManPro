@@ -25,6 +25,8 @@ const ALLOWLIST = path.join(__dirname, "tenant-audit-allowlist.json");
 const REPORT_MD = path.join(ROOT, "tenant-audit-report.md");
 const REPORT_JSON = path.join(ROOT, "tenant-audit-report.json");
 const STRICT = process.argv.includes("--strict");
+// Set by the Jest gate: the probe run must not overwrite the real report.
+const NO_WRITE = process.env.TENANT_AUDIT_NO_WRITE === "1";
 
 // ---- schema knowledge -----------------------------------------------------
 
@@ -367,7 +369,7 @@ function run() {
     unallowedUnscoped: unallowed.length,
     findings,
   };
-  fs.writeFileSync(REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
+  if (!NO_WRITE) fs.writeFileSync(REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
 
   const md = [];
   md.push("# Tenant audit report (generated)");
@@ -468,13 +470,13 @@ function run() {
     for (const e of allow.entries) md.push(`| \`${e.id}\` | ${e.reason} |`);
   }
   md.push("");
-  fs.writeFileSync(REPORT_MD, md.join("\n"));
+  if (!NO_WRITE) fs.writeFileSync(REPORT_MD, md.join("\n"));
 
   console.log(
     `statements ${findings.length}: scoped ${counts.SCOPED}, review ${counts.REVIEW}, unscoped ${counts.UNSCOPED}`
   );
   console.log(`unallowed unscoped: ${unallowed.length} (allowlist ${allow.entries.length})`);
-  console.log(`wrote ${path.relative(ROOT, REPORT_MD)} and ${path.relative(ROOT, REPORT_JSON)}`);
+  if (!NO_WRITE) console.log(`wrote ${path.relative(ROOT, REPORT_MD)} and ${path.relative(ROOT, REPORT_JSON)}`);
   // --pass is what CI runs: exit 1 when an unscoped statement is not allowlisted.
   // --strict is the older name for the same check.
   const failOnUnscoped = process.argv.includes("--pass") || STRICT;

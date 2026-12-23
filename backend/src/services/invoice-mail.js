@@ -31,8 +31,8 @@ async function emailInvoice(restaurantId, orderId, to, origin) {
 
   const items = await pool.query(
     `SELECT name_snapshot, qty, unit_price, line_total
-       FROM order_items WHERE order_id = $1 ORDER BY name_snapshot`,
-    [orderId]
+       FROM order_items WHERE order_id = $1 AND restaurant_id = $2 ORDER BY name_snapshot`,
+    [orderId, restaurantId]
   );
 
   const lines = items.rows.map(

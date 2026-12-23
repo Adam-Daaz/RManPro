@@ -100,7 +100,6 @@ async function listPrintJobs(req, res) {
   const conditions = [];
   const params = [req.restaurant_id];
 
-  conditions.push(`restaurant_id = $1`);
   if (status) {
     params.push(status);
     conditions.push(`status = $${params.length}`);
@@ -118,8 +117,8 @@ async function listPrintJobs(req, res) {
     conditions.push(`created_at >= to_timestamp($${params.length})`);
   }
 
-  let query = `SELECT id, type, station, order_id, status, attempts, last_error, created_at, printed_at, reprint_count, reprint_reason FROM print_jobs`;
-  if (conditions.length) query += " WHERE " + conditions.join(" AND ");
+  let query = `SELECT id, type, station, order_id, status, attempts, last_error, created_at, printed_at, reprint_count, reprint_reason FROM print_jobs WHERE restaurant_id = $1`;
+  if (conditions.length) query += " AND " + conditions.join(" AND ");
   query += " ORDER BY created_at DESC LIMIT 50";
 
   const result = await pool.query(query, params);

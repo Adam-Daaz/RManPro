@@ -408,9 +408,9 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.800.0, at `origin/beam`. Stage A done. Stage B: Phase 5 and Phase 6 are done on paper. Phase 7 is next.**
+**Current: 0.800.0, at `origin/beam`. Stage A done. Stage B: Phases 5, 6 and 7 are done on paper. Stage C is next.**
 
-Phases 5 and 6 are done on this branch:
+Phases 5, 6 and 7 are done on this branch:
 
 - **Phase 5 (identity and orders).** The MFA recovery lookup now joins the staff
   row and filters its restaurant (`d320ebd`). That was a real cross-tenant write:
@@ -428,8 +428,8 @@ Phases 5 and 6 are done on this branch:
   matches its bind values, and the cycle query keeps its three values
   (`subId`, `parentId`, `restaurantId`).
 
-Audit after the review: 768 statements in 107 files, 665 SCOPED, 97 REVIEW,
-6 UNSCOPED, 0 unallowed, with 50 allowlist entries. Jest gate: 2/2 pass.
+Audit after Phase 7: 768 statements in 107 files, 711 SCOPED, 51 REVIEW,
+6 UNSCOPED, 0 unallowed, with 55 allowlist entries. Jest gate: 2/2 pass.
 ESLint: clean.
 
 The gate is real: a bad `DELETE FROM orders WHERE id = $1` exits 1, a clean tree
@@ -461,6 +461,35 @@ unverified. Apply it, watch for the duplicate-pair guard, then run
 Version bumped to 0.800.0 after the Phase 6 review. The migration is still not
 applied.
 
+### Phase 7 closed on paper
+
+The Phase 7 files (identity, staff, tables, reservations, checklists, delivery,
+public routes, sync) were read line by line. Every open REVIEW statement was
+either fixed or allowlisted with a reason:
+
+- **Fixed in place**: login and `me` staff lookups, failed-login and last-login
+  updates, recovery-code use, budget update, checklist item/run reads and writes,
+  discount item categories, email-schedule updates, count detail and count-item
+  update, invoice submission lookup, MFA recovery-code delete/insert/update,
+  order stock/item/total lookups, category/menu/order reference counts,
+  production-unit deactivate/delete/resolve, shift drawer/open/staff lookups,
+  refresh-token role lookup, invoice-mail item read, and the kitchen-ticket
+  duplicate check.
+- **Runtime-built WHERE rewritten**: `customers`, `delivery`, `invoices`,
+  `orders`, `print` and `staff` list queries now put `restaurant_id = $1` in the
+  SQL literal. The optional filters are appended after it.
+- **Allowlisted with a reason**: the public self-order table lookup and guest
+  status page; the invoice retry and ops-mail sweeps (Phase 13 `systemPool`); the
+  `TRANSFER_SELECT` constant; the refresh-token lookup; and the three
+  `restaurants` settings writes (the row is the tenant, read scoped first).
+- Removed 4 stale allowlist entries. Allowlist: 55 entries, 0 unused,
+  0 unallowed. Jest gate: 2/2 pass, ESLint clean.
+- The Jest gate no longer overwrites the committed audit report with its probe
+  run (`TENANT_AUDIT_NO_WRITE=1`).
+
+**Still not done**: the same database work as Phase 6. `database/91` is not
+applied, and no query above has been executed.
+
 ### What is done
 
 - Stage A, all of it: inventory (Phase 2), static SQL audit (Phase 3), route and
@@ -468,8 +497,8 @@ applied.
 - `docs/tenant-inventory.md`: 79 objects, 75 tables and 4 views. 72
   tenant-scoped, 6 child-of, 1 tenant root, 1 global reference. The generator
   counts the rows it lists, so the header and the list agree.
-- `npm run audit:tenant`: 769 statements in 107 files. 629 SCOPED, 129 REVIEW
-  (ranked), 11 UNSCOPED. All 11 are allowlisted with a reason. No unallowed
+- `npm run audit:tenant`: 768 statements in 107 files. 711 SCOPED, 51 REVIEW
+  (ranked), 6 UNSCOPED. All 6 are allowlisted with a reason. No unallowed
   UNSCOPED. The numbers move as fixes land.
 - `npm run audit:routes`: 284 handlers, 7 public, 74 read a client id.
 - `docs/tenant-surfaces.md` covers WebSocket, public flows, sync, the print
@@ -517,14 +546,15 @@ attempt adds a failing test first, then the smallest fix.
 
 ### Next
 
-Phase 6 is closed on paper; only the schema change is outstanding.
+Stage B is closed on paper; the database work and Stage C are next.
 
 1. Apply `database/91` on a real database. If the duplicate-pair guard fires,
    merge the shared `(item, branch)` rows by hand, then retry.
 2. Run `npm run audit:inventory` and the full test suite. Fix anything that
    the scoping changes break at runtime.
 3. Run `backend/tests/tenant-identity-orders.test.js` (committed, never run).
-4. Then Phase 7 (people, tables, public, sync).
+4. Then Stage C: Phase 8 (CI audit gate) is already in place; start Phase 9
+   (generic leak scanner).
 
 1. Write the cross-tenant test for Phase 5 and watch it fail.
 2. Fix only what the test proves is broken.

@@ -20,7 +20,7 @@ function payoutLimit() {
  * opening + cash sales - cash refunds - paid outs - cash drops.
  * This is the same formula the close and the Z report use, in one place.
  */
-async function drawerState(shiftId, db = pool) {
+async function drawerState(shiftId, restaurantId, db = pool) {
   const result = await db.query(
     `SELECT s.id, s.opening_cash,
        COALESCE((SELECT SUM(p.amount) FROM payments p
@@ -32,8 +32,8 @@ async function drawerState(shiftId, db = pool) {
                   WHERE m.shift_id = s.id AND m.kind = 'paid_out'), 0) AS paid_out,
        COALESCE((SELECT SUM(m.amount) FROM cash_movements m
                   WHERE m.shift_id = s.id AND m.kind = 'cash_drop'), 0) AS cash_drops
-     FROM shifts s WHERE s.id = $1`,
-    [shiftId]
+     FROM shifts s WHERE s.id = $1 AND s.restaurant_id = $2`,
+    [shiftId, restaurantId]
   );
   const row = result.rows[0];
   if (!row) return null;
@@ -70,7 +70,7 @@ async function currentShift(req, res) {
   const shift = result.rows[0] || null;
   res.json({
     shift,
-    drawer: shift ? await drawerState(shift.id) : null,
+    drawer: shift ? await drawerState(shift.id, restaurantId) : null,
     cash_movements: shift ? await listMovementsFor(shift.id, restaurantId) : [],
   });
 }
@@ -111,8 +111,8 @@ async function openShift(req, res) {
     }
 
     const existing = await pool.query(
-      "SELECT id FROM shifts WHERE staff_id = $1 AND status = 'open' LIMIT 1",
-      [staffId]
+      "SELECT id FROM shifts WHERE staff_id = $1 AND status = 'open' AND restaurant_id = $2 LIMIT 1",
+      [staffId, req.restaurant_id]
     );
     if (existing.rows.length > 0) {
       return res.status(409).json({
@@ -242,7 +242,7 @@ async function closeShift(req, res) {
           },
         });
       }
-      const drawer = await drawerState(result.rows[0].id, client);
+      const drawer = await drawerState(result.rows[0].id, req.restaurant_id, client);
       await recordAudit(client, {
         restaurant_id: req.restaurant_id,
         user: req.user,
@@ -280,8 +280,8 @@ async function closeShift(req, res) {
   // leave a drawer open in the books.
   const closed = result.rows[0];
   try {
-    const drawer = await drawerState(closed.id);
-    const staff = await pool.query("SELECT name FROM staff WHERE id = $1", [closed.staff_id]);
+    const drawer = await drawerState(closed.id, req.restaurant_id);
+    const staff = await pool.query("SELECT name FROM staff WHERE id = $1 AND restaurant_id = $2", [closed.staff_id, req.restaurant_id]);
     await pool.query(
       `INSERT INTO print_jobs (restaurant_id, type, station, payload, status)
        VALUES ($1, 'shift_report', 'cashier', $2::jsonb, 'queued')`,
@@ -464,7 +464,7 @@ async function createCashMovement(req, res) {
       });
     }
 
-    const drawer = await drawerState(id, client);
+    const drawer = await drawerState(id, req.restaurant_id, client);
     const limit = payoutLimit();
     let approvedBy = null;
 
@@ -520,7 +520,7 @@ async function createCashMovement(req, res) {
     });
 
     await client.query("COMMIT");
-    res.status(201).json({ movement: inserted.rows[0], drawer: await drawerState(id) });
+    res.status(201).json({ movement: inserted.rows[0], drawer: await drawerState(id, req.restaurant_id) });
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
     if (err.code === "23514") {
@@ -548,7 +548,7 @@ async function listCashMovements(req, res) {
   }
   res.json({
     movements: await listMovementsFor(id, req.restaurant_id),
-    drawer: await drawerState(id),
+    drawer: await drawerState(id, req.restaurant_id),
   });
 }
 

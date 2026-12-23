@@ -41,15 +41,15 @@ async function listCustomers(req, res) {
   const offset = (pageNum - 1) * limitNum;
 
   const params = [restaurantId];
-  let where = "WHERE restaurant_id = $1";
+  let searchSql = "";
   if (search && search.trim()) {
     params.push(`%${search.trim()}%`);
-    where += ` AND (name ILIKE $${params.length} OR phone ILIKE $${params.length})`;
+    searchSql = ` AND (name ILIKE $${params.length} OR phone ILIKE $${params.length})`;
   }
 
   try {
     const countResult = await pool.query(
-      `SELECT COUNT(*)::int AS total FROM customers ${where}`,
+      `SELECT COUNT(*)::int AS total FROM customers WHERE restaurant_id = $1${searchSql}`,
       params
     );
     const total = countResult.rows[0].total;
@@ -57,7 +57,7 @@ async function listCustomers(req, res) {
     params.push(limitNum, offset);
     const result = await pool.query(
       `SELECT id, name, phone, email, address, loyalty_points, total_spent, orders_count, notes, created_at, updated_at
-         FROM customers ${where}
+         FROM customers WHERE restaurant_id = $1${searchSql}
          ORDER BY created_at DESC
          LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params

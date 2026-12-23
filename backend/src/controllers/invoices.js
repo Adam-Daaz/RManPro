@@ -209,8 +209,8 @@ async function issueInvoice(req, res) {
 
     // Submit outside transaction (mock fallback when not configured).
     const submission = await pool.query(
-      "SELECT id FROM invoice_submissions WHERE order_id = $1 AND phase = 'generation'",
-      [id]
+      "SELECT id FROM invoice_submissions WHERE order_id = $1 AND phase = 'generation' AND restaurant_id = $2",
+      [id, restaurantId]
     );
     const submissionId = submission.rows[0]?.id;
     const result = await submitToZatca({
@@ -414,19 +414,19 @@ async function listInvoices(req, res) {
   const restaurantId = req.restaurant_id;
   const { from, to, status } = req.query;
 
-  const conditions = ["restaurant_id = $1"];
+  const filters = [];
   const params = [restaurantId];
   if (from) {
     params.push(from);
-    conditions.push(`created_at >= $${params.length}::timestamptz`);
+    filters.push(`created_at >= $${params.length}::timestamptz`);
   }
   if (to) {
     params.push(to);
-    conditions.push(`created_at <= $${params.length}::timestamptz`);
+    filters.push(`created_at <= $${params.length}::timestamptz`);
   }
   if (status) {
     params.push(status);
-    conditions.push(`status = $${params.length}`);
+    filters.push(`status = $${params.length}`);
   }
 
   const result = await pool.query(
@@ -435,7 +435,7 @@ async function listInvoices(req, res) {
             signed_xml_hash, next_retry_at, backoff_seconds,
             submitted_at, created_at, updated_at
        FROM invoice_submissions
-      WHERE ${conditions.join(" AND ")}
+      WHERE restaurant_id = $1${filters.length ? " AND " + filters.join(" AND ") : ""}
       ORDER BY created_at DESC
       LIMIT 100`,
     params

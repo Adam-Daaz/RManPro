@@ -87,9 +87,10 @@ async function enqueueKitchenTickets(client, { restaurantId, orderId, orderItemI
           WHERE order_id = $1 AND type = 'kitchen_ticket' AND status <> 'cancelled'
             AND production_unit_id IS NOT DISTINCT FROM $2::uuid
             AND ($2::uuid IS NOT NULL OR station = $3)
+            AND restaurant_id = $4
             AND COALESCE(payload->>'is_addition', 'false') = 'false'
           LIMIT 1`,
-        [orderId, group.unitId, group.station]
+        [orderId, group.unitId, group.station, restaurantId]
       );
       if (dup.rows.length > 0) continue;
     }

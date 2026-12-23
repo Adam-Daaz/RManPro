@@ -70,8 +70,9 @@ async function listChecklists(req, res) {
     const items = await pool.query(
       `SELECT ${ITEM_COLUMNS} FROM checklist_items
         WHERE checklist_id = ANY($1::uuid[])
+          AND EXISTS (SELECT 1 FROM checklists c WHERE c.id = checklist_items.checklist_id AND c.restaurant_id = $2)
         ORDER BY sort_order, label`,
-      [lists.rows.map((l) => l.id)]
+      [lists.rows.map((l) => l.id), req.restaurant_id]
     );
     res.json({
       checklists: lists.rows.map((list) => ({
@@ -178,12 +179,13 @@ async function deactivateItem(req, res) {
 }
 
 /** Labels of the mandatory lines still unticked in one run. */
-async function mandatoryLeft(db, runId) {
+async function mandatoryLeft(db, runId, restaurantId) {
   const result = await db.query(
     `SELECT label FROM checklist_run_items
       WHERE run_id = $1 AND is_mandatory AND NOT is_checked
+        AND EXISTS (SELECT 1 FROM checklist_runs r WHERE r.id = checklist_run_items.run_id AND r.restaurant_id = $2)
       ORDER BY sort_order, label`,
-    [runId]
+    [runId, restaurantId]
   );
   return result.rows.map((r) => r.label);
 }
@@ -203,8 +205,10 @@ async function ensureRun(db, restaurantId, shiftId, kind, userId) {
 
   // An empty list is not a checklist: no run, and no panel on the shift page.
   const items = await db.query(
-    "SELECT COUNT(*)::int AS n FROM checklist_items WHERE checklist_id = $1 AND is_active",
-    [listId]
+    `SELECT COUNT(*)::int AS n FROM checklist_items
+      WHERE checklist_id = $1 AND is_active
+        AND EXISTS (SELECT 1 FROM checklists c WHERE c.id = checklist_items.checklist_id AND c.restaurant_id = $2)`,
+    [listId, restaurantId]
   );
   if (items.rows[0].n === 0) return null;
 
@@ -217,8 +221,8 @@ async function ensureRun(db, restaurantId, shiftId, kind, userId) {
   );
   if (created.rows.length === 0) {
     const existing = await db.query(
-      "SELECT id FROM checklist_runs WHERE shift_id = $1 AND kind = $2",
-      [shiftId, kind]
+      "SELECT id FROM checklist_runs WHERE shift_id = $1 AND kind = $2 AND restaurant_id = $3",
+      [shiftId, kind, restaurantId]
     );
     return existing.rows[0].id;
   }
@@ -228,8 +232,9 @@ async function ensureRun(db, restaurantId, shiftId, kind, userId) {
      SELECT $1, i.id, i.label, i.is_mandatory, i.sort_order
        FROM checklist_items i
       WHERE i.checklist_id = $2 AND i.is_active
+        AND EXISTS (SELECT 1 FROM checklists c WHERE c.id = i.checklist_id AND c.restaurant_id = $3)
       ORDER BY i.sort_order, i.label`,
-    [runId, listId]
+    [runId, listId, restaurantId]
   );
   return runId;
 }
@@ -246,8 +251,9 @@ async function runsOfShift(db, restaurantId, shiftId) {
   const items = await db.query(
     `SELECT ${RUN_ITEM_COLUMNS} FROM checklist_run_items
       WHERE run_id = ANY($1::uuid[])
+        AND EXISTS (SELECT 1 FROM checklist_runs r WHERE r.id = checklist_run_items.run_id AND r.restaurant_id = $2)
       ORDER BY sort_order, label`,
-    [runs.rows.map((r) => r.id)]
+    [runs.rows.map((r) => r.id), restaurantId]
   );
   return runs.rows.map((run) => ({
     ...run,
@@ -273,7 +279,7 @@ async function shiftChecklists(req, res) {
 }
 
 /** Complete only when nothing mandatory is left; reopen as soon as one is unticked. */
-async function refreshRunStatus(db, runId, userId) {
+async function refreshRunStatus(db, runId, userId, restaurantId) {
   const result = await db.query(
     `WITH state AS (
        SELECT COUNT(*) FILTER (WHERE is_mandatory AND NOT is_checked)::int AS left_mandatory
@@ -286,9 +292,9 @@ async function refreshRunStatus(db, runId, userId) {
                                 THEN COALESCE(r.completed_by, (SELECT id FROM staff WHERE id = $2::uuid))
                            END
        FROM state s
-      WHERE r.id = $1
+      WHERE r.id = $1 AND r.restaurant_id = $3
       RETURNING r.status`,
-    [runId, userId || null]
+    [runId, userId || null, restaurantId]
   );
   return result.rows[0] ? result.rows[0].status : null;
 }
@@ -315,7 +321,7 @@ async function checkRunItem(req, res) {
       [itemId, runId, data.is_checked, data.remarks ?? null, req.restaurant_id, req.user.sub || null]
     );
     if (upd.rows.length === 0) return fail(res, 404, "not_found", "item not found");
-    res.json({ item: upd.rows[0], status: await refreshRunStatus(pool, runId, req.user.sub) });
+    res.json({ item: upd.rows[0], status: await refreshRunStatus(pool, runId, req.user.sub, req.restaurant_id) });
   } catch (err) {
     handleError(res, err, req);
   }
@@ -332,7 +338,7 @@ async function completeRun(req, res) {
     );
     if (run.rows.length === 0) return fail(res, 404, "not_found", "run not found");
 
-    const missing = await mandatoryLeft(pool, runId);
+    const missing = await mandatoryLeft(pool, runId, req.restaurant_id);
     if (missing.length > 0) {
       return fail(res, 400, "mandatory_incomplete", "mandatory checklist items are not checked", {
         missing_items: missing,
@@ -345,9 +351,9 @@ async function completeRun(req, res) {
               completed_by = (SELECT id FROM staff WHERE id = $2::uuid),
               completed_at = now(),
               updated_at = now()
-        WHERE id = $1
+        WHERE id = $1 AND restaurant_id = $3
         RETURNING id, shift_id, kind, status, completed_by, completed_at`,
-      [runId, req.user.sub || null]
+      [runId, req.user.sub || null, req.restaurant_id]
     );
     await recordAudit(pool, {
       restaurant_id: req.restaurant_id,
@@ -375,7 +381,7 @@ async function closingGate(db, restaurantId, shiftId) {
     [shiftId, restaurantId]
   );
   if (run.rows.length === 0) return { ok: true };
-  const missing = await mandatoryLeft(db, run.rows[0].id);
+  const missing = await mandatoryLeft(db, run.rows[0].id, restaurantId);
   return missing.length > 0 ? { ok: false, missing } : { ok: true };
 }
 

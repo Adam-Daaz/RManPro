@@ -184,16 +184,16 @@ async function deleteStaff(req, res) {
 async function listSchedules(req, res) {
   const { week } = req.query;
   const params = [req.restaurant_id];
-  let where = "WHERE s.restaurant_id = $1";
+  let weekFilter = "";
   if (week) {
     params.push(week);
-    where += ` AND s.work_date >= $${params.length}::date AND s.work_date < ($${params.length}::date + interval '7 days')`;
+    weekFilter = ` AND s.work_date >= $${params.length}::date AND s.work_date < ($${params.length}::date + interval '7 days')`;
   }
   try {
     const result = await pool.query(
       `SELECT s.id, s.staff_id, st.name AS staff_name, s.work_date, s.start_time, s.end_time, s.role, s.notes
          FROM schedules s JOIN staff st ON st.id = s.staff_id
-         ${where} ORDER BY s.work_date, s.start_time`,
+         WHERE s.restaurant_id = $1${weekFilter} ORDER BY s.work_date, s.start_time`,
       params
     );
     res.json({ schedules: result.rows });
@@ -315,15 +315,15 @@ async function getAttendance(req, res) {
   const { id } = req.params;
   const { month } = req.query;
   const params = [id, req.restaurant_id];
-  let where = "WHERE staff_id = $1 AND restaurant_id = $2";
+  let monthFilter = "";
   if (month) {
     params.push(month);
-    where += ` AND to_char(work_date, 'YYYY-MM') = $${params.length}`;
+    monthFilter = ` AND to_char(work_date, 'YYYY-MM') = $${params.length}`;
   }
   try {
     const result = await pool.query(
       `SELECT id, work_date, check_in, check_out, status, minutes_late, notes
-         FROM attendance ${where} ORDER BY work_date DESC`,
+         FROM attendance WHERE staff_id = $1 AND restaurant_id = $2${monthFilter} ORDER BY work_date DESC`,
       params
     );
     res.json({ attendance: result.rows });

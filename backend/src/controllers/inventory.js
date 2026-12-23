@@ -2008,10 +2008,10 @@ async function loadCountDetail(q, restaurantId, countId) {
             ci.unit, ci.book_quantity, ci.actual_quantity, ci.difference,
             ci.transaction_id
        FROM inventory_count_items ci
-       JOIN inventory_items i ON i.id = ci.inventory_item_id
+       JOIN inventory_items i ON i.id = ci.inventory_item_id AND i.restaurant_id = $2
       WHERE ci.count_id = $1
       ORDER BY i.name`,
-    [countId]
+    [countId, restaurantId]
   );
   return { count: header.rows[0], items: items.rows };
 }
@@ -2273,8 +2273,10 @@ async function postInventoryCount(req, res) {
         countId: count.id,
       });
       await client.query(
-        "UPDATE inventory_count_items SET transaction_id = $1 WHERE id = $2 AND count_id = $3",
-        [moved.tx.id, line.id, id.trim()]
+        `UPDATE inventory_count_items SET transaction_id = $1
+          WHERE id = $2 AND count_id = $3
+            AND EXISTS (SELECT 1 FROM inventory_counts c WHERE c.id = inventory_count_items.count_id AND c.restaurant_id = $4)`,
+        [moved.tx.id, line.id, id.trim(), restaurantId]
       );
     }
     await client.query(

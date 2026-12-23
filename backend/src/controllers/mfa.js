@@ -57,11 +57,17 @@ async function verifyEnrollment(req, res) {
       "UPDATE staff SET mfa_enabled = TRUE, mfa_verified_at = now(), updated_at = now() WHERE id = $1 AND restaurant_id = $2",
       [userId, req.restaurant_id]
     );
-    await client.query("DELETE FROM mfa_recovery_codes WHERE staff_id = $1", [userId]);
+    await client.query(
+      `DELETE FROM mfa_recovery_codes rc
+         USING staff s
+        WHERE rc.staff_id = s.id AND rc.staff_id = $1 AND s.restaurant_id = $2`,
+      [userId, req.restaurant_id]
+    );
     for (const code of recoveryCodes) {
       await client.query(
-        "INSERT INTO mfa_recovery_codes (staff_id, code_hash) VALUES ($1, $2)",
-        [userId, mfa.hashRecoveryCode(code)]
+        `INSERT INTO mfa_recovery_codes (staff_id, code_hash)
+         SELECT s.id, $2 FROM staff s WHERE s.id = $1 AND s.restaurant_id = $3`,
+        [userId, mfa.hashRecoveryCode(code), req.restaurant_id]
       );
     }
     await client.query("COMMIT");
@@ -99,7 +105,12 @@ async function disable(req, res) {
     );
     if (rc.rows.length > 0) {
       ok = true;
-      await pool.query("UPDATE mfa_recovery_codes SET used_at = now() WHERE id = $1", [rc.rows[0].id]);
+      await pool.query(
+        `UPDATE mfa_recovery_codes rc SET used_at = now()
+           FROM staff s
+          WHERE rc.id = $1 AND s.id = rc.staff_id AND s.restaurant_id = $2`,
+        [rc.rows[0].id, req.restaurant_id]
+      );
     }
   }
   if (!ok) {
@@ -112,7 +123,12 @@ async function disable(req, res) {
       "UPDATE staff SET mfa_secret = NULL, mfa_enabled = FALSE, mfa_verified_at = NULL, updated_at = now() WHERE id = $1 AND restaurant_id = $2",
       [userId, req.restaurant_id]
     );
-    await client.query("DELETE FROM mfa_recovery_codes WHERE staff_id = $1", [userId]);
+    await client.query(
+      `DELETE FROM mfa_recovery_codes rc
+         USING staff s
+        WHERE rc.staff_id = s.id AND rc.staff_id = $1 AND s.restaurant_id = $2`,
+      [userId, req.restaurant_id]
+    );
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});

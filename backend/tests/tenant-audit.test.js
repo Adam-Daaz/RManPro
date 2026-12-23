@@ -15,6 +15,7 @@ function runAudit(extraArgs) {
     cwd: __dirname,
     stdio: "pipe",
     encoding: "utf8",
+    env: { ...process.env, TENANT_AUDIT_NO_WRITE: "1" },
   });
 }
 

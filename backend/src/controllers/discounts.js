@@ -634,8 +634,8 @@ async function quoteAutoPromotions(client, { restaurantId, orderItems, grossTota
   const categoryByItem = {};
   if (itemIds.length > 0) {
     const catRes = await client.query(
-      `SELECT id, category_id FROM menu_items WHERE id = ANY($1::uuid[])`,
-      [itemIds]
+      `SELECT id, category_id FROM menu_items WHERE id = ANY($1::uuid[]) AND restaurant_id = $2`,
+      [itemIds, restaurantId]
     );
     for (const r of catRes.rows) categoryByItem[r.id] = r.category_id;
   }
@@ -839,8 +839,8 @@ async function autoApplyPromotions(req, res) {
       [orderId, req.restaurant_id]
     );
     const appliedRes = await client.query(
-      "SELECT discount_id FROM order_discounts WHERE order_id = $1 AND discount_id IS NOT NULL",
-      [orderId]
+      "SELECT discount_id FROM order_discounts WHERE order_id = $1 AND restaurant_id = $2 AND discount_id IS NOT NULL",
+      [orderId, req.restaurant_id]
     );
     const quote = await quoteAutoPromotions(client, {
       restaurantId: req.restaurant_id,

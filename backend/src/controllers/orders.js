@@ -898,15 +898,15 @@ async function changeOrderStatus(req, res) {
           for (const row of usedRes.rows) {
             const stockRes = await pool.query(
               `SELECT quantity, min_quantity FROM inventory_stock
-                WHERE inventory_item_id = $1 AND branch_id = $2`,
-              [row.inventory_item_id, branchId]
+                WHERE inventory_item_id = $1 AND branch_id = $2 AND restaurant_id = $3`,
+              [row.inventory_item_id, branchId, restaurantId]
             );
             const stock = stockRes.rows[0];
             if (!stock) continue;
             if (Number(stock.quantity) > Number(stock.min_quantity)) continue;
             const itemRes = await pool.query(
-              "SELECT name, unit FROM inventory_items WHERE id = $1",
-              [row.inventory_item_id]
+              "SELECT name, unit FROM inventory_items WHERE id = $1 AND restaurant_id = $2",
+              [row.inventory_item_id, restaurantId]
             );
             const item = itemRes.rows[0] || {};
             alerts.push({
@@ -1514,34 +1514,34 @@ async function listOrders(req, res) {
       });
     }
 
-    const where = ["o.restaurant_id = $1"];
+    const filters = [];
     const filterParams = [restaurantId];
     if (unitFilter) {
       filterParams.push(unitFilter);
-      where.push(
+      filters.push(
         `EXISTS (SELECT 1 FROM order_items ux WHERE ux.order_id = o.id AND ux.restaurant_id = o.restaurant_id AND ux.production_unit_id = $${filterParams.length})`
       );
     }
     if (tableFilter) {
       filterParams.push(tableFilter);
-      where.push(`o.table_id = $${filterParams.length}`);
+      filters.push(`o.table_id = $${filterParams.length}`);
     }
     if (unpaid) {
-      where.push("o.payment_status <> 'paid'");
-      where.push("o.status NOT IN ('cancelled', 'voided', 'refunded')");
+      filters.push("o.payment_status <> 'paid'");
+      filters.push("o.status NOT IN ('cancelled', 'voided', 'refunded')");
     }
     if (typeFilter.length > 0) {
       filterParams.push(typeFilter);
-      where.push(`o.order_type = ANY($${filterParams.length}::text[])`);
+      filters.push(`o.order_type = ANY($${filterParams.length}::text[])`);
     }
     if (sinceDate) {
       filterParams.push(sinceDate);
-      where.push(`o.updated_at >= $${filterParams.length}::timestamptz`);
+      filters.push(`o.updated_at >= $${filterParams.length}::timestamptz`);
     }
-    const whereSql = `WHERE ${where.join(" AND ")}`;
+    const filterSql = filters.map((c) => ` AND ${c}`).join("");
 
     const countResult = await pool.query(
-      `SELECT COUNT(*)::int AS c FROM orders o ${whereSql}`,
+      `SELECT COUNT(*)::int AS c FROM orders o WHERE o.restaurant_id = $1${filterSql}`,
       filterParams
     );
     const total = countResult.rows[0].c;
@@ -1552,7 +1552,7 @@ async function listOrders(req, res) {
               o.locked_by, o.locked_at, ls.name AS locked_by_name
          FROM orders o
          LEFT JOIN staff ls ON ls.id = o.locked_by
-        ${whereSql.replace(/orders/g, 'o')}
+        WHERE o.restaurant_id = $1${filterSql}
         ORDER BY created_at DESC
         LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2}`,
       [...filterParams, limit, offset]
@@ -1760,8 +1760,8 @@ async function addOrderItems(req, res) {
       isAddition: true,
     });
     const totals = await client.query(
-      "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1",
-      [orderId]
+      "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1 AND restaurant_id = $2",
+      [orderId, req.restaurant_id]
     );
     await client.query("COMMIT");
 

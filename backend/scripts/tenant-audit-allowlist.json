@@ -121,24 +121,8 @@
       "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
-      "id": "backend/src/controllers/inventory.js:8f7cefb4973d",
-      "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
-    },
-    {
       "id": "backend/src/controllers/inventory.js:a02e88eaf462",
       "reason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
-    },
-    {
-      "id": "backend/src/controllers/inventory.js:1696",
-      "reason": "False positive: the query is TRANSFER_SELECT plus a runtime WHERE starting with t.restaurant_id = $1. The SELECT list contains restaurant_id, which is what tripped the checker."
-    },
-    {
-      "id": "backend/src/controllers/inventory.js:1997",
-      "reason": "Child-table read (inventory_count_items) in loadCountDetail, after the inventory_counts row is read scoped by id and restaurant_id."
-    },
-    {
-      "id": "backend/src/controllers/inventory.js:2266",
-      "reason": "Child-table write (inventory_count_items) in postInventoryCount, after the count header is locked scoped; the update also carries count_id."
     },
     {
       "id": "backend/src/controllers/aggregators.js:a2d36465434f",
@@ -199,6 +183,42 @@
     {
       "id": "backend/src/controllers/settings.js:faa70ad36b18",
       "reason": "Update of the tenant row (restaurants) by the id the controller already chose. No scoped read appears first in the function, so a job that walks every row could hit this; confirm the route only runs with a trusted restaurant id."
+    },
+    {
+      "id": "backend/src/controllers/inventory.js:a2d40b69e821",
+      "reason": "TRANSFER_SELECT constant: it has no WHERE of its own, and every call site appends WHERE t.restaurant_id = $1 (line 1722). The checker reads the constant alone."
+    },
+    {
+      "id": "backend/src/controllers/invoices.js:c9942138b3c1",
+      "reason": "Scheduler: processDueSubmissions lists rejected invoice submissions for every tenant and calls processSubmission per row scoped, which checks restaurant_id. Moves to systemPool in Phase 13."
+    },
+    {
+      "id": "backend/src/controllers/orders.js:81b63b489bae",
+      "reason": "Public self-order: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client."
+    },
+    {
+      "id": "backend/src/controllers/orders.js:318448d87967",
+      "reason": "Public guest status page: the guest holds the unguessable order id and no tenant is accepted. This is the existing public contract (Phase 13 systemPool)."
+    },
+    {
+      "id": "backend/src/controllers/recipes.js:642224fe8e41",
+      "reason": "Update of the tenant row (restaurants) by req.restaurant_id, after a scoped read of that same row at line 906. The row is the tenant, so no other tenant can match."
+    },
+    {
+      "id": "backend/src/controllers/settings.js:642224fe8e41",
+      "reason": "Update of the tenant row (restaurants) by req.restaurant_id, after scoped reads of that same row at lines 54 and 133. The row is the tenant."
+    },
+    {
+      "id": "backend/src/services/auth-session.js:abf672f1cfe0",
+      "reason": "Refresh-token lookup: the caller presents the signed token, so token_hash + staff_id + family_id prove the session. Login path stays cross-tenant until Phase 13."
+    },
+    {
+      "id": "backend/src/services/ops-mail.js:b23648de4f5f",
+      "reason": "Scheduler: notifyOverdueOrders lists overdue orders for every restaurant, then sends mail per restaurant group. Moves to systemPool in Phase 13."
+    },
+    {
+      "id": "backend/src/services/ops-mail.js:4024abee973a",
+      "reason": "Scheduler follow-up: marks the orders just reported for one restaurant group, using the ids from that scoped group."
     }
   ]
 }

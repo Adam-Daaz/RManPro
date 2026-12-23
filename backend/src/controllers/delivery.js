@@ -12,14 +12,14 @@ const DRIVER_STATUSES = ["out_for_delivery", "delivered", "failed"];
 async function listDeliveryOrders(req, res) {
   const { status, date } = req.query;
   const params = [req.restaurant_id];
-  let where = "WHERE o.restaurant_id = $1 AND o.order_type = 'delivery'";
+  let filters = "";
   if (status) {
     params.push(status);
-    where += ` AND o.status = $${params.length}`;
+    filters += ` AND o.status = $${params.length}`;
   }
   if (date) {
     params.push(date);
-    where += ` AND o.created_at::date = $${params.length}::date`;
+    filters += ` AND o.created_at::date = $${params.length}::date`;
   }
   try {
     const result = await pool.query(
@@ -29,7 +29,7 @@ async function listDeliveryOrders(req, res) {
          FROM orders o
          LEFT JOIN staff s ON s.id = o.driver_id
          LEFT JOIN customers c ON c.id = o.customer_id
-         ${where}
+         WHERE o.restaurant_id = $1 AND o.order_type = 'delivery'${filters}
          ORDER BY o.created_at DESC
          LIMIT 200`,
       params
