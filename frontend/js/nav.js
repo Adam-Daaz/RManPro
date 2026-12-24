@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.821.0",
+      ar: "اختبارات end-to-end عبر مستأجرين (طلبات + عملاء) بـ JWT حقيقي: tenant B لا يرى بيانات tenant A. لا تغيير في الشاشات.",
+      en: "End-to-end cross-tenant API tests (orders + customers) with real JWTs: tenant B cannot see tenant A data. No screen changes.",
+    },
+    {
       version: "0.820.0",
       ar: "تبسيط اختبارات tenant isolation (دمج حالتي WS، إزالة حالة فارغة) وإزالة URL غير مستخدم من harness POS. تحديث تقارير tenant-audit (53 allowlist). لا تغيير في الشاشات.",
       en: "Simplified tenant-isolation tests (merged two WS cases, dropped empty-room case) and removed unused URL from the POS VM harness. Updated tenant-audit reports (53 allowlist). No screen changes.",
