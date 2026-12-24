@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.838.0",
+      ar: "أرشفة/استعادة مستأجر + حذف بعد retention. لا تغيير في الشاشات.",
+      en: "Tenant archive/restore plus retention-based purge. No screen changes.",
+    },
+    {
       version: "0.837.0",
       ar: "مفاتيح API وwebhook secrets م scope per tenant. لا تغيير في الشاشات.",
       en: "Tenant-scoped API keys and webhook secrets. No screen changes.",

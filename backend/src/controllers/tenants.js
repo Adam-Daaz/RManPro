@@ -50,4 +50,24 @@ async function provisionTenant(req, res) {
   }
 }
 
-module.exports = { provisionTenant };
+async function archiveTenant(req, res) {
+  const secret = process.env.TENANT_PROVISION_SECRET;
+  if (!secret || req.get("x-tenant-provision-secret") !== secret) {
+    return res.status(401).json({ error: { code: "unauthorized", message: "invalid provision secret" } });
+  }
+  const { id } = req.params;
+  await systemPool.query("UPDATE restaurants SET archived_at = now() WHERE id = $1", [id]);
+  return res.json({ archived: true, id });
+}
+
+async function restoreTenant(req, res) {
+  const secret = process.env.TENANT_PROVISION_SECRET;
+  if (!secret || req.get("x-tenant-provision-secret") !== secret) {
+    return res.status(401).json({ error: { code: "unauthorized", message: "invalid provision secret" } });
+  }
+  const { id } = req.params;
+  await systemPool.query("UPDATE restaurants SET archived_at = NULL WHERE id = $1", [id]);
+  return res.json({ restored: true, id });
+}
+
+module.exports = { provisionTenant, archiveTenant, restoreTenant };

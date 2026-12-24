@@ -66,6 +66,15 @@ async function login(req, res) {
   }
 
   const user = staffResult.rows[0];
+  const restaurantResult = await systemPool.query(
+    `SELECT archived_at FROM restaurants WHERE id = $1`,
+    [user.restaurant_id]
+  );
+  if (restaurantResult.rows[0] && restaurantResult.rows[0].archived_at) {
+    return res.status(403).json({
+      error: { code: "tenant_archived", message: "tenant is archived" },
+    });
+  }
   // The tenant is known now. The rest of login runs on the normal pool with
   // app.restaurant_id set from the staff row.
   return runWithTenant(user.restaurant_id, () =>
