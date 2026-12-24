@@ -87,4 +87,27 @@ describe("websocket tenant room isolation", () => {
     expect(gotA).toBeNull();
     expect(gotB).toMatchObject({ type: "order:new", order_id: "o-b" });
   });
+
+  it("stops delivering after a socket closes", async () => {
+    const socketA = await connect(tokenA);
+    socketA.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const msgA = waitForMessage(socketA, 50);
+    broadcastToRoom(`restaurant:${TENANT_A}`, { type: "order:new", order_id: "o-closed" });
+    const gotA = await msgA;
+    expect(gotA).toBeNull();
+  });
+
+  it("a fresh socket still receives its own tenant events", async () => {
+    const socketA = await connect(tokenA);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const msgA = waitForMessage(socketA);
+    const msgB = waitForMessage(sockets[1]);
+    broadcastToRoom(`restaurant:${TENANT_A}`, { type: "order:new", order_id: "o-fresh" });
+    const [gotA, gotB] = await Promise.all([msgA, msgB]);
+    expect(gotA).toMatchObject({ type: "order:new", order_id: "o-fresh" });
+    expect(gotB).toBeNull();
+  });
 });

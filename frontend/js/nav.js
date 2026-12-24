@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.826.0",
+      ar: "اختبارات WebSocket lifecycle: لا إرسال بعد الإغلاق، وsocket جديد يستقبل أحداث مستأجره فقط. لا تغيير في الشاشات.",
+      en: "WebSocket lifecycle tests: no delivery after close, and a fresh socket receives only its tenant events. No screen changes.",
+    },
+    {
       version: "0.825.0",
       ar: "تقليل allowlist: تحويل writes لصف tenant (restaurants) إلى SCOPED عند وجود scoped read، وإزالة 2 إدخالات. review 45. لا تغيير في الشاشات.",
       en: "Allowlist reduction: tenant-row (restaurants) writes become SCOPED when a scoped read precedes them; removed 2 entries. Review 45. No screen changes.",
