@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.830.0",
+      ar: "تمرين حذف مستأجر: seed two tenants، حذف tenant A، التحقق من 0 صفوف لـ A وثبات counts لـ tenant B. لا تغيير في الشاشات.",
+      en: "Tenant deletion drill: seed two tenants, delete tenant A, verify 0 rows for A and unchanged counts for B. No screen changes.",
+    },
+    {
       version: "0.829.0",
       ar: "مراجعة عزل الملفات/الثابتة: لا surface رفع ملفات؛ اختبار أن tenant-specific path غير مخدوم. لا تغيير في الشاشات.",
       en: "File/upload isolation review: no upload surface exists; added test that tenant-specific static paths are not served. No screen changes.",
