@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.837.0",
+      ar: "مفاتيح API وwebhook secrets م scope per tenant. لا تغيير في الشاشات.",
+      en: "Tenant-scoped API keys and webhook secrets. No screen changes.",
+    },
+    {
       version: "0.836.0",
       ar: "tenant_id في logs عبر AsyncLocalStorage + mixin. لا تغيير في الشاشات.",
       en: "tenant_id in logs via AsyncLocalStorage + mixin. No screen changes.",
