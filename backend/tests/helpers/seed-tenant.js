@@ -733,6 +733,7 @@ async function cleanupLeakTenants() {
 module.exports = {
   seedLeakTenants,
   cleanupLeakTenants,
+  removeLeakTenant: remove,
   IDS,
   MARKER_A,
   MARKER_B,

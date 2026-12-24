@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.831.0",
+      ar: "مراجعة وتبسيط: إعادة استخدام removeLeakTenant في drill، إزالة اختبار alerts ضعيف، تبسيط static test. لا تغيير في الشاشات.",
+      en: "Review and simplify: reuse removeLeakTenant in the drill, drop the weak alerts test, simplify the static test. No screen changes.",
+    },
+    {
       version: "0.830.0",
       ar: "تمرين حذف مستأجر: seed two tenants، حذف tenant A، التحقق من 0 صفوف لـ A وثبات counts لـ tenant B. لا تغيير في الشاشات.",
       en: "Tenant deletion drill: seed two tenants, delete tenant A, verify 0 rows for A and unchanged counts for B. No screen changes.",

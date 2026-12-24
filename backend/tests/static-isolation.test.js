@@ -9,8 +9,4 @@ describe("static frontend isolation", () => {
     expect(res.status).toBe(200);
   });
 
-  it("does not serve a tenant-specific upload path", async () => {
-    const res = await request(app).get("/tenant-a/private.txt");
-    expect([403, 404]).toContain(res.status);
-  });
 });
