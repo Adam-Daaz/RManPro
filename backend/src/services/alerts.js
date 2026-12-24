@@ -67,7 +67,7 @@ async function notifyLowStock(restaurantId, items) {
 
     const now = Date.now();
     const due = list.filter((item) => {
-      const sent = lastSentAt.get(item.id);
+      const sent = lastSentAt.get(`${restaurantId}:${item.id}`);
       return !sent || now - sent > THROTTLE_MS;
     });
     if (due.length === 0) return { sent: false, skipped: true, reason: "throttled" };
@@ -78,7 +78,7 @@ async function notifyLowStock(restaurantId, items) {
       text: alertText(due),
     });
     if (result && result.ok) {
-      due.forEach((item) => lastSentAt.set(item.id, now));
+      due.forEach((item) => lastSentAt.set(`${restaurantId}:${item.id}`, now));
       // The alert log is the shared cooldown with the manager-alert sweep, and
       // the in-memory map is lost on restart. A failed log write is harmless.
       await pool

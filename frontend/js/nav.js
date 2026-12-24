@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.828.0",
+      ar: "إصلاح cache throttle للتنبيهات: المفتاح now includes tenant id (restaurantId:item.id). لا تغيير في الشاشات.",
+      en: "Fixed alert throttle cache key to include tenant id (restaurantId:item.id). No screen changes.",
+    },
+    {
       version: "0.827.0",
       ar: "اختبارات العبث بـ JWT: payload متغير بدون إعادة توقيع مرفوض، secret خاطئ مرفوض، token منتهي مرفوض. لا تغيير في الشاشات.",
       en: "JWT tampering tests: altered payload without re-signing is rejected, wrong secret is rejected, expired token is rejected. No screen changes.",
