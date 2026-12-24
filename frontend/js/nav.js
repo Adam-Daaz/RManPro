@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.823.0",
+      ar: "بوابة diff في tenant-audit: statement جديد من نوع REVIEW/UNSCOPED يفشل --pass. لا تغيير في الشاشات.",
+      en: "Tenant-audit diff gate: any new REVIEW or UNSCOPED statement now fails --pass. No screen changes.",
+    },
+    {
       version: "0.822.0",
       ar: "اختبارات RLS على مستوى DB بدور rman_app: tenant A لا يرى staff tenant B، والكتابة لـ tenant B مرفوضة، وسياق فارغ يعطي 0 صفوف. لا تغيير في الشاشات.",
       en: "Database-level RLS tests as rman_app: tenant A cannot see tenant B staff, writes for tenant B are denied, and empty context returns 0 rows. No screen changes.",

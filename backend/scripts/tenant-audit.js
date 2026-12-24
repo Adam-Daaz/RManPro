@@ -229,6 +229,19 @@ function nearestGuard(sourceLines, lineNo, fnLine) {
 }
 
 function run() {
+  // Baseline from the committed report, used by the diff gate (--pass/--strict):
+  // a new REVIEW or UNSCOPED statement that was not in the previous report fails
+  // the run, so risky queries cannot be added silently.
+  let previousIds = new Set();
+  let hasBaseline = false;
+  try {
+    const prev = JSON.parse(fs.readFileSync(REPORT_JSON, "utf8"));
+    for (const f of prev.findings || []) previousIds.add(f.id);
+    hasBaseline = previousIds.size > 0;
+  } catch (e) {
+    /* no baseline available: skip the diff gate */
+  }
+
   const schema = loadObjects();
   const allow = fs.existsSync(ALLOWLIST)
     ? JSON.parse(fs.readFileSync(ALLOWLIST, "utf8"))
@@ -359,6 +372,13 @@ function run() {
   const counts = { SCOPED: 0, REVIEW: 0, UNSCOPED: 0 };
   for (const f of findings) counts[f.class]++;
   const unallowed = findings.filter((f) => f.class === "UNSCOPED" && !f.allowed);
+  const newRisky = hasBaseline
+    ? findings.filter(
+        (f) =>
+          (f.class === "REVIEW" || f.class === "UNSCOPED") &&
+          !previousIds.has(f.id)
+      )
+    : [];
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -482,6 +502,11 @@ function run() {
   const failOnUnscoped = process.argv.includes("--pass") || STRICT;
   if (failOnUnscoped && unallowed.length) {
     console.error("tenant audit failed: unscoped statements are not allowlisted");
+    process.exit(1);
+  }
+  if (failOnUnscoped && newRisky.length) {
+    console.error(`tenant audit failed: ${newRisky.length} new REVIEW/UNSCOPED statement(s)`);
+    for (const f of newRisky.slice(0, 10)) console.error(`  ${f.id}`);
     process.exit(1);
   }
 }
