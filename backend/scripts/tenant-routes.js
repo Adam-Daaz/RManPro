@@ -138,7 +138,7 @@ function idsFromBody(body) {
   return [...out].sort();
 }
 
-function run() {
+function collectRoutes() {
   const index = handlerIndex();
   const rows = [];
   const unmounted = [];
@@ -173,6 +173,11 @@ function run() {
     if (!seenModules.has(mod)) unmounted.push(`src/routes/${file}`);
   }
 
+  return { rows, mountList, unmounted };
+}
+
+function run() {
+  const { rows, mountList, unmounted } = collectRoutes();
   const publicRoutes = rows.filter((r) => !r.auth);
   const withIds = rows.filter((r) => r.ids.some((id) => id !== "(handler not found)"));
   const noTenant = rows.filter((r) => !r.tenantMention);
@@ -235,4 +240,8 @@ function run() {
   console.log(`wrote ${path.relative(path.join(ROOT, ".."), OUT)}`);
 }
 
-run();
+if (require.main === module) {
+  run();
+}
+
+module.exports = { mounts, parseRoutes, collectRoutes };
