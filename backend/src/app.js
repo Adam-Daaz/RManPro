@@ -120,6 +120,8 @@ function isSignedInAdmin(req) {
   }
 }
 
+const tenantRateLimit = require("./middleware/tenant-rate-limit");
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: Number.isFinite(apiLimit) && apiLimit > 0 ? apiLimit : 300,
@@ -164,6 +166,7 @@ app.get("/api/version", (req, res) => {
 
 // ── API rate limit (applies to all /api/* routes) ─────────────────────────────
 app.use("/api", apiLimiter);
+app.use("/api", tenantRateLimit);
 
 // ── API routes (mounted BEFORE catch-all) ────────────────────────────────────
 app.use("/api/audit", auditRouter);

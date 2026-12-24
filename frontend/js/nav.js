@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.835.0",
+      ar: "حد rate limit لكل مستأجر (in-memory) مع 429. لا تغيير في الشاشات.",
+      en: "Per-tenant in-memory rate limit with 429. No screen changes.",
+    },
+    {
       version: "0.834.0",
       ar: "تمرين backup/restore لمستأجر واحد مع التحقق من تطابق الصفوف. لا تغيير في الشاشات.",
       en: "Backup/restore drill for one tenant with row equality verification. No screen changes.",
