@@ -8,7 +8,7 @@ Scanned 109 files in `backend/src`: **769 statements** touch a tenant table.
 | REVIEW | 48 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 7 | no tenant filter in the statement |
 
-Allowlist: 52 entries. Unallowed UNSCOPED: **0**.
+Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
 
 ## Findings by file
 
@@ -178,6 +178,7 @@ The scan is static: it proves a filter is in the statement, not that every route
 | `backend/src/controllers/aggregators.js:4b214749ce31` | Aggregator intake: the order is looked up by channel_id + external_order_id. The channel came from the API-key lookup, so this stays inside that channel's tenant. |
 | `backend/src/controllers/aggregators.js:f37017df2d95` | Aggregator intake: menu map by channel_id. Same channel-scoped path as the order lookup above. |
 | `backend/src/controllers/aggregators.js:98ff3466399c` | queueStatusPush: order id comes from the partner flow and the row carries restaurant_id, which is then written onto the push row. |
+| `backend/src/controllers/aggregators.js:bbbbd3807777` | pushPending scheduler: pending pushes across tenants, then each row updated inside its own tenant context via runWithTenant. Uses systemPool. |
 | `backend/src/controllers/recipes.js:b6aa5226acf4` | Reads the tenant's own settings row by its id, which is the tenant id in these handlers. |
 | `backend/src/controllers/recipes.js:f38512c5d291` | Recipe create: restaurant_id is the first column and the first bind value, taken from the request tenant. |
 | `backend/src/controllers/recipes.js:d468db6e2ece` | Recipe create built at run time: restaurant_id is in the column list and the first bind value. |

@@ -63,7 +63,6 @@ describe("POS live availability on an /api/menu menu", () => {
       navigator: { onLine: true },
       location: { protocol: "http:", host: "localhost", href: "" },
       URLSearchParams: global.URLSearchParams,
-      URL: global.URL,
       fetch: async (url) => {
         if (String(url).includes("/api/tables")) {
           return { ok: true, json: async () => ({ tables: [] }) };

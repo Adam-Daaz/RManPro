@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.820.0",
+      ar: "تبسيط اختبارات tenant isolation (دمج حالتي WS، إزالة حالة فارغة) وإزالة URL غير مستخدم من harness POS. تحديث تقارير tenant-audit (53 allowlist). لا تغيير في الشاشات.",
+      en: "Simplified tenant-isolation tests (merged two WS cases, dropped empty-room case) and removed unused URL from the POS VM harness. Updated tenant-audit reports (53 allowlist). No screen changes.",
+    },
+    {
       version: "0.819.0",
       ar: "أتمتة فحص idempotency الهجرات في CI: تشغيل migrate.sh مرة ثانية (يجب أن يكون no-op وexit 0). لا تغيير في الشاشات.",
       en: "Automated migration idempotency check in CI: run migrate.sh a second time (must be a no-op with exit 0). No screen changes.",

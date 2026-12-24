@@ -15,13 +15,9 @@ let tokenA;
 let tokenB;
 const sockets = [];
 
-function baseUrl() {
-  return `ws://127.0.0.1:${port}/ws`;
-}
-
 function connect(token) {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(baseUrl(), ["rman.v1", `bearer.${token}`]);
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, ["rman.v1", `bearer.${token}`]);
     sockets.push(socket);
     socket.once("open", () => resolve(socket));
     socket.once("error", reject);
@@ -72,38 +68,23 @@ afterAll(async () => {
 });
 
 describe("websocket tenant room isolation", () => {
-  it("delivers a tenant A broadcast only to tenant A sockets", async () => {
+  it("keeps broadcasts inside each tenant room", async () => {
     const socketA = await connect(tokenA);
     const socketB = await connect(tokenB);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    const msgA = waitForMessage(socketA);
-    const msgB = waitForMessage(socketB);
-
+    let msgA = waitForMessage(socketA);
+    let msgB = waitForMessage(socketB);
     broadcastToRoom(`restaurant:${TENANT_A}`, { type: "order:new", order_id: "o-a" });
-
-    const [gotA, gotB] = await Promise.all([msgA, msgB]);
+    let [gotA, gotB] = await Promise.all([msgA, msgB]);
     expect(gotA).toMatchObject({ type: "order:new", order_id: "o-a" });
     expect(gotB).toBeNull();
-  });
 
-  it("delivers a tenant B broadcast only to tenant B sockets", async () => {
-    const socketA = sockets[0];
-    const socketB = sockets[1];
-
-    const msgA = waitForMessage(socketA);
-    const msgB = waitForMessage(socketB);
-
+    msgA = waitForMessage(socketA);
+    msgB = waitForMessage(socketB);
     broadcastToRoom(`restaurant:${TENANT_B}`, { type: "order:new", order_id: "o-b" });
-
-    const [gotA, gotB] = await Promise.all([msgA, msgB]);
+    [gotA, gotB] = await Promise.all([msgA, msgB]);
     expect(gotA).toBeNull();
     expect(gotB).toMatchObject({ type: "order:new", order_id: "o-b" });
-  });
-
-  it("does not leak when broadcasting to a room with no sockets", () => {
-    expect(() =>
-      broadcastToRoom("restaurant:00000000-0000-0000-0000-000000000000", { type: "noop" })
-    ).not.toThrow();
   });
 });

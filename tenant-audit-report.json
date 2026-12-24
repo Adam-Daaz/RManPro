@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T12:36:46.682Z",
+  "generatedAt": "2026-12-24T16:15:50.758Z",
   "files": 109,
   "statements": 769,
   "counts": {
@@ -7,7 +7,7 @@
     "REVIEW": 48,
     "UNSCOPED": 7
   },
-  "allowlistEntries": 52,
+  "allowlistEntries": 53,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -271,8 +271,8 @@
       "sql": "SELECT p.id, p.restaurant_id, p.status, p.attempts, a.external_order_id, c.provider, c.webhook_url, c.webhook_token FROM aggregator_status_pushes p JOIN aggregator_orders a ON a.id = p.aggregator_order_id JOIN aggregator_channels c ON c....",
       "hash": "bbbbd3807777",
       "reason": "filter built at run time in pushPending; confirm the added condition includes restaurant_id",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "pushPending scheduler: pending pushes across tenants, then each row updated inside its own tenant context via runWithTenant. Uses systemPool."
     },
     {
       "id": "backend/src/controllers/aggregators.js:e69613ae3820",
