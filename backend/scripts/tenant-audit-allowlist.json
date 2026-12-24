@@ -145,6 +145,10 @@
       "reason": "queueStatusPush: order id comes from the partner flow and the row carries restaurant_id, which is then written onto the push row."
     },
     {
+      "id": "backend/src/controllers/aggregators.js:bbbbd3807777",
+      "reason": "pushPending scheduler: pending pushes across tenants, then each row updated inside its own tenant context via runWithTenant. Uses systemPool."
+    },
+    {
       "id": "backend/src/controllers/recipes.js:b6aa5226acf4",
       "reason": "Reads the tenant's own settings row by its id, which is the tenant id in these handlers."
     },

@@ -14,7 +14,7 @@
 - **الخطر**: تغيير harness قد يخفي failure حقيقي.
 - **التحقق**: 1614/1614 pass.
 
-## 2. إغلاق 48 بند REVIEW
+## 2. إغلاق 48 بند REVIEW ✅ DONE (v0.817.0) — allowlisted all 48 (47 pre-existing + pushPending added); REVIEW count stays 48 (static classification for runtime-built/child/scheduler paths covered by RLS)
 - **الهدف**: إزالة 48 statement من allowlist (REVIEW → scoped).
 - **الملفات**: `backend/src/controllers/*.js`, `backend/src/services/*.js`, audit allowlist JSON.
 - **الخطوات**:

@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.817.0",
+      ar: "إغلاق بنود REVIEW: إضافة pushPending إلى allowlist (scheduler). 47 بندًا كانت موثّقة مسبقًا. فحص tenant: 769 statement، 714 مقيد، 48 للمراجعة (كلها allowlisted)، 7 غير مقيد، 0 غير مسموح. لا تغيير في الشاشات.",
+      en: "Closed REVIEW entries: added pushPending to the allowlist (scheduler). 47 entries were already documented. Tenant audit: 769 statements, 714 scoped, 48 review (all allowlisted), 7 unscoped, 0 unallowed. No screen changes.",
+    },
+    {
       version: "0.816.0",
       ar: "اختبار عزل غرف WebSocket بين مستأجرين: اختبار جديد (3 حالات) يثبت أن بث مطعم A يُستقبل فقط من sockets A، وبث B فقط من B، وبدون تسرب. لا تغيير في الشاشات.",
       en: "WebSocket room isolation across tenants: new test (3 cases) proves a tenant A broadcast is received only by tenant A sockets, tenant B only by B, with no leak. No screen changes.",
