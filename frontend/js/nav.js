@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.827.0",
+      ar: "اختبارات العبث بـ JWT: payload متغير بدون إعادة توقيع مرفوض، secret خاطئ مرفوض، token منتهي مرفوض. لا تغيير في الشاشات.",
+      en: "JWT tampering tests: altered payload without re-signing is rejected, wrong secret is rejected, expired token is rejected. No screen changes.",
+    },
+    {
       version: "0.826.0",
       ar: "اختبارات WebSocket lifecycle: لا إرسال بعد الإغلاق، وsocket جديد يستقبل أحداث مستأجره فقط. لا تغيير في الشاشات.",
       en: "WebSocket lifecycle tests: no delivery after close, and a fresh socket receives only its tenant events. No screen changes.",
