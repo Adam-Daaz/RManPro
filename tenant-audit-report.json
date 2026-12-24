@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-24T18:22:59.485Z",
+  "generatedAt": "2026-12-24T18:33:34.670Z",
   "files": 109,
   "statements": 769,
   "counts": {
-    "SCOPED": 714,
-    "REVIEW": 48,
+    "SCOPED": 717,
+    "REVIEW": 45,
     "UNSCOPED": 7
   },
-  "allowlistEntries": 53,
+  "allowlistEntries": 51,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -8755,15 +8755,15 @@
       "file": "backend/src/controllers/recipes.js",
       "line": 924,
       "function": "updateRecipeTargets",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
       "reason": "read or write of the tenant row (restaurants) by its own id in updateRecipeTargets; the parent row was read scoped at line 906",
-      "allowed": true,
-      "allowReason": "Update of the tenant row (restaurants) by req.restaurant_id, after a scoped read of that same row at line 906. The row is the tenant, so no other tenant can match."
+      "allowed": false,
+      "allowReason": ""
     },
     {
       "id": "backend/src/controllers/recipes.js:891336495930",
@@ -9841,15 +9841,15 @@
       "file": "backend/src/controllers/settings.js",
       "line": 81,
       "function": "updateSmtpSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
       "reason": "read or write of the tenant row (restaurants) by its own id in updateSmtpSettings; the parent row was read scoped at line 54",
-      "allowed": true,
-      "allowReason": "Update of the tenant row (restaurants) by req.restaurant_id, after scoped reads of that same row at lines 54 and 133. The row is the tenant."
+      "allowed": false,
+      "allowReason": ""
     },
     {
       "id": "backend/src/controllers/settings.js:b6aa5226acf4",
@@ -9886,15 +9886,15 @@
       "file": "backend/src/controllers/settings.js",
       "line": 173,
       "function": "updateAlertSettings",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
       "reason": "read or write of the tenant row (restaurants) by its own id in updateAlertSettings; the parent row was read scoped at line 133",
-      "allowed": true,
-      "allowReason": "Update of the tenant row (restaurants) by req.restaurant_id, after scoped reads of that same row at lines 54 and 133. The row is the tenant."
+      "allowed": false,
+      "allowReason": ""
     },
     {
       "id": "backend/src/controllers/settings.js:6168c338a26a",

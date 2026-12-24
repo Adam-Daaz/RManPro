@@ -193,14 +193,6 @@
       "reason": "Public guest status page: the guest holds the unguessable order id and no tenant is accepted. This is the existing public contract (Phase 13 systemPool)."
     },
     {
-      "id": "backend/src/controllers/recipes.js:642224fe8e41",
-      "reason": "Update of the tenant row (restaurants) by req.restaurant_id, after a scoped read of that same row at line 906. The row is the tenant, so no other tenant can match."
-    },
-    {
-      "id": "backend/src/controllers/settings.js:642224fe8e41",
-      "reason": "Update of the tenant row (restaurants) by req.restaurant_id, after scoped reads of that same row at lines 54 and 133. The row is the tenant."
-    },
-    {
       "id": "backend/src/services/auth-session.js:abf672f1cfe0",
       "reason": "Refresh-token lookup: the caller presents the signed token, so token_hash + staff_id + family_id prove the session. Login path is cross-tenant by design."
     },

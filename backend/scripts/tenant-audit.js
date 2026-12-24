@@ -290,7 +290,7 @@ function run() {
           // a read of it by its own id cannot touch another tenant. A write that
           // does not first read the row scoped cannot be shown safe, so it is
           // named as REVIEW instead of claimed as scoped.
-          cls = isWrite(sql) ? "REVIEW" : "SCOPED";
+          cls = isWrite(sql) ? (guard ? "SCOPED" : "REVIEW") : "SCOPED";
           reason =
             `read or write of the tenant row (restaurants) by its own id in ${fn.name}` +
             (isWrite(sql)

@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.825.0",
+      ar: "تقليل allowlist: تحويل writes لصف tenant (restaurants) إلى SCOPED عند وجود scoped read، وإزالة 2 إدخالات. review 45. لا تغيير في الشاشات.",
+      en: "Allowlist reduction: tenant-row (restaurants) writes become SCOPED when a scoped read precedes them; removed 2 entries. Review 45. No screen changes.",
+    },
+    {
       version: "0.824.0",
       ar: "تدقيق schedulers: اختبار smoke لـ runExpirySweep/runAlertSweep/markNoShows على مستأجرين seeded. لا تغيير في الشاشات.",
       en: "Scheduler tenant-context audit: smoke tests for runExpirySweep, runAlertSweep, and markNoShows on seeded tenants. No screen changes.",

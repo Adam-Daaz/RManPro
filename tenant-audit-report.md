@@ -4,11 +4,11 @@ Scanned 109 files in `backend/src`: **769 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 714 | filters or inserts `restaurant_id` |
-| REVIEW | 48 | primary-key lookup or run-time WHERE; needs the named guard |
+| SCOPED | 717 | filters or inserts `restaurant_id` |
+| REVIEW | 45 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 7 | no tenant filter in the statement |
 
-Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
+Allowlist: 51 entries. Unallowed UNSCOPED: **0**.
 
 ## Findings by file
 
@@ -40,10 +40,10 @@ Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/prep-estimate.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/controllers/print.js` | 12 | 12 | 0 | 0 | 0 |
 | `backend/src/controllers/production-units.js` | 16 | 15 | 0 | 1 | 0 |
-| `backend/src/controllers/recipes.js` | 53 | 50 | 3 | 0 | 0 |
+| `backend/src/controllers/recipes.js` | 53 | 51 | 2 | 0 | 0 |
 | `backend/src/controllers/reports.js` | 32 | 32 | 0 | 0 | 0 |
 | `backend/src/controllers/reservations.js` | 15 | 14 | 0 | 1 | 0 |
-| `backend/src/controllers/settings.js` | 8 | 5 | 2 | 1 | 0 |
+| `backend/src/controllers/settings.js` | 8 | 7 | 0 | 1 | 0 |
 | `backend/src/controllers/shifts.js` | 16 | 16 | 0 | 0 | 0 |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | 0 |
 | `backend/src/controllers/staff.js` | 16 | 16 | 0 | 0 | 0 |
@@ -84,10 +84,7 @@ Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
 | Critical (write) | `backend/src/controllers/inventory.js:2632` | createReorderDrafts | purchase_order_items | child table (purchase_order_items) in createReorderDrafts; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
 | Critical (write) | `backend/src/controllers/inventory.js:2871` | createSuggestionsOrder | purchase_order_items | child table (purchase_order_items) in createSuggestionsOrder; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
 | Critical (write) | `backend/src/controllers/recipes.js:731` | placeholders | recipes | filter built at run time in placeholders; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (?) RETURNING id` |
-| Critical (write) | `backend/src/controllers/recipes.js:924` | updateRecipeTargets | restaurants | read or write of the tenant row (restaurants) by its own id in updateRecipeTargets; the parent row was read scoped at line 906 | `UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2` |
 | Critical (write) | `backend/src/controllers/recipes.js:1695` | defaultDish | recipes | filter built at run time in defaultDish; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (${cols.map((_, i) =>` |
-| Critical (write) | `backend/src/controllers/settings.js:81` | updateSmtpSettings | restaurants | read or write of the tenant row (restaurants) by its own id in updateSmtpSettings; the parent row was read scoped at line 54 | `UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2` |
-| Critical (write) | `backend/src/controllers/settings.js:173` | updateAlertSettings | restaurants | read or write of the tenant row (restaurants) by its own id in updateAlertSettings; the parent row was read scoped at line 133 | `UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2` |
 | Critical (write) | `backend/src/lib/error-log.js:67` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log WHERE resolved_at IS NOT NULL AND resolved_at < now() - make_interval(days => $1)` |
 | Critical (write) | `backend/src/lib/error-log.js:74` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log e USING ( SELECT id FROM ( SELECT id, row_number() OVER (PARTITION BY restaurant_id ORDER BY at DESC) AS rn FROM error_log ) ranked WHERE rn > $1 ) extra WHERE e.id = extra.id` |
 | Critical (write) | `backend/src/lib/print-alerts.js:23` | notifyFailedPrintJobs | print_jobs | statement built by a helper in notifyFailedPrintJobs; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE print_jobs SET alerted_at = now() WHERE status = 'failed' AND alerted_at IS NULL AND (attempts >= $1 OR next_attempt_at IS NULL) RETURNING id, restaurant_id, type, station, order_id, attempts, last_error` |
@@ -190,8 +187,6 @@ The scan is static: it proves a filter is in the statement, not that every route
 | `backend/src/controllers/invoices.js:c9942138b3c1` | Scheduler: processDueSubmissions lists rejected invoice submissions for every tenant and calls processSubmission per row scoped, which checks restaurant_id. Uses systemPool (Phase 13 allowlist). |
 | `backend/src/controllers/orders.js:81b63b489bae` | Public self-order: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client. |
 | `backend/src/controllers/orders.js:318448d87967` | Public guest status page: the guest holds the unguessable order id and no tenant is accepted. This is the existing public contract (Phase 13 systemPool). |
-| `backend/src/controllers/recipes.js:642224fe8e41` | Update of the tenant row (restaurants) by req.restaurant_id, after a scoped read of that same row at line 906. The row is the tenant, so no other tenant can match. |
-| `backend/src/controllers/settings.js:642224fe8e41` | Update of the tenant row (restaurants) by req.restaurant_id, after scoped reads of that same row at lines 54 and 133. The row is the tenant. |
 | `backend/src/services/auth-session.js:abf672f1cfe0` | Refresh-token lookup: the caller presents the signed token, so token_hash + staff_id + family_id prove the session. Login path is cross-tenant by design. |
 | `backend/src/services/ops-mail.js:b23648de4f5f` | Scheduler: notifyOverdueOrders lists overdue orders for every restaurant, then sends mail per restaurant group. Uses systemPool (Phase 13 allowlist). |
 | `backend/src/controllers/reservations.js:d5efc040653f` | Scheduler: markNoShows lists restaurants with systemPool, then marks each restaurant's late bookings on the normal pool inside its tenant context. |
