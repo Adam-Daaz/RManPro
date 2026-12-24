@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.814.0",
+      ar: "حماية بيانات كل مطعم — المرحلة G (الشحن): تحديث docs/PROJECT_GUIDE.md (نموذج العزل، الدوران rman_app/rman_system، قائمة systemPool، قائمة تحقق لإضافة جدول، تشغيل التدقيق، التراجع)، تقرير العزل (جدول النتائج، allowlist، تصميم الاتصال مع أرقام benchmark، قرارات، متابعات). إصلاح استنزاف الاتصالات في createOrder (release قبل استعلامات ما بعد commit). Benchmark (warmup 50): RLS on p95 127ms listOrders vs 185ms RLS off — لا تراجع >10%. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage G (ship): updated docs/PROJECT_GUIDE.md (tenancy model, rman_app/rman_system roles, systemPool allowlist, table-addition checklist, audit run, rollback), isolation report (findings table, allowlist, connection design with benchmark numbers, decisions, follow-ups). Fixed connection exhaustion in createOrder (release before post-commit queries). Benchmark (warmup 50): RLS-on p95 127ms listOrders vs 185ms RLS-off — no >10% regression. No screen changes.",
+    },
+    {
       version: "0.813.0",
       ar: "حماية بيانات كل مطعم — المرحلة F (الإثبات): benchmark (5 مسارات، 200 طلب، concurrency 10) قبل/بعد RLS، اختبار pool bleed (50 طلب متداخل، pool size 2)، إثبات fail-closed (لا سياق = صفر صفوف، كتابة مرفوضة)، والتحقق من دور rman_app (rolsuper=false, rolbypassrls=false). لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage F (proof): benchmark (5 paths, 200 requests, concurrency 10) before and after RLS, pool bleed test (50 interleaved requests, pool size 2), fail-closed proof (no context returns zero rows, writes rejected), and role check (rman_app has rolsuper=false and rolbypassrls=false). No screen changes.",

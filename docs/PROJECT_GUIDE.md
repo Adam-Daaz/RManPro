@@ -1507,3 +1507,38 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 ---
 
 *آخر تحديث: نوفمبر 2026 — النظام جاهز للـ production*
+
+---
+
+## 17. عزل المطاعم (Tenancy)
+
+### 17.1 النموذج
+- قاعدة بيانات واحدة لجميع المطاعم. كل جدول tenant-scoped يحمل `restaurant_id`.
+- السياق (tenant) يُؤخذ من JWT المُتحقق منه (middleware/auth.js) عبر AsyncLocalStorage.
+- كل اتصال يضبط `app.restaurant_id` قبل أول statement ويُمسح عند الإرجاع.
+- RLS مُفعَّل ومُلزم (FORCE) على 74 جدول tenant + restaurants (المستأجر نفسه).
+
+### 17.2 الدوران (Roles)
+- `rman_app`: NOSUPERUSER, NOBYPASSRLS — يشغّل API (الطلبات العادية).
+- `rman_system`: NOSUPERUSER, BYPASSRLS — للمسارات cross-tenant (≤12 path).
+- `restaurant_user` (owner): هجرات وإصلاحات فقط.
+- `systemPool` مسموح فقط في: health check؛ login/refresh؛ public tenant resolution (menu, createPublicOrder, publicOrderStatus, intakeOrder)؛ failed-print sweep؛ error-log retention؛ no-show sweep؛ ZATCA retry sweep؛ email-schedule sweep؛ ops-mail sweeps؛ manager-alert sweep؛ aggregator push sweep؛ expiry waste sweep.
+
+### 17.3 إضافة جدول جديد — قائمة تحقق
+1. إضافة عمود `restaurant_id UUID NOT NULL` + backfill من parent.
+2. إضافة index (restaurant_id يقود).
+3. سياسة RLS: `ENABLE + FORCE`, policy `tenant_isolation` (USING/WITH CHECK = `restaurant_id = NULLIF(current_setting('app.restaurant_id', true), '')::uuid`).
+4. إضافة صف sample في `tests/helpers/tenant-leak-samples.js`.
+5. تحقق `tests/rls-coverage.test.js` (strict) يمر.
+6. تسجيل migration في `database/migrate.sh`.
+7. rollback script في `database/rollback/`.
+
+### 17.4 تشغيل التدقيق
+- `npm run audit:tenant` (exit 1 على UNSCOPED غير مسموح).
+- `npm run audit:routes`.
+- `npm run audit:inventory`.
+- `RLS_COVERAGE_STRICT=1 npx jest tests/rls-coverage.test.js`.
+
+### 17.5 التراجع (Rollback)
+- `database/rollback/disable_rls_batch1..4.sql` (غير مسجل في migrate.sh).
+- تطبيقها يُعطّل السياسات per batch؛ re-run migrations 95-98 يُعيد التفعيل.
