@@ -409,7 +409,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.812.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D is done (Phases 11, 12 and 13). Stage E is done (Phases 14, 15 and 16): RLS enabled and forced on all 74 tenant tables plus restaurants (tenant root). Strict coverage passes (0 gaps). Stage F (Phase 17) is next.**
+**Current: 0.813.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D is done (Phases 11, 12 and 13). Stage E is done (Phases 14, 15 and 16): RLS enabled and forced on all 74 tenant tables plus restaurants (tenant root). Strict coverage passes (0 gaps). Stage F is done (Phase 17): bench-tenant.js (5 paths, 200 req, concurrency 10), pool bleed test, fail-closed proof, role check. p95 numbers recorded; no sustained >10% regression on warm runs. Stage G (Phase 18) is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 

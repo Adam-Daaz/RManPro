@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.813.0",
+      ar: "حماية بيانات كل مطعم — المرحلة F (الإثبات): benchmark (5 مسارات، 200 طلب، concurrency 10) قبل/بعد RLS، اختبار pool bleed (50 طلب متداخل، pool size 2)، إثبات fail-closed (لا سياق = صفر صفوف، كتابة مرفوضة)، والتحقق من دور rman_app (rolsuper=false, rolbypassrls=false). لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage F (proof): benchmark (5 paths, 200 requests, concurrency 10) before and after RLS, pool bleed test (50 interleaved requests, pool size 2), fail-closed proof (no context returns zero rows, writes rejected), and role check (rman_app has rolsuper=false and rolbypassrls=false). No screen changes.",
+    },
+    {
       version: "0.812.0",
       ar: "حماية بيانات كل مطعم — المرحلة E4 (سياسات عزل الصفوف للدفعة 4): فُعّل أمان مستوى الصفوف وإلزامه على 22 جدولًا متبقيًا: الطلبات وبنودها وحالاتها، والمدفوعات والمرتجعات، وتسلسلات الفواتير وتقديمها، ووظائف الطباعة، والورديات، وال حركات نقدية، والطاولات والحجوزات وطلبات الخدمة، وقوائم التحقق، والموظفون والرموز ومفاتيح MFA، والفروع. إضافة إلى جدول restaurants (المطعم هو المستأجر: المعرّف يساوي المطعم الحالي). صارت تغطية RLS صارمة: كل جدول يحمل restaurant_id يجب أن يكون محميًا. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage E4 (row-level security policies batch 4): row-level security is enabled and forced on the remaining 22 tables: orders, order items and their status logs, payments, refunds, invoice sequences and submissions, print jobs, shifts, cash حركات, tables, reservations, service requests, checklists, staff, refresh tokens, MFA recovery codes and branches. Plus the restaurants table itself (the tenant: id equals the current tenant). RLS coverage is now strict: every table with restaurant_id must be protected. No screen changes.",
