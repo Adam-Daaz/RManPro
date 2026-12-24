@@ -38,7 +38,7 @@
 - **الخطر**: in-memory rooms → cross-tenant leak.
 - **التحقق**: 0 received by B.
 
-## 4. مزامنة package-lock.json version
+## 4. مزامنة package-lock.json version ✅ DONE (v0.818.0)
 - **الهدف**: lock.version = 0.814.0 (حالياً 0.777.117).
 - **الخطوات**:
   1. `npm version` أو تعديل يدوي في lock root + packages.

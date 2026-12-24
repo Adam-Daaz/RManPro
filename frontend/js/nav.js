@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.818.0",
+      ar: "مزامنة package-lock.json مع package.json (كان 0.777.117، صار 0.818.0). تحسين hygiene. لا تغيير في الشاشات.",
+      en: "Synced package-lock.json with package.json (was 0.777.117, now 0.818.0). Hygiene only. No screen changes.",
+    },
+    {
       version: "0.817.0",
       ar: "إغلاق بنود REVIEW: إضافة pushPending إلى allowlist (scheduler). 47 بندًا كانت موثّقة مسبقًا. فحص tenant: 769 statement، 714 مقيد، 48 للمراجعة (كلها allowlisted)، 7 غير مقيد، 0 غير مسموح. لا تغيير في الشاشات.",
       en: "Closed REVIEW entries: added pushPending to the allowlist (scheduler). 47 entries were already documented. Tenant audit: 769 statements, 714 scoped, 48 review (all allowlisted), 7 unscoped, 0 unallowed. No screen changes.",
