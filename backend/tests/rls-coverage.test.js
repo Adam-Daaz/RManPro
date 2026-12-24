@@ -4,16 +4,15 @@
 //
 // Every base table that has a restaurant_id column must have Row-Level
 // Security enabled and forced, except a named exception with a reason.
-// Today every tenant table is missing RLS, so this test prints the real gap
-// list and passes (report mode). Phase 16 turns it strict with
-// RLS_COVERAGE_STRICT=1, which makes a remaining gap fail the build.
+// Phase 16: strict by default. A new tenant table without RLS (and not on
+// EXCEPTIONS) fails the build. Set RLS_COVERAGE_STRICT=0 for report mode.
 //
 // Needs a database (run with the normal test suite).
 
 const { adminPool } = require("./helpers/db");
 const pool = adminPool; // fixture queries use the owner role; the app uses rman_app
 
-const STRICT = process.env.RLS_COVERAGE_STRICT === "1";
+const STRICT = process.env.RLS_COVERAGE_STRICT !== "0";
 
 // Explicit exceptions: table name and a one-line reason. Empty today: every
 // base table with restaurant_id must have RLS enabled and forced.

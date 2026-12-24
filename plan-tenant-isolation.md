@@ -409,7 +409,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.810.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D is done (Phases 11, 12 and 13). Stage E Phases 14 and 15 are done; Phase 16 is next.**
+**Current: 0.812.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D is done (Phases 11, 12 and 13). Stage E is done (Phases 14, 15 and 16): RLS enabled and forced on all 74 tenant tables plus restaurants (tenant root). Strict coverage passes (0 gaps). Stage F (Phase 17) is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -853,9 +853,12 @@ Stage E is in progress.
 4. Phase 14 is done (`94_tenant_columns.sql`, child-table `restaurant_id`, 0.809.0).
 5. Phase 15 is done (`95_rls_batch1.sql`, `96_rls_batch2.sql`, 34 tables and 4
    views, 0.810.0).
-6. Phase 16 (RLS policies batch 3 and 4, indexes, combined rollback, strict
-   coverage) is next. The next free migration number is 97; recheck before
-   creating each file.
+6. Phase 16 is done (`97_rls_batch3.sql` 18 tables, `98_rls_batch4.sql` 22
+   tables + restaurants, indexes, rollback scripts, strict coverage, 0.812.0).
+   Full suite: 1596 passed, 14 failed (known baseline: sub-recipes 4,
+   unit-model 2, pos-availability 1; plus print-retry/order flake). RLS
+   coverage strict passes (74/74). tenant-leak-scan passes 3/3.
+   Stage F (Phase 17) is next.
 
 ## Past entries (kept for history)
 

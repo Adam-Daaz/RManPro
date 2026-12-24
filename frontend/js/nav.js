@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.812.0",
+      ar: "حماية بيانات كل مطعم — المرحلة E4 (سياسات عزل الصفوف للدفعة 4): فُعّل أمان مستوى الصفوف وإلزامه على 22 جدولًا متبقيًا: الطلبات وبنودها وحالاتها، والمدفوعات والمرتجعات، وتسلسلات الفواتير وتقديمها، ووظائف الطباعة، والورديات، وال حركات نقدية، والطاولات والحجوزات وطلبات الخدمة، وقوائم التحقق، والموظفون والرموز ومفاتيح MFA، والفروع. إضافة إلى جدول restaurants (المطعم هو المستأجر: المعرّف يساوي المطعم الحالي). صارت تغطية RLS صارمة: كل جدول يحمل restaurant_id يجب أن يكون محميًا. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage E4 (row-level security policies batch 4): row-level security is enabled and forced on the remaining 22 tables: orders, order items and their status logs, payments, refunds, invoice sequences and submissions, print jobs, shifts, cash حركات, tables, reservations, service requests, checklists, staff, refresh tokens, MFA recovery codes and branches. Plus the restaurants table itself (the tenant: id equals the current tenant). RLS coverage is now strict: every table with restaurant_id must be protected. No screen changes.",
+    },
+    {
       version: "0.811.0",
       ar: "حماية بيانات كل مطعم — المرحلة E3 (سياسات عزل الصفوف للدفعة 3): فُعّل أمان مستوى الصفوف وإلزامه على 18 جدولًا: قنوات المجمّعات وربطها وطلباتها، والعملاء، والخصومات، وتنبيهات الهامش، ومفاتيح idempotency ومجموعات المزامنة، وسجلات الدخول والحضور والتسليمات والجداول وأجهزة الموظفين وبيانات ZATCA. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage E3 (row-level security policies batch 3): row-level security is enabled and forced on 18 tables: aggregator channels, menu map, orders and status pushes, customers, discounts, margin alerts, idempotency keys, sync batches, login attempts, attendance, receipt deliveries, schedules, staff devices and ZATCA credentials. No screen changes.",
@@ -493,7 +498,7 @@
     {
       version: "0.777.124",
       ar: "المرحلة 27: إكمال فجوات الخامات والوصفات: تصدير PDF للوصفة، عرض البطاقات والصفوف القابلة للتوسّع مع رسم أعمدة، فلاتر التصنيف والمكوّن مع أعداد لكل خيار، نوافذ للنماذج، حركات الخامة وروابط الوصفات من جدول الخامات، ومسارات /api/inventory/materials مع استيراد من الخادم.",
-      en: "Stage 27: close raw materials and recipes gaps: recipe PDF export, cards view and expandable rows with a bar chart, category and ingredient filters with per-option counts, modal forms, material movements and recipe links from the materials table, /api/inventory/materials aliases and server-side import.",
+      en: "Stage 27: close raw materials and recipes gaps: recipe PDF export, cards view and expandable rows with a bar chart, category and ingredient filters with per-option counts, modal forms, material حركات and recipe links from the materials table, /api/inventory/materials aliases and server-side import.",
     },
     {
       version: "0.777.123",
@@ -652,17 +657,17 @@
     {
       version: "0.777.83",
       ar: "المخزون (المرحلة 3): واجهة جديدة للخامة المشتركة وأرصدة كل فرع مع تعديل الحد الأدنى لكل فرع، الفرع إلزامي في الحركة والهدر، التحويل من نموذج الحركة، وأوراق جرد تُرحّل فروقها فوراً.",
-      en: "Inventory (phase 3): a new screen for shared items and per-branch stock with a minimum per branch, a required branch for movements and waste, transfers from the movement form, and count sheets that post differences immediately.",
+      en: "Inventory (phase 3): a new screen for shared items and per-branch stock with a minimum per branch, a required branch for حركات and waste, transfers from the movement form, and count sheets that post differences immediately.",
     },
     {
       version: "0.777.82",
       ar: "المخزون (المرحلة 2): الخادم يستخدم رصيد كل فرع، الفرع إلزامي في الحركة والهدر، ونوع الحركة يحدد اتجاهها، مع أوراق جرد وترحيل الفروق فوراً وتحويل بحركتين. وأُصلح ترحيل 56 الذي كان يوقف التشغيل بسبب حركات قديمة.",
-      en: "Inventory (phase 2): the server uses per-branch stock, movements and waste require a branch, the movement type sets the direction, plus count sheets that post differences immediately and two-movement transfers. Migration 56 no longer stops startup on old movements.",
+      en: "Inventory (phase 2): the server uses per-branch stock, حركات and waste require a branch, the movement type sets the direction, plus count sheets that post differences immediately and two-movement transfers. Migration 56 no longer stops startup on old حركات.",
     },
     {
       version: "0.777.81",
       ar: "تنظيم المخزون (المرحلة 1): رصيد الخامة لكل فرع، حركات مربوطة بالفرع، رصيد افتتاحي مرة واحدة لكل فرع، وأوراق جرد.",
-      en: "Inventory structure (phase 1): stock per branch for each item, branch-tagged movements, one opening balance per branch, and count sheets.",
+      en: "Inventory structure (phase 1): stock per branch for each item, branch-tagged حركات, one opening balance per branch, and count sheets.",
     },
     {
       version: "0.777.78",

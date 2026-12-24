@@ -5,6 +5,7 @@
 // customer can open to print the paper copy.
 
 const { pool } = require("../db/pool");
+const { runWithTenant } = require("../db/tenant-context");
 const { sendEmail } = require("./email");
 
 function money(value) {
@@ -13,7 +14,8 @@ function money(value) {
 }
 
 async function emailInvoice(restaurantId, orderId, to, origin) {
-  const restaurant = await pool.query("SELECT name, settings FROM restaurants WHERE id = $1", [
+  return runWithTenant(restaurantId, async () => {
+    const restaurant = await pool.query("SELECT name, settings FROM restaurants WHERE id = $1", [
     restaurantId,
   ]);
   if (restaurant.rows.length === 0) throw new Error("restaurant not found");
@@ -59,7 +61,8 @@ async function emailInvoice(restaurantId, orderId, to, origin) {
   if (!result || result.ok !== true) {
     throw new Error((result && result.reason) || "email not sent");
   }
-  return { ok: true, invoice_number: row.invoice_number };
+    return { ok: true, invoice_number: row.invoice_number };
+  });
 }
 
 module.exports = { emailInvoice };

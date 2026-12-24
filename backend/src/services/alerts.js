@@ -10,6 +10,7 @@
 // busy item below its minimum would send an email with every order.
 
 const { pool } = require("../db/pool");
+const { runWithTenant } = require("../db/tenant-context");
 const { sendEmail } = require("./email");
 
 const THROTTLE_MS = 6 * 60 * 60 * 1000;
@@ -20,10 +21,12 @@ function log(level, message) {
 }
 
 async function readSettings(restaurantId) {
-  const result = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [
-    restaurantId,
-  ]);
-  return (result.rows[0] && result.rows[0].settings) || {};
+  return runWithTenant(restaurantId, async () => {
+    const result = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [
+      restaurantId,
+    ]);
+    return (result.rows[0] && result.rows[0].settings) || {};
+  });
 }
 
 function alertText(items) {
@@ -44,7 +47,8 @@ function alertText(items) {
  * Returns { sent, skipped, reason? } and never throws.
  */
 async function notifyLowStock(restaurantId, items) {
-  try {
+  return runWithTenant(restaurantId, async () => {
+    try {
     const list = (items || []).filter((item) => item && item.id);
     if (list.length === 0) return { sent: false, skipped: true, reason: "no items" };
 
@@ -91,6 +95,7 @@ async function notifyLowStock(restaurantId, items) {
     log("warn", `low-stock alert failed: ${err.message}`);
     return { sent: false, error: err.message };
   }
+  });
 }
 
 /** Send one test email to the configured address. Throws on a real failure. */

@@ -146,6 +146,7 @@ MIGRATIONS="
 95_rls_batch1.sql
 96_rls_batch2.sql
 97_rls_batch3.sql
+98_rls_batch4.sql
 "
 
 psql_run() {
