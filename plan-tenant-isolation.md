@@ -408,7 +408,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.803.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C: Phase 8 closed; Phase 9 is next.**
+**Current: 0.804.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C: Phases 8 and 9 closed; Phase 10 is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -488,8 +488,8 @@ registered in `migrate.sh`; no duplicate stock rows were found.
   0 unallowed, allowlist 55. Jest gate 2/2 pass. ESLint clean.
 
 Version bumped to 0.800.0 after the Phase 6 review, 0.801.0 after Phase 7
-(`c48105b`), 0.802.0 after Stage B database verification, and 0.803.0 when
-Phase 8 closed.
+(`c48105b`), 0.802.0 after Stage B database verification, 0.803.0 when
+Phase 8 closed, and 0.804.0 when Phase 9 closed.
 
 ### Stage C — Phase 8 closed (0.803.0)
 
@@ -504,6 +504,36 @@ The CI audit gate is in place and verified:
   committed report.
 
 No code change was needed for this phase.
+
+### Stage C — Phase 9 closed (0.804.0)
+
+- `tests/helpers/seed-tenant.js` creates private tenants A and B, each with an
+  admin and a waiter. Tenant A has rows in all 69 base tables that carry
+  `restaurant_id`, plus the child tables, and marker text in names, labels,
+  notes and JSON. The override tables are included: suppliers, supplier_prices,
+  aggregators, production_units, cancel_reasons, margin_alerts, alert_log,
+  recipe history/price changes, order item status log, daily_expenses,
+  table_reservations, service_requests, checklists and their items/runs.
+- `tests/helpers/tenant-leak-samples.js` has one entry for every mounted route.
+  The route audit has 284 handlers; expanding the three transfer aliases gives
+  294 concrete routes in the table (129 GET, 165 non-GET).
+- `tests/tenant-leak-scan.test.js` signs in as B's admin:
+  - checks that every route has a sample entry;
+  - calls all 126 protected GET routes with A's real ids in the path and fails
+    on a 5xx, A's ids or A's marker text in the response (3 public GET routes
+    are skipped: public menu and guest order status serve the tenant named by
+    the caller on purpose);
+  - calls all 165 non-GET routes with A's ids. Routes aimed at A must answer
+    400, 403 or 404. Two idempotent no-op handlers answer 200 with no change
+    (delete budget, empty recipe-category PATCH); self-only routes may answer
+    2xx when they only touch B; ZATCA production onboarding may answer 502 from
+    the external service. A row hashes are captured before and after and must
+    not change.
+- Removing one sample entry makes the scanner fail; verified locally.
+- Full suite: 1605 tests, 1596 passed, 9 failed. The 9 failures are the old
+  ones: labor-cost (2, midnight shift boundary), pos-availability (1, VM
+  harness lacks URLSearchParams), sub-recipes (4), unit-model (2). The new
+  scanner passes 3/3. ESLint clean; tenant audit 0 unallowed.
 
 ### Phase 7 closed on paper
 
@@ -585,15 +615,15 @@ attempt adds a failing test first, then the smallest fix.
 3. The child-table entries are REVIEW by design. They have no restaurant_id
    column; their ownership comes from the parent row.
 4. `docs/tenant-inventory.md` was regenerated at 0.802.0 (76 tables, 4 views).
-5. `backend/package-lock.json` still says 0.777.117 while package.json is newer
-   (0.803.0). Pre-existing.
+5. `backend/package-lock.json` still says 0.777.117 while package.json is
+   0.804.0. Pre-existing.
 
 ### Next
 
-Stage C is in progress; Phase 9 is next.
+Stage C is in progress; Phase 10 is next.
 
-1. Phase 9 (generic leak scanner).
-2. Phase 10 (RLS coverage test, report mode).
+1. Phase 10 (RLS coverage test, report mode).
+2. Then Stage D: roles and tenant context.
 
 ## Past entries (kept for history)
 

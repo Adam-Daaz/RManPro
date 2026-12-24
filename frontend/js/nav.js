@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.804.0",
+      ar: "حماية بيانات كل مطعم — المرحلة C2 (ماسح تسرب عام): اختبار جديد ينشئ مطعمين A وB ببيانات كاملة، يدخل كمدير B، ويستدعي كل مسار GET بمعرّفات A ويتأكد ألا تظهر بيانات A في الرد. يستدعي كل مسار غير GET بمعرّفات A ويتأكد من الرفض وعدم تغيّر صفوف A. لكل مسار عينة في جدول، والمسار الجديد بلا عينة يفشل الاختبار. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage C2 (generic leak scanner): a new test seeds two tenants A and B with full data, signs in as B's admin, and calls every GET route with A's ids to check that no A data appears in the response. It calls every non-GET route with A's ids and checks for a refusal and no change to A's rows. Every route has a sample entry, and a new route without one fails the test. No screen changes.",
+    },
+    {
       version: "0.803.0",
       ar: "حماية بيانات كل مطعم — المرحلة C1 (بوابة تدقيق CI): أمر audit:tenant --pass يفشل عند وجود استعلام غير مقيَّد بدون تبرير، واختبار Jest يشغّل نفس الفحص ويكشف الاستعلام المخالف. الخطوة تعمل في CI قبل الاختبارات. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage C1 (CI audit gate): audit:tenant --pass fails on an unallowed unscoped statement, and the Jest test runs the same check and catches a probe statement. The CI step runs before the tests. No screen changes.",
