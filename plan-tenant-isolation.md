@@ -251,7 +251,8 @@ of the report, and continues after its fix.
 
 ### Stage D — Roles and tenant context (RLS still off)
 
-**Phase 11 — Roles (`91_tenant_roles.sql`)**
+**Phase 11 — Roles (`93_tenant_roles.sql`)**
+- Note: the draft said `91_tenant_roles.sql`, but 91 and 92 are already the stock-key migrations. The file is `93_tenant_roles.sql`.
 - Create `rman_app` (NOSUPERUSER, NOBYPASSRLS, not an owner) and `rman_system`
   (NOSUPERUSER, BYPASSRLS). Passwords come from the environment when the
   migration runs; never in the repo.
@@ -408,7 +409,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.805.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10); Stage D Phase 11 is next.**
+**Current: 0.806.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D Phase 11 is done; Phase 12 is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -554,6 +555,37 @@ No code change was needed for this phase.
   regression. The new RLS test passes 1/1 and prints the 68-table gap list.
   ESLint clean; tenant audit 0 unallowed.
 
+### Stage D — Phase 11 closed (0.806.0)
+
+- `database/93_tenant_roles.sql` (registered in `database/migrate.sh`; 91 and 92
+  were already the stock-key files) creates two login roles:
+  - `rman_app`: NOSUPERUSER, NOBYPASSRLS, NOCREATEDB, NOCREATEROLE, owns nothing.
+  - `rman_system`: NOSUPERUSER, BYPASSRLS, NOCREATEDB, NOCREATEROLE, owns nothing.
+- Passwords are read from the environment by the migration with `psql`
+  `\getenv`: `RMAN_APP_PASSWORD` and `RMAN_SYSTEM_PASSWORD`. Missing or empty
+  values stop the migration with an error. No password is written in the repo.
+- Both roles get USAGE on schema `public`, SELECT/INSERT/UPDATE/DELETE on all
+  tables, USAGE on all sequences, and the same grants for future objects through
+  `ALTER DEFAULT PRIVILEGES`. No CREATE on the schema, no TRUNCATE, REFERENCES
+  or TRIGGER, no DDL. The migration refuses to continue if either role owns an
+  object.
+- Idempotent: an existing role is altered again (attributes and password set to
+  the env values), grants can repeat.
+- Verified on a fresh PostgreSQL 19 database (`restaurant_roles_fresh`): full
+  `migrate.sh --with-seed` applied 1–93 with no errors; role attributes and
+  ownership checked; `rman_app` connected and read `restaurants` (1 row) and
+  `orders` (62 rows); `CREATE TABLE` as `rman_app` failed with permission
+  denied; `rman_system` is not a superuser and has BYPASSRLS. Re-running the SQL
+  file twice exits 0; re-running `migrate.sh` reports up to date. Running the
+  file without the env vars fails (exit 3).
+- `migrate.sh` usage text, `.env.example`, `.github/workflows/ci.yml` and
+  `docker-compose.yml` now carry the two env variable names (local dev/CI use a
+  local password). Phase 13 will update the remaining deployment files.
+- Phase 11 added no app code and no test file; `tests/migrate-list.test.js`
+  passes (1/1). Full suite: 1606 tests, 1603 passed, 3 failed (the known
+  environment failures: labor-cost 2, pos-availability 1). ESLint clean; tenant
+  audit 0 unallowed.
+
 ### Phase 7 closed on paper
 
 The Phase 7 files (identity, staff, tables, reservations, checklists, delivery,
@@ -639,10 +671,10 @@ attempt adds a failing test first, then the smallest fix.
 
 ### Next
 
-Stage C is done; Stage D is next.
+Stage D is in progress.
 
-1. Phase 11 (roles `91_tenant_roles.sql`).
-2. Then Phases 12 and 13 (tenant context and `systemPool`).
+1. Phase 11 is done (`93_tenant_roles.sql`, 0.806.0).
+2. Phase 12 (tenant context in the pool), then Phase 13 (`systemPool`).
 
 ## Past entries (kept for history)
 

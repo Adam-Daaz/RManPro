@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.806.0",
+      ar: "حماية بيانات كل مطعم — المرحلة D1 (أدوار قاعدة البيانات): هجرة 93 تنشئ دورين. rman_app لتشغيل الواجهة البرمجية؛ ليس مشرفًا عامًا، ولا يتجاوز RLS، ولا يملك جداول. rman_system للمسارات القليلة التي تقرأ عبر المطاعم؛ يتجاوز RLS وليس مشرفًا عامًا. كلمتا السر تأتيان من متغيري البيئة RMAN_APP_PASSWORD وRMAN_SYSTEM_PASSWORD ولا تُكتبان في المستودع. لكل دور قراءة البيانات وكتابتها فقط بلا صلاحيات تعديل المخطط. الهجرة آمنة عند إعادة تشغيلها. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage D1 (database roles): migration 93 creates two roles. rman_app runs the API; it is not a superuser, cannot bypass RLS, and owns no tables. rman_system is for the few paths that read across tenants; it can bypass RLS and is not a superuser. Passwords come from the environment variables RMAN_APP_PASSWORD and RMAN_SYSTEM_PASSWORD and are never written in the repo. Both roles get data read and write only, with no schema rights. The migration is safe to run more than once. No screen changes.",
+    },
+    {
       version: "0.805.0",
       ar: "حماية بيانات كل مطعم — المرحلة C3 (فحص تغطية أمان الصفوف RLS - وضع التقرير): اختبار جديد يفحص كل جدول فيه restaurant_id ويتأكد من تفعيل RLS وفرضه. في هذه المرحلة يطبع قائمة الفجوات فقط: 68 جدولًا، 0 مغطى، 68 فجوة. يصبح الاختبار صارمًا في المرحلة 16. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage C3 (Row-Level Security coverage test, report mode): a new test checks every table that has restaurant_id and requires RLS to be enabled and forced. In this phase it only prints the gap list: 68 tables, 0 covered, 68 gaps. The test becomes strict in Phase 16. No screen changes.",
