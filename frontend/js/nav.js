@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.829.0",
+      ar: "مراجعة عزل الملفات/الثابتة: لا surface رفع ملفات؛ اختبار أن tenant-specific path غير مخدوم. لا تغيير في الشاشات.",
+      en: "File/upload isolation review: no upload surface exists; added test that tenant-specific static paths are not served. No screen changes.",
+    },
+    {
       version: "0.828.0",
       ar: "إصلاح cache throttle للتنبيهات: المفتاح now includes tenant id (restaurantId:item.id). لا تغيير في الشاشات.",
       en: "Fixed alert throttle cache key to include tenant id (restaurantId:item.id). No screen changes.",
