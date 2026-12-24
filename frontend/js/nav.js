@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.802.0",
+      ar: "حماية بيانات كل مطعم — التحقق من المرحلة B على قاعدة بيانات حقيقية: هجرة 91 غيّرت مفتاح مخزون الفروع، وهجرة 92 أعادت بناء خمس دوال مخزون بالمفتاح الجديد. أُصلحت ثلاث استعلامات كانت تقرأ عمود restaurant_id غير موجود في جداول الأبناء. هجرة 1–92 تعمل من الصفر، وفحص الاستعلامات 0 غير مقيَّد بدون تبرير، والفحص الآلي نظيف. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage B verified on a real database: migration 91 changed the branch stock key, and migration 92 rebuilt five stock functions with the new key. Three queries that read a missing restaurant_id column on child tables are fixed. Migrations 1–92 apply from scratch, the query audit has 0 unallowed unscoped statements, and lint is clean. No screen changes.",
+    },
+    {
       version: "0.801.0",
       ar: "حماية بيانات كل مطعم — المرحلة B3 (الأشخاص والجداول والعام والمزامنة): استعلامات الموظفين والجداول والورديات والتوصيل والوصفات والمخزون والطلبات وMFA صارت تتحقق من restaurant_id. طلبات الزبائن العامة تبقى كما هي. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage B3 (people, tables, public, sync): staff, tables, shifts, delivery, recipes, inventory, orders and MFA queries now filter on restaurant_id. Public customer self-order and guest status stay the same. No screen changes.",

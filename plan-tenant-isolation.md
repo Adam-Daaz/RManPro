@@ -408,7 +408,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.801.0, at `origin/beam`. Stage A done. Stage B: Phases 5, 6 and 7 are done on paper. Stage C is next.**
+**Current: 0.802.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -453,13 +453,42 @@ either fixed or allowlisted with a reason:
   from the API key). Plus one false positive in `inventory.js`.
 - Allowlist: 49 entries, all with a one-line reason. 0 unallowed.
 
-**Still not done:** `database/91` (the stock primary key) has not been applied.
-There is no database here, so it and all the runtime scoping above are
-unverified. Apply it, watch for the duplicate-pair guard, then run
-`npm run audit:inventory` and the test suite.
+### Stage B verified on a real database (0.802.0)
 
-Version bumped to 0.800.0 after the Phase 6 review, then to 0.801.0 after
-Phase 7 (`c48105b`). The migration is still not applied.
+A temporary PostgreSQL 19 was started on port 5433. Migrations 1 to 92 apply
+from scratch with `--with-seed` (`database/migrate.sh`). `database/91` was
+registered in `migrate.sh`; no duplicate stock rows were found.
+
+- Migration 91 changed the `inventory_stock` key to
+  `(restaurant_id, inventory_item_id, branch_id)`. Migration 92 recreates the
+  five stock functions with the new `ON CONFLICT` key:
+  `cancel_order_item_inventory`, `inventory_apply_stock_delta`,
+  `inventory_item_init_stock`, `sync_inventory_stock_from_item_total`,
+  `sync_stock_from_lots`.
+- `lockStock` (`inventory.js`) and the payment stock insert (`payments.js`)
+  now use the new conflict key.
+- Runtime fixes found by the suite: `purchase_order_items`,
+  `inventory_transfer_items` and `inventory_count_items` have no
+  `restaurant_id` column. `getPurchaseOrder` now filters through
+  `inventory_items.restaurant_id`, and the transfer item read/update join the
+  parent `inventory_transfers` row.
+- `tests/helpers/seed-tenants.js` had a wrong `require` path for `mfa`; fixed.
+- `tests/tenant-identity-orders.test.js`: 4/4 pass against the database.
+- `npm run audit:inventory` regenerated `docs/tenant-inventory.md`
+  (76 tables + 4 views; the extra table is `schema_migrations`).
+- Full suite on a fresh database: 1590 passed, 12 failed, 1602 total.
+  - 7 known baseline failures: `pos-availability` (vm harness lacks
+    `URLSearchParams`), `sub-recipes` (4), `unit-model` (2).
+  - 5 environment-dependent failures, not caused by the tenant changes:
+    `inventory-lots-fifo` (3) needs a second branch; it passes 3/3 when a
+    second branch exists. `labor-cost` (2) fails when the test runs near
+    midnight because the 4-hour shift crosses the date boundary (received
+    0.4 h in UTC or 3.7 h in Asia/Riyadh, expected 4 h).
+- Audit after the fixes: 768 statements, 711 SCOPED, 51 REVIEW, 6 UNSCOPED,
+  0 unallowed, allowlist 55. Jest gate 2/2 pass. ESLint clean.
+
+Version bumped to 0.800.0 after the Phase 6 review, 0.801.0 after Phase 7
+(`c48105b`), and 0.802.0 after Stage B database verification.
 
 ### Phase 7 closed on paper
 
@@ -531,30 +560,25 @@ attempt adds a failing test first, then the smallest fix.
 
 ### Known gaps (do not let these close the phase)
 
-1. **Unverified without a database.** Nothing that touches the schema has been
-   executed: `database/91` (the stock primary key) and the scoped inventory
-   writes. Run `npm run audit:inventory` and the test suite to verify Phase 6.
+1. **Stage B schema work is verified.** Migrations 91 and 92 apply on a fresh
+   PostgreSQL 19 database and the scoped inventory writes run. The remaining
+   test failures are pre-existing environment effects listed in 0.802.0.
 2. **The checker reads one SQL literal at a time.** A query built from a shared
    constant such as `TRANSFER_SELECT` is flagged REVIEW even when the finished
    statement is scoped. It is a false positive, but it hides real ones if the
    runtime clause drops the tenant filter. Same for the `?` placeholders.
 3. The child-table entries are REVIEW by design. They have no restaurant_id
    column; their ownership comes from the parent row.
-4. `docs/tenant-inventory.md` was not regenerated after the rollback.
+4. `docs/tenant-inventory.md` was regenerated at 0.802.0 (76 tables, 4 views).
 5. `backend/package-lock.json` still says 0.777.117 while package.json is
-   0.801.0. Pre-existing.
+   0.802.0. Pre-existing.
 
 ### Next
 
-Stage B is closed on paper; the database work and Stage C are next.
+Stage B is done and verified; Stage C is next.
 
-1. Apply `database/91` on a real database. If the duplicate-pair guard fires,
-   merge the shared `(item, branch)` rows by hand, then retry.
-2. Run `npm run audit:inventory` and the full test suite. Fix anything that
-   the scoping changes break at runtime.
-3. Run `backend/tests/tenant-identity-orders.test.js` (committed, never run).
-4. Then Stage C: Phase 8 (CI audit gate) is already in place; start Phase 9
-   (generic leak scanner).
+1. Phase 8 (CI audit gate) is already in place.
+2. Start Phase 9 (generic leak scanner).
 
 1. Write the cross-tenant test for Phase 5 and watch it fail.
 2. Fix only what the test proves is broken.
