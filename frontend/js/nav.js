@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.803.0",
+      ar: "حماية بيانات كل مطعم — المرحلة C1 (بوابة تدقيق CI): أمر audit:tenant --pass يفشل عند وجود استعلام غير مقيَّد بدون تبرير، واختبار Jest يشغّل نفس الفحص ويكشف الاستعلام المخالف. الخطوة تعمل في CI قبل الاختبارات. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage C1 (CI audit gate): audit:tenant --pass fails on an unallowed unscoped statement, and the Jest test runs the same check and catches a probe statement. The CI step runs before the tests. No screen changes.",
+    },
+    {
       version: "0.802.0",
       ar: "حماية بيانات كل مطعم — التحقق من المرحلة B على قاعدة بيانات حقيقية: هجرة 91 غيّرت مفتاح مخزون الفروع، وهجرة 92 أعادت بناء خمس دوال مخزون بالمفتاح الجديد. أُصلحت ثلاث استعلامات كانت تقرأ عمود restaurant_id غير موجود في جداول الأبناء. هجرة 1–92 تعمل من الصفر، وفحص الاستعلامات 0 غير مقيَّد بدون تبرير، والفحص الآلي نظيف. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage B verified on a real database: migration 91 changed the branch stock key, and migration 92 rebuilt five stock functions with the new key. Three queries that read a missing restaurant_id column on child tables are fixed. Migrations 1–92 apply from scratch, the query audit has 0 unallowed unscoped statements, and lint is clean. No screen changes.",

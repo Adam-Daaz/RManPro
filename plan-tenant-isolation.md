@@ -408,7 +408,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.802.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is next.**
+**Current: 0.803.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C: Phase 8 closed; Phase 9 is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -488,7 +488,22 @@ registered in `migrate.sh`; no duplicate stock rows were found.
   0 unallowed, allowlist 55. Jest gate 2/2 pass. ESLint clean.
 
 Version bumped to 0.800.0 after the Phase 6 review, 0.801.0 after Phase 7
-(`c48105b`), and 0.802.0 after Stage B database verification.
+(`c48105b`), 0.802.0 after Stage B database verification, and 0.803.0 when
+Phase 8 closed.
+
+### Stage C — Phase 8 closed (0.803.0)
+
+The CI audit gate is in place and verified:
+
+- `npm run audit:tenant -- --pass` exits 1 when an UNSCOPED statement is not
+  on the allowlist (768 statements, 0 unallowed at 0.803.0).
+- `tests/tenant-audit.test.js` runs the same check in Jest and passes 2/2.
+  Its probe test writes a deliberately unscoped statement and expects a fail.
+- `.github/workflows/ci.yml` runs the gate before Lint and Test.
+- The Jest gate sets `TENANT_AUDIT_NO_WRITE=1`, so it does not overwrite the
+  committed report.
+
+No code change was needed for this phase.
 
 ### Phase 7 closed on paper
 
@@ -570,20 +585,15 @@ attempt adds a failing test first, then the smallest fix.
 3. The child-table entries are REVIEW by design. They have no restaurant_id
    column; their ownership comes from the parent row.
 4. `docs/tenant-inventory.md` was regenerated at 0.802.0 (76 tables, 4 views).
-5. `backend/package-lock.json` still says 0.777.117 while package.json is
-   0.802.0. Pre-existing.
+5. `backend/package-lock.json` still says 0.777.117 while package.json is newer
+   (0.803.0). Pre-existing.
 
 ### Next
 
-Stage B is done and verified; Stage C is next.
+Stage C is in progress; Phase 9 is next.
 
-1. Phase 8 (CI audit gate) is already in place.
-2. Start Phase 9 (generic leak scanner).
-
-1. Write the cross-tenant test for Phase 5 and watch it fail.
-2. Fix only what the test proves is broken.
-3. Update this milestone, commit, and bump the version as usual.
-4. Then Phase 6, then Phase 7, then Stages C and D.
+1. Phase 9 (generic leak scanner).
+2. Phase 10 (RLS coverage test, report mode).
 
 ## Past entries (kept for history)
 
