@@ -26,6 +26,8 @@ jobs:
     env:
       DATABASE_URL: postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test
       JWT_SECRET: rman-dev-jwt-secret-change-in-production
+      RMAN_APP_PASSWORD: local_dev_password
+      RMAN_SYSTEM_PASSWORD: local_dev_password
 
     steps:
       - name: Checkout

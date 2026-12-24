@@ -30,6 +30,9 @@ services:
         condition: service_healthy
     environment:
       - DATABASE_URL=postgres://restaurant_user:${POSTGRES_PASSWORD:-local_dev_password}@postgres:5432/restaurant
+      # Passwords for the API roles in database/93_tenant_roles.sql.
+      - RMAN_APP_PASSWORD=${RMAN_APP_PASSWORD:-local_dev_password}
+      - RMAN_SYSTEM_PASSWORD=${RMAN_SYSTEM_PASSWORD:-local_dev_password}
       - JWT_SECRET=${JWT_SECRET:-local-dev-secret-change-me}
       # Demo data is on by default (this release is a demo copy); set RUN_SEED=false for a clean database.
       - RUN_SEED=${RUN_SEED:-true}

@@ -23,7 +23,9 @@ usage() {
 usage: migrate.sh [--with-seed]
 
 Environment:
-  DATABASE_URL   PostgreSQL connection string (required)
+  DATABASE_URL          PostgreSQL connection string (required)
+  RMAN_APP_PASSWORD     password for the rman_app role (migration 93)
+  RMAN_SYSTEM_PASSWORD  password for the rman_system role (migration 93)
 
 Options:
   --with-seed    apply 05_seed.sql as well (development only)
@@ -137,6 +139,7 @@ MIGRATIONS="
 90_aggregators.sql
 91_inventory_stock_restaurant_key.sql
 92_inventory_stock_conflict_key.sql
+93_tenant_roles.sql
 "
 
 psql_run() {
