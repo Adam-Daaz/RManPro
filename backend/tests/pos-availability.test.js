@@ -62,6 +62,8 @@ describe("POS live availability on an /api/menu menu", () => {
       },
       navigator: { onLine: true },
       location: { protocol: "http:", host: "localhost", href: "" },
+      URLSearchParams: global.URLSearchParams,
+      URL: global.URL,
       fetch: async (url) => {
         if (String(url).includes("/api/tables")) {
           return { ok: true, json: async () => ({ tables: [] }) };
@@ -81,7 +83,7 @@ describe("POS live availability on an /api/menu menu", () => {
       },
     };
     context.window = context;
-    context.document = { getElementById: getEl, createElement: makeEl, querySelectorAll: () => [], body: { prepend() {} } };
+    context.document = { getElementById: getEl, createElement: makeEl, querySelectorAll: () => [], addEventListener() {}, visibilityState: "visible", body: { prepend() {} } };
     context.global = context;
 
     const ctx = vm.createContext(context);

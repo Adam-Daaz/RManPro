@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.815.0",
+      ar: "إصلاح اختبار pos-availability: إضافة URLSearchParams وaddEventListener/visibilityState إلى harness VM. Suite بالكامل أخضر (1614/1614). لا تغيير في الشاشات.",
+      en: "Fixed pos-availability test: added URLSearchParams and addEventListener/visibilityState to the VM harness. Full suite green (1614/1614). No screen changes.",
+    },
+    {
       version: "0.814.0",
       ar: "حماية بيانات كل مطعم — المرحلة G (الشحن): تحديث docs/PROJECT_GUIDE.md (نموذج العزل، الدوران rman_app/rman_system، قائمة systemPool، قائمة تحقق لإضافة جدول، تشغيل التدقيق، التراجع)، تقرير العزل (جدول النتائج، allowlist، تصميم الاتصال مع أرقام benchmark، قرارات، متابعات). إصلاح استنزاف الاتصالات في createOrder (release قبل استعلامات ما بعد commit). Benchmark (warmup 50): RLS on p95 127ms listOrders vs 185ms RLS off — لا تراجع >10%. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage G (ship): updated docs/PROJECT_GUIDE.md (tenancy model, rman_app/rman_system roles, systemPool allowlist, table-addition checklist, audit run, rollback), isolation report (findings table, allowlist, connection design with benchmark numbers, decisions, follow-ups). Fixed connection exhaustion in createOrder (release before post-commit queries). Benchmark (warmup 50): RLS-on p95 127ms listOrders vs 185ms RLS-off — no >10% regression. No screen changes.",
