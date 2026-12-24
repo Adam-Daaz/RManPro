@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.833.0",
+      ar: "انتحال دعم (impersonation) مع audit_log وsecret. لا تغيير في الشاشات.",
+      en: "Support impersonation with audit_log and provision secret. No screen changes.",
+    },
+    {
       version: "0.832.0",
       ar: "تدفق إنشاء مستأجر (onboarding) بـ secret + transaction (restaurant + admin). لا تغيير في الشاشات.",
       en: "Tenant onboarding flow with provision secret and transaction (restaurant + admin). No screen changes.",

@@ -309,5 +309,45 @@ async function updateTheme(req, res) {
   res.json({ theme: result.rows[0].theme });
 }
 
+async function impersonate(req, res) {
+  const secret = process.env.TENANT_PROVISION_SECRET;
+  if (!secret || req.get("x-tenant-provision-secret") !== secret) {
+    return res.status(401).json({ error: { code: "unauthorized", message: "invalid provision secret" } });
+  }
+
+  const { restaurant_id, staff_id } = req.body || {};
+  if (!restaurant_id) {
+    return res.status(400).json({ error: { code: "validation_error", message: "restaurant_id is required" } });
+  }
+
+  const staffResult = await systemPool.query(
+    `SELECT id, name, role, restaurant_id, phone
+       FROM staff
+      WHERE restaurant_id = $1
+        AND is_active = TRUE
+        AND ($2::uuid IS NULL OR id = $2)
+      ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END
+      LIMIT 1`,
+    [restaurant_id, staff_id || null]
+  );
+  if (staffResult.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "staff not found" } });
+  }
+
+  const user = staffResult.rows[0];
+  const tokens = await generateRefreshToken(user.id, user.restaurant_id);
+  await systemPool.query(
+    `INSERT INTO audit_log (restaurant_id, actor_id, actor_role, action, entity_type, entity_id, details)
+     VALUES ($1, NULL, 'support', 'auth.impersonated', 'staff', $2, $3::jsonb)`,
+    [user.restaurant_id, user.id, JSON.stringify({ support: true })]
+  );
+
+  return res.json({
+    access_token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+    user,
+  });
+}
+
 module.exports = {
-  me, login, refresh, logout, updateTheme };
+  me, login, refresh, logout, updateTheme, impersonate };
