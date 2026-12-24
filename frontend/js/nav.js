@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.808.0",
+      ar: "حماية بيانات كل مطعم — المرحلة D3 (مسارات محدودة وصلاحيات الاختبار والإعداد): المسارات القليلة التي تحتاج قراءة عبر كل المطاعم (الدخول وتجديد الرمز، والمسارات العامة، والمهام المجدولة، وفحص الصحة) تستخدم الآن اتصال rman_system من قائمة قصيرة من 12 مسارًا، ثم تكمل عمل كل مطعم على الاتصال العادي داخل سياقه. اختبارات الخدمة تستخدم دور المالك للتحضير فقط، والتطبيق يبقى على rman_app. الإعداد صار بثلاثة روابط: DATABASE_URL للتطبيق وDATABASE_URL_SYSTEM للنظام وDATABASE_URL_MIGRATE للهجرات. ملف طباعة RESTAURANT_ID مطلوب عند وجود أكثر من مطعم. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage D3 (limited cross-tenant paths, test fixtures and configuration): the few paths that must read across restaurants (login and token refresh, public routes, scheduled jobs and the health check) now use the rman_system pool from a short list of 12 paths, then finish each restaurant's work on the normal pool inside its tenant context. Test fixtures now use the owner role; the app stays on rman_app. Configuration uses three URLs: DATABASE_URL for the app, DATABASE_URL_SYSTEM for the system pool and DATABASE_URL_MIGRATE for migrations. The print agent needs RESTAURANT_ID when more than one restaurant exists. No screen changes.",
+    },
+    {
       version: "0.807.0",
       ar: "حماية بيانات كل مطعم — المرحلة D2 (سياق المطعم في الاتصال): التطبيق يتصل الآن بدور rman_app المحدود، ويضع معرّف المطعم app.restaurant_id على كل اتصال قبل أول استعلام ثم يمسحه عند الإرجاع. المعرّف يأتي من رمز الدخول الموثّق فقط، وفي المسارات العامة بعد تحديد المطعم من الطاولة أو من مفتاح القناة. اختبار جديد يتحقق من الدور ومن عزل مطعمين متداخلين، والقياس يضيف 0.42 مللي ثانية للمتوسط (الهدف أقل من 1). الواجهات لا تتغير.",
       en: "Tenant data protection — Stage D2 (tenant context in the pool): the API now connects as the limited rman_app role, sets app.restaurant_id on every connection before its first statement, and clears it on release. The id comes only from the verified login token, or in public routes after the restaurant is resolved from the table or the channel key. A new test checks the role and keeps two interleaved tenants apart. The benchmark adds 0.42 ms to the median (target under 1 ms). No screen changes.",

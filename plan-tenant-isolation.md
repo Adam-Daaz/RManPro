@@ -409,7 +409,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.807.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D Phases 11 and 12 are done; Phase 13 is next.**
+**Current: 0.808.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D is done (Phases 11, 12 and 13); Stage E Phase 14 is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -626,6 +626,61 @@ No code change was needed for this phase.
   environment failures: labor-cost 2, pos-availability 1). ESLint clean; tenant
   audit 0 unallowed.
 
+### Stage D — Phase 13 closed (0.808.0)
+
+- `src/db/system-pool.js` exports `systemPool` (`rman_system`, NOSUPERUSER,
+  BYPASSRLS, `DATABASE_URL_SYSTEM` or `DATABASE_URL` + `RMAN_SYSTEM_PASSWORD`).
+  The allowlist has 12 paths: health check; authentication (`auth.js` login,
+  `auth-session.js` refresh tokens); public tenant lookup (`menu.publicMenu`,
+  `orders.createPublicOrder`, `orders.publicOrderStatus`,
+  `aggregators.intakeOrder`); failed-print sweep; error-log retention;
+  no-show sweep; ZATCA retry sweep; email-schedule sweep; ops-mail sweeps;
+  manager-alert sweep; aggregator push sweep; expiry waste sweep. `grep`
+  `systemPool` in `src/` shows only these files. S1 not hit.
+- Every per-tenant follow-up now uses the normal pool inside
+  `runWithTenant(tenantId, ...)`: login after the staff row is found; no-show
+  update per restaurant; ZATCA retry per submission; email schedule per row;
+  overdue order flag update per restaurant group; daily-summary claim, send and
+  delete per restaurant; manager alert sweep per restaurant; aggregator push
+  row updates per push; expiry sweep per restaurant; shift-close mail wrapped
+  in its restaurant context. Refresh-token queries (lookup, rotation, revoke)
+  stay on `systemPool` because they run before a tenant context exists.
+- `lib/error-log.js prune()` and `lib/print-alerts.js` use `systemPool` for their
+  global sweeps. `checkDatabase()` uses `systemPool`; `closePool()` closes both
+  pools.
+- Test fixtures: `tests/helpers/db.js` exports `adminPool` (owner role,
+  `DATABASE_URL_MIGRATE || DATABASE_URL`). All test files except
+  `tenant-context.test.js` now bind `pool` to `adminPool` for fixture queries;
+  the app under test still uses `rman_app` through `src/db/pool.js`.
+  `global-setup.js`, `seed-tenant.js`, `seed-tenants.js` and
+  `inventory-stock-migration.test.js` prefer `DATABASE_URL_MIGRATE`.
+  `setup-after-env.js` closes the app and system pools after each test file
+  (fixes a double-end in `inventory-stock.test.js`).
+- Configuration: three URLs are documented and wired: `DATABASE_URL` (app),
+  `DATABASE_URL_SYSTEM` (system pool), `DATABASE_URL_MIGRATE` (owner). Updated
+  `.env.example`, both compose files, `.github/workflows/ci.yml` (restore drill
+  uses the migrate URL), `README.md`, `database/migrate.sh` (prefers
+  `DATABASE_URL_MIGRATE`, falls back to `DATABASE_URL`), `database/setup.sh`,
+  `scripts/demo-reset.sh`, `backend/scripts/create-admin.js`,
+  `backend/scripts/tenant-inventory.js`, `deployment/RESTORE.md`,
+  `deployment/restore-check.sh`, `print-agent/README.md` and
+  `docs/tenant-surfaces.md`. `config.js` builds the app/system URLs and exports
+  `migrateDatabaseUrl`; production requires the role password or URL.
+- Print agent: README now says `RESTAURANT_ID` is required on a shared database
+  and unset is only for a single-restaurant database (S4 stays cleared).
+- Migrations: `migrate.sh` with only `DATABASE_URL_MIGRATE` reports up to date on
+  the local DB, and a fresh PostgreSQL 19 database applies 1–93 with seed
+  (`rc=0`). Roles and grants are unchanged from Phase 11.
+- Tenant audit: 769 statements, 714 scoped, 48 review, 7 unscoped, 0 unallowed;
+  allowlist 52 (removed 4 stale entries, added `markNoShows` with its reason).
+  ESLint clean; `frontend/js/nav.js` syntax check passes.
+- Full suite with `rman_app` + `rman_system` + owner fixtures: 1610 tests,
+  1607 passed, 3 failed (known environment failures: labor-cost 2,
+  pos-availability 1). `print-retry.test.js` passed alone and in the final full
+  run; one intermediate full run failed its queued-ticket test because older
+  queued print jobs filled the 10-job poll batch first (test-order/data flake,
+  no code change).
+
 ### Phase 7 closed on paper
 
 The Phase 7 files (identity, staff, tables, reservations, checklists, delivery,
@@ -711,11 +766,13 @@ attempt adds a failing test first, then the smallest fix.
 
 ### Next
 
-Stage D is in progress.
+Stage D is done. Stage E (RLS on, in batches) is next.
 
 1. Phase 11 is done (`93_tenant_roles.sql`, 0.806.0).
 2. Phase 12 is done (tenant context in the pool, 0.807.0).
-3. Phase 13 (`systemPool`, test fixtures and configuration) is next.
+3. Phase 13 is done (`systemPool`, fixtures and configuration, 0.808.0).
+4. Phase 14 (`92_tenant_columns.sql` — next free number after 93 is 94) comes next.
+   Recheck the next free migration number before creating the file.
 
 ## Past entries (kept for history)
 
