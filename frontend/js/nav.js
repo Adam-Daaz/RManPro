@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.810.0",
+      ar: "حماية بيانات كل مطعم — المرحلة E2 (سياسات عزل الصفوف للجداول الإدارية والمخزون والوصفات): فُعّل أمان مستوى الصفوف وإلزامه على 34 جدولًا: جداول القائمة والإضافات والإعدادات الإدارية والسجلات والميزانيات، وجداول المخزون والوصفات والموردين. كل سياسة تسمح فقط لصفوف المطعم الحالي، وتُرجع صفرًا بدون سياق مطعم. العروض الأربعة صارت تعمل بصلاحيات المستدعي. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage E2 (row-level security policies for admin, stock and recipe tables): row-level security is enabled and forced on 34 tables: menu and modifier tables, admin settings and logs, budgets, stock tables, recipes and suppliers. Each policy allows only the current restaurant's rows and returns zero rows without a tenant context. The four reporting views now run with the caller's permissions. No screen changes.",
+    },
+    {
       version: "0.809.0",
       ar: "حماية بيانات كل مطعم — المرحلة E1 (عمود المطعم في الجداول الستة التابعة): أُضيف عمود restaurant_id إلى جداول بنود قوائم التحقق، وبنود جرد المخزون، وبنود التحويل، ورموز استرجاع MFA، وبنود أوامر الشراء. يُملأ العمود من صف الأب، ثم صار إلزاميًا مع فهرس لكل جدول. عند الإدخال يملأ المشغّل قيمة المطعم من الأب ويرفض أي قيمة مخالفة. عدد الصفوف الفارغة صفر. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage E1 (tenant column on six child tables): the restaurant_id column is added to checklist items, checklist run items, inventory count items, inventory transfer items, MFA recovery codes and purchase order items. It is backfilled from the parent row, then made NOT NULL with an index on each table. On insert, a trigger fills the restaurant from the parent and rejects a value that does not match. The NULL count is zero. No screen changes.",

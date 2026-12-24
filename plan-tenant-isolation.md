@@ -318,7 +318,7 @@ suite run. Batch order is settled at the end of Phase 2.
 - **Done when:** both batches pass the full suite, and a hand query as
   `rman_app` with no setting returns zero rows.
 
-**Phase 16 — Policies batch 3 and 4, indexes, rollback, strict (two more new numbers)**
+**Phase 16 — Policies batch 3 and 4, indexes, rollback, strict (next free numbers; 93–96 are used)**
 - Batch 3: customers, discounts, promotions, `margin_alerts`, aggregator tables,
   report and log tables, `sync_batches`, `idempotency_keys`.
 - Batch 4: `orders`, `order_items`, `order_item_status_log`, `order_status_log`,
@@ -409,7 +409,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.809.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D is done (Phases 11, 12 and 13). Stage E Phase 14 is done; Phase 15 is next.**
+**Current: 0.810.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D is done (Phases 11, 12 and 13). Stage E Phases 14 and 15 are done; Phase 16 is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -718,6 +718,48 @@ No code change was needed for this phase.
   `pos-availability` needs `URLSearchParams`; the two `labor-cost` tests passed
   in this run). ESLint clean.
 
+### Stage E — Phase 15 closed (0.810.0)
+
+- `database/95_rls_batch1.sql` (registered in `migrate.sh`) enables and
+  forces RLS with policy `tenant_isolation` (FOR ALL, USING and WITH CHECK
+  `restaurant_id = NULLIF(current_setting('app.restaurant_id', true), '')::uuid`)
+  on 15 admin tables: menu_items, menu_item_modifier_groups, modifier_groups,
+  modifiers, combo_components, production_units, cancel_reasons, categories,
+  audit_log, alert_log, error_log, email_schedules, ops_mail_log, budgets,
+  daily_expenses. The generic DO block checks each table has `restaurant_id`
+  and verifies 15 tables are enabled and forced.
+- `database/96_rls_batch2.sql` (registered) does the same for 19 stock and
+  recipe tables: inventory_categories, inventory_count_items, inventory_counts,
+  inventory_items, inventory_lots, inventory_stock, inventory_transactions,
+  inventory_transfer_items, inventory_transfers, inventory_usage,
+  purchase_orders, purchase_order_items, recipe_categories, recipe_cost_history,
+  recipe_lines, recipe_price_changes, recipes, suppliers, supplier_prices.
+  It also sets `security_invoker = true` on the four views:
+  inventory_waste_movements, v_inventory_alerts, v_inventory_stock_alerts,
+  v_menu_item_cost (all base tables are covered by batch 1, batch 2, or a later
+  batch). The DO block checks 19 tables and 4 views.
+- Rollback files (not in `migrate.sh`):
+  `database/rollback/disable_rls_batch1.sql` and
+  `database/rollback/disable_rls_batch2.sql`. Tested: rollback leaves 0 forced
+  tables and 0 security_invoker views; re-running 95 and 96 restores 34 forced
+  tables and 4 views (`rc=0`).
+- `src/lib/error-log.js` `insert()`: inside a request the pool already has the
+  verified tenant. A direct call outside a request (tests or a library path)
+  now binds the entry's own `restaurant_id` with `runWithTenant` so the RLS
+  WITH CHECK sees the same value. No new `systemPool` path.
+- Checks: applied on local DB (`rc=0`); rman_app with no tenant setting reads 0
+  rows from batch 1 and batch 2 tables and views, and an insert fails with
+  "new row violates row-level security policy"; with tenant A set, rman_app sees
+  only A rows (foreign rows 0); rman_system still reads all rows. Fresh DB
+  `restaurant_p15_fresh` migrated 1–96 with seed (`rc=0`): 34 forced tables,
+  4 security_invoker views; second `migrate.sh` run reports up to date;
+  rman_app no-setting counts 0; DB dropped.
+- Batch 1 full suite (after the error-log fix): 1610 tests, 1609 passed, 1 failed
+  (known `pos-availability`). Batch 2 full suite: 1610 tests, 1609 passed,
+  1 failed (same known failure). RLS coverage report: 74 tenant tables,
+  34 covered, 40 gaps, 0 exceptions. ESLint clean; nav check passes; tenant
+  audit unchanged: 769 statements, 0 unallowed.
+
 ### Phase 7 closed on paper
 
 The Phase 7 files (identity, staff, tables, reservations, checklists, delivery,
@@ -809,8 +851,11 @@ Stage E is in progress.
 2. Phase 12 is done (tenant context in the pool, 0.807.0).
 3. Phase 13 is done (`systemPool`, fixtures and configuration, 0.808.0).
 4. Phase 14 is done (`94_tenant_columns.sql`, child-table `restaurant_id`, 0.809.0).
-5. Phase 15 (RLS policies batch 1 and 2) is next. The next free migration number
-   is 95; recheck before creating each file.
+5. Phase 15 is done (`95_rls_batch1.sql`, `96_rls_batch2.sql`, 34 tables and 4
+   views, 0.810.0).
+6. Phase 16 (RLS policies batch 3 and 4, indexes, combined rollback, strict
+   coverage) is next. The next free migration number is 97; recheck before
+   creating each file.
 
 ## Past entries (kept for history)
 
