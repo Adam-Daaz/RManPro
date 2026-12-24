@@ -143,6 +143,8 @@ MIGRATIONS="
 92_inventory_stock_conflict_key.sql
 93_tenant_roles.sql
 94_tenant_columns.sql
+95_rls_batch1.sql
+96_rls_batch2.sql
 "
 
 psql_run() {

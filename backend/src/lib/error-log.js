@@ -5,20 +5,27 @@
 
 const { pool } = require("../db/pool");
 const { systemPool } = require("../db/system-pool");
+const { getTenantId, runWithTenant } = require("../db/tenant-context");
 
 async function insert(entry) {
-  await pool.query(
-    `INSERT INTO error_log (restaurant_id, at, method, path, status, message)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [
-      entry.restaurant_id || null,
-      entry.at || new Date().toISOString(),
-      entry.method || null,
-      entry.path || null,
-      entry.status || null,
-      entry.message || null,
-    ]
-  );
+  const write = () =>
+    pool.query(
+      `INSERT INTO error_log (restaurant_id, at, method, path, status, message)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        entry.restaurant_id || null,
+        entry.at || new Date().toISOString(),
+        entry.method || null,
+        entry.path || null,
+        entry.status || null,
+        entry.message || null,
+      ]
+    );
+  // Inside a request the pool already carries the verified tenant. A direct
+  // library call (no request) binds the entry's own tenant so the RLS check
+  // sees the same value.
+  if (getTenantId() || !entry.restaurant_id) return write();
+  return runWithTenant(entry.restaurant_id, write);
 }
 
 async function list(restaurantId, { limit = 20, includeResolved = false } = {}) {
