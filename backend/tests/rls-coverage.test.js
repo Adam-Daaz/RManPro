@@ -10,7 +10,8 @@
 //
 // Needs a database (run with the normal test suite).
 
-const { pool } = require("../src/db/pool");
+const { adminPool } = require("./helpers/db");
+const pool = adminPool; // fixture queries use the owner role; the app uses rman_app
 
 const STRICT = process.env.RLS_COVERAGE_STRICT === "1";
 

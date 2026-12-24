@@ -14,7 +14,8 @@ jest.mock("../src/services/email", () => ({
 }));
 
 const app = require("../src/app");
-const { pool } = require("../src/db/pool");
+const { adminPool } = require("./helpers/db");
+const pool = adminPool; // fixture queries use the owner role; the app uses rman_app
 const { sendEmail } = require("../src/services/email");
 const { notifyLowStock, resetThrottle } = require("../src/services/alerts");
 

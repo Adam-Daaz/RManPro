@@ -19,7 +19,8 @@ API واحد (Express 5 + PostgreSQL) يخدم واجهات `frontend/` من ن�
 للاختبارات قاعدة مستقلة حتى لا تُمسح بيانات الديمو:
 ```bash
 createdb -U restaurant_user restaurant_test   # مرة واحدة
-DATABASE_URL=postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test \
+export RMAN_APP_PASSWORD=local_dev_password RMAN_SYSTEM_PASSWORD=local_dev_password
+DATABASE_URL_MIGRATE=postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test \
   bash database/migrate.sh --with-seed
 TEST_DATABASE_URL=postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test \
   npm test
@@ -38,7 +39,10 @@ docker compose up --build                 # بلا بيانات تجريبية؛
 2. **التطبيق:** New Resource → Private Repository (GitHub App) → Branch `main` → Build Pack **Dockerfile**
    → Base Directory `/` → Dockerfile Location `/Dockerfile` → Port `3000` → Health Check Path `/health`.
 3. **المتغيرات** (Environment Variables):
-   - `DATABASE_URL` = **Postgres URL (internal)** من مورد القاعدة.
+   - `DATABASE_URL` = رابط `rman_app` (دور التطبيق المحدود) من القاعدة.
+   - `DATABASE_URL_SYSTEM` = رابط `rman_system` (المسارات القليلة عبر المطاعم).
+   - `DATABASE_URL_MIGRATE` = رابط `restaurant_user` (المالك) للهجرات و`create-admin`.
+   - `RMAN_APP_PASSWORD` و`RMAN_SYSTEM_PASSWORD` = كلمتا سر الدورين، نفس ما في الرابطين.
    - `JWT_SECRET` = ناتج `openssl rand -hex 32` (التشغيل يفشل بدونه عمدًا).
    - `RUN_SEED=false` على قاعدة إنتاج حقيقية؛ اتركه فارغًا لنسخة ديمو ببيانات جاهزة.
 4. فعّل **Auto Deploy**: أي push على `main` يعيد النشر تلقائيًا. الهجرات تعمل عند كل تشغيل للحاوية.

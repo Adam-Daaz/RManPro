@@ -4,6 +4,8 @@ const { handleError } = require("../lib/http-error");
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const { systemPool } = require("../db/system-pool");
+const { runWithTenant } = require("../db/tenant-context");
 const {
   supplierIdForName,
   recordSupplierPrice,
@@ -3056,9 +3058,13 @@ async function deleteInventoryCategory(req, res) {
 
 async function runExpirySweep() {
   try {
-    const restaurants = await pool.query("SELECT id FROM restaurants");
+    // Scheduler path: list restaurants with the system pool, then expire each
+    // restaurant's lots on the normal pool inside its tenant context.
+    const restaurants = await systemPool.query("SELECT id FROM restaurants");
     for (const r of restaurants.rows) {
-      await expireExpiredLots(pool, r.id, null, null).catch(() => {});
+      await runWithTenant(r.id, () =>
+        expireExpiredLots(pool, r.id, null, null).catch(() => {})
+      );
     }
   } catch (err) {
     // best-effort

@@ -12,7 +12,8 @@
  * Optional:
  *   ADMIN_NAME            display name (default: "Admin")
  *   RESTAURANT_LEGAL_NAME legal name (default: RESTAURANT_NAME)
- *   DATABASE_URL          PostgreSQL connection string (required in production)
+ *   DATABASE_URL_MIGRATE  owner connection string (required in production)
+ *   DATABASE_URL          fallback when DATABASE_URL_MIGRATE is not set
  *
  * The script is idempotent for the phone number: if an account with that phone
  * already exists it does nothing and exits 0.
@@ -48,11 +49,12 @@ if (!/^05\d{8}$/.test(phone)) {
 }
 
 const databaseUrl =
+  process.env.DATABASE_URL_MIGRATE ||
   process.env.DATABASE_URL ||
   "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant";
 
-if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL) {
-  fail("DATABASE_URL is required in production");
+if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL_MIGRATE && !process.env.DATABASE_URL) {
+  fail("DATABASE_URL_MIGRATE (or DATABASE_URL) is required in production");
 }
 
 const pool = new Pool({

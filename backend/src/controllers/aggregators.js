@@ -19,6 +19,7 @@
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 const { runWithTenant } = require("../db/tenant-context");
+const { systemPool } = require("../db/system-pool");
 const { handleError } = require("../lib/http-error");
 const { insertOrderWithItems } = require("./orders");
 
@@ -249,7 +250,9 @@ async function intakeOrder(req, res) {
   }
 
   try {
-    const channel = await pool.query(
+    // Partner intake: the channel key names the tenant, so the lookup is
+    // cross-tenant by design.
+    const channel = await systemPool.query(
       "SELECT id, restaurant_id, branch_id, is_enabled FROM aggregator_channels WHERE provider = $1 AND api_key_hash = $2",
       [provider, hashKey(key)]
     );
@@ -387,8 +390,10 @@ async function pushPending(restaurantId) {
     params.push(restaurantId);
     where += ` AND p.restaurant_id = $${params.length}`;
   }
-  const pending = await pool.query(
-    `SELECT p.id, p.status, p.attempts, a.external_order_id, c.provider, c.webhook_url, c.webhook_token
+  // Scheduler path: find pending pushes across tenants, then update each row
+  // inside its own tenant context.
+  const pending = await systemPool.query(
+    `SELECT p.id, p.restaurant_id, p.status, p.attempts, a.external_order_id, c.provider, c.webhook_url, c.webhook_token
        FROM aggregator_status_pushes p
        JOIN aggregator_orders a ON a.id = p.aggregator_order_id
        JOIN aggregator_channels c ON c.id = a.channel_id
@@ -417,15 +422,19 @@ async function pushPending(restaurantId) {
         }),
       });
       if (!response.ok) throw new Error(`partner answered ${response.status}`);
-      await pool.query(
-        "UPDATE aggregator_status_pushes SET pushed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = $1",
-        [row.id]
+      await runWithTenant(row.restaurant_id, () =>
+        pool.query(
+          "UPDATE aggregator_status_pushes SET pushed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = $1 AND restaurant_id = $2",
+          [row.id, row.restaurant_id]
+        )
       );
       result.sent += 1;
     } catch (err) {
-      await pool.query(
-        "UPDATE aggregator_status_pushes SET attempts = attempts + 1, last_error = $2 WHERE id = $1",
-        [row.id, String(err.message || "push failed").slice(0, 300)]
+      await runWithTenant(row.restaurant_id, () =>
+        pool.query(
+          "UPDATE aggregator_status_pushes SET attempts = attempts + 1, last_error = $2 WHERE id = $1 AND restaurant_id = $3",
+          [row.id, String(err.message || "push failed").slice(0, 300), row.restaurant_id]
+        )
       );
       result.failed += 1;
     }

@@ -13,7 +13,8 @@
 
 const request = require("supertest");
 const app = require("../src/app");
-const { pool } = require("../src/db/pool");
+const { adminPool } = require("./helpers/db");
+const pool = adminPool; // fixture queries use the owner role; the app uses rman_app
 
 const ADMIN_HASH = "$2b$10$z07s7V8PUuBwal5UzEU2BuFu/Ddsw1f6Q0JGth1bknch7NpNnxSpy";
 const PASSWORD = "Admin@1234";

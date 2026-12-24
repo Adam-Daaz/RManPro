@@ -16,6 +16,8 @@
  */
 
 const { pool } = require("../db/pool");
+const { systemPool } = require("../db/system-pool");
+const { runWithTenant } = require("../db/tenant-context");
 const { sendEmail } = require("./email");
 
 const KINDS = ["late_ticket", "service_request", "cash_short", "low_stock", "margin"];
@@ -194,73 +196,79 @@ async function runAlertSweep(restaurantId) {
   const result = { restaurants: 0, sent: 0, skipped: 0 };
   let restaurants;
   try {
+    // Scheduler path: list restaurants with the system pool. The per-tenant
+    // work below runs on the normal pool inside that restaurant's context.
     restaurants = restaurantId
-      ? await pool.query("SELECT id, name, settings FROM restaurants WHERE id = $1", [restaurantId])
-      : await pool.query("SELECT id, name, settings FROM restaurants");
+      ? await systemPool.query("SELECT id, name, settings FROM restaurants WHERE id = $1", [restaurantId])
+      : await systemPool.query("SELECT id, name, settings FROM restaurants");
   } catch (err) {
     return { ...result, error: err.message };
   }
 
   for (const restaurant of restaurants.rows) {
-    const cfg = configFor(restaurant.settings);
-    if (!cfg.enabled || !cfg.email || !cfg.smtp.host) continue;
-    result.restaurants += 1;
+    await runWithTenant(restaurant.id, () => sweepRestaurant(restaurant, result));
+  }
 
-    let candidates;
+  return result;
+}
+
+async function sweepRestaurant(restaurant, result) {
+  const cfg = configFor(restaurant.settings);
+  if (!cfg.enabled || !cfg.email || !cfg.smtp.host) return;
+  result.restaurants += 1;
+
+  let candidates;
+  try {
+    candidates = await collectCandidates(restaurant.id, cfg);
+  } catch (err) {
+    result.error = err.message;
+    return;
+  }
+
+  // Group due alerts by kind: one email per kind, not one per order.
+  const due = new Map();
+  for (const item of candidates) {
+    // Low stock already has its own email after a sale with a six-hour
+    // throttle (services/alerts.js); the sweep waits the same six hours so
+    // the owner never gets the same shelf twice.
+    const cooldown = item.kind === "low_stock" ? Math.max(cfg.cooldownMinutes, 360) : cfg.cooldownMinutes;
+    if (await coolingDown(restaurant.id, item, cooldown)) {
+      result.skipped += 1;
+      continue;
+    }
+    if (!due.has(item.kind)) due.set(item.kind, []);
+    due.get(item.kind).push(item);
+  }
+
+  for (const [kind, items] of due) {
+    let mail;
     try {
-      candidates = await collectCandidates(restaurant.id, cfg);
+      mail = await sendEmail(cfg.smtp, {
+        to: cfg.email,
+        subject: `${SUBJECTS[kind]} (${items.length}) — ${restaurant.name || "RMan"}`,
+        text:
+          `${SUBJECTS[kind]}:\n\n` +
+          items.map((item) => `- ${item.line}`).join("\n") +
+          "\n\nافتح لوحة التحكم للمتابعة.\n",
+      });
     } catch (err) {
       result.error = err.message;
       continue;
     }
-
-    // Group due alerts by kind: one email per kind, not one per order.
-    const due = new Map();
-    for (const item of candidates) {
-      // Low stock already has its own email after a sale with a six-hour
-      // throttle (services/alerts.js); the sweep waits the same six hours so
-      // the owner never gets the same shelf twice.
-      const cooldown = item.kind === "low_stock" ? Math.max(cfg.cooldownMinutes, 360) : cfg.cooldownMinutes;
-      if (await coolingDown(restaurant.id, item, cooldown)) {
-        result.skipped += 1;
-        continue;
-      }
-      if (!due.has(item.kind)) due.set(item.kind, []);
-      due.get(item.kind).push(item);
+    if (!mail || mail.ok !== true) {
+      result.error = (mail && mail.reason) || "smtp failed";
+      continue;
     }
-
-    for (const [kind, items] of due) {
-      let mail;
-      try {
-        mail = await sendEmail(cfg.smtp, {
-          to: cfg.email,
-          subject: `${SUBJECTS[kind]} (${items.length}) — ${restaurant.name || "RMan"}`,
-          text:
-            `${SUBJECTS[kind]}:\n\n` +
-            items.map((item) => `- ${item.line}`).join("\n") +
-            "\n\nافتح لوحة التحكم للمتابعة.\n",
-        });
-      } catch (err) {
-        result.error = err.message;
-        continue;
-      }
-      if (!mail || mail.ok !== true) {
-        result.error = (mail && mail.reason) || "smtp failed";
-        continue;
-      }
-      result.sent += items.length;
-      await pool
-        .query(
-          `INSERT INTO alert_log (restaurant_id, kind, subject_key, channel, detail)
-           SELECT $1, $2, key, 'mail', NULL
-             FROM unnest($3::text[]) AS key`,
-          [restaurant.id, kind, items.map((item) => item.key)]
-        )
-        .catch(() => {});
-    }
+    result.sent += items.length;
+    await pool
+      .query(
+        `INSERT INTO alert_log (restaurant_id, kind, subject_key, channel, detail)
+         SELECT $1, $2, key, 'mail', NULL
+           FROM unnest($3::text[]) AS key`,
+        [restaurant.id, kind, items.map((item) => item.key)]
+      )
+      .catch(() => {});
   }
-
-  return result;
 }
 
 module.exports = { runAlertSweep, configFor, clampCooldown, KINDS };

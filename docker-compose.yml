@@ -29,7 +29,11 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      - DATABASE_URL=postgres://restaurant_user:${POSTGRES_PASSWORD:-local_dev_password}@postgres:5432/restaurant
+      # Three roles in one database (migration 93): app pool, system pool, and
+      # the owner URL used by migrations and create-admin.
+      - DATABASE_URL=postgres://rman_app:${RMAN_APP_PASSWORD:-local_dev_password}@postgres:5432/restaurant
+      - DATABASE_URL_SYSTEM=postgres://rman_system:${RMAN_SYSTEM_PASSWORD:-local_dev_password}@postgres:5432/restaurant
+      - DATABASE_URL_MIGRATE=postgres://restaurant_user:${POSTGRES_PASSWORD:-local_dev_password}@postgres:5432/restaurant
       # Passwords for the API roles in database/93_tenant_roles.sql.
       - RMAN_APP_PASSWORD=${RMAN_APP_PASSWORD:-local_dev_password}
       - RMAN_SYSTEM_PASSWORD=${RMAN_SYSTEM_PASSWORD:-local_dev_password}

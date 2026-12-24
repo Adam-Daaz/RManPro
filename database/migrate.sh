@@ -23,7 +23,8 @@ usage() {
 usage: migrate.sh [--with-seed]
 
 Environment:
-  DATABASE_URL          PostgreSQL connection string (required)
+  DATABASE_URL_MIGRATE  owner connection string used for migrations (preferred)
+  DATABASE_URL          fallback when DATABASE_URL_MIGRATE is not set
   RMAN_APP_PASSWORD     password for the rman_app role (migration 93)
   RMAN_SYSTEM_PASSWORD  password for the rman_system role (migration 93)
 
@@ -42,8 +43,9 @@ for arg in "$@"; do
     esac
 done
 
-if [ -z "${DATABASE_URL:-}" ]; then
-    echo "ERROR: DATABASE_URL is not set" >&2
+DB_URL="${DATABASE_URL_MIGRATE:-${DATABASE_URL:-}}"
+if [ -z "$DB_URL" ]; then
+    echo "ERROR: DATABASE_URL_MIGRATE (or DATABASE_URL) is not set" >&2
     exit 1
 fi
 
@@ -143,7 +145,7 @@ MIGRATIONS="
 "
 
 psql_run() {
-    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 "$@"
+    psql "$DB_URL" -v ON_ERROR_STOP=1 "$@"
 }
 
 checksum() {

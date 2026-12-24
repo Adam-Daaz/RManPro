@@ -14,14 +14,17 @@ set -eu
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 EXPECTED_TABLES=31
 
-if [ -z "${DATABASE_URL:-}" ]; then
-    echo "ERROR: DATABASE_URL is not set" >&2
-    echo "       example: DATABASE_URL=postgres://restaurant_user:local_dev_password@localhost:5432/restaurant" >&2
+DB_URL="${DATABASE_URL_MIGRATE:-${DATABASE_URL:-}}"
+if [ -z "$DB_URL" ]; then
+    echo "ERROR: DATABASE_URL_MIGRATE (or DATABASE_URL) is not set" >&2
+    echo "       example: DATABASE_URL_MIGRATE=postgres://restaurant_user:local_dev_password@localhost:5432/restaurant" >&2
     exit 1
 fi
 
+export DATABASE_URL_MIGRATE="$DB_URL"
+
 psql_run() {
-    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 "$@"
+    psql "$DB_URL" -v ON_ERROR_STOP=1 "$@"
 }
 
 echo "==> waiting for PostgreSQL"

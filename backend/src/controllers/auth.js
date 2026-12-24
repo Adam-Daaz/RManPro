@@ -3,6 +3,8 @@
 const bcrypt = require("bcryptjs");
 
 const { pool } = require("../db/pool");
+const { systemPool } = require("../db/system-pool");
+const { runWithTenant } = require("../db/tenant-context");
 const { generateRefreshToken, parseRefreshToken, revokeRefreshToken } = require("../services/auth-session");
 const mfaService = require("../services/mfa");
 const mfaController = require("../controllers/mfa");
@@ -29,7 +31,8 @@ async function login(req, res) {
   // restaurant exists the lookup is unique on its own; a second tenant makes it
   // ambiguous, so the caller must then name the restaurant instead of logging
   // into whichever row came back first.
-  const staffResult = await pool.query(
+  // Cross-tenant by design: find the staff row before the tenant is known.
+  const staffResult = await systemPool.query(
     `SELECT id, name, role, restaurant_id, branch_id, password_hash, pin_hash, phone, theme,
             failed_login_attempts, locked_until, mfa_secret, mfa_enabled
        FROM staff
@@ -49,7 +52,7 @@ async function login(req, res) {
   }
 
   if (staffResult.rows.length === 0) {
-    await pool.query(
+    await systemPool.query(
       `INSERT INTO login_attempts (restaurant_id, phone, successful)
        VALUES (NULL, $1, FALSE)`,
       [phone]
@@ -63,7 +66,14 @@ async function login(req, res) {
   }
 
   const user = staffResult.rows[0];
+  // The tenant is known now. The rest of login runs on the normal pool with
+  // app.restaurant_id set from the staff row.
+  return runWithTenant(user.restaurant_id, () =>
+    completeLogin(req, res, user, phone, password)
+  );
+}
 
+async function completeLogin(req, res, user, phone, password) {
   if (user.locked_until && new Date(user.locked_until) > new Date()) {
     return res.status(423).json({
       error: {

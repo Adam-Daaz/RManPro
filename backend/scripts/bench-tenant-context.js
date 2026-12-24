@@ -48,7 +48,7 @@ function fmt(ms) {
 
 async function main() {
   // Baseline: one raw owner connection running SELECT 1, no tenant work.
-  const baselinePool = new Pool({ connectionString: config.databaseUrl, max: 1 });
+  const baselinePool = new Pool({ connectionString: config.migrateDatabaseUrl, max: 1 });
   const baselineClient = await baselinePool.connect();
   const baseline = await measure(() => baselineClient.query("SELECT 1 AS ok"));
 

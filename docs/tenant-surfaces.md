@@ -47,8 +47,8 @@ connection. It accepts `options.restaurantId`, and `worker.js` fills it from
 - With it unset, the agent reads every tenant's jobs.
 
 **S4 is cleared:** the agent can be scoped by configuration. Phase 13 documents
-`RESTAURANT_ID` as required for a shared database and keeps the global mode only
-for a database that serves one restaurant.
+`RESTAURANT_ID` as required on a shared database (see `print-agent/README.md`)
+and keeps the global mode only for a database that serves one restaurant.
 
 ## Schedulers (10 timers in `index.js`)
 

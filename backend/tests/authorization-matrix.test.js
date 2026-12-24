@@ -18,7 +18,8 @@
 
 const request = require("supertest");
 const app = require("../src/app");
-const { pool } = require("../src/db/pool");
+const { adminPool } = require("./helpers/db");
+const pool = adminPool; // fixture queries use the owner role; the app uses rman_app
 
 const RESTAURANT_A = "a0000000-0000-0000-0000-000000000001";
 const RESTAURANT_B = "a0000000-0000-0000-0000-0000000000b1";

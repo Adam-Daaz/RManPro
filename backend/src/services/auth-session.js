@@ -3,7 +3,9 @@
 const crypto = require("node:crypto");
 const jwt = require("jsonwebtoken");
 
-const { pool } = require("../db/pool");
+// Refresh tokens are looked up and rotated before/without an authenticated
+// request context (login, refresh, logout), so these queries use systemPool.
+const { systemPool } = require("../db/system-pool");
 const { jwtSecret, jwtRefreshSecret } = require("../config");
 
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -28,7 +30,7 @@ async function generateRefreshToken(userId, restaurantId, familyId) {
   const family = familyId || crypto.randomUUID();
 
   // Look up role from DB; a deactivated staff member must not renew a session.
-  const userResult = await pool.query(
+  const userResult = await systemPool.query(
     `SELECT role FROM staff WHERE id = $1 AND is_active = TRUE AND restaurant_id = $2`,
     [userId, restaurantId]
   );
@@ -61,7 +63,7 @@ async function generateRefreshToken(userId, restaurantId, familyId) {
   const tokenHash = hashToken(refreshToken);
   const expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
 
-  await pool.query(
+  await systemPool.query(
     `INSERT INTO refresh_tokens (restaurant_id, staff_id, token_hash, family_id, expires_at)
      VALUES ($1, $2, $3, $4, $5)`,
     [restaurantId, userId, tokenHash, family, expiresAt]
@@ -91,7 +93,7 @@ async function parseRefreshToken(token) {
   const tokenHash = hashToken(token);
 
   // look up the row by token_hash (and family/staff for safety)
-  const result = await pool.query(
+  const result = await systemPool.query(
     `SELECT id, revoked_at, expires_at, family_id
        FROM refresh_tokens
       WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3`,
@@ -111,7 +113,7 @@ async function parseRefreshToken(token) {
   }
 
   // revoke old row (rotation)
-  await pool.query(
+  await systemPool.query(
     `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'rotated'
       WHERE id = $1`,
     [row.id]
@@ -132,7 +134,7 @@ async function revokeRefreshToken(token) {
   } catch (e) {
     // fall back to hash-based revoke
     const tokenHash = hashToken(token);
-    await pool.query(
+    await systemPool.query(
       `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout'
         WHERE token_hash = $1 AND revoked_at IS NULL`,
       [tokenHash]
@@ -141,14 +143,14 @@ async function revokeRefreshToken(token) {
   }
 
   if (payload.family) {
-    await pool.query(
+    await systemPool.query(
       `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout'
         WHERE family_id = $1 AND revoked_at IS NULL`,
       [payload.family]
     );
   } else {
     const tokenHash = hashToken(token);
-    await pool.query(
+    await systemPool.query(
       `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout'
         WHERE token_hash = $1 AND revoked_at IS NULL`,
       [tokenHash]

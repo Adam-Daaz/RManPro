@@ -4,12 +4,12 @@
 # يُثبت أن نسخة احتياطية تُستعاد فعلًا وأن الأرقام المالية لم تتغيّر.
 # نسخة لم تُجرَّب استعادتها لا تُعتبر نسخة (§11).
 #
-#   ./restore-check.sh --dump dump.sql --source-url "$DATABASE_URL"
-#   ./restore-check.sh --capture before.txt --source-url "$DATABASE_URL"
-#   ./restore-check.sh --dump dump.sql --expected before.txt --source-url "$DATABASE_URL"
+#   ./restore-check.sh --dump dump.sql --source-url "$DATABASE_URL_MIGRATE"
+#   ./restore-check.sh --capture before.txt --source-url "$DATABASE_URL_MIGRATE"
+#   ./restore-check.sh --dump dump.sql --expected before.txt --source-url "$DATABASE_URL_MIGRATE"
 #
 #   --dump FILE        ملف SQL نصي (pg_dump -Fp --no-owner --no-privileges)
-#   --source-url URL   اتصال الخادم/القاعدة المصدر (للمقارنة و/أو لإنشاء قاعدة التحقق)
+#   --source-url URL   اتصال الخادم/القاعدة المصدر (للمقارنة و/أو لإنشاء قاعدة التحقق؛ استخدم دور المالك DATABASE_URL_MIGRATE)
 #   --expected FILE    أعداد سبق تسجيلها بـ --capture بدل قراءة المصدر الآن
 #   --capture FILE     يكتب أعداد المصدر ويخرج بلا استعادة
 #   --target-db NAME   اسم قاعدة التحقق (افتراضي restore_check_<epoch>)

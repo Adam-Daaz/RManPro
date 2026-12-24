@@ -7,6 +7,8 @@
 // round; nothing here may touch an order or a payment.
 
 const { pool } = require("../db/pool");
+const { systemPool } = require("../db/system-pool");
+const { runWithTenant } = require("../db/tenant-context");
 const { sendEmail } = require("./email");
 
 const DEFAULT_OVERDUE_MINUTES = 20;
@@ -30,7 +32,9 @@ function canMail(settings) {
  * Returns the number of orders reported.
  */
 async function notifyOverdueOrders() {
-  const result = await pool.query(
+  // Scheduler path: the overdue sweep crosses tenants. The per-restaurant
+  // flag update below runs on the normal pool inside that tenant's context.
+  const result = await systemPool.query(
     `SELECT o.id, o.restaurant_id, o.created_at, o.order_type, o.grand_total,
             w.unit_name, w.warning_minutes,
             r.name AS restaurant_name, r.settings
@@ -92,9 +96,13 @@ async function notifyOverdueOrders() {
     });
     if (mail && mail.ok) {
       sent += group.orders.length;
-      await pool.query("UPDATE orders SET overdue_notified_at = now() WHERE id = ANY($1::uuid[])", [
-        group.orders.map((order) => order.id),
-      ]);
+      const restaurantId = group.orders[0].restaurant_id;
+      await runWithTenant(restaurantId, () =>
+        pool.query(
+          "UPDATE orders SET overdue_notified_at = now() WHERE id = ANY($1::uuid[]) AND restaurant_id = $2",
+          [group.orders.map((order) => order.id), restaurantId]
+        )
+      );
     }
   }
   return sent;
@@ -200,7 +208,9 @@ async function sendDailySummary(restaurantId, settings) {
  * the claim, so the next round can try again.
  */
 async function sendDailySummaries(now = new Date()) {
-  const result = await pool.query("SELECT id, name, settings FROM restaurants");
+  // Scheduler path: list restaurants with the system pool, then run each
+  // summary on the normal pool inside that restaurant's context.
+  const result = await systemPool.query("SELECT id, name, settings FROM restaurants");
   let sent = 0;
   const day = now.toISOString().slice(0, 10);
   for (const restaurant of result.rows) {
@@ -210,31 +220,31 @@ async function sendDailySummaries(now = new Date()) {
     const hour = alerts.summary_hour === undefined ? 22 : Number(alerts.summary_hour);
     if (Number.isNaN(hour) || now.getHours() !== hour) continue;
 
-    const claim = await pool.query(
-      `INSERT INTO ops_mail_log (restaurant_id, kind, day)
-       VALUES ($1, 'daily_summary', $2)
-       ON CONFLICT DO NOTHING
-       RETURNING sent_at`,
-      [restaurant.id, day]
-    );
-    if (claim.rowCount === 0) continue;
+    sent += await runWithTenant(restaurant.id, async () => {
+      const claim = await pool.query(
+        `INSERT INTO ops_mail_log (restaurant_id, kind, day)
+         VALUES ($1, 'daily_summary', $2)
+         ON CONFLICT DO NOTHING
+         RETURNING sent_at`,
+        [restaurant.id, day]
+      );
+      if (claim.rowCount === 0) return 0;
 
-    let ok = false;
-    try {
-      ok = await sendDailySummary(restaurant.id, settings);
-    } catch (err) {
-      if (typeof console !== "undefined") {
-        console.warn(`daily summary failed: ${err.message}`);
+      let ok = false;
+      try {
+        ok = await sendDailySummary(restaurant.id, settings);
+      } catch (err) {
+        if (typeof console !== "undefined") {
+          console.warn(`daily summary failed: ${err.message}`);
+        }
       }
-    }
-    if (ok) {
-      sent += 1;
-    } else {
+      if (ok) return 1;
       await pool.query(
         "DELETE FROM ops_mail_log WHERE restaurant_id = $1 AND kind = 'daily_summary' AND day = $2",
         [restaurant.id, day]
       );
-    }
+      return 0;
+    });
   }
   return sent;
 }
@@ -245,6 +255,10 @@ async function sendDailySummaries(now = new Date()) {
  * drawer open in the books. Returns true when a mail left the server.
  */
 async function notifyShiftClosed(restaurantId, shift) {
+  return runWithTenant(restaurantId, () => notifyShiftClosedForRestaurant(restaurantId, shift));
+}
+
+async function notifyShiftClosedForRestaurant(restaurantId, shift) {
   try {
     const result = await pool.query("SELECT name, settings FROM restaurants WHERE id = $1", [
       restaurantId,

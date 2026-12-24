@@ -5,6 +5,7 @@ const { handleError } = require("../lib/http-error");
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
 const { runWithTenant } = require("../db/tenant-context");
+const { systemPool } = require("../db/system-pool");
 const { recordAudit } = require("../lib/audit");
 const { notifyLowStock } = require("../services/alerts");
 const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
@@ -1821,7 +1822,8 @@ async function createPublicOrder(req, res) {
 
   let restaurantId = data.restaurant_id;
   if (data.table_id) {
-    const t = await pool.query("SELECT restaurant_id FROM tables WHERE id = $1", [data.table_id]);
+    // Public route: resolve the tenant from the table before it is known.
+    const t = await systemPool.query("SELECT restaurant_id FROM tables WHERE id = $1", [data.table_id]);
     if (t.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "table not found" } });
     }
@@ -1980,7 +1982,9 @@ async function publicOrderStatus(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid order id" } });
   }
   try {
-    const result = await pool.query(
+    // Public capability link: the order UUID is the only key, so the lookup
+    // must cross tenants before the row's own tenant is known.
+    const result = await systemPool.query(
       `SELECT id, status, payment_status, order_type, created_at
          FROM orders WHERE id = $1`,
       [id]

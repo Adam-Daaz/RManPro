@@ -1,6 +1,7 @@
 "use strict";
 
-const { pool } = require("../db/pool");
+// Scheduler path: claim failed print jobs across tenants for one socket event.
+const { systemPool } = require("../db/system-pool");
 const { broadcastToRoom } = require("../ws/server");
 const { PRINT_MAX_ATTEMPTS } = require("./print-health");
 
@@ -18,7 +19,7 @@ const { PRINT_MAX_ATTEMPTS } = require("./print-health");
  * @returns {Promise<Array<object>>} the jobs announced by this call
  */
 async function notifyFailedPrintJobs() {
-  const result = await pool.query(
+  const result = await systemPool.query(
     `UPDATE print_jobs
         SET alerted_at = now()
       WHERE status = 'failed'

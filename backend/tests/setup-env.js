@@ -12,6 +12,9 @@ if (process.env.TEST_DATABASE_URL) {
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant";
 }
+// Fixtures, seeds and global truncation use the owner role. The app under test
+// derives its rman_app / rman_system URLs from DATABASE_URL and the passwords.
+process.env.DATABASE_URL_MIGRATE = process.env.DATABASE_URL_MIGRATE || process.env.DATABASE_URL;
 if (!process.env.JWT_SECRET) {
   process.env.JWT_SECRET = "rman-dev-jwt-secret-change-in-production";
 }

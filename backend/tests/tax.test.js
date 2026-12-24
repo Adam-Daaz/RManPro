@@ -3,7 +3,8 @@
 const request = require("supertest");
 const bcrypt = require("bcryptjs");
 const app = require("../src/app");
-const { pool } = require("../src/db/pool");
+const { adminPool } = require("./helpers/db");
+const pool = adminPool; // fixture queries use the owner role; the app uses rman_app
 const { computeLineTax, computeFeeTax, roundMoney, allocateGross } = require("../src/services/tax");
 const { buildInvoiceXml } = require("../src/services/zatca");
 

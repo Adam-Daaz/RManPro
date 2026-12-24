@@ -12,15 +12,18 @@ if [ "${DEMO_MODE:-}" != "true" ]; then
   echo "ERROR: set DEMO_MODE=true to confirm this is a demo database" >&2
   exit 1
 fi
-if [ -z "${DATABASE_URL:-}" ]; then
-  echo "ERROR: DATABASE_URL is not set" >&2
+DB_URL="${DATABASE_URL_MIGRATE:-${DATABASE_URL:-}}"
+if [ -z "$DB_URL" ]; then
+  echo "ERROR: DATABASE_URL_MIGRATE (or DATABASE_URL) is not set" >&2
   exit 1
 fi
+
+export DATABASE_URL_MIGRATE="$DB_URL"
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 echo "==> dropping the public schema"
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+psql "$DB_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
 
 echo "==> applying migrations with the demo seed"
 "$SCRIPT_DIR/../database/migrate.sh" --with-seed

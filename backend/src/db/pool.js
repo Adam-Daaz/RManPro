@@ -14,6 +14,7 @@ const { Pool } = require("pg");
 
 const config = require("../config");
 const { getTenantId } = require("./tenant-context");
+const { systemPool } = require("./system-pool");
 
 const rawPool = new Pool({
   connectionString: config.appDatabaseUrl,
@@ -94,9 +95,15 @@ async function connect() {
   return wrapClient(client);
 }
 
+let endPromise = null;
 async function end() {
-  await Promise.allSettled([...pendingClears]);
-  await rawPool.end();
+  if (!endPromise) {
+    endPromise = (async () => {
+      await Promise.allSettled([...pendingClears]);
+      await rawPool.end();
+    })();
+  }
+  return endPromise;
 }
 
 const pool = {
@@ -112,7 +119,8 @@ const pool = {
  */
 async function checkDatabase() {
   const startedAt = process.hrtime.bigint();
-  const result = await pool.query("SELECT 1 AS ok");
+  // Health check has no tenant; the system pool is the cross-tenant path.
+  const result = await systemPool.query("SELECT 1 AS ok");
   const latencyMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
 
   if (Number(result.rows[0]?.ok) !== 1) {
@@ -123,6 +131,7 @@ async function checkDatabase() {
 
 async function closePool() {
   await pool.end();
+  await systemPool.end();
 }
 
 module.exports = { pool, checkDatabase, closePool };

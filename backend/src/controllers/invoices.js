@@ -4,6 +4,8 @@ const { handleError } = require("../lib/http-error");
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const { systemPool } = require("../db/system-pool");
+const { runWithTenant } = require("../db/tenant-context");
 const { deliverReceipt } = require("../services/receipts");
 const { computeFeeTax, roundMoney } = require("../services/tax");
 const {
@@ -537,7 +539,9 @@ async function retrySubmission(req, res) {
 }
 
 async function processDueSubmissions(limit = 25) {
-  const due = await pool.query(
+  // Scheduler path: find due submissions across tenants, then retry each one
+  // inside its own tenant context on the normal pool.
+  const due = await systemPool.query(
     `SELECT id, restaurant_id FROM invoice_submissions
       WHERE status = 'rejected' AND attempts < 10
         AND (next_retry_at IS NULL OR next_retry_at <= now())
@@ -548,7 +552,9 @@ async function processDueSubmissions(limit = 25) {
   const results = [];
   for (const row of due.rows) {
     try {
-      results.push(await processSubmission(row.id, row.restaurant_id));
+      results.push(
+        await runWithTenant(row.restaurant_id, () => processSubmission(row.id, row.restaurant_id))
+      );
     } catch (err) {
       results.push({ id: row.id, error: err.message });
     }

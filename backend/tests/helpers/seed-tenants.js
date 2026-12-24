@@ -22,7 +22,10 @@ const RECOVERY_CODE = "8F3K-2QZP";
 
 async function withPool(fn) {
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL || "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant",
+    connectionString:
+      process.env.DATABASE_URL_MIGRATE ||
+      process.env.DATABASE_URL ||
+      "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant",
   });
   try {
     return await fn(pool);

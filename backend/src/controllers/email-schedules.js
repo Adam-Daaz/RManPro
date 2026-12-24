@@ -3,6 +3,8 @@
 const { handleError } = require("../lib/http-error");
 
 const { pool } = require("../db/pool");
+const { systemPool } = require("../db/system-pool");
+const { runWithTenant } = require("../db/tenant-context");
 const config = require("../config");
 const { sendEmail } = require("../services/email");
 const reports = require("./reports");
@@ -236,7 +238,9 @@ async function runNow(req, res) {
 }
 
 async function processDueSchedules(now = new Date(), limit = 25) {
-  const due = await pool.query(
+  // Scheduler path: find due schedules across tenants, then run each one
+  // inside its own tenant context on the normal pool.
+  const due = await systemPool.query(
     `SELECT * FROM email_schedules
       WHERE enabled = true AND next_run_at IS NOT NULL AND next_run_at <= $1
       ORDER BY next_run_at LIMIT $2`,
@@ -245,7 +249,7 @@ async function processDueSchedules(now = new Date(), limit = 25) {
   const results = [];
   for (const row of due.rows) {
     try {
-      results.push(await runSchedule(row, now));
+      results.push(await runWithTenant(row.restaurant_id, () => runSchedule(row, now)));
     } catch (err) {
       results.push({ ok: false, error: err.message });
     }

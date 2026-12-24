@@ -95,7 +95,7 @@ function findParent(table, scoped, fks, seen = new Set()) {
 
 async function main() {
   const client = new Client({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: process.env.DATABASE_URL_MIGRATE || process.env.DATABASE_URL,
   });
   await client.connect();
   try {

@@ -2,39 +2,39 @@
   "entries": [
     {
       "id": "backend/src/controllers/email-schedules.js:b5770c9ad73a",
-      "reason": "Scheduler: finds due email schedules for every tenant. Moves to systemPool in Phase 13, then works per tenant."
+      "reason": "Scheduler: finds due email schedules for every tenant. Uses systemPool (Phase 13 allowlist), then works per tenant."
     },
     {
       "id": "backend/src/controllers/inventory.js:7a96537543f8",
-      "reason": "Scheduler: runExpirySweep lists restaurants and calls expireExpiredLots per tenant. Moves to systemPool in Phase 13."
+      "reason": "Scheduler: runExpirySweep lists restaurants and calls expireExpiredLots per tenant. Uses systemPool (Phase 13 allowlist)."
     },
     {
       "id": "backend/src/lib/error-log.js:4c64b4326dd5",
-      "reason": "Global retention: deletes old error rows across tenants. Administration path, moves to systemPool in Phase 13."
+      "reason": "Global retention: deletes old error rows across tenants. Administration path, uses systemPool (Phase 13 allowlist)."
     },
     {
       "id": "backend/src/lib/error-log.js:6dbc431326f2",
-      "reason": "Global retention: deletes old error rows across tenants. Administration path, moves to systemPool in Phase 13."
+      "reason": "Global retention: deletes old error rows across tenants. Administration path, uses systemPool (Phase 13 allowlist)."
     },
     {
       "id": "backend/src/lib/print-alerts.js:78acd38de815",
-      "reason": "Scheduler: sweeps failed print jobs across all tenants once. Moves to systemPool in Phase 13."
+      "reason": "Scheduler: sweeps failed print jobs across all tenants once. Uses systemPool (Phase 13 allowlist)."
     },
     {
       "id": "backend/src/services/auth-session.js:9f6bf30fe279",
-      "reason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path stays cross-tenant in Phase 13."
+      "reason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path is cross-tenant by design."
     },
     {
       "id": "backend/src/services/auth-session.js:4f488910a161",
-      "reason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path stays cross-tenant in Phase 13."
+      "reason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path is cross-tenant by design."
     },
     {
       "id": "backend/src/services/manager-alerts.js:035a5e0e769b",
-      "reason": "Scheduler: lists restaurants to run the alert sweep per tenant. Moves to systemPool in Phase 13."
+      "reason": "Scheduler: lists restaurants to run the alert sweep per tenant. Uses systemPool (Phase 13 allowlist)."
     },
     {
       "id": "backend/src/services/ops-mail.js:035a5e0e769b",
-      "reason": "Scheduler: lists restaurants to send the ops mail per tenant. Moves to systemPool in Phase 13."
+      "reason": "Scheduler: lists restaurants to send the ops mail per tenant. Uses systemPool (Phase 13 allowlist)."
     },
     {
       "id": "backend/src/services/auth-session.js:0dd28d688080",
@@ -145,18 +145,6 @@
       "reason": "queueStatusPush: order id comes from the partner flow and the row carries restaurant_id, which is then written onto the push row."
     },
     {
-      "id": "backend/src/controllers/aggregators.js:b890fd536733",
-      "reason": "pushPending: the WHERE is built at run time and appends p.restaurant_id when a restaurant is passed. The cron passes a tenant; the scheduler passes none and is global by design."
-    },
-    {
-      "id": "backend/src/controllers/aggregators.js:16584edef471",
-      "reason": "Update of the push row just queued for the order, which was read with its restaurant_id."
-    },
-    {
-      "id": "backend/src/controllers/aggregators.js:b3abb33032b7",
-      "reason": "Update of the push row in the same tenant-scoped loop as the select above."
-    },
-    {
       "id": "backend/src/controllers/recipes.js:b6aa5226acf4",
       "reason": "Reads the tenant's own settings row by its id, which is the tenant id in these handlers."
     },
@@ -190,7 +178,7 @@
     },
     {
       "id": "backend/src/controllers/invoices.js:c9942138b3c1",
-      "reason": "Scheduler: processDueSubmissions lists rejected invoice submissions for every tenant and calls processSubmission per row scoped, which checks restaurant_id. Moves to systemPool in Phase 13."
+      "reason": "Scheduler: processDueSubmissions lists rejected invoice submissions for every tenant and calls processSubmission per row scoped, which checks restaurant_id. Uses systemPool (Phase 13 allowlist)."
     },
     {
       "id": "backend/src/controllers/orders.js:81b63b489bae",
@@ -210,15 +198,15 @@
     },
     {
       "id": "backend/src/services/auth-session.js:abf672f1cfe0",
-      "reason": "Refresh-token lookup: the caller presents the signed token, so token_hash + staff_id + family_id prove the session. Login path stays cross-tenant until Phase 13."
+      "reason": "Refresh-token lookup: the caller presents the signed token, so token_hash + staff_id + family_id prove the session. Login path is cross-tenant by design."
     },
     {
       "id": "backend/src/services/ops-mail.js:b23648de4f5f",
-      "reason": "Scheduler: notifyOverdueOrders lists overdue orders for every restaurant, then sends mail per restaurant group. Moves to systemPool in Phase 13."
+      "reason": "Scheduler: notifyOverdueOrders lists overdue orders for every restaurant, then sends mail per restaurant group. Uses systemPool (Phase 13 allowlist)."
     },
     {
-      "id": "backend/src/services/ops-mail.js:4024abee973a",
-      "reason": "Scheduler follow-up: marks the orders just reported for one restaurant group, using the ids from that scoped group."
+      "id": "backend/src/controllers/reservations.js:d5efc040653f",
+      "reason": "Scheduler: markNoShows lists restaurants with systemPool, then marks each restaurant's late bookings on the normal pool inside its tenant context."
     }
   ]
 }

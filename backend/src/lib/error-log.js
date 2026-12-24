@@ -4,6 +4,7 @@
 // fast counts, and writes each entry here so a restart does not erase it.
 
 const { pool } = require("../db/pool");
+const { systemPool } = require("../db/system-pool");
 
 async function insert(entry) {
   await pool.query(
@@ -54,14 +55,15 @@ async function prune({
   days = RESOLVED_RETENTION_DAYS,
   maxPerRestaurant = MAX_ROWS_PER_RESTAURANT,
 } = {}) {
-  const old = await pool.query(
+  // Scheduler path: retention is global and crosses tenants.
+  const old = await systemPool.query(
     `DELETE FROM error_log
       WHERE resolved_at IS NOT NULL
         AND resolved_at < now() - make_interval(days => $1)`,
     [days]
   );
   // Keep the newest rows per restaurant; drop the rest, resolved or not.
-  const trimmed = await pool.query(
+  const trimmed = await systemPool.query(
     `DELETE FROM error_log e
       USING (
         SELECT id FROM (

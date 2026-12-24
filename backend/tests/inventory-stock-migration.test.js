@@ -99,6 +99,7 @@ async function seedOldShape() {
 beforeAll(async () => {
   pool = new Pool({
     connectionString:
+      process.env.DATABASE_URL_MIGRATE ||
       process.env.DATABASE_URL ||
       "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant",
   });

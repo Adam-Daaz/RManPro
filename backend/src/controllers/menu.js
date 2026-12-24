@@ -4,6 +4,7 @@ const { handleError } = require("../lib/http-error");
 
 const { pool } = require("../db/pool");
 const { runWithTenant } = require("../db/tenant-context");
+const { systemPool } = require("../db/system-pool");
 const { recordAudit } = require("../lib/audit");
 const { prepEstimatesByItem } = require("./prep-estimate");
 const z = require("zod");
@@ -619,7 +620,8 @@ async function publicMenu(req, res) {
     if (!UUID_RE.test(tableId)) {
       return res.status(400).json({ error: { code: "validation_error", message: "invalid table_id" } });
     }
-    const t = await pool.query("SELECT restaurant_id, table_number FROM tables WHERE id = $1", [tableId]);
+    // Public route: resolve the tenant from the table before it is known.
+    const t = await systemPool.query("SELECT restaurant_id, table_number FROM tables WHERE id = $1", [tableId]);
     if (t.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "table not found" } });
     }

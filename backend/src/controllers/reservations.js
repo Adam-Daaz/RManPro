@@ -13,6 +13,8 @@
  */
 
 const { pool } = require("../db/pool");
+const { systemPool } = require("../db/system-pool");
+const { runWithTenant } = require("../db/tenant-context");
 const { handleError } = require("../lib/http-error");
 const config = require("../config");
 const { insertOrderWithItems } = require("./orders");
@@ -251,19 +253,27 @@ async function seatReservation(req, res) {
  * its own. Returns the number of bookings that changed.
  */
 async function markNoShows() {
-  const result = await pool.query(
-    `UPDATE table_reservations r
-        SET status = 'no_show', updated_at = now()
-       FROM restaurants ro
-      WHERE r.restaurant_id = ro.id
-        AND r.status IN ('requested', 'confirmed')
-        AND r.seated_at IS NULL
-        AND r.reserved_at < now() - make_interval(mins => COALESCE(
-              NULLIF(regexp_replace(COALESCE(ro.settings->>'reservation_grace_minutes', ''), '\\D', '', 'g'), '')::int,
-              ${DEFAULT_GRACE_MINUTES}))
-      RETURNING r.id`
-  );
-  return result.rowCount;
+  // Scheduler path: list the restaurants with the system pool, then mark each
+  // restaurant's bookings on the normal pool inside its tenant context.
+  const restaurants = await systemPool.query("SELECT id, settings FROM restaurants");
+  let changed = 0;
+  for (const ro of restaurants.rows) {
+    const digits = String((ro.settings || {}).reservation_grace_minutes ?? "").replace(/\D/g, "");
+    const grace = digits ? Number(digits) : DEFAULT_GRACE_MINUTES;
+    await runWithTenant(ro.id, async () => {
+      const result = await pool.query(
+        `UPDATE table_reservations
+            SET status = 'no_show', updated_at = now()
+          WHERE restaurant_id = $1
+            AND status IN ('requested', 'confirmed')
+            AND seated_at IS NULL
+            AND reserved_at < now() - make_interval(mins => $2)`,
+        [ro.id, grace]
+      );
+      changed += result.rowCount;
+    });
+  }
+  return changed;
 }
 
 /** DELETE /api/reservations/:id */

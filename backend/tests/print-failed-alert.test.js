@@ -5,7 +5,8 @@ const request = require("supertest");
 jest.mock("../src/ws/server", () => ({ broadcastToRoom: jest.fn() }));
 
 const app = require("../src/app");
-const { pool } = require("../src/db/pool");
+const { adminPool } = require("./helpers/db");
+const pool = adminPool; // fixture queries use the owner role; the app uses rman_app
 const ws = require("../src/ws/server");
 const { notifyFailedPrintJobs } = require("../src/lib/print-alerts");
 

@@ -24,7 +24,9 @@ jobs:
           --health-retries 5
 
     env:
-      DATABASE_URL: postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test
+      DATABASE_URL: postgres://rman_app:local_dev_password@localhost:5432/restaurant_test
+      DATABASE_URL_SYSTEM: postgres://rman_system:local_dev_password@localhost:5432/restaurant_test
+      DATABASE_URL_MIGRATE: postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test
       JWT_SECRET: rman-dev-jwt-secret-change-in-production
       RMAN_APP_PASSWORD: local_dev_password
       RMAN_SYSTEM_PASSWORD: local_dev_password
@@ -71,10 +73,10 @@ jobs:
       - name: Restore drill
         run: |
           docker run --rm --network host -e PGPASSWORD=local_dev_password postgres:17 \
-            pg_dump --no-owner --no-privileges -Fp "$DATABASE_URL" > /tmp/rman-dump.sql
+            pg_dump --no-owner --no-privileges -Fp "$DATABASE_URL_MIGRATE" > /tmp/rman-dump.sql
           bash deployment/restore-check.sh \
             --dump /tmp/rman-dump.sql \
-            --source-url "$DATABASE_URL" \
+            --source-url "$DATABASE_URL_MIGRATE" \
             --workdir /tmp
 
       # The phone review used to be manual. This repeats the same checks at

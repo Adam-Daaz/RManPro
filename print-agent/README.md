@@ -50,8 +50,10 @@ a device transport at a `host:port` station fails with
   immediately.
 - Recovers jobs stuck in `printing` for more than 2 minutes (a crashed agent)
   back to `queued`.
-- Set `RESTAURANT_ID` to serve a single restaurant; leave it unset for a shared
-  agent that drains every restaurant's queue.
+- Set `RESTAURANT_ID` to the restaurant this agent serves. On a shared database
+  (more than one restaurant) it is required: the agent then reads and updates
+  only that restaurant's jobs. Leave it unset only when the database serves a
+  single restaurant.
 
 ## End-to-end check
 
