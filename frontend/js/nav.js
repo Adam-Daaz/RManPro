@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.819.0",
+      ar: "أتمتة فحص idempotency الهجرات في CI: تشغيل migrate.sh مرة ثانية (يجب أن يكون no-op وexit 0). لا تغيير في الشاشات.",
+      en: "Automated migration idempotency check in CI: run migrate.sh a second time (must be a no-op with exit 0). No screen changes.",
+    },
+    {
       version: "0.818.0",
       ar: "مزامنة package-lock.json مع package.json (كان 0.777.117، صار 0.818.0). تحسين hygiene. لا تغيير في الشاشات.",
       en: "Synced package-lock.json with package.json (was 0.777.117, now 0.818.0). Hygiene only. No screen changes.",

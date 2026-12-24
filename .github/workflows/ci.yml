@@ -52,6 +52,11 @@ jobs:
       - name: Apply migrations and seed
         run: bash database/migrate.sh --with-seed
 
+      # Idempotency check: running the migration set a second time must be a
+      # no-op and exit 0. Catches non-idempotent migrations before deploy.
+      - name: Verify migration idempotency (second run)
+        run: bash database/migrate.sh --with-seed
+
       # Static tenant gate: every write that filters by primary key needs a
       # scoped parent lookup, and no unallowlisted unscoped statement may pass.
       # Runs before the tests so a leak fails fast, without a database.

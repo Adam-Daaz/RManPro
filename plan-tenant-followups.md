@@ -47,7 +47,7 @@
 - **الخطر**: تعارض lock مع package.
 - **التحقق**: `npm ls` يعرض 0.814.0.
 
-## 5. أتمتة فحص idempotency migrations في CI
+## 5. أتمتة فحص idempotency migrations في CI ✅ DONE (v0.819.0)
 - **الهدف**: تشغيل migration مرتين without error.
 - **الخطوات**:
   1. أضف GitHub Actions job: DB fresh → migrate → migrate again.
