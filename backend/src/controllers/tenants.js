@@ -1,0 +1,53 @@
+"use strict";
+
+const bcrypt = require("bcryptjs");
+const { systemPool } = require("../db/system-pool");
+
+async function provisionTenant(req, res) {
+  const secret = process.env.TENANT_PROVISION_SECRET;
+  if (!secret || req.get("x-tenant-provision-secret") !== secret) {
+    return res.status(401).json({ error: { code: "unauthorized", message: "invalid provision secret" } });
+  }
+
+  const { name, adminName, adminPhone, adminPassword, timezone, currency } = req.body || {};
+  if (!name || !adminName || !adminPhone || !adminPassword) {
+    return res.status(400).json({ error: { code: "validation_error", message: "missing required fields" } });
+  }
+
+  const client = await systemPool.connect();
+  try {
+    await client.query("BEGIN");
+    const restaurant = await client.query(
+      `INSERT INTO restaurants (name, phone, timezone, currency)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id`,
+      [name, adminPhone, timezone || "Asia/Riyadh", currency || "SAR"]
+    );
+    const restaurantId = restaurant.rows[0].id;
+
+    const passwordHash = await bcrypt.hash(adminPassword, 10);
+    const staff = await client.query(
+      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active)
+       VALUES ($1, $2, $3, 'admin', $4, TRUE)
+       RETURNING id`,
+      [restaurantId, adminName, adminPhone, passwordHash]
+    );
+
+    await client.query("COMMIT");
+    return res.status(201).json({
+      restaurant_id: restaurantId,
+      admin_id: staff.rows[0].id,
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackErr) {
+      /* ignore */
+    }
+    return res.status(500).json({ error: { code: "provision_failed", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = { provisionTenant };

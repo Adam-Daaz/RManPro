@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.832.0",
+      ar: "تدفق إنشاء مستأجر (onboarding) بـ secret + transaction (restaurant + admin). لا تغيير في الشاشات.",
+      en: "Tenant onboarding flow with provision secret and transaction (restaurant + admin). No screen changes.",
+    },
+    {
       version: "0.831.0",
       ar: "مراجعة وتبسيط: إعادة استخدام removeLeakTenant في drill، إزالة اختبار alerts ضعيف، تبسيط static test. لا تغيير في الشاشات.",
       en: "Review and simplify: reuse removeLeakTenant in the drill, drop the weak alerts test, simplify the static test. No screen changes.",
