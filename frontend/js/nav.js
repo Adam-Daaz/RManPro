@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.824.0",
+      ar: "تدقيق schedulers: اختبار smoke لـ runExpirySweep/runAlertSweep/markNoShows على مستأجرين seeded. لا تغيير في الشاشات.",
+      en: "Scheduler tenant-context audit: smoke tests for runExpirySweep, runAlertSweep, and markNoShows on seeded tenants. No screen changes.",
+    },
+    {
       version: "0.823.0",
       ar: "بوابة diff في tenant-audit: statement جديد من نوع REVIEW/UNSCOPED يفشل --pass. لا تغيير في الشاشات.",
       en: "Tenant-audit diff gate: any new REVIEW or UNSCOPED statement now fails --pass. No screen changes.",
