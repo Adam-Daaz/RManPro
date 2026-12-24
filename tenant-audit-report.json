@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-24T18:33:34.670Z",
-  "files": 109,
-  "statements": 769,
+  "generatedAt": "2026-12-24T19:30:49.060Z",
+  "files": 119,
+  "statements": 783,
   "counts": {
-    "SCOPED": 717,
-    "REVIEW": 45,
-    "UNSCOPED": 7
+    "SCOPED": 728,
+    "REVIEW": 46,
+    "UNSCOPED": 9
   },
-  "allowlistEntries": 51,
+  "allowlistEntries": 53,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -351,9 +351,24 @@
       "allowReason": ""
     },
     {
+      "id": "backend/src/controllers/auth.js:20e88f164d42",
+      "file": "backend/src/controllers/auth.js",
+      "line": 70,
+      "function": "login",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT archived_at FROM restaurants WHERE id = $1",
+      "hash": "20e88f164d42",
+      "reason": "read or write of the tenant row (restaurants) by its own id in login; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/controllers/auth.js:47457a47f553",
       "file": "backend/src/controllers/auth.js",
-      "line": 100,
+      "line": 109,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -368,7 +383,7 @@
     {
       "id": "backend/src/controllers/auth.js:e92e4c843993",
       "file": "backend/src/controllers/auth.js",
-      "line": 113,
+      "line": 122,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -383,7 +398,7 @@
     {
       "id": "backend/src/controllers/auth.js:b5aa7eba17dc",
       "file": "backend/src/controllers/auth.js",
-      "line": 138,
+      "line": 147,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -399,7 +414,7 @@
     {
       "id": "backend/src/controllers/auth.js:57a3ca6417b1",
       "file": "backend/src/controllers/auth.js",
-      "line": 144,
+      "line": 153,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -415,7 +430,7 @@
     {
       "id": "backend/src/controllers/auth.js:68487786e551",
       "file": "backend/src/controllers/auth.js",
-      "line": 170,
+      "line": 179,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -430,7 +445,7 @@
     {
       "id": "backend/src/controllers/auth.js:cda399292622",
       "file": "backend/src/controllers/auth.js",
-      "line": 176,
+      "line": 185,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -445,7 +460,7 @@
     {
       "id": "backend/src/controllers/auth.js:98211cde77d8",
       "file": "backend/src/controllers/auth.js",
-      "line": 196,
+      "line": 205,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -460,7 +475,7 @@
     {
       "id": "backend/src/controllers/auth.js:f8d7d3dec395",
       "file": "backend/src/controllers/auth.js",
-      "line": 220,
+      "line": 229,
       "function": "me",
       "class": "SCOPED",
       "tables": [
@@ -476,7 +491,7 @@
     {
       "id": "backend/src/controllers/auth.js:f78492d3891d",
       "file": "backend/src/controllers/auth.js",
-      "line": 303,
+      "line": 312,
       "function": "updateTheme",
       "class": "SCOPED",
       "tables": [
@@ -484,6 +499,36 @@
       ],
       "sql": "UPDATE staff SET theme = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3 AND is_active = TRUE RETURNING id, theme",
       "hash": "f78492d3891d",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/auth.js:460334bdebfc",
+      "file": "backend/src/controllers/auth.js",
+      "line": 333,
+      "function": "impersonate",
+      "class": "SCOPED",
+      "tables": [
+        "staff"
+      ],
+      "sql": "SELECT id, name, role, restaurant_id, phone FROM staff WHERE restaurant_id = $1 AND is_active = TRUE AND ($2::uuid IS NULL OR id = $2) ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END LIMIT 1",
+      "hash": "460334bdebfc",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/auth.js:4595a86495b6",
+      "file": "backend/src/controllers/auth.js",
+      "line": 349,
+      "function": "impersonate",
+      "class": "SCOPED",
+      "tables": [
+        "audit_log"
+      ],
+      "sql": "INSERT INTO audit_log (restaurant_id, actor_id, actor_role, action, entity_type, entity_id, details) VALUES ($1, NULL, 'support', 'auth.impersonated', 'staff', $2, $3::jsonb)",
+      "hash": "4595a86495b6",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -3043,6 +3088,51 @@
       "reason": "statement built by a helper in processDueSchedules; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
       "allowed": true,
       "allowReason": "Scheduler: finds due email schedules for every tenant. Uses systemPool (Phase 13 allowlist), then works per tenant."
+    },
+    {
+      "id": "backend/src/controllers/integrations.js:bfbd8229b191",
+      "file": "backend/src/controllers/integrations.js",
+      "line": 25,
+      "function": "result",
+      "class": "SCOPED",
+      "tables": [
+        "tenant_api_keys"
+      ],
+      "sql": "INSERT INTO tenant_api_keys (restaurant_id, name, key_prefix, key_hash, scopes, webhook_secret) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, name, key_prefix, scopes, created_at",
+      "hash": "bfbd8229b191",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/integrations.js:d766dd69a757",
+      "file": "backend/src/controllers/integrations.js",
+      "line": 47,
+      "function": "result",
+      "class": "SCOPED",
+      "tables": [
+        "tenant_api_keys"
+      ],
+      "sql": "SELECT id, name, key_prefix, scopes, created_at, revoked_at FROM tenant_api_keys WHERE restaurant_id = $1 ORDER BY created_at DESC",
+      "hash": "d766dd69a757",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/integrations.js:385854040590",
+      "file": "backend/src/controllers/integrations.js",
+      "line": 60,
+      "function": "result",
+      "class": "SCOPED",
+      "tables": [
+        "tenant_api_keys"
+      ],
+      "sql": "UPDATE tenant_api_keys SET revoked_at = now() WHERE id = $1 AND restaurant_id = $2 AND revoked_at IS NULL RETURNING id",
+      "hash": "385854040590",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
     },
     {
       "id": "backend/src/controllers/inventory.js:622fd99069eb",
@@ -10969,6 +11059,81 @@
       "allowReason": ""
     },
     {
+      "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 21,
+      "function": "provisionTenant",
+      "class": "REVIEW",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id",
+      "hash": "663e3f8cef0b",
+      "reason": "statement built by a helper in provisionTenant; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:b99020423649",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 30,
+      "function": "provisionTenant",
+      "class": "SCOPED",
+      "tables": [
+        "staff"
+      ],
+      "sql": "INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active) VALUES ($1, $2, $3, 'admin', $4, TRUE) RETURNING id",
+      "hash": "b99020423649",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:414c66daf14f",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 59,
+      "function": "archiveTenant",
+      "class": "UNSCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "UPDATE restaurants SET archived_at = now() WHERE id = $1",
+      "hash": "414c66daf14f",
+      "reason": "primary-key write in archiveTenant with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
+      "allowed": true,
+      "allowReason": "Support operation guarded by provision secret; archives a tenant by primary key."
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:34030e5bcbb4",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 69,
+      "function": "restoreTenant",
+      "class": "UNSCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "UPDATE restaurants SET archived_at = NULL WHERE id = $1",
+      "hash": "34030e5bcbb4",
+      "reason": "primary-key write in restoreTenant with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
+      "allowed": true,
+      "allowReason": "Support operation guarded by provision secret; restores a tenant by primary key."
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:c62224f52b7c",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 91,
+      "function": "tables",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT * FROM restaurants WHERE id = $1",
+      "hash": "c62224f52b7c",
+      "reason": "read or write of the tenant row (restaurants) by its own id in tables; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/lib/audit.js:79ef952df275",
       "file": "backend/src/lib/audit.js",
       "line": 15,
@@ -11268,6 +11433,51 @@
       "reason": "statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
       "allowed": true,
       "allowReason": "Refresh-token revocation: the caller must present the token hash, so it proves the session. Login path is cross-tenant by design."
+    },
+    {
+      "id": "backend/src/services/feature-flags.js:217b660ea08b",
+      "file": "backend/src/services/feature-flags.js",
+      "line": 7,
+      "function": "getFlag",
+      "class": "SCOPED",
+      "tables": [
+        "tenant_feature_flags"
+      ],
+      "sql": "SELECT enabled FROM tenant_feature_flags WHERE restaurant_id = $1 AND key = $2",
+      "hash": "217b660ea08b",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/services/feature-flags.js:53ca67c921ad",
+      "file": "backend/src/services/feature-flags.js",
+      "line": 15,
+      "function": "setFlag",
+      "class": "SCOPED",
+      "tables": [
+        "tenant_feature_flags"
+      ],
+      "sql": "INSERT INTO tenant_feature_flags (restaurant_id, key, enabled) VALUES ($1, $2, $3) ON CONFLICT (restaurant_id, key) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now() RETURNING key, enabled",
+      "hash": "53ca67c921ad",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/services/feature-flags.js:b1701238a3cc",
+      "file": "backend/src/services/feature-flags.js",
+      "line": 27,
+      "function": "listFlags",
+      "class": "SCOPED",
+      "tables": [
+        "tenant_feature_flags"
+      ],
+      "sql": "SELECT key, enabled, updated_at FROM tenant_feature_flags WHERE restaurant_id = $1 ORDER BY key",
+      "hash": "b1701238a3cc",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
     },
     {
       "id": "backend/src/services/invoice-mail.js:ca9955e6d04f",

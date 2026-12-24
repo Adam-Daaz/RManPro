@@ -203,6 +203,14 @@
     {
       "id": "backend/src/controllers/reservations.js:d5efc040653f",
       "reason": "Scheduler: markNoShows lists restaurants with systemPool, then marks each restaurant's late bookings on the normal pool inside its tenant context."
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:414c66daf14f",
+      "reason": "Support operation guarded by provision secret; archives a tenant by primary key."
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:34030e5bcbb4",
+      "reason": "Support operation guarded by provision secret; restores a tenant by primary key."
     }
   ]
 }

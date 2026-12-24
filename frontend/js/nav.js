@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.842.0",
+      ar: "تحديث audit allowlist و leak-scan samples للمسارات الجديدة. لا تغيير في الشاشات.",
+      en: "Update audit allowlist and leak-scan samples for new routes. No screen changes.",
+    },
+    {
       version: "0.841.0",
       ar: "feature flags per tenant. لا تغيير في الشاشات.",
       en: "Per-tenant feature flags. No screen changes.",
