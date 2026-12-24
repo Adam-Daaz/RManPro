@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.834.0",
+      ar: "تمرين backup/restore لمستأجر واحد مع التحقق من تطابق الصفوف. لا تغيير في الشاشات.",
+      en: "Backup/restore drill for one tenant with row equality verification. No screen changes.",
+    },
+    {
       version: "0.833.0",
       ar: "انتحال دعم (impersonation) مع audit_log وsecret. لا تغيير في الشاشات.",
       en: "Support impersonation with audit_log and provision secret. No screen changes.",
