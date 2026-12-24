@@ -379,10 +379,11 @@ async function createOrder(req, res) {
 
     const { order, orderId } = created;
 
-    await client.query("COMMIT");
-
+    // Audit inside the transaction (uses the held client), so an action never
+    // commits without its audit row and we do not hold a pool connection for a
+    // second query after commit.
     try {
-      await recordAudit(pool, {
+      await recordAudit(client, {
         restaurant_id: req.restaurant_id,
         user: req.user,
         action: "order.created",
@@ -393,6 +394,9 @@ async function createOrder(req, res) {
     } catch (e) {
       /* audit is best-effort here */
     }
+
+    await client.query("COMMIT");
+    client.release();
 
     // broadcast to kitchen WebSocket room (after commit so clients never see a
     // phantom order that failed to persist)
