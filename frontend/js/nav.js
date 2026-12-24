@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.839.0",
+      ar: "load test script + test for RLS endpoints. لا تغيير في الشاشات.",
+      en: "Load-test script and test for RLS endpoints. No screen changes.",
+    },
+    {
       version: "0.838.0",
       ar: "أرشفة/استعادة مستأجر + حذف بعد retention. لا تغيير في الشاشات.",
       en: "Tenant archive/restore plus retention-based purge. No screen changes.",
