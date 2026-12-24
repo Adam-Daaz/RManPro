@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T00:01:01.028Z",
+  "generatedAt": "2026-12-24T00:46:17.667Z",
   "files": 107,
   "statements": 768,
   "counts": {
@@ -3106,16 +3106,16 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:dc73e7918fb5",
+      "id": "backend/src/controllers/inventory.js:9b2c5b16ab0a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 117,
+      "line": 114,
       "function": "lockStock",
       "class": "SCOPED",
       "tables": [
         "inventory_stock"
       ],
-      "sql": "INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id) VALUES ($1, $2, $3) ON CONFLICT (inventory_item_id, branch_id) DO NOTHING",
-      "hash": "dc73e7918fb5",
+      "sql": "INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id) VALUES ($1, $2, $3) ON CONFLICT (restaurant_id, inventory_item_id, branch_id) DO NOTHING",
+      "hash": "9b2c5b16ab0a",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -3123,7 +3123,7 @@
     {
       "id": "backend/src/controllers/inventory.js:e253c0e80a48",
       "file": "backend/src/controllers/inventory.js",
-      "line": 123,
+      "line": 120,
       "function": "lockStock",
       "class": "SCOPED",
       "tables": [
@@ -3138,7 +3138,7 @@
     {
       "id": "backend/src/controllers/inventory.js:b107aa2517e5",
       "file": "backend/src/controllers/inventory.js",
-      "line": 150,
+      "line": 147,
       "function": "createLot",
       "class": "SCOPED",
       "tables": [
@@ -3153,7 +3153,7 @@
     {
       "id": "backend/src/controllers/inventory.js:f3a7dcac0b53",
       "file": "backend/src/controllers/inventory.js",
-      "line": 156,
+      "line": 153,
       "function": "createLot",
       "class": "SCOPED",
       "tables": [
@@ -3168,7 +3168,7 @@
     {
       "id": "backend/src/controllers/inventory.js:72617ae83bae",
       "file": "backend/src/controllers/inventory.js",
-      "line": 181,
+      "line": 178,
       "function": "consumeLotsFifo",
       "class": "SCOPED",
       "tables": [
@@ -3183,7 +3183,7 @@
     {
       "id": "backend/src/controllers/inventory.js:9051c8f140fb",
       "file": "backend/src/controllers/inventory.js",
-      "line": 192,
+      "line": 189,
       "function": "consumeLotsFifo",
       "class": "SCOPED",
       "tables": [
@@ -3198,7 +3198,7 @@
     {
       "id": "backend/src/controllers/inventory.js:451b73b2366f",
       "file": "backend/src/controllers/inventory.js",
-      "line": 259,
+      "line": 256,
       "function": "transferLots",
       "class": "SCOPED",
       "tables": [
@@ -3213,7 +3213,7 @@
     {
       "id": "backend/src/controllers/inventory.js:451b73b2366f",
       "file": "backend/src/controllers/inventory.js",
-      "line": 266,
+      "line": 263,
       "function": "transferLots",
       "class": "SCOPED",
       "tables": [
@@ -3228,7 +3228,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6bdc954f50bb",
       "file": "backend/src/controllers/inventory.js",
-      "line": 286,
+      "line": 283,
       "function": "expireExpiredLots",
       "class": "REVIEW",
       "tables": [
@@ -3243,7 +3243,7 @@
     {
       "id": "backend/src/controllers/inventory.js:7a7c1fa6976e",
       "file": "backend/src/controllers/inventory.js",
-      "line": 297,
+      "line": 294,
       "function": "expireExpiredLots",
       "class": "SCOPED",
       "tables": [
@@ -3258,7 +3258,7 @@
     {
       "id": "backend/src/controllers/inventory.js:7e4712680823",
       "file": "backend/src/controllers/inventory.js",
-      "line": 302,
+      "line": 299,
       "function": "expireExpiredLots",
       "class": "SCOPED",
       "tables": [
@@ -3273,7 +3273,7 @@
     {
       "id": "backend/src/controllers/inventory.js:c7ffd2a4e0a6",
       "file": "backend/src/controllers/inventory.js",
-      "line": 306,
+      "line": 303,
       "function": "expireExpiredLots",
       "class": "SCOPED",
       "tables": [
@@ -3288,7 +3288,7 @@
     {
       "id": "backend/src/controllers/inventory.js:e467b61e94d0",
       "file": "backend/src/controllers/inventory.js",
-      "line": 311,
+      "line": 308,
       "function": "expireExpiredLots",
       "class": "SCOPED",
       "tables": [
@@ -3303,7 +3303,7 @@
     {
       "id": "backend/src/controllers/inventory.js:fdac421de109",
       "file": "backend/src/controllers/inventory.js",
-      "line": 354,
+      "line": 351,
       "function": "recordMovement",
       "class": "SCOPED",
       "tables": [
@@ -3318,7 +3318,7 @@
     {
       "id": "backend/src/controllers/inventory.js:67b3417a5e31",
       "file": "backend/src/controllers/inventory.js",
-      "line": 378,
+      "line": 375,
       "function": "recordMovement",
       "class": "SCOPED",
       "tables": [
@@ -3333,7 +3333,7 @@
     {
       "id": "backend/src/controllers/inventory.js:105c6002eef9",
       "file": "backend/src/controllers/inventory.js",
-      "line": 492,
+      "line": 489,
       "function": "listInventory",
       "class": "REVIEW",
       "tables": [
@@ -3348,7 +3348,7 @@
     {
       "id": "backend/src/controllers/inventory.js:35e6a43b2142",
       "file": "backend/src/controllers/inventory.js",
-      "line": 537,
+      "line": 534,
       "function": "listInventory",
       "class": "REVIEW",
       "tables": [
@@ -3364,7 +3364,7 @@
     {
       "id": "backend/src/controllers/inventory.js:ccd996324cbb",
       "file": "backend/src/controllers/inventory.js",
-      "line": 553,
+      "line": 550,
       "function": "listInventory",
       "class": "REVIEW",
       "tables": [
@@ -3379,7 +3379,7 @@
     {
       "id": "backend/src/controllers/inventory.js:8b2fbc1620ed",
       "file": "backend/src/controllers/inventory.js",
-      "line": 573,
+      "line": 570,
       "function": "listInventory",
       "class": "SCOPED",
       "tables": [
@@ -3394,7 +3394,7 @@
     {
       "id": "backend/src/controllers/inventory.js:7474fb4cf1bd",
       "file": "backend/src/controllers/inventory.js",
-      "line": 623,
+      "line": 620,
       "function": "listStock",
       "class": "SCOPED",
       "tables": [
@@ -3411,7 +3411,7 @@
     {
       "id": "backend/src/controllers/inventory.js:d0ef95cc6efa",
       "file": "backend/src/controllers/inventory.js",
-      "line": 657,
+      "line": 654,
       "function": "updateStockSettings",
       "class": "SCOPED",
       "tables": [
@@ -3426,7 +3426,7 @@
     {
       "id": "backend/src/controllers/inventory.js:bea324a55c5e",
       "file": "backend/src/controllers/inventory.js",
-      "line": 664,
+      "line": 661,
       "function": "updateStockSettings",
       "class": "SCOPED",
       "tables": [
@@ -3441,7 +3441,7 @@
     {
       "id": "backend/src/controllers/inventory.js:bace7fe52c2f",
       "file": "backend/src/controllers/inventory.js",
-      "line": 698,
+      "line": 695,
       "function": "listLowStockAlerts",
       "class": "SCOPED",
       "tables": [
@@ -3458,7 +3458,7 @@
     {
       "id": "backend/src/controllers/inventory.js:4a60a95540ec",
       "file": "backend/src/controllers/inventory.js",
-      "line": 767,
+      "line": 764,
       "function": "listInventoryTransactions",
       "class": "REVIEW",
       "tables": [
@@ -3475,7 +3475,7 @@
     {
       "id": "backend/src/controllers/inventory.js:50796397b35d",
       "file": "backend/src/controllers/inventory.js",
-      "line": 780,
+      "line": 777,
       "function": "listInventoryTransactions",
       "class": "REVIEW",
       "tables": [
@@ -3492,7 +3492,7 @@
     {
       "id": "backend/src/controllers/inventory.js:398db3bb418a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 851,
+      "line": 848,
       "function": "recordInventoryTransaction",
       "class": "SCOPED",
       "tables": [
@@ -3507,7 +3507,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a1d877bfa833",
       "file": "backend/src/controllers/inventory.js",
-      "line": 867,
+      "line": 864,
       "function": "recordInventoryTransaction",
       "class": "SCOPED",
       "tables": [
@@ -3522,7 +3522,7 @@
     {
       "id": "backend/src/controllers/inventory.js:32f4d84dbc97",
       "file": "backend/src/controllers/inventory.js",
-      "line": 880,
+      "line": 877,
       "function": "recordInventoryTransaction",
       "class": "SCOPED",
       "tables": [
@@ -3537,7 +3537,7 @@
     {
       "id": "backend/src/controllers/inventory.js:92bc06440a10",
       "file": "backend/src/controllers/inventory.js",
-      "line": 890,
+      "line": 887,
       "function": "recordInventoryTransaction",
       "class": "SCOPED",
       "tables": [
@@ -3552,7 +3552,7 @@
     {
       "id": "backend/src/controllers/inventory.js:92db46a0c485",
       "file": "backend/src/controllers/inventory.js",
-      "line": 903,
+      "line": 900,
       "function": "recordInventoryTransaction",
       "class": "SCOPED",
       "tables": [
@@ -3567,7 +3567,7 @@
     {
       "id": "backend/src/controllers/inventory.js:c003fdb8bd13",
       "file": "backend/src/controllers/inventory.js",
-      "line": 994,
+      "line": 991,
       "function": "listInventoryUsage",
       "class": "REVIEW",
       "tables": [
@@ -3584,7 +3584,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6c73ac47bfda",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1045,
+      "line": 1042,
       "function": "createInventoryUsage",
       "class": "SCOPED",
       "tables": [
@@ -3599,7 +3599,7 @@
     {
       "id": "backend/src/controllers/inventory.js:e617b44a78a9",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1058,
+      "line": 1055,
       "function": "createInventoryUsage",
       "class": "SCOPED",
       "tables": [
@@ -3614,7 +3614,7 @@
     {
       "id": "backend/src/controllers/inventory.js:2fa34ba7c9f3",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1067,
+      "line": 1064,
       "function": "createInventoryUsage",
       "class": "SCOPED",
       "tables": [
@@ -3629,7 +3629,7 @@
     {
       "id": "backend/src/controllers/inventory.js:e617b44a78a9",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1085,
+      "line": 1082,
       "function": "createInventoryUsage",
       "class": "SCOPED",
       "tables": [
@@ -3644,7 +3644,7 @@
     {
       "id": "backend/src/controllers/inventory.js:7cc7ea9c0c7a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1094,
+      "line": 1091,
       "function": "createInventoryUsage",
       "class": "SCOPED",
       "tables": [
@@ -3659,7 +3659,7 @@
     {
       "id": "backend/src/controllers/inventory.js:ef0b976d22f7",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1114,
+      "line": 1111,
       "function": "createInventoryUsage",
       "class": "SCOPED",
       "tables": [
@@ -3674,7 +3674,7 @@
     {
       "id": "backend/src/controllers/inventory.js:d4342595cd16",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1147,
+      "line": 1144,
       "function": "deleteInventoryUsage",
       "class": "SCOPED",
       "tables": [
@@ -3689,7 +3689,7 @@
     {
       "id": "backend/src/controllers/inventory.js:8d9db5a13b62",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1180,
+      "line": 1177,
       "function": "listExpiringItems",
       "class": "REVIEW",
       "tables": [
@@ -3704,7 +3704,7 @@
     {
       "id": "backend/src/controllers/inventory.js:9e713466b42c",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1212,
+      "line": 1209,
       "function": "listReorderItems",
       "class": "SCOPED",
       "tables": [
@@ -3721,7 +3721,7 @@
     {
       "id": "backend/src/controllers/inventory.js:dd4af4c87ec9",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1244,
+      "line": 1241,
       "function": "listPurchaseOrders",
       "class": "REVIEW",
       "tables": [
@@ -3738,7 +3738,7 @@
     {
       "id": "backend/src/controllers/inventory.js:0eb902828247",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1293,
+      "line": 1290,
       "function": "createPurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3753,7 +3753,7 @@
     {
       "id": "backend/src/controllers/inventory.js:327207063fac",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1308,
+      "line": 1305,
       "function": "createPurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3768,7 +3768,7 @@
     {
       "id": "backend/src/controllers/inventory.js:2f51daa62409",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1315,
+      "line": 1312,
       "function": "createPurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3783,7 +3783,7 @@
     {
       "id": "backend/src/controllers/inventory.js:3721913d6664",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1323,
+      "line": 1320,
       "function": "createPurchaseOrder",
       "class": "REVIEW",
       "tables": [
@@ -3798,7 +3798,7 @@
     {
       "id": "backend/src/controllers/inventory.js:c966d0427c4b",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1353,
+      "line": 1350,
       "function": "getPurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3811,17 +3811,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:95eb6f04ba6b",
+      "id": "backend/src/controllers/inventory.js:c7648ac0201c",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1358,
+      "line": 1355,
       "function": "getPurchaseOrder",
       "class": "SCOPED",
       "tables": [
         "inventory_items",
         "purchase_order_items"
       ],
-      "sql": "SELECT poi.*, i.name AS item_name, i.unit FROM purchase_order_items poi JOIN inventory_items i ON i.id = poi.inventory_item_id AND i.restaurant_id = poi.restaurant_id WHERE poi.purchase_order_id = $1 AND poi.restaurant_id = $2",
-      "hash": "95eb6f04ba6b",
+      "sql": "SELECT poi.*, i.name AS item_name, i.unit FROM purchase_order_items poi JOIN inventory_items i ON i.id = poi.inventory_item_id AND i.restaurant_id = $2 WHERE poi.purchase_order_id = $1",
+      "hash": "c7648ac0201c",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -3829,7 +3829,7 @@
     {
       "id": "backend/src/controllers/inventory.js:fd5c7a601a5a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1383,
+      "line": 1380,
       "function": "receivePurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3844,7 +3844,7 @@
     {
       "id": "backend/src/controllers/inventory.js:73563479d913",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1402,
+      "line": 1399,
       "function": "receivePurchaseOrder",
       "class": "REVIEW",
       "tables": [
@@ -3859,7 +3859,7 @@
     {
       "id": "backend/src/controllers/inventory.js:0fde09811f50",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1429,
+      "line": 1426,
       "function": "receivePurchaseOrder",
       "class": "REVIEW",
       "tables": [
@@ -3874,7 +3874,7 @@
     {
       "id": "backend/src/controllers/inventory.js:1252d561b9cb",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1459,
+      "line": 1456,
       "function": "receivePurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3889,7 +3889,7 @@
     {
       "id": "backend/src/controllers/inventory.js:fe6fcb5b1afd",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1466,
+      "line": 1463,
       "function": "receivePurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3904,7 +3904,7 @@
     {
       "id": "backend/src/controllers/inventory.js:208703fcf0f0",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1471,
+      "line": 1468,
       "function": "receivePurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3919,7 +3919,7 @@
     {
       "id": "backend/src/controllers/inventory.js:cd8a43841631",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1481,
+      "line": 1478,
       "function": "receivePurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3934,7 +3934,7 @@
     {
       "id": "backend/src/controllers/inventory.js:f00ba1aeab04",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1488,
+      "line": 1485,
       "function": "receivePurchaseOrder",
       "class": "REVIEW",
       "tables": [
@@ -3949,7 +3949,7 @@
     {
       "id": "backend/src/controllers/inventory.js:5aeb44f8e02f",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1493,
+      "line": 1490,
       "function": "receivePurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3964,7 +3964,7 @@
     {
       "id": "backend/src/controllers/inventory.js:00ea31b69040",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1498,
+      "line": 1495,
       "function": "receivePurchaseOrder",
       "class": "SCOPED",
       "tables": [
@@ -3979,7 +3979,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a8593b7593af",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1590,
+      "line": 1587,
       "function": "createInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -3994,7 +3994,7 @@
     {
       "id": "backend/src/controllers/inventory.js:dd4fb857bb44",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1599,
+      "line": 1596,
       "function": "createInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4009,7 +4009,7 @@
     {
       "id": "backend/src/controllers/inventory.js:5c14350fded1",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1613,
+      "line": 1610,
       "function": "createInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4024,7 +4024,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a545a158d857",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1647,
+      "line": 1644,
       "function": "createInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4039,7 +4039,7 @@
     {
       "id": "backend/src/controllers/inventory.js:00972d815057",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1658,
+      "line": 1655,
       "function": "createInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4054,7 +4054,7 @@
     {
       "id": "backend/src/controllers/inventory.js:e45863652af3",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1663,
+      "line": 1660,
       "function": "createInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4069,7 +4069,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a2d40b69e821",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1706,
+      "line": 1703,
       "function": "pickBranchId",
       "class": "REVIEW",
       "tables": [
@@ -4078,14 +4078,14 @@
       ],
       "sql": "SELECT t.id, t.restaurant_id, t.from_branch_id, t.to_branch_id, t.status, t.notes, t.created_by, t.created_at, t.updated_at, t.received_at, COALESCE((SELECT json_agg(json_build_object( 'id', i.id, 'inventory_item_id', i.inventory_item_id...",
       "hash": "a2d40b69e821",
-      "reason": "no tenant filter in the literal, but restaurant_id appears at line 1706 in pickBranchId; confirm the statement is covered",
+      "reason": "no tenant filter in the literal, but restaurant_id appears at line 1703 in pickBranchId; confirm the statement is covered",
       "allowed": true,
       "allowReason": "TRANSFER_SELECT constant: it has no WHERE of its own, and every call site appends WHERE t.restaurant_id = $1 (line 1722). The checker reads the constant alone."
     },
     {
       "id": "backend/src/controllers/inventory.js:80cac878e051",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1798,
+      "line": 1795,
       "function": "createInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4100,7 +4100,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6405cc79a10a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1809,
+      "line": 1806,
       "function": "createInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4115,7 +4115,7 @@
     {
       "id": "backend/src/controllers/inventory.js:c7ffd2a4e0a6",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1820,
+      "line": 1817,
       "function": "createInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4130,7 +4130,7 @@
     {
       "id": "backend/src/controllers/inventory.js:e342f1df1a80",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1831,
+      "line": 1828,
       "function": "createInventoryTransfer",
       "class": "REVIEW",
       "tables": [
@@ -4145,7 +4145,7 @@
     {
       "id": "backend/src/controllers/inventory.js:aca71ed263b6",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1862,
+      "line": 1859,
       "function": "createInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4160,7 +4160,7 @@
     {
       "id": "backend/src/controllers/inventory.js:1f42059ba8a5",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1897,
+      "line": 1894,
       "function": "receiveInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4173,16 +4173,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:e2dd8cd920a5",
+      "id": "backend/src/controllers/inventory.js:ba88d48bfbfe",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1910,
+      "line": 1907,
       "function": "receiveInventoryTransfer",
       "class": "SCOPED",
       "tables": [
-        "inventory_transfer_items"
+        "inventory_transfer_items",
+        "inventory_transfers"
       ],
-      "sql": "SELECT id, inventory_item_id, to_inventory_item_id, quantity, item_name, item_unit, unit_cost FROM inventory_transfer_items WHERE transfer_id = $1 AND restaurant_id = $2",
-      "hash": "e2dd8cd920a5",
+      "sql": "SELECT iti.id, iti.inventory_item_id, iti.to_inventory_item_id, iti.quantity, iti.item_name, iti.item_unit, iti.unit_cost FROM inventory_transfer_items iti JOIN inventory_transfers it ON it.id = iti.transfer_id AND it.restaurant_id = $2 ...",
+      "hash": "ba88d48bfbfe",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -4218,16 +4219,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/inventory.js:4dd5fc40eeb7",
+      "id": "backend/src/controllers/inventory.js:357b57c93967",
       "file": "backend/src/controllers/inventory.js",
       "line": 1944,
       "function": "receiveInventoryTransfer",
       "class": "SCOPED",
       "tables": [
-        "inventory_transfer_items"
+        "inventory_transfer_items",
+        "inventory_transfers"
       ],
-      "sql": "UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2 AND restaurant_id = $3",
-      "hash": "4dd5fc40eeb7",
+      "sql": "UPDATE inventory_transfer_items iti SET to_inventory_item_id = $1 WHERE iti.id = $2 AND EXISTS (SELECT 1 FROM inventory_transfers it WHERE it.id = iti.transfer_id AND it.restaurant_id = $3)",
+      "hash": "357b57c93967",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -4235,7 +4237,7 @@
     {
       "id": "backend/src/controllers/inventory.js:aca71ed263b6",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1949,
+      "line": 1951,
       "function": "receiveInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4250,7 +4252,7 @@
     {
       "id": "backend/src/controllers/inventory.js:76bd3ccdc9af",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1968,
+      "line": 1970,
       "function": "cancelInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4265,7 +4267,7 @@
     {
       "id": "backend/src/controllers/inventory.js:9807f03f433d",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1982,
+      "line": 1984,
       "function": "cancelInventoryTransfer",
       "class": "SCOPED",
       "tables": [
@@ -4280,7 +4282,7 @@
     {
       "id": "backend/src/controllers/inventory.js:fcc73483286a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 1997,
+      "line": 1999,
       "function": "loadCountDetail",
       "class": "SCOPED",
       "tables": [
@@ -4296,7 +4298,7 @@
     {
       "id": "backend/src/controllers/inventory.js:0bcbcb01cd83",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2007,
+      "line": 2009,
       "function": "loadCountDetail",
       "class": "SCOPED",
       "tables": [
@@ -4312,7 +4314,7 @@
     {
       "id": "backend/src/controllers/inventory.js:35ad18a6bae5",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2041,
+      "line": 2043,
       "function": "listInventoryCounts",
       "class": "REVIEW",
       "tables": [
@@ -4329,7 +4331,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a5f01ae76292",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2082,
+      "line": 2084,
       "function": "createInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4344,7 +4346,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6e0332d7291c",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2093,
+      "line": 2095,
       "function": "ids",
       "class": "SCOPED",
       "tables": [
@@ -4360,7 +4362,7 @@
     {
       "id": "backend/src/controllers/inventory.js:4581e5e47259",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2103,
+      "line": 2105,
       "function": "ids",
       "class": "SCOPED",
       "tables": [
@@ -4376,7 +4378,7 @@
     {
       "id": "backend/src/controllers/inventory.js:66bb2d6be4a6",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2114,
+      "line": 2116,
       "function": "ids",
       "class": "REVIEW",
       "tables": [
@@ -4391,7 +4393,7 @@
     {
       "id": "backend/src/controllers/inventory.js:483ba28466f8",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2163,
+      "line": 2165,
       "function": "updateInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4406,7 +4408,7 @@
     {
       "id": "backend/src/controllers/inventory.js:ca6ae0307995",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2176,
+      "line": 2178,
       "function": "updateInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4421,7 +4423,7 @@
     {
       "id": "backend/src/controllers/inventory.js:0a94c259d306",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2193,
+      "line": 2195,
       "function": "updateInventoryCount",
       "class": "REVIEW",
       "tables": [
@@ -4436,7 +4438,7 @@
     {
       "id": "backend/src/controllers/inventory.js:8da2a3010211",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2203,
+      "line": 2205,
       "function": "updateInventoryCount",
       "class": "REVIEW",
       "tables": [
@@ -4451,7 +4453,7 @@
     {
       "id": "backend/src/controllers/inventory.js:7e04c9a3bf16",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2237,
+      "line": 2239,
       "function": "postInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4466,7 +4468,7 @@
     {
       "id": "backend/src/controllers/inventory.js:5e1c575a5b71",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2255,
+      "line": 2257,
       "function": "postInventoryCount",
       "class": "REVIEW",
       "tables": [
@@ -4481,7 +4483,7 @@
     {
       "id": "backend/src/controllers/inventory.js:947159345869",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2276,
+      "line": 2278,
       "function": "postInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4497,7 +4499,7 @@
     {
       "id": "backend/src/controllers/inventory.js:d1719b6fb790",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2283,
+      "line": 2285,
       "function": "postInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4512,7 +4514,7 @@
     {
       "id": "backend/src/controllers/inventory.js:45c0f36d25a3",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2305,
+      "line": 2307,
       "function": "cancelInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4527,7 +4529,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6fbf7be38c8c",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2315,
+      "line": 2317,
       "function": "cancelInventoryCount",
       "class": "SCOPED",
       "tables": [
@@ -4542,7 +4544,7 @@
     {
       "id": "backend/src/controllers/inventory.js:c3ce5d7574e8",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2366,
+      "line": 2368,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4557,7 +4559,7 @@
     {
       "id": "backend/src/controllers/inventory.js:f0a7091a186b",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2376,
+      "line": 2378,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4572,7 +4574,7 @@
     {
       "id": "backend/src/controllers/inventory.js:0d94c3cb1d9e",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2389,
+      "line": 2391,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4587,7 +4589,7 @@
     {
       "id": "backend/src/controllers/inventory.js:92f6316888a4",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2398,
+      "line": 2400,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4602,7 +4604,7 @@
     {
       "id": "backend/src/controllers/inventory.js:bb0cb375b530",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2505,
+      "line": 2507,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4617,7 +4619,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a545a158d857",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2512,
+      "line": 2514,
       "function": "updateInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4632,7 +4634,7 @@
     {
       "id": "backend/src/controllers/inventory.js:c7f37da243e0",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2529,
+      "line": 2531,
       "function": "supplierPerformance",
       "class": "SCOPED",
       "tables": [
@@ -4649,7 +4651,7 @@
     {
       "id": "backend/src/controllers/inventory.js:454802b10f69",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2592,
+      "line": 2594,
       "function": "createReorderDrafts",
       "class": "SCOPED",
       "tables": [
@@ -4665,7 +4667,7 @@
     {
       "id": "backend/src/controllers/inventory.js:7ff1cfcfbb44",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2609,
+      "line": 2611,
       "function": "createReorderDrafts",
       "class": "SCOPED",
       "tables": [
@@ -4680,7 +4682,7 @@
     {
       "id": "backend/src/controllers/inventory.js:3e9ff8fbe89a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2620,
+      "line": 2622,
       "function": "createReorderDrafts",
       "class": "SCOPED",
       "tables": [
@@ -4695,7 +4697,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a02e88eaf462",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2628,
+      "line": 2630,
       "function": "createReorderDrafts",
       "class": "REVIEW",
       "tables": [
@@ -4710,7 +4712,7 @@
     {
       "id": "backend/src/controllers/inventory.js:61d3b668c5c2",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2674,
+      "line": 2676,
       "function": "inventoryForecast",
       "class": "SCOPED",
       "tables": [
@@ -4726,7 +4728,7 @@
     {
       "id": "backend/src/controllers/inventory.js:cb739e7fe88e",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2723,
+      "line": 2725,
       "function": "computeSuggestions",
       "class": "SCOPED",
       "tables": [
@@ -4746,7 +4748,7 @@
     {
       "id": "backend/src/controllers/inventory.js:c0966988e773",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2850,
+      "line": 2852,
       "function": "createSuggestionsOrder",
       "class": "SCOPED",
       "tables": [
@@ -4761,7 +4763,7 @@
     {
       "id": "backend/src/controllers/inventory.js:448245a769ab",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2860,
+      "line": 2862,
       "function": "createSuggestionsOrder",
       "class": "SCOPED",
       "tables": [
@@ -4776,7 +4778,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a02e88eaf462",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2867,
+      "line": 2869,
       "function": "createSuggestionsOrder",
       "class": "REVIEW",
       "tables": [
@@ -4791,7 +4793,7 @@
     {
       "id": "backend/src/controllers/inventory.js:fdd8db65a57f",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2908,
+      "line": 2910,
       "function": "listLots",
       "class": "SCOPED",
       "tables": [
@@ -4808,7 +4810,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6b1682a9c85a",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2958,
+      "line": 2960,
       "function": "materialsKpi",
       "class": "SCOPED",
       "tables": [
@@ -4823,7 +4825,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6e7c7882c37d",
       "file": "backend/src/controllers/inventory.js",
-      "line": 2989,
+      "line": 2991,
       "function": "listInventoryCategories",
       "class": "SCOPED",
       "tables": [
@@ -4838,7 +4840,7 @@
     {
       "id": "backend/src/controllers/inventory.js:38eca4fe07ee",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3013,
+      "line": 3015,
       "function": "createInventoryCategory",
       "class": "SCOPED",
       "tables": [
@@ -4853,7 +4855,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6e9779c8e383",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3036,
+      "line": 3038,
       "function": "deleteInventoryCategory",
       "class": "SCOPED",
       "tables": [
@@ -4868,7 +4870,7 @@
     {
       "id": "backend/src/controllers/inventory.js:6de2b3d48290",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3043,
+      "line": 3045,
       "function": "deleteInventoryCategory",
       "class": "SCOPED",
       "tables": [
@@ -4883,7 +4885,7 @@
     {
       "id": "backend/src/controllers/inventory.js:7a96537543f8",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3057,
+      "line": 3059,
       "function": "runExpirySweep",
       "class": "UNSCOPED",
       "tables": [
@@ -4898,7 +4900,7 @@
     {
       "id": "backend/src/controllers/inventory.js:9df44a7ce2fb",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3087,
+      "line": 3089,
       "function": "wasteReport",
       "class": "REVIEW",
       "tables": [
@@ -4914,7 +4916,7 @@
     {
       "id": "backend/src/controllers/inventory.js:fe6fcb5b1afd",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3111,
+      "line": 3113,
       "function": "deleteInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4929,7 +4931,7 @@
     {
       "id": "backend/src/controllers/inventory.js:ac1fa598f8a9",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3122,
+      "line": 3124,
       "function": "deleteInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4944,7 +4946,7 @@
     {
       "id": "backend/src/controllers/inventory.js:e301b62ca489",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3128,
+      "line": 3130,
       "function": "deleteInventoryItem",
       "class": "SCOPED",
       "tables": [
@@ -4959,7 +4961,7 @@
     {
       "id": "backend/src/controllers/inventory.js:a8593b7593af",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3307,
+      "line": 3309,
       "function": "validRows",
       "class": "SCOPED",
       "tables": [
@@ -4974,7 +4976,7 @@
     {
       "id": "backend/src/controllers/inventory.js:dd4fb857bb44",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3317,
+      "line": 3319,
       "function": "validRows",
       "class": "SCOPED",
       "tables": [
@@ -4989,7 +4991,7 @@
     {
       "id": "backend/src/controllers/inventory.js:b1e10052081b",
       "file": "backend/src/controllers/inventory.js",
-      "line": 3327,
+      "line": 3329,
       "function": "validRows",
       "class": "SCOPED",
       "tables": [
@@ -7515,7 +7517,7 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/payments.js:dc73e7918fb5",
+      "id": "backend/src/controllers/payments.js:9b2c5b16ab0a",
       "file": "backend/src/controllers/payments.js",
       "line": 167,
       "function": "addPayment",
@@ -7523,8 +7525,8 @@
       "tables": [
         "inventory_stock"
       ],
-      "sql": "INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id) VALUES ($1, $2, $3) ON CONFLICT (inventory_item_id, branch_id) DO NOTHING",
-      "hash": "dc73e7918fb5",
+      "sql": "INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id) VALUES ($1, $2, $3) ON CONFLICT (restaurant_id, inventory_item_id, branch_id) DO NOTHING",
+      "hash": "9b2c5b16ab0a",
       "reason": "",
       "allowed": false,
       "allowReason": ""

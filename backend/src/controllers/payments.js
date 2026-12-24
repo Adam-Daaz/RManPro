@@ -166,7 +166,7 @@ async function addPayment(req, res) {
       await client.query(
         `INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id)
          VALUES ($1, $2, $3)
-         ON CONFLICT (inventory_item_id, branch_id) DO NOTHING`,
+         ON CONFLICT (restaurant_id, inventory_item_id, branch_id) DO NOTHING`,
         [restaurantId, invItemId, stockBranchId]
       );
       const stockRes = await client.query(

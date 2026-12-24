@@ -108,15 +108,12 @@ function directionQty(type, raw) {
 }
 
 async function lockStock(client, restaurantId, itemId, branchId) {
-  // The primary key is (inventory_item_id, branch_id) without restaurant_id
-  // (see database/56_inventory_stock.sql). That lets two restaurants collide on
-  // one stock row, so the insert and the lock both carry restaurant_id and the
-  // schema migration is tracked separately. Until the key includes
-  // restaurant_id, a conflict here can still hit another tenant's row.
+  // The primary key is (restaurant_id, inventory_item_id, branch_id)
+  // (database/91_inventory_stock_restaurant_key.sql).
   await client.query(
     `INSERT INTO inventory_stock (restaurant_id, inventory_item_id, branch_id)
      VALUES ($1, $2, $3)
-     ON CONFLICT (inventory_item_id, branch_id) DO NOTHING`,
+     ON CONFLICT (restaurant_id, inventory_item_id, branch_id) DO NOTHING`,
     [restaurantId, itemId, branchId]
   );
   const result = await client.query(
@@ -1357,8 +1354,8 @@ async function getPurchaseOrder(req, res) {
   const items = await pool.query(
     `SELECT poi.*, i.name AS item_name, i.unit
        FROM purchase_order_items poi
-       JOIN inventory_items i ON i.id = poi.inventory_item_id AND i.restaurant_id = poi.restaurant_id
-      WHERE poi.purchase_order_id = $1 AND poi.restaurant_id = $2`,
+       JOIN inventory_items i ON i.id = poi.inventory_item_id AND i.restaurant_id = $2
+      WHERE poi.purchase_order_id = $1`,
     [id.trim(), restaurantId]
   );
   res.json({ purchase_order: po.rows[0], items: items.rows });
@@ -1907,7 +1904,10 @@ async function receiveInventoryTransfer(req, res) {
       return res.status(200).json({ message: "transfer already " + transfer.status, transfer: { id: transfer.id, status: transfer.status } });
     }
     const items = await client.query(
-      "SELECT id, inventory_item_id, to_inventory_item_id, quantity, item_name, item_unit, unit_cost FROM inventory_transfer_items WHERE transfer_id = $1 AND restaurant_id = $2",
+      `SELECT iti.id, iti.inventory_item_id, iti.to_inventory_item_id, iti.quantity, iti.item_name, iti.item_unit, iti.unit_cost
+         FROM inventory_transfer_items iti
+         JOIN inventory_transfers it ON it.id = iti.transfer_id AND it.restaurant_id = $2
+        WHERE iti.transfer_id = $1`,
       [id.trim(), restaurantId]
     );
     for (const it of items.rows) {
@@ -1941,7 +1941,9 @@ async function receiveInventoryTransfer(req, res) {
         noteIn: `Transfer ${id} in`,
       });
       await client.query(
-        "UPDATE inventory_transfer_items SET to_inventory_item_id = $1 WHERE id = $2 AND restaurant_id = $3",
+        `UPDATE inventory_transfer_items iti SET to_inventory_item_id = $1
+          WHERE iti.id = $2
+            AND EXISTS (SELECT 1 FROM inventory_transfers it WHERE it.id = iti.transfer_id AND it.restaurant_id = $3)`,
         [itemId, it.id, restaurantId]
       );
     }

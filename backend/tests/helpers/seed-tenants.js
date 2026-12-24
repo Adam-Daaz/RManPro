@@ -56,7 +56,7 @@ async function ensureStaff(pool, id, restaurantId, name, phone, role) {
 // True when the recovery code is unused for the given staff. The controller
 // hashes the code with the same function the login uses.
 async function seedRecoveryCode(pool, staffId, code) {
-  const mfa = require("../src/services/mfa");
+  const mfa = require("../../src/services/mfa");
   await pool.query(
     `INSERT INTO mfa_recovery_codes (staff_id, code_hash)
      VALUES ($1, $2)

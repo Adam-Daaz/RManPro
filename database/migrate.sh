@@ -135,6 +135,8 @@ MIGRATIONS="
 88_alert_settings.sql
 89_suppliers.sql
 90_aggregators.sql
+91_inventory_stock_restaurant_key.sql
+92_inventory_stock_conflict_key.sql
 "
 
 psql_run() {
