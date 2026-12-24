@@ -1,8 +1,8 @@
 "use strict";
 
 const jwt = require("jsonwebtoken");
-
 const { jwtSecret } = require("../config");
+const { enterTenantContext } = require("../lib/tenant-log-context");
 const { runWithTenant } = require("../db/tenant-context");
 
 /**
@@ -40,6 +40,10 @@ function authenticateToken(req, res, next) {
       //payload: { sub: userId, role, restaurant_id, iat, exp }
       req.user = payload;
       req.restaurant_id = payload.restaurant_id;
+      enterTenantContext(payload.restaurant_id);
+      if (req.log && typeof req.log.child === "function") {
+        req.log = req.log.child({ tenant_id: payload.restaurant_id });
+      }
       // The tenant comes from the verified token only. Every query in this
       // request runs with app.restaurant_id set to this value.
       runWithTenant(payload.restaurant_id, next);

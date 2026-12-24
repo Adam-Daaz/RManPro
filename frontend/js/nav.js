@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.836.0",
+      ar: "tenant_id في logs عبر AsyncLocalStorage + mixin. لا تغيير في الشاشات.",
+      en: "tenant_id in logs via AsyncLocalStorage + mixin. No screen changes.",
+    },
+    {
       version: "0.835.0",
       ar: "حد rate limit لكل مستأجر (in-memory) مع 429. لا تغيير في الشاشات.",
       en: "Per-tenant in-memory rate limit with 429. No screen changes.",

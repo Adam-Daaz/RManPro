@@ -54,8 +54,11 @@ const tenantsRouter = require("./routes/tenants");
 const isProduction = process.env.NODE_ENV === "production";
 const frontendDir = path.join(__dirname, "..", "..", "frontend");
 
+const { getTenantId } = require("./lib/tenant-log-context");
+
 const logger = pino({
   level: process.env.LOG_LEVEL || (isProduction ? "info" : "debug"),
+  mixin: () => ({ tenant_id: getTenantId() }),
   redact: [
     "req.headers.authorization",
     "req.headers.cookie",
