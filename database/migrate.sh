@@ -142,6 +142,7 @@ MIGRATIONS="
 91_inventory_stock_restaurant_key.sql
 92_inventory_stock_conflict_key.sql
 93_tenant_roles.sql
+94_tenant_columns.sql
 "
 
 psql_run() {
