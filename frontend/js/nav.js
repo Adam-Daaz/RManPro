@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.822.0",
+      ar: "اختبارات RLS على مستوى DB بدور rman_app: tenant A لا يرى staff tenant B، والكتابة لـ tenant B مرفوضة، وسياق فارغ يعطي 0 صفوف. لا تغيير في الشاشات.",
+      en: "Database-level RLS tests as rman_app: tenant A cannot see tenant B staff, writes for tenant B are denied, and empty context returns 0 rows. No screen changes.",
+    },
+    {
       version: "0.821.0",
       ar: "اختبارات end-to-end عبر مستأجرين (طلبات + عملاء) بـ JWT حقيقي: tenant B لا يرى بيانات tenant A. لا تغيير في الشاشات.",
       en: "End-to-end cross-tenant API tests (orders + customers) with real JWTs: tenant B cannot see tenant A data. No screen changes.",
