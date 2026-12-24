@@ -408,7 +408,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.800.0, at `origin/beam`. Stage A done. Stage B: Phases 5, 6 and 7 are done on paper. Stage C is next.**
+**Current: 0.801.0, at `origin/beam`. Stage A done. Stage B: Phases 5, 6 and 7 are done on paper. Stage C is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -458,8 +458,8 @@ There is no database here, so it and all the runtime scoping above are
 unverified. Apply it, watch for the duplicate-pair guard, then run
 `npm run audit:inventory` and the test suite.
 
-Version bumped to 0.800.0 after the Phase 6 review. The migration is still not
-applied.
+Version bumped to 0.800.0 after the Phase 6 review, then to 0.801.0 after
+Phase 7 (`c48105b`). The migration is still not applied.
 
 ### Phase 7 closed on paper
 
@@ -542,7 +542,7 @@ attempt adds a failing test first, then the smallest fix.
    column; their ownership comes from the parent row.
 4. `docs/tenant-inventory.md` was not regenerated after the rollback.
 5. `backend/package-lock.json` still says 0.777.117 while package.json is
-   0.800.0. Pre-existing.
+   0.801.0. Pre-existing.
 
 ### Next
 
