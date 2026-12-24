@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.841.0",
+      ar: "feature flags per tenant. لا تغيير في الشاشات.",
+      en: "Per-tenant feature flags. No screen changes.",
+    },
+    {
       version: "0.840.0",
       ar: "تصدير بيانات مستأجر (JSON). لا تغيير في الشاشات.",
       en: "Tenant data export (JSON). No screen changes.",

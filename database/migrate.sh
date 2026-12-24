@@ -149,6 +149,7 @@ MIGRATIONS="
 98_rls_batch4.sql
 99_tenant_api_keys.sql
 100_tenant_archive.sql
+101_tenant_feature_flags.sql
 "
 
 psql_run() {
