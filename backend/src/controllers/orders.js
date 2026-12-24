@@ -4,6 +4,7 @@ const { handleError } = require("../lib/http-error");
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const { runWithTenant } = require("../db/tenant-context");
 const { recordAudit } = require("../lib/audit");
 const { notifyLowStock } = require("../services/alerts");
 const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
@@ -1833,6 +1834,12 @@ async function createPublicOrder(req, res) {
   const orderType = data.order_type || (data.table_id ? "dine_in" : "takeaway");
   const table_id = data.table_id || null;
 
+  await runWithTenant(restaurantId, () =>
+    createPublicOrderForRestaurant(req, res, data, restaurantId, orderType, table_id)
+  );
+}
+
+async function createPublicOrderForRestaurant(req, res, data, restaurantId, orderType, table_id) {
   // Resolve customer (best-effort) by phone.
   const customerRow = await resolveCustomer(restaurantId, {
     customer_id: null,

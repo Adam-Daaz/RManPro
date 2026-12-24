@@ -48,6 +48,29 @@ if (isProduction && jwtRefreshSecret === jwtSecret) {
   );
 }
 
+// The API runs as the least-privilege role rman_app (migration 93). Keep the
+// owner URL (DATABASE_URL) for migrations and fixtures; replace the user and
+// password with rman_app and RMAN_APP_PASSWORD for the app pool.
+function buildAppDatabaseUrl(databaseUrl) {
+  const envPassword = process.env.RMAN_APP_PASSWORD;
+  const hasEnvPassword = typeof envPassword === "string" && envPassword.trim() !== "";
+  const url = new URL(databaseUrl);
+  if (url.username === "rman_app" && !hasEnvPassword) return databaseUrl;
+  if (hasEnvPassword) {
+    url.username = "rman_app";
+    url.password = envPassword;
+    return url.toString();
+  }
+  if (isProduction) {
+    throw new Error("RMAN_APP_PASSWORD is required when NODE_ENV=production");
+  }
+  url.username = "rman_app";
+  url.password = "local_dev_password";
+  return url.toString();
+}
+
+const databaseUrl = read("DATABASE_URL", DEV_DATABASE_URL);
+
 const config = {
   isProduction,
   // One source for the app version: backend/package.json. The frontend reads
@@ -56,7 +79,8 @@ const config = {
   demoMode: process.env.DEMO_MODE === "true",
   port: Number(process.env.PORT || 3000),
   host: process.env.HOST || "0.0.0.0",
-  databaseUrl: read("DATABASE_URL", DEV_DATABASE_URL),
+  databaseUrl,
+  appDatabaseUrl: buildAppDatabaseUrl(databaseUrl),
   jwtSecret,
   jwtRefreshSecret,
   pgPoolMax: Number(process.env.PG_POOL_MAX || 10),

@@ -3,6 +3,7 @@
 const request = require("supertest");
 const app = require("../src/app");
 const { pool } = require("../src/db/pool");
+const { adminPool } = require("./helpers/db");
 
 const RESTAURANT_ID = "a0000000-0000-0000-0000-000000000001";
 
@@ -69,7 +70,7 @@ afterAll(async () => {
   if (orderIds.length > 0) {
     // order_status_log is append-only, so lift its guard only to remove the
     // rows this test created and free the foreign key on orders.
-    await pool.query("ALTER TABLE order_status_log DISABLE TRIGGER trg_order_status_log_immutable");
+    await adminPool.query("ALTER TABLE order_status_log DISABLE TRIGGER trg_order_status_log_immutable");
     try {
       for (const oid of orderIds) {
         await pool.query("DELETE FROM payments WHERE order_id = $1", [oid]);
@@ -78,7 +79,7 @@ afterAll(async () => {
         await pool.query("DELETE FROM orders WHERE id = $1", [oid]);
       }
     } finally {
-      await pool.query("ALTER TABLE order_status_log ENABLE TRIGGER trg_order_status_log_immutable");
+      await adminPool.query("ALTER TABLE order_status_log ENABLE TRIGGER trg_order_status_log_immutable");
     }
   }
   if (payItemId) {
@@ -103,6 +104,7 @@ afterAll(async () => {
     await pool.query("DELETE FROM branches WHERE id = ANY($1::uuid[])", [[branchA, branchB].filter(Boolean)]);
   }
   await pool.end();
+  await adminPool.end();
 });
 
 describe("inventory stock phase 2", () => {

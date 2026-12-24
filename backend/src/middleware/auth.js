@@ -3,6 +3,7 @@
 const jwt = require("jsonwebtoken");
 
 const { jwtSecret } = require("../config");
+const { runWithTenant } = require("../db/tenant-context");
 
 /**
  * Verify JWT token from Authorization header.
@@ -39,7 +40,9 @@ function authenticateToken(req, res, next) {
       //payload: { sub: userId, role, restaurant_id, iat, exp }
       req.user = payload;
       req.restaurant_id = payload.restaurant_id;
-      next();
+      // The tenant comes from the verified token only. Every query in this
+      // request runs with app.restaurant_id set to this value.
+      runWithTenant(payload.restaurant_id, next);
     }
   );
 }

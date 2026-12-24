@@ -18,6 +18,7 @@
 
 const crypto = require("node:crypto");
 const { pool } = require("../db/pool");
+const { runWithTenant } = require("../db/tenant-context");
 const { handleError } = require("../lib/http-error");
 const { insertOrderWithItems } = require("./orders");
 
@@ -256,8 +257,16 @@ async function intakeOrder(req, res) {
       return res.status(401).json({ error: { code: "unauthorized", message: "invalid channel key" } });
     }
     const ch = channel.rows[0];
+    await runWithTenant(ch.restaurant_id, () =>
+      intakeOrderForChannel(req, res, provider, body, externalOrderId, items, ch)
+    );
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
 
-    const existing = await pool.query(
+async function intakeOrderForChannel(req, res, provider, body, externalOrderId, items, ch) {
+  const existing = await pool.query(
       "SELECT order_id FROM aggregator_orders WHERE channel_id = $1 AND external_order_id = $2",
       [ch.id, externalOrderId]
     );
@@ -337,9 +346,6 @@ async function intakeOrder(req, res) {
     } finally {
       client.release();
     }
-  } catch (err) {
-    handleError(res, err, req);
-  }
 }
 
 /**

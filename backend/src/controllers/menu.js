@@ -3,6 +3,7 @@
 const { handleError } = require("../lib/http-error");
 
 const { pool } = require("../db/pool");
+const { runWithTenant } = require("../db/tenant-context");
 const { recordAudit } = require("../lib/audit");
 const { prepEstimatesByItem } = require("./prep-estimate");
 const z = require("zod");
@@ -632,6 +633,12 @@ async function publicMenu(req, res) {
     });
   }
 
+  await runWithTenant(restaurantId, () =>
+    publicMenuForRestaurant(res, restaurantId, tableId, tableNumber)
+  );
+}
+
+async function publicMenuForRestaurant(res, restaurantId, tableId, tableNumber) {
   const result = await pool.query(
     `SELECT c.id AS category_id, c.name AS category_name, c.name_en AS category_name_en,
             c.station, c.sort_order AS category_sort,
