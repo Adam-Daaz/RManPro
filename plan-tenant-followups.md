@@ -26,7 +26,7 @@
 - **الخطر**: primary-key lookup بدون ownership check → tenant leak.
 - **التحقق**: audit shows 0 REVIEW, 0 unallowed.
 
-## 3. اختبار عزل WebSocket rooms بين مستأجرين
+## 3. اختبار عزل WebSocket rooms بين مستأجرين ✅ DONE (v0.816.0)
 - **الهدف**: ضمان عدم تسرب events عبر WS room.
 - **الملفات**: `backend/src/ws/*`, `backend/tests/`.
 - **الخطوات**:

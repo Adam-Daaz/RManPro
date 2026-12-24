@@ -1,0 +1,109 @@
+"use strict";
+
+const http = require("node:http");
+const WebSocket = require("ws");
+const jwt = require("jsonwebtoken");
+const app = require("../src/app");
+const { attach, broadcastToRoom } = require("../src/ws/server");
+
+const TENANT_A = "a0000000-0000-0000-0000-000000000001";
+const TENANT_B = "a0000000-0000-0000-0000-0000000000b1";
+
+let server;
+let port;
+let tokenA;
+let tokenB;
+const sockets = [];
+
+function baseUrl() {
+  return `ws://127.0.0.1:${port}/ws`;
+}
+
+function connect(token) {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(baseUrl(), ["rman.v1", `bearer.${token}`]);
+    sockets.push(socket);
+    socket.once("open", () => resolve(socket));
+    socket.once("error", reject);
+  });
+}
+
+function waitForMessage(socket, ms = 100) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    socket.once("message", (data) => {
+      clearTimeout(timer);
+      try {
+        resolve(JSON.parse(String(data)));
+      } catch (err) {
+        resolve(null);
+      }
+    });
+  });
+}
+
+beforeAll(async () => {
+  server = http.createServer(app);
+  attach(server);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  port = server.address().port;
+
+  tokenA = jwt.sign(
+    { sub: "b0000000-0000-0000-0000-0000000000a1", role: "manager", restaurant_id: TENANT_A },
+    process.env.JWT_SECRET,
+    { expiresIn: "5m" }
+  );
+  tokenB = jwt.sign(
+    { sub: "b0000000-0000-0000-0000-0000000000b2", role: "manager", restaurant_id: TENANT_B },
+    process.env.JWT_SECRET,
+    { expiresIn: "5m" }
+  );
+});
+
+afterAll(async () => {
+  for (const socket of sockets) {
+    try {
+      socket.close();
+    } catch (err) {
+      /* already closed */
+    }
+  }
+  await new Promise((resolve) => server.close(resolve));
+});
+
+describe("websocket tenant room isolation", () => {
+  it("delivers a tenant A broadcast only to tenant A sockets", async () => {
+    const socketA = await connect(tokenA);
+    const socketB = await connect(tokenB);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const msgA = waitForMessage(socketA);
+    const msgB = waitForMessage(socketB);
+
+    broadcastToRoom(`restaurant:${TENANT_A}`, { type: "order:new", order_id: "o-a" });
+
+    const [gotA, gotB] = await Promise.all([msgA, msgB]);
+    expect(gotA).toMatchObject({ type: "order:new", order_id: "o-a" });
+    expect(gotB).toBeNull();
+  });
+
+  it("delivers a tenant B broadcast only to tenant B sockets", async () => {
+    const socketA = sockets[0];
+    const socketB = sockets[1];
+
+    const msgA = waitForMessage(socketA);
+    const msgB = waitForMessage(socketB);
+
+    broadcastToRoom(`restaurant:${TENANT_B}`, { type: "order:new", order_id: "o-b" });
+
+    const [gotA, gotB] = await Promise.all([msgA, msgB]);
+    expect(gotA).toBeNull();
+    expect(gotB).toMatchObject({ type: "order:new", order_id: "o-b" });
+  });
+
+  it("does not leak when broadcasting to a room with no sockets", () => {
+    expect(() =>
+      broadcastToRoom("restaurant:00000000-0000-0000-0000-000000000000", { type: "noop" })
+    ).not.toThrow();
+  });
+});

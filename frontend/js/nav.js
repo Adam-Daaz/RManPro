@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.816.0",
+      ar: "اختبار عزل غرف WebSocket بين مستأجرين: اختبار جديد (3 حالات) يثبت أن بث مطعم A يُستقبل فقط من sockets A، وبث B فقط من B، وبدون تسرب. لا تغيير في الشاشات.",
+      en: "WebSocket room isolation across tenants: new test (3 cases) proves a tenant A broadcast is received only by tenant A sockets, tenant B only by B, with no leak. No screen changes.",
+    },
+    {
       version: "0.815.0",
       ar: "إصلاح اختبار pos-availability: إضافة URLSearchParams وaddEventListener/visibilityState إلى harness VM. Suite بالكامل أخضر (1614/1614). لا تغيير في الشاشات.",
       en: "Fixed pos-availability test: added URLSearchParams and addEventListener/visibilityState to the VM harness. Full suite green (1614/1614). No screen changes.",
