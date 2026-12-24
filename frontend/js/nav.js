@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.811.0",
+      ar: "حماية بيانات كل مطعم — المرحلة E3 (سياسات عزل الصفوف للدفعة 3): فُعّل أمان مستوى الصفوف وإلزامه على 18 جدولًا: قنوات المجمّعات وربطها وطلباتها، والعملاء، والخصومات، وتنبيهات الهامش، ومفاتيح idempotency ومجموعات المزامنة، وسجلات الدخول والحضور والتسليمات والجداول وأجهزة الموظفين وبيانات ZATCA. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage E3 (row-level security policies batch 3): row-level security is enabled and forced on 18 tables: aggregator channels, menu map, orders and status pushes, customers, discounts, margin alerts, idempotency keys, sync batches, login attempts, attendance, receipt deliveries, schedules, staff devices and ZATCA credentials. No screen changes.",
+    },
+    {
       version: "0.810.0",
       ar: "حماية بيانات كل مطعم — المرحلة E2 (سياسات عزل الصفوف للجداول الإدارية والمخزون والوصفات): فُعّل أمان مستوى الصفوف وإلزامه على 34 جدولًا: جداول القائمة والإضافات والإعدادات الإدارية والسجلات والميزانيات، وجداول المخزون والوصفات والموردين. كل سياسة تسمح فقط لصفوف المطعم الحالي، وتُرجع صفرًا بدون سياق مطعم. العروض الأربعة صارت تعمل بصلاحيات المستدعي. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage E2 (row-level security policies for admin, stock and recipe tables): row-level security is enabled and forced on 34 tables: menu and modifier tables, admin settings and logs, budgets, stock tables, recipes and suppliers. Each policy allows only the current restaurant's rows and returns zero rows without a tenant context. The four reporting views now run with the caller's permissions. No screen changes.",
