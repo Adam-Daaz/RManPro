@@ -305,7 +305,7 @@ suite run. Batch order is settled at the end of Phase 2.
 - If a parent link is ambiguous, stop (S3) and write the options.
 - **Done when:** NULL count is zero on a fresh database and after a re-run.
 
-**Phase 15 — Policies batch 1 and 2 (`93_`, `94_`)**
+**Phase 15 — Policies batch 1 and 2 (next free numbers; 93 and 94 are used)**
 - Batch 1, low-traffic admin tables: menu and modifiers, `production_units`,
   `cancel_reasons`, `categories`, settings tables, `audit_log`, `alert_log`,
   `error_log`, `email_schedules`, `ops_mail_log`, `budgets`, `daily_expenses`.
@@ -318,7 +318,7 @@ suite run. Batch order is settled at the end of Phase 2.
 - **Done when:** both batches pass the full suite, and a hand query as
   `rman_app` with no setting returns zero rows.
 
-**Phase 16 — Policies batch 3 and 4, indexes, rollback, strict (`95_`, `96_`)**
+**Phase 16 — Policies batch 3 and 4, indexes, rollback, strict (two more new numbers)**
 - Batch 3: customers, discounts, promotions, `margin_alerts`, aggregator tables,
   report and log tables, `sync_batches`, `idempotency_keys`.
 - Batch 4: `orders`, `order_items`, `order_item_status_log`, `order_status_log`,
@@ -409,7 +409,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.808.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D is done (Phases 11, 12 and 13); Stage E Phase 14 is next.**
+**Current: 0.809.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D is done (Phases 11, 12 and 13). Stage E Phase 14 is done; Phase 15 is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -681,6 +681,43 @@ No code change was needed for this phase.
   queued print jobs filled the 10-job poll batch first (test-order/data flake,
   no code change).
 
+### Stage E — Phase 14 closed (0.809.0)
+
+- `database/94_tenant_columns.sql` (92 and 93 were already used) adds
+  `restaurant_id UUID` to the six child tables, backfills from the owning
+  parent, verifies the NULL count is zero, sets NOT NULL, adds one index per
+  table, and installs a BEFORE INSERT trigger per table:
+  - `checklist_items` ← `checklists` via `checklist_id`
+  - `checklist_run_items` ← `checklist_runs` via `run_id`
+  - `inventory_count_items` ← `inventory_counts` via `count_id`
+  - `inventory_transfer_items` ← `inventory_transfers` via `transfer_id`
+  - `mfa_recovery_codes` ← `staff` via `staff_id`
+  - `purchase_order_items` ← `purchase_orders` via `purchase_order_id`
+- S3 not hit: each child table has one owning parent id that is NOT NULL and
+  has a foreign key. Other foreign keys (inventory item, staff, template item)
+  are references, not the owning parent.
+- Verification query: a `DO` block counts NULLs in all six tables and raises an
+  exception if the total is not zero; it reports `tenant columns backfill NULL
+  count: 0`. It also prints the per-table counts on failure.
+- Trigger `set_restaurant_id_from_parent(parent, id column)` fills
+  `NEW.restaurant_id` from the parent row, rejects a missing parent with
+  `foreign_key_violation`, and rejects a supplied `restaurant_id` that differs
+  from the parent with `check_violation`. It runs as the inserting role, so a
+  later RLS policy sees the same tenant context.
+- `database/migrate.sh` registers `94_tenant_columns.sql`.
+- Checks: applied with `migrate.sh` on the local database (`rc=0`); NULL count 0,
+  mismatches 0, 6 triggers, 6 indexes; direct file re-run twice (`rc=0` each);
+  `migrate.sh` second run reports already applied; fresh database
+  (`restaurant_p14_fresh`) migrated 1–94 with seed (`rc=0`), NULL count 0, then
+  dropped. Hand test as owner in a rolled-back transaction inserted a child row
+  in all six tables without `restaurant_id` and each trigger filled the
+  parent's tenant; a wrong `restaurant_id` was rejected.
+- `docs/tenant-inventory.md` regenerated: 78 tenant-scoped, 0 child-of, 1 global
+  reference, 1 tenant root. Audit unchanged: 769 statements, 0 unallowed.
+- Full suite: 1610 tests, 1609 passed, 1 failed (known environment failure:
+  `pos-availability` needs `URLSearchParams`; the two `labor-cost` tests passed
+  in this run). ESLint clean.
+
 ### Phase 7 closed on paper
 
 The Phase 7 files (identity, staff, tables, reservations, checklists, delivery,
@@ -766,13 +803,14 @@ attempt adds a failing test first, then the smallest fix.
 
 ### Next
 
-Stage D is done. Stage E (RLS on, in batches) is next.
+Stage E is in progress.
 
 1. Phase 11 is done (`93_tenant_roles.sql`, 0.806.0).
 2. Phase 12 is done (tenant context in the pool, 0.807.0).
 3. Phase 13 is done (`systemPool`, fixtures and configuration, 0.808.0).
-4. Phase 14 (`92_tenant_columns.sql` — next free number after 93 is 94) comes next.
-   Recheck the next free migration number before creating the file.
+4. Phase 14 is done (`94_tenant_columns.sql`, child-table `restaurant_id`, 0.809.0).
+5. Phase 15 (RLS policies batch 1 and 2) is next. The next free migration number
+   is 95; recheck before creating each file.
 
 ## Past entries (kept for history)
 
