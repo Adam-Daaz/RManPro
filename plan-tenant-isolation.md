@@ -408,7 +408,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.804.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C: Phases 8 and 9 closed; Phase 10 is next.**
+**Current: 0.805.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10); Stage D Phase 11 is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -489,7 +489,8 @@ registered in `migrate.sh`; no duplicate stock rows were found.
 
 Version bumped to 0.800.0 after the Phase 6 review, 0.801.0 after Phase 7
 (`c48105b`), 0.802.0 after Stage B database verification, 0.803.0 when
-Phase 8 closed, and 0.804.0 when Phase 9 closed.
+Phase 8 closed, 0.804.0 when Phase 9 closed, and 0.805.0 when Phase 10
+closed.
 
 ### Stage C — Phase 8 closed (0.803.0)
 
@@ -534,6 +535,24 @@ No code change was needed for this phase.
   ones: labor-cost (2, midnight shift boundary), pos-availability (1, VM
   harness lacks URLSearchParams), sub-recipes (4), unit-model (2). The new
   scanner passes 3/3. ESLint clean; tenant audit 0 unallowed.
+
+### Stage C — Phase 10 closed (0.805.0)
+
+- `tests/rls-coverage.test.js` reads `pg_class` for every public base table
+  that has a `restaurant_id` column and checks `relrowsecurity` and
+  `relforcerowsecurity`.
+- `EXCEPTIONS` takes a table name and a reason; an unknown table or a missing
+  reason fails the test. The list is empty today.
+- Report mode prints the real gap list and passes. `RLS_COVERAGE_STRICT=1`
+  makes remaining gaps fail; Phase 16 turns it on.
+- Report on the local PostgreSQL 19: 68 tenant tables, 0 covered, 68 gaps,
+  0 exceptions. Every table has `RLS=off FORCE=off`.
+- Full suite: 1606 tests, 1594 passed, 12 failed. Old failures: labor-cost
+  (2), pos-availability (1), sub-recipes (4), unit-model (2). regressions (3)
+  failed only in the shared-database run after other suites changed seed rows;
+  it passes 14/14 alone, so it is an order/data flake, not a Phase 10
+  regression. The new RLS test passes 1/1 and prints the 68-table gap list.
+  ESLint clean; tenant audit 0 unallowed.
 
 ### Phase 7 closed on paper
 
@@ -616,14 +635,14 @@ attempt adds a failing test first, then the smallest fix.
    column; their ownership comes from the parent row.
 4. `docs/tenant-inventory.md` was regenerated at 0.802.0 (76 tables, 4 views).
 5. `backend/package-lock.json` still says 0.777.117 while package.json is
-   0.804.0. Pre-existing.
+   0.805.0. Pre-existing.
 
 ### Next
 
-Stage C is in progress; Phase 10 is next.
+Stage C is done; Stage D is next.
 
-1. Phase 10 (RLS coverage test, report mode).
-2. Then Stage D: roles and tenant context.
+1. Phase 11 (roles `91_tenant_roles.sql`).
+2. Then Phases 12 and 13 (tenant context and `systemPool`).
 
 ## Past entries (kept for history)
 

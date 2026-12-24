@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.805.0",
+      ar: "حماية بيانات كل مطعم — المرحلة C3 (فحص تغطية أمان الصفوف RLS - وضع التقرير): اختبار جديد يفحص كل جدول فيه restaurant_id ويتأكد من تفعيل RLS وفرضه. في هذه المرحلة يطبع قائمة الفجوات فقط: 68 جدولًا، 0 مغطى، 68 فجوة. يصبح الاختبار صارمًا في المرحلة 16. لا تغيير في الشاشات.",
+      en: "Tenant data protection — Stage C3 (Row-Level Security coverage test, report mode): a new test checks every table that has restaurant_id and requires RLS to be enabled and forced. In this phase it only prints the gap list: 68 tables, 0 covered, 68 gaps. The test becomes strict in Phase 16. No screen changes.",
+    },
+    {
       version: "0.804.0",
       ar: "حماية بيانات كل مطعم — المرحلة C2 (ماسح تسرب عام): اختبار جديد ينشئ مطعمين A وB ببيانات كاملة، يدخل كمدير B، ويستدعي كل مسار GET بمعرّفات A ويتأكد ألا تظهر بيانات A في الرد. يستدعي كل مسار غير GET بمعرّفات A ويتأكد من الرفض وعدم تغيّر صفوف A. لكل مسار عينة في جدول، والمسار الجديد بلا عينة يفشل الاختبار. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage C2 (generic leak scanner): a new test seeds two tenants A and B with full data, signs in as B's admin, and calls every GET route with A's ids to check that no A data appears in the response. It calls every non-GET route with A's ids and checks for a refusal and no change to A's rows. Every route has a sample entry, and a new route without one fails the test. No screen changes.",
