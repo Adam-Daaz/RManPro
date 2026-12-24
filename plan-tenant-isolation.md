@@ -409,7 +409,7 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>
 
 ## Milestone
 
-**Current: 0.806.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D Phase 11 is done; Phase 12 is next.**
+**Current: 0.807.0, at `origin/beam`. Stage A done. Stage B done and verified on a real PostgreSQL 19 database. Stage C is done (Phases 8, 9 and 10). Stage D Phases 11 and 12 are done; Phase 13 is next.**
 
 Phases 5, 6 and 7 are done on this branch:
 
@@ -586,6 +586,46 @@ No code change was needed for this phase.
   environment failures: labor-cost 2, pos-availability 1). ESLint clean; tenant
   audit 0 unallowed.
 
+### Stage D — Phase 12 closed (0.807.0)
+
+- `src/db/tenant-context.js`: `AsyncLocalStorage` store with `runWithTenant(id, fn)`
+  and `getTenantId()`. The id is set only from a verified token or a public
+  resolver; it is never read from body, query or header.
+- `src/db/pool.js` keeps the `pool.query` / `pool.connect` interface, but the
+  connection pool now logs in as `rman_app` (`config.appDatabaseUrl`, built from
+  `DATABASE_URL` with user `rman_app` and `RMAN_APP_PASSWORD`; production refuses
+  to start without it). Every checked-out connection gets
+  `set_config('app.restaurant_id', $1, false)` before its first statement; the
+  value is cleared to '' before release. A failed reset destroys the connection
+  instead of returning a tainted one to the pool. `end()` waits for pending
+  resets.
+- `middleware/auth.js` wraps `next()` in `runWithTenant(payload.restaurant_id)`
+  after JWT verification. Public resolvers wrap after they resolve the tenant:
+  `publicMenu` (table lookup or restaurant id), `createPublicOrder` (table
+  lookup or body restaurant id), `intakeOrder` (channel key lookup).
+  `publicOrderStatus` has no further query after its single lookup, and
+  login/refresh/schedulers stay without a tenant context until Phase 13 moves
+  them to `systemPool` (RLS is still off).
+- Design benchmark (`scripts/bench-tenant-context.js`, 300 runs after 20 warm-ups,
+  `SELECT 1`): baseline median 0.332 ms; design A (session `set_config` on
+  checkout + reset on release) median 0.751 ms, added 0.420 ms, p95 1.454 ms;
+  design B (`BEGIN` + `SET LOCAL` + `COMMIT` around every statement) median
+  0.605 ms, added 0.274 ms. Both are under the 1 ms target. Design A was chosen:
+  it works the same for `pool.query` and for explicit `connect()` transactions,
+  while `SET LOCAL` only applies inside a transaction and would need extra
+  handling in every `connect()` caller. Added median: **0.42 ms** (target < 1 ms).
+- `tests/helpers/db.js` now exports `adminPool` (owner role, `DATABASE_URL`) for
+  fixture DDL; `inventory-stock.test.js` uses it for its trigger toggle. The
+  remaining fixtures still use `pool` (DML only) and will move in Phase 13.
+- `tests/tenant-context.test.js` (4 tests): current user is `rman_app` with
+  `rolsuper=false` and `rolbypassrls=false`; the setting is present inside the
+  context and empty outside; the setting is applied before `BEGIN`, survives
+  `ROLLBACK`, and is cleared on release; 10 interleaved reads of two tenants
+  never mix. Pass 4/4.
+- Full suite with `rman_app`: 1610 tests, 1607 passed, 3 failed (the known
+  environment failures: labor-cost 2, pos-availability 1). ESLint clean; tenant
+  audit 0 unallowed.
+
 ### Phase 7 closed on paper
 
 The Phase 7 files (identity, staff, tables, reservations, checklists, delivery,
@@ -674,7 +714,8 @@ attempt adds a failing test first, then the smallest fix.
 Stage D is in progress.
 
 1. Phase 11 is done (`93_tenant_roles.sql`, 0.806.0).
-2. Phase 12 (tenant context in the pool), then Phase 13 (`systemPool`).
+2. Phase 12 is done (tenant context in the pool, 0.807.0).
+3. Phase 13 (`systemPool`, test fixtures and configuration) is next.
 
 ## Past entries (kept for history)
 

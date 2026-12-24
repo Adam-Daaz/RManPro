@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.807.0",
+      ar: "حماية بيانات كل مطعم — المرحلة D2 (سياق المطعم في الاتصال): التطبيق يتصل الآن بدور rman_app المحدود، ويضع معرّف المطعم app.restaurant_id على كل اتصال قبل أول استعلام ثم يمسحه عند الإرجاع. المعرّف يأتي من رمز الدخول الموثّق فقط، وفي المسارات العامة بعد تحديد المطعم من الطاولة أو من مفتاح القناة. اختبار جديد يتحقق من الدور ومن عزل مطعمين متداخلين، والقياس يضيف 0.42 مللي ثانية للمتوسط (الهدف أقل من 1). الواجهات لا تتغير.",
+      en: "Tenant data protection — Stage D2 (tenant context in the pool): the API now connects as the limited rman_app role, sets app.restaurant_id on every connection before its first statement, and clears it on release. The id comes only from the verified login token, or in public routes after the restaurant is resolved from the table or the channel key. A new test checks the role and keeps two interleaved tenants apart. The benchmark adds 0.42 ms to the median (target under 1 ms). No screen changes.",
+    },
+    {
       version: "0.806.0",
       ar: "حماية بيانات كل مطعم — المرحلة D1 (أدوار قاعدة البيانات): هجرة 93 تنشئ دورين. rman_app لتشغيل الواجهة البرمجية؛ ليس مشرفًا عامًا، ولا يتجاوز RLS، ولا يملك جداول. rman_system للمسارات القليلة التي تقرأ عبر المطاعم؛ يتجاوز RLS وليس مشرفًا عامًا. كلمتا السر تأتيان من متغيري البيئة RMAN_APP_PASSWORD وRMAN_SYSTEM_PASSWORD ولا تُكتبان في المستودع. لكل دور قراءة البيانات وكتابتها فقط بلا صلاحيات تعديل المخطط. الهجرة آمنة عند إعادة تشغيلها. لا تغيير في الشاشات.",
       en: "Tenant data protection — Stage D1 (database roles): migration 93 creates two roles. rman_app runs the API; it is not a superuser, cannot bypass RLS, and owns no tables. rman_system is for the few paths that read across tenants; it can bypass RLS and is not a superuser. Passwords come from the environment variables RMAN_APP_PASSWORD and RMAN_SYSTEM_PASSWORD and are never written in the repo. Both roles get data read and write only, with no schema rights. The migration is safe to run more than once. No screen changes.",
