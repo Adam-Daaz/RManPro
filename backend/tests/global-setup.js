@@ -27,6 +27,7 @@ module.exports = async () => {
     "print_jobs",
     "discounts",
     "customers",
+    "tenant_rate_buckets",
   ];
   try {
     await pool.query(`TRUNCATE TABLE ${tables.join(", ")} RESTART IDENTITY CASCADE`);

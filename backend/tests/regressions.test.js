@@ -61,13 +61,14 @@ beforeAll(async () => {
   tokenA = await login("0501111111");
   tokenB = await login("0509999999");
 
+  // Pick seeded rows only: other suites leave extra tables/items behind.
   const table = await pool.query(
-    "SELECT id FROM tables WHERE restaurant_id = $1 ORDER BY table_number LIMIT 1",
+    "SELECT id FROM tables WHERE restaurant_id = $1 AND id::text LIKE 'e0000000-%' ORDER BY table_number LIMIT 1",
     [RESTAURANT_A]
   );
   tableId = table.rows[0].id;
   const item = await pool.query(
-    "SELECT id FROM menu_items WHERE restaurant_id = $1 ORDER BY sort_order LIMIT 1",
+    "SELECT id FROM menu_items WHERE restaurant_id = $1 AND id::text LIKE 'c0000000-%' ORDER BY sort_order LIMIT 1",
     [RESTAURANT_A]
   );
   menuItemId = item.rows[0].id;

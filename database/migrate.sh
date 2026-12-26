@@ -152,6 +152,8 @@ MIGRATIONS="
 101_tenant_feature_flags.sql
 102_platform_operators.sql
 103_tenant_purge_log.sql
+104_tenant_rate_limits.sql
+105_tenant_api_key_lifecycle.sql
 "
 
 psql_run() {

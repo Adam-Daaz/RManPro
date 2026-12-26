@@ -1,14 +1,14 @@
 # Tenant audit report (generated)
 
-Scanned 123 files in `backend/src`: **784 statements** touch a tenant table.
+Scanned 123 files in `backend/src`: **795 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 727 | filters or inserts `restaurant_id` |
-| REVIEW | 49 | primary-key lookup or run-time WHERE; needs the named guard |
+| SCOPED | 737 | filters or inserts `restaurant_id` |
+| REVIEW | 50 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 8 | no tenant filter in the statement |
 
-Allowlist: 55 entries. Unallowed UNSCOPED: **0**.
+Allowlist: 56 entries. Unallowed UNSCOPED: **0**.
 
 ## Findings by file
 
@@ -28,7 +28,7 @@ Allowlist: 55 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/demo.js` | 26 | 26 | 0 | 0 | 0 |
 | `backend/src/controllers/discounts.js` | 35 | 35 | 0 | 0 | 0 |
 | `backend/src/controllers/email-schedules.js` | 15 | 14 | 1 | 0 | 0 |
-| `backend/src/controllers/integrations.js` | 3 | 3 | 0 | 0 | 0 |
+| `backend/src/controllers/integrations.js` | 6 | 6 | 0 | 0 | 0 |
 | `backend/src/controllers/inventory.js` | 128 | 104 | 23 | 1 | 0 |
 | `backend/src/controllers/invoices.js` | 28 | 27 | 1 | 0 | 0 |
 | `backend/src/controllers/margin.js` | 5 | 5 | 0 | 0 | 0 |
@@ -38,7 +38,7 @@ Allowlist: 55 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/monitoring.js` | 7 | 7 | 0 | 0 | 0 |
 | `backend/src/controllers/orders.js` | 64 | 62 | 2 | 0 | 0 |
 | `backend/src/controllers/payments.js` | 27 | 27 | 0 | 0 | 0 |
-| `backend/src/controllers/platform.js` | 2 | 1 | 1 | 0 | 0 |
+| `backend/src/controllers/platform.js` | 5 | 4 | 1 | 0 | 0 |
 | `backend/src/controllers/prep-estimate.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/controllers/print.js` | 12 | 12 | 0 | 0 | 0 |
 | `backend/src/controllers/production-units.js` | 16 | 15 | 0 | 1 | 0 |
@@ -60,10 +60,12 @@ Allowlist: 55 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/lib/print-alerts.js` | 1 | 0 | 1 | 0 | 0 |
 | `backend/src/lib/print-health.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/middleware/platform-auth.js` | 1 | 0 | 1 | 0 | 0 |
+| `backend/src/middleware/tenant-rate-limit.js` | 3 | 3 | 0 | 0 | 0 |
 | `backend/src/routes/orders.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/services/alerts.js` | 2 | 2 | 0 | 0 | 0 |
 | `backend/src/services/auth-session.js` | 7 | 2 | 5 | 0 | 0 |
 | `backend/src/services/feature-flags.js` | 3 | 3 | 0 | 0 | 0 |
+| `backend/src/services/integrations.js` | 2 | 1 | 1 | 0 | 0 |
 | `backend/src/services/invoice-mail.js` | 3 | 3 | 0 | 0 | 0 |
 | `backend/src/services/kitchen-tickets.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/services/manager-alerts.js` | 9 | 8 | 0 | 1 | 0 |
@@ -129,6 +131,7 @@ Allowlist: 55 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/platform.js:40` | login | platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT id, name, phone, password_hash, is_active FROM platform_operators WHERE phone = $1` |
 | High (read) | `backend/src/controllers/suppliers.js:154` | listSupplierPrices | inventory_items, supplier_prices, suppliers | filter built at run time in listSupplierPrices; confirm the added condition includes restaurant_id | `SELECT p.id, p.inventory_item_id, i.name AS item_name, i.unit, p.supplier_id, s.name AS supplier_name, p.unit_cost, p.source, p.purchase_order_id, p.recorded_at FROM supplier_prices p JOIN inventory_items i ON i.id = p.inventory_item_id ...` |
 | High (read) | `backend/src/services/auth-session.js:106` | parseRefreshToken | refresh_tokens | keyed by staff_id (staff) in parseRefreshToken; confirm the parent row was read scoped, nearest restaurant_id at line 96 | `SELECT id, revoked_at, expires_at, family_id FROM refresh_tokens WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3` |
+| High (read) | `backend/src/services/integrations.js:70` | verifyTenantApiKey | tenant_api_keys | no tenant filter in the literal, but restaurant_id appears at line 70 in verifyTenantApiKey; confirm the statement is covered | `SELECT id, restaurant_id, scopes, revoked_at, expires_at FROM tenant_api_keys WHERE key_hash = $1` |
 | High (read) | `backend/src/services/ops-mail.js:38` | notifyOverdueOrders | order_items, orders, production_units, restaurants | no tenant filter in the literal, but restaurant_id appears at line 38 in notifyOverdueOrders; confirm the statement is covered | `SELECT o.id, o.restaurant_id, o.created_at, o.order_type, o.grand_total, w.unit_name, w.warning_minutes, r.name AS restaurant_name, r.settings FROM orders o JOIN restaurants r ON r.id = o.restaurant_id -- The strictest warning time among...` |
 
 ## The five files the brief named
@@ -204,3 +207,4 @@ The scan is static: it proves a filter is in the statement, not that every route
 | `backend/src/controllers/tenants.js:34030e5bcbb4` | Support operation guarded by provision secret; restores a tenant by primary key. |
 | `backend/src/controllers/platform.js:b07ac77f6c80` | Global table: platform operators are cross-tenant by design (own table, no restaurant_id). Login lookup by phone with systemPool; the password check gates the session. |
 | `backend/src/middleware/platform-auth.js:643e80d1b5b8` | Global table: platform operators are cross-tenant by design. The guard loads the operator by the token subject and checks is_active before any platform route runs. |
+| `backend/src/services/integrations.js:b88c5012a265` | API key lookup by key hash before the tenant is known (same cross-tenant path as login). After lookup every write filters by the key's own restaurant_id, and revoked/expired/missing-scope keys are refused. |

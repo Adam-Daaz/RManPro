@@ -84,7 +84,7 @@ describe("print agent retry backoff", () => {
     const id = await insertJob({ nextAttemptAt: new Date(Date.now() - 1000) });
     const transport = fakeTransport("ok");
 
-    const results = await pollPrintJobs({ pool, transport, restaurantId: RESTAURANT });
+    const results = await pollPrintJobs({ pool, transport, restaurantId: RESTAURANT, batchSize: 1000 });
 
     const mine = results.find((r) => r.job.id === id);
     expect(mine).toBeDefined();
@@ -103,7 +103,7 @@ describe("print agent retry backoff", () => {
     const id = await insertJob();
     const transport = fakeTransport("fail");
 
-    const first = await pollPrintJobs({ pool, transport, restaurantId: RESTAURANT });
+    const first = await pollPrintJobs({ pool, transport, restaurantId: RESTAURANT, batchSize: 1000 });
     const firstMine = first.find((r) => r.job.id === id);
     expect(firstMine.ok).toBe(false);
     expect(firstMine.retryInSeconds).toBe(10);
@@ -116,7 +116,7 @@ describe("print agent retry backoff", () => {
     expect(failedRow.seconds_away).toBeGreaterThan(5);
 
     // A poll inside the backoff window must not touch the job again.
-    const second = await pollPrintJobs({ pool, transport, restaurantId: RESTAURANT });
+    const second = await pollPrintJobs({ pool, transport, restaurantId: RESTAURANT, batchSize: 1000 });
     expect(second.find((r) => r.job.id === id)).toBeUndefined();
     expect(transport.calls.filter((jobId) => jobId === id)).toHaveLength(1);
     expect((await jobRow(id)).attempts).toBe(1);
@@ -126,10 +126,10 @@ describe("print agent retry backoff", () => {
     const id = await insertJob();
     const failing = fakeTransport("fail");
 
-    await pollPrintJobs({ pool, transport: failing, restaurantId: RESTAURANT });
+    await pollPrintJobs({ pool, transport: failing, restaurantId: RESTAURANT, batchSize: 1000 });
     await pool.query("UPDATE print_jobs SET next_attempt_at = now() - interval '1 second' WHERE id = $1", [id]);
 
-    const results = await pollPrintJobs({ pool, transport: failing, restaurantId: RESTAURANT });
+    const results = await pollPrintJobs({ pool, transport: failing, restaurantId: RESTAURANT, batchSize: 1000 });
     const mine = results.find((r) => r.job.id === id);
     expect(mine.ok).toBe(false);
     expect(mine.attempt).toBe(2);
@@ -144,7 +144,7 @@ describe("print agent retry backoff", () => {
     const id = await insertJob({ status: "failed", attempts: 5, nextAttemptAt: new Date(Date.now() - 1000) });
     const transport = fakeTransport("ok");
 
-    const results = await pollPrintJobs({ pool, transport, restaurantId: RESTAURANT });
+    const results = await pollPrintJobs({ pool, transport, restaurantId: RESTAURANT, batchSize: 1000 });
 
     expect(results.find((r) => r.job.id === id)).toBeUndefined();
     expect(transport.calls).not.toContain(id);
@@ -163,7 +163,7 @@ describe("print agent retry backoff", () => {
     expect(retry.body.print_job.attempts).toBe(5);
 
     const transport = fakeTransport("ok");
-    const results = await pollPrintJobs({ pool, transport, restaurantId: RESTAURANT });
+    const results = await pollPrintJobs({ pool, transport, restaurantId: RESTAURANT, batchSize: 1000 });
     expect(results.find((r) => r.job.id === id).ok).toBe(true);
     expect((await jobRow(id)).status).toBe("printed");
   });

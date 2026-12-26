@@ -219,6 +219,10 @@
     {
       "id": "backend/src/middleware/platform-auth.js:643e80d1b5b8",
       "reason": "Global table: platform operators are cross-tenant by design. The guard loads the operator by the token subject and checks is_active before any platform route runs."
+    },
+    {
+      "id": "backend/src/services/integrations.js:b88c5012a265",
+      "reason": "API key lookup by key hash before the tenant is known (same cross-tenant path as login). After lookup every write filters by the key's own restaurant_id, and revoked/expired/missing-scope keys are refused."
     }
   ]
 }

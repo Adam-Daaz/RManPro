@@ -56,6 +56,10 @@ const AUDIT_ACTIONS = [
   "production_unit.settings_changed",
   "auth.impersonated",
   "tenant.exported",
+  "tenant.quota_updated",
+  "integration.key_created",
+  "integration.key_rotated",
+  "integration.key_revoked",
 ];
 
 module.exports = { recordAudit, AUDIT_ACTIONS };

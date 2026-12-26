@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.850.0",
+      ar: "حدود معدل طلبات دائمة لكل مستأجر مع حصص قابلة للتعديل من المنصة + دورة حياة مفاتيح API: صلاحيات محددة، تاريخ انتهاء، إلغاء وسبب إلغاء، تدوير المفتاح مع مهلة 24 ساعة للسر القديم. لا تغيير في الشاشات.",
+      en: "Durable per-tenant rate limits with platform-managed quotas plus API key lifecycle: validated scopes, expiry, revoke with reason, and key rotation with a 24-hour grace window for the previous secret. No screen changes.",
+    },
+    {
       version: "0.849.0",
       ar: "سياسة احتفاظ 90 يوم للمطاعم المؤرشفة + purge محكوم: dry-run افتراضي، موافقة باسم المسؤول، نسخة احتياطية إلزامية، وسجل tenant_purge_log. لا تغيير في الشاشات.",
       en: "90-day retention policy for archived tenants plus a guarded purge: dry run by default, named approver, mandatory backup and a tenant_purge_log entry. No screen changes.",

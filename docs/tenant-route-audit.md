@@ -4,12 +4,12 @@ Run `npm run audit:routes` in `backend/` to rebuild. Phase 4 of
 `plan-tenant-isolation.md`. Surfaces that are not HTTP routes are in
 `docs/tenant-surfaces.md`.
 
-Across 36 mounted routers: **296 handlers**.
+Across 36 mounted routers: **300 handlers**.
 
 | Fact | Count |
 |---|---|
 | Routes without `authenticateToken` | 11 |
-| Routes that read an id from params, query or body | 77 |
+| Routes that read an id from params, query or body | 76 |
 | Handlers with no mention of `restaurant_id`/`restaurantId` | 40 |
 
 A handler with no mention of the tenant id is not automatically wrong: it may
@@ -199,181 +199,185 @@ list to read in Phase 4 and the first to test in Stage B.
 | 116 | PATCH | `/api/inventory/:id` | token | admin, manager | params.id | updateInventoryItem | yes |
 | 117 | POST | `/api/integrations/keys` | token | any signed-in | — | createApiKey | yes |
 | 118 | GET | `/api/integrations/keys` | token | any signed-in | — | listApiKeys | yes |
-| 119 | POST | `/api/integrations/keys/:id/revoke` | token | any signed-in | params.id | revokeApiKey | yes |
-| 120 | GET | `/api/cancel-reasons` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
-| 121 | POST | `/api/cancel-reasons` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 122 | PATCH | `/api/cancel-reasons/:id` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 123 | GET | `/api/checklists` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
-| 124 | POST | `/api/checklists/:id/items` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 125 | PATCH | `/api/checklists/items/:itemId` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 126 | DELETE | `/api/checklists/items/:itemId` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 127 | GET | `/api/checklists/shift/:shiftId` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
-| 128 | PATCH | `/api/checklists/runs/:runId/items/:itemId` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
-| 129 | POST | `/api/checklists/runs/:runId/complete` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
-| 130 | GET | `/api/recipes` | token | admin, manager | query.alert, query.category_id, query.ingredient_id, query.kind, query.q, query.search, query.sort, query.status, query.type | listRecipes | yes |
-| 131 | POST | `/api/recipes` | token | admin, manager | — | createRecipe | yes |
-| 132 | GET | `/api/recipes/targets` | token | admin, manager | — | getRecipeTargets | yes |
-| 133 | PATCH | `/api/recipes/targets` | token | admin, manager | — | updateRecipeTargets | yes |
-| 134 | GET | `/api/recipes/categories` | token | admin, manager | — | listRecipeCategories | yes |
-| 135 | POST | `/api/recipes/categories` | token | admin, manager | — | createRecipeCategory | yes |
-| 136 | PATCH | `/api/recipes/categories/:id` | token | admin, manager | params.id | updateRecipeCategory | yes |
-| 137 | DELETE | `/api/recipes/categories/:id` | token | admin, manager | params.id | deleteRecipeCategory | yes |
-| 138 | GET | `/api/recipes/options` | token | admin, manager | — | getRecipeOptions | yes |
-| 139 | GET | `/api/recipes/sales-mix` | token | admin, manager | — | getSalesMix | yes |
-| 140 | GET | `/api/recipes/purchase-plan` | token | admin, manager | — | getPurchasePlan | yes |
-| 141 | GET | `/api/recipes/waste-report` | token | admin, manager | — | getWasteReport | yes |
-| 142 | GET | `/api/recipes/import/template` | token | admin, manager | — | recipeImportTemplate | **no** |
-| 143 | POST | `/api/recipes/import/preview` | token | admin, manager | — | previewRecipeImport | yes |
-| 144 | POST | `/api/recipes/import/commit` | token | admin, manager | — | commitRecipeImport | yes |
-| 145 | GET | `/api/recipes/:id/history` | token | admin, manager | params.id, query.limit | getRecipeHistory | yes |
-| 146 | POST | `/api/recipes/:id/apply-price` | token | admin, manager | params.id | applySuggestedPrice | yes |
-| 147 | GET | `/api/recipes/:id` | token | admin, manager | params.id | getRecipe | yes |
-| 148 | PATCH | `/api/recipes/:id` | token | admin, manager | params.id | updateRecipe | yes |
-| 149 | DELETE | `/api/recipes/:id` | token | admin, manager | params.id | deleteRecipe | yes |
-| 150 | GET | `/api/recipes/:id/cost` | token | admin, manager | params.id | getRecipeCost | yes |
-| 151 | GET | `/api/recipes/:id/pdf` | token | admin, manager | params.id | exportRecipePdf | yes |
-| 152 | GET | `/api/invoices` | token | admin, manager, cashier | — | listInvoices | yes |
-| 153 | GET | `/api/invoices/:id/qr` | token | admin, manager, cashier | — | getQr | yes |
-| 154 | GET | `/api/invoices/:id/deliveries` | token | admin, manager, cashier | — | listReceiptDeliveries | yes |
-| 155 | POST | `/api/invoices/:id/retry` | token | admin, manager | — | retrySubmission | yes |
-| 156 | GET | `/api/invoices/zatca/status` | token | admin, manager | — | zatcaStatus | yes |
-| 157 | POST | `/api/invoices/zatca/onboard` | token | admin, manager | — | onboardCsid | yes |
-| 158 | POST | `/api/invoices/zatca/onboard/production` | token | admin, manager | — | onboardProductionCsid | yes |
-| 159 | POST | `/api/invoices/zatca/csr` | token | admin, manager | — | generateCsrEndpoint | **no** |
-| 160 | POST | `/api/invoices/process-retries` | token | admin, manager | (handler not found) | async | **no** |
-| 161 | GET | `/api/menu/public` | **public** | any signed-in | query.restaurant, query.restaurant_id, query.table, query.table_id | publicMenu | yes |
-| 162 | GET | `/api/menu` | token | any signed-in | — | listMenu | yes |
-| 163 | POST | `/api/menu/categories` | token | manager, admin | — | createCategory | yes |
-| 164 | PATCH | `/api/menu/categories/:id` | token | manager, admin | — | updateCategory | yes |
-| 165 | DELETE | `/api/menu/categories/:id` | token | manager, admin | — | deleteCategory | yes |
-| 166 | POST | `/api/menu/items` | token | manager, admin | — | createMenuItem | yes |
-| 167 | PATCH | `/api/menu/items/:id` | token | manager, admin | — | updateMenuItem | yes |
-| 168 | DELETE | `/api/menu/items/:id` | token | manager, admin | — | deleteMenuItem | yes |
-| 169 | GET | `/api/menu/prep-estimates` | token | admin, manager, cashier, waiter, chef | query.days | prepEstimates | yes |
-| 170 | GET | `/api/menu/margin-alerts` | token | manager, admin | query.status | listAlerts | yes |
-| 171 | POST | `/api/menu/margin-check` | token | manager, admin | — | runCheck | yes |
-| 172 | PATCH | `/api/menu/margin-alerts/:id/resolve` | token | manager, admin | — | resolveAlert | yes |
-| 173 | PATCH | `/api/menu/items/:id/availability` | token | admin, manager, cashier, waiter, chef | — | setItemAvailability | yes |
-| 174 | GET | `/api/menu/modifier-groups` | token | any signed-in | — | listModifierGroups | yes |
-| 175 | POST | `/api/menu/modifier-groups` | token | admin, manager | — | createModifierGroup | yes |
-| 176 | PATCH | `/api/menu/modifier-groups/:id` | token | admin, manager | — | updateModifierGroup | yes |
-| 177 | DELETE | `/api/menu/modifier-groups/:id` | token | admin, manager | — | deleteModifierGroup | yes |
-| 178 | POST | `/api/menu/modifier-groups/:id/modifiers` | token | admin, manager | — | addModifierOption | yes |
-| 179 | PATCH | `/api/menu/modifiers/:id` | token | admin, manager | — | updateModifierOption | yes |
-| 180 | GET | `/api/menu/items/:id/modifiers` | token | any signed-in | — | getItemModifiers | yes |
-| 181 | GET | `/api/menu/items/:id/modifier-groups` | token | any signed-in | — | getItemModifierGroups | yes |
-| 182 | PUT | `/api/menu/items/:id/modifier-groups` | token | admin, manager | — | setItemModifierGroups | yes |
-| 183 | POST | `/api/menu/items/:id/combo` | token | admin, manager | — | addComboComponent | yes |
-| 184 | GET | `/api/monitoring/overview` | token | admin, manager | — | overview | yes |
-| 185 | GET | `/api/monitoring/errors` | token | admin, manager | query.limit, query.resolved | listErrors | yes |
-| 186 | POST | `/api/monitoring/errors/resolve` | token | admin, manager | — | resolveErrors | yes |
-| 187 | POST | `/api/orders/public` | **public** | any signed-in | — | createPublicOrder | yes |
-| 188 | GET | `/api/orders/public/:id` | **public** | any signed-in | params.id | publicOrderStatus | yes |
-| 189 | GET | `/api/orders` | token | admin, manager, cashier, waiter, chef | query.limit, query.offset, query.order_type, query.since, query.table_id, query.unit, query.unpaid | listOrders | yes |
-| 190 | POST | `/api/orders` | token | admin, manager, cashier, waiter | — | createOrder | yes |
-| 191 | POST | `/api/orders/:id/items` | token | admin, manager, cashier, waiter | body.items, params.id | addOrderItems | yes |
-| 192 | PATCH | `/api/orders/:id/items/status` | token | admin, manager, cashier, waiter, chef | params.id | changeItemsStatus | yes |
-| 193 | PATCH | `/api/orders/:id/items/:itemId/status` | token | admin, manager, cashier, waiter, chef | params.id, params.itemId | changeItemStatus | yes |
-| 194 | POST | `/api/orders/:id/items/:itemId/cancel` | token | admin, manager, cashier, waiter, chef | body.source, params.id, params.itemId | cancelOrderItem | yes |
-| 195 | PATCH | `/api/orders/:id/status` | token | admin, manager, cashier, waiter, chef | body.disposition, body.expected_version, body.version | changeOrderStatus | yes |
-| 196 | GET | `/api/orders/:id/status-history` | token | admin, manager, cashier, waiter, chef | — | getOrderStatusHistory | yes |
-| 197 | GET | `/api/orders/:id/invoice` | token | admin, manager, cashier | — | getInvoice | yes |
-| 198 | POST | `/api/orders/:id/invoice/issue` | token | admin, manager, cashier | — | issueInvoice | yes |
-| 199 | POST | `/api/orders/:id/invoice/email` | token | admin, manager, cashier | params.id | emailOrderInvoice | yes |
-| 200 | POST | `/api/orders/:id/credit-note` | token | admin, manager | params.id | createCreditNote | yes |
-| 201 | POST | `/api/orders/:id/loyalty/redeem` | token | cashier, manager, admin | — | redeemLoyalty | yes |
-| 202 | POST | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | lockOrder | yes |
-| 203 | DELETE | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | unlockOrder | yes |
-| 204 | POST | `/api/orders/:id/payments` | token | admin, manager, cashier | — | addPayment | yes |
-| 205 | GET | `/api/orders/:id/payments` | token | admin, manager, cashier | — | getPayments | yes |
-| 206 | POST | `/api/orders/:id/refund` | token | admin, manager, cashier | — | createRefund | yes |
-| 207 | GET | `/api/refunds` | token | admin, manager, cashier | — | listRefunds | yes |
-| 208 | PATCH | `/api/refunds/:id/approve` | token | admin, manager | — | approveRefund | yes |
-| 209 | POST | `/api/orders/:id/splits` | token | admin, manager, cashier | — | createSplit | yes |
-| 210 | GET | `/api/orders/:id/splits` | token | admin, manager, cashier, waiter | — | listSplits | yes |
-| 211 | POST | `/api/orders/:id/splits/:splitId/pay` | token | admin, manager, cashier | — | paySplit | yes |
-| 212 | DELETE | `/api/orders/:id/splits/:splitId` | token | admin, manager, cashier | — | cancelSplit | yes |
-| 213 | POST | `/api/print/jobs` | token | any signed-in | — | createPrintJob | yes |
-| 214 | GET | `/api/print/health` | token | admin, manager, cashier, chef | — | printHealth | yes |
-| 215 | GET | `/api/print/recovery` | token | admin, manager, cashier, chef | query.stale_minutes | listPrintRecovery | yes |
-| 216 | POST | `/api/print/recovery` | token | admin, manager, cashier | — | recoverPrintJobs | yes |
-| 217 | GET | `/api/print/jobs` | token | admin, manager, cashier, chef | — | listPrintJobs | yes |
-| 218 | GET | `/api/print/jobs/:id` | token | admin, manager, cashier, chef | — | getPrintJob | yes |
-| 219 | PATCH | `/api/print/jobs/:id` | token | admin, manager, cashier | — | updatePrintJob | yes |
-| 220 | POST | `/api/print/jobs/:id/retry` | token | admin, manager, cashier | — | retryPrintJob | yes |
-| 221 | GET | `/api/production-units/settings` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
-| 222 | PATCH | `/api/production-units/settings` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 223 | GET | `/api/production-units/resolve` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 224 | GET | `/api/production-units` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
-| 225 | POST | `/api/production-units` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 226 | PATCH | `/api/production-units/:id` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 227 | DELETE | `/api/production-units/:id` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 228 | GET | `/api/reports/kpis` | token | admin, manager | query.from, query.to | kpis | yes |
-| 229 | GET | `/api/reports/sales` | token | admin, manager | — | sales | yes |
-| 230 | GET | `/api/reports/top-items` | token | admin, manager | query.limit | topItems | yes |
-| 231 | GET | `/api/reports/payment-breakdown` | token | admin, manager | — | paymentBreakdown | yes |
-| 232 | GET | `/api/reports/hourly` | token | admin, manager | query.date | hourly | yes |
-| 233 | GET | `/api/reports/order-types` | token | admin, manager | — | orderTypes | yes |
-| 234 | GET | `/api/reports/reconciliation` | token | admin, manager | — | reconciliation | yes |
-| 235 | GET | `/api/reports/by-branch` | token | admin, manager | — | byBranch | yes |
-| 236 | GET | `/api/reports/menu-engineering` | token | admin, manager | — | menuEngineering | yes |
-| 237 | GET | `/api/reports/sla` | token | admin, manager | — | sla | yes |
-| 238 | GET | `/api/reports/kitchen-performance` | token | admin, manager | query.prep_target_min, query.station | kitchenPerformance | yes |
-| 239 | GET | `/api/reports/cancellations` | token | admin, manager | — | cancellations | yes |
-| 240 | GET | `/api/reports/recalls` | token | admin, manager | — | recalls | yes |
-| 241 | GET | `/api/reports/ledger` | token | admin, manager | query.limit, query.offset | ledger | yes |
-| 242 | GET | `/api/reports/daily-pl` | token | admin, manager | — | dailyPl | yes |
-| 243 | GET | `/api/reports/branches` | token | admin, manager | query.branch_id | branchesConsolidated | yes |
-| 244 | GET | `/api/reports/stock-variance` | token | admin, manager | query.branch_id, query.from, query.to | stockVariance | yes |
-| 245 | GET | `/api/reports/daily-expenses` | token | admin, manager | query.date | listDailyExpenses | yes |
-| 246 | POST | `/api/reports/daily-expenses` | token | admin, manager | — | createDailyExpense | yes |
-| 247 | DELETE | `/api/reports/daily-expenses/:id` | token | admin, manager | params.id | deleteDailyExpense | yes |
-| 248 | GET | `/api/reports/export` | token | admin, manager | query.format, query.report | exportReport | yes |
-| 249 | GET | `/api/reservations` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations | yes |
-| 250 | POST | `/api/reservations` | token | admin, manager, cashier, waiter | — | createReservation | yes |
-| 251 | PATCH | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation | yes |
-| 252 | POST | `/api/reservations/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation | yes |
-| 253 | DELETE | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation | yes |
-| 254 | GET | `/api/service-requests` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations | yes |
-| 255 | POST | `/api/service-requests` | token | admin, manager, cashier, waiter | — | createReservation | yes |
-| 256 | PATCH | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation | yes |
-| 257 | POST | `/api/service-requests/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation | yes |
-| 258 | DELETE | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation | yes |
-| 259 | GET | `/api/settings/smtp` | token | admin | (handler not found) | (inline) | **no** |
-| 260 | PATCH | `/api/settings/smtp` | token | admin | (handler not found) | (inline) | **no** |
-| 261 | GET | `/api/settings/alerts` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 262 | PATCH | `/api/settings/alerts` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 263 | POST | `/api/settings/alerts/run` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 264 | POST | `/api/settings/alerts/test` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 265 | GET | `/api/settings/currency` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 266 | PATCH | `/api/settings/currency` | token | admin, manager | (handler not found) | (inline) | **no** |
-| 267 | GET | `/api/shifts/current` | token | admin, manager, cashier | — | currentShift | yes |
-| 268 | POST | `/api/shifts/open` | token | admin, manager, cashier | — | openShift | yes |
-| 269 | POST | `/api/shifts/:id/close` | token | admin, manager, cashier | — | closeShift | yes |
-| 270 | POST | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | createCashMovement | yes |
-| 271 | GET | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | listCashMovements | yes |
-| 272 | GET | `/api/shifts` | token | admin, manager, cashier | — | listShifts | yes |
-| 273 | GET | `/api/shifts/:id/orders` | token | admin, manager, cashier | — | shiftOrders | yes |
-| 274 | GET | `/api/shifts/report/differences` | token | admin, manager, cashier | — | differenceReport | yes |
-| 275 | GET | `/api/sync/catalog` | token | any signed-in | — | syncCatalog | yes |
-| 276 | POST | `/api/sync/orders` | token | admin, manager, cashier | — | syncOrders | yes |
-| 277 | GET | `/api/staff/payroll` | token | manager, admin | — | getPayroll | yes |
-| 278 | GET | `/api/staff/schedules` | token | any signed-in | — | listSchedules | yes |
-| 279 | POST | `/api/staff/schedules` | token | manager, admin | — | createSchedule | yes |
-| 280 | DELETE | `/api/staff/schedules/:id` | token | manager, admin | — | deleteSchedule | yes |
-| 281 | POST | `/api/staff/:id/check-in` | token | any signed-in | — | checkIn | yes |
-| 282 | POST | `/api/staff/:id/check-out` | token | any signed-in | — | checkOut | yes |
-| 283 | GET | `/api/staff/:id/attendance` | token | manager, admin | — | getAttendance | yes |
-| 284 | GET | `/api/staff` | token | manager, admin | — | listStaff | yes |
-| 285 | POST | `/api/staff` | token | manager, admin | — | createStaff | yes |
-| 286 | PATCH | `/api/staff/:id` | token | manager, admin | — | updateStaff | yes |
-| 287 | DELETE | `/api/staff/:id` | token | manager, admin | — | deleteStaff | yes |
-| 288 | GET | `/api/tables` | token | admin, manager, cashier, waiter | — | listTables | yes |
-| 289 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr | yes |
-| 290 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable | yes |
-| 291 | POST | `/api/tenants` | **public** | any signed-in | (handler not found) | (inline) | **no** |
-| 292 | POST | `/api/tenants/:id/archive` | **public** | any signed-in | (handler not found) | (inline) | **no** |
-| 293 | POST | `/api/tenants/:id/restore` | **public** | any signed-in | (handler not found) | (inline) | **no** |
-| 294 | GET | `/api/tenants/:id/export` | token | any signed-in | — | exportTenant | yes |
-| 295 | POST | `/api/platform/login` | **public** | any signed-in | — | login | yes |
-| 296 | POST | `/api/platform/impersonate` | token | any signed-in | — | impersonate | yes |
+| 119 | POST | `/api/integrations/keys/:id/revoke` | token | any signed-in | — | revokeApiKey | yes |
+| 120 | DELETE | `/api/integrations/keys/:id` | token | any signed-in | — | revokeApiKey | yes |
+| 121 | POST | `/api/integrations/keys/:id/rotate` | token | any signed-in | — | rotateApiKey | yes |
+| 122 | GET | `/api/cancel-reasons` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
+| 123 | POST | `/api/cancel-reasons` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 124 | PATCH | `/api/cancel-reasons/:id` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 125 | GET | `/api/checklists` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
+| 126 | POST | `/api/checklists/:id/items` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 127 | PATCH | `/api/checklists/items/:itemId` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 128 | DELETE | `/api/checklists/items/:itemId` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 129 | GET | `/api/checklists/shift/:shiftId` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
+| 130 | PATCH | `/api/checklists/runs/:runId/items/:itemId` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
+| 131 | POST | `/api/checklists/runs/:runId/complete` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
+| 132 | GET | `/api/recipes` | token | admin, manager | query.alert, query.category_id, query.ingredient_id, query.kind, query.q, query.search, query.sort, query.status, query.type | listRecipes | yes |
+| 133 | POST | `/api/recipes` | token | admin, manager | — | createRecipe | yes |
+| 134 | GET | `/api/recipes/targets` | token | admin, manager | — | getRecipeTargets | yes |
+| 135 | PATCH | `/api/recipes/targets` | token | admin, manager | — | updateRecipeTargets | yes |
+| 136 | GET | `/api/recipes/categories` | token | admin, manager | — | listRecipeCategories | yes |
+| 137 | POST | `/api/recipes/categories` | token | admin, manager | — | createRecipeCategory | yes |
+| 138 | PATCH | `/api/recipes/categories/:id` | token | admin, manager | params.id | updateRecipeCategory | yes |
+| 139 | DELETE | `/api/recipes/categories/:id` | token | admin, manager | params.id | deleteRecipeCategory | yes |
+| 140 | GET | `/api/recipes/options` | token | admin, manager | — | getRecipeOptions | yes |
+| 141 | GET | `/api/recipes/sales-mix` | token | admin, manager | — | getSalesMix | yes |
+| 142 | GET | `/api/recipes/purchase-plan` | token | admin, manager | — | getPurchasePlan | yes |
+| 143 | GET | `/api/recipes/waste-report` | token | admin, manager | — | getWasteReport | yes |
+| 144 | GET | `/api/recipes/import/template` | token | admin, manager | — | recipeImportTemplate | **no** |
+| 145 | POST | `/api/recipes/import/preview` | token | admin, manager | — | previewRecipeImport | yes |
+| 146 | POST | `/api/recipes/import/commit` | token | admin, manager | — | commitRecipeImport | yes |
+| 147 | GET | `/api/recipes/:id/history` | token | admin, manager | params.id, query.limit | getRecipeHistory | yes |
+| 148 | POST | `/api/recipes/:id/apply-price` | token | admin, manager | params.id | applySuggestedPrice | yes |
+| 149 | GET | `/api/recipes/:id` | token | admin, manager | params.id | getRecipe | yes |
+| 150 | PATCH | `/api/recipes/:id` | token | admin, manager | params.id | updateRecipe | yes |
+| 151 | DELETE | `/api/recipes/:id` | token | admin, manager | params.id | deleteRecipe | yes |
+| 152 | GET | `/api/recipes/:id/cost` | token | admin, manager | params.id | getRecipeCost | yes |
+| 153 | GET | `/api/recipes/:id/pdf` | token | admin, manager | params.id | exportRecipePdf | yes |
+| 154 | GET | `/api/invoices` | token | admin, manager, cashier | — | listInvoices | yes |
+| 155 | GET | `/api/invoices/:id/qr` | token | admin, manager, cashier | — | getQr | yes |
+| 156 | GET | `/api/invoices/:id/deliveries` | token | admin, manager, cashier | — | listReceiptDeliveries | yes |
+| 157 | POST | `/api/invoices/:id/retry` | token | admin, manager | — | retrySubmission | yes |
+| 158 | GET | `/api/invoices/zatca/status` | token | admin, manager | — | zatcaStatus | yes |
+| 159 | POST | `/api/invoices/zatca/onboard` | token | admin, manager | — | onboardCsid | yes |
+| 160 | POST | `/api/invoices/zatca/onboard/production` | token | admin, manager | — | onboardProductionCsid | yes |
+| 161 | POST | `/api/invoices/zatca/csr` | token | admin, manager | — | generateCsrEndpoint | **no** |
+| 162 | POST | `/api/invoices/process-retries` | token | admin, manager | (handler not found) | async | **no** |
+| 163 | GET | `/api/menu/public` | **public** | any signed-in | query.restaurant, query.restaurant_id, query.table, query.table_id | publicMenu | yes |
+| 164 | GET | `/api/menu` | token | any signed-in | — | listMenu | yes |
+| 165 | POST | `/api/menu/categories` | token | manager, admin | — | createCategory | yes |
+| 166 | PATCH | `/api/menu/categories/:id` | token | manager, admin | — | updateCategory | yes |
+| 167 | DELETE | `/api/menu/categories/:id` | token | manager, admin | — | deleteCategory | yes |
+| 168 | POST | `/api/menu/items` | token | manager, admin | — | createMenuItem | yes |
+| 169 | PATCH | `/api/menu/items/:id` | token | manager, admin | — | updateMenuItem | yes |
+| 170 | DELETE | `/api/menu/items/:id` | token | manager, admin | — | deleteMenuItem | yes |
+| 171 | GET | `/api/menu/prep-estimates` | token | admin, manager, cashier, waiter, chef | query.days | prepEstimates | yes |
+| 172 | GET | `/api/menu/margin-alerts` | token | manager, admin | query.status | listAlerts | yes |
+| 173 | POST | `/api/menu/margin-check` | token | manager, admin | — | runCheck | yes |
+| 174 | PATCH | `/api/menu/margin-alerts/:id/resolve` | token | manager, admin | — | resolveAlert | yes |
+| 175 | PATCH | `/api/menu/items/:id/availability` | token | admin, manager, cashier, waiter, chef | — | setItemAvailability | yes |
+| 176 | GET | `/api/menu/modifier-groups` | token | any signed-in | — | listModifierGroups | yes |
+| 177 | POST | `/api/menu/modifier-groups` | token | admin, manager | — | createModifierGroup | yes |
+| 178 | PATCH | `/api/menu/modifier-groups/:id` | token | admin, manager | — | updateModifierGroup | yes |
+| 179 | DELETE | `/api/menu/modifier-groups/:id` | token | admin, manager | — | deleteModifierGroup | yes |
+| 180 | POST | `/api/menu/modifier-groups/:id/modifiers` | token | admin, manager | — | addModifierOption | yes |
+| 181 | PATCH | `/api/menu/modifiers/:id` | token | admin, manager | — | updateModifierOption | yes |
+| 182 | GET | `/api/menu/items/:id/modifiers` | token | any signed-in | — | getItemModifiers | yes |
+| 183 | GET | `/api/menu/items/:id/modifier-groups` | token | any signed-in | — | getItemModifierGroups | yes |
+| 184 | PUT | `/api/menu/items/:id/modifier-groups` | token | admin, manager | — | setItemModifierGroups | yes |
+| 185 | POST | `/api/menu/items/:id/combo` | token | admin, manager | — | addComboComponent | yes |
+| 186 | GET | `/api/monitoring/overview` | token | admin, manager | — | overview | yes |
+| 187 | GET | `/api/monitoring/errors` | token | admin, manager | query.limit, query.resolved | listErrors | yes |
+| 188 | POST | `/api/monitoring/errors/resolve` | token | admin, manager | — | resolveErrors | yes |
+| 189 | POST | `/api/orders/public` | **public** | any signed-in | — | createPublicOrder | yes |
+| 190 | GET | `/api/orders/public/:id` | **public** | any signed-in | params.id | publicOrderStatus | yes |
+| 191 | GET | `/api/orders` | token | admin, manager, cashier, waiter, chef | query.limit, query.offset, query.order_type, query.since, query.table_id, query.unit, query.unpaid | listOrders | yes |
+| 192 | POST | `/api/orders` | token | admin, manager, cashier, waiter | — | createOrder | yes |
+| 193 | POST | `/api/orders/:id/items` | token | admin, manager, cashier, waiter | body.items, params.id | addOrderItems | yes |
+| 194 | PATCH | `/api/orders/:id/items/status` | token | admin, manager, cashier, waiter, chef | params.id | changeItemsStatus | yes |
+| 195 | PATCH | `/api/orders/:id/items/:itemId/status` | token | admin, manager, cashier, waiter, chef | params.id, params.itemId | changeItemStatus | yes |
+| 196 | POST | `/api/orders/:id/items/:itemId/cancel` | token | admin, manager, cashier, waiter, chef | body.source, params.id, params.itemId | cancelOrderItem | yes |
+| 197 | PATCH | `/api/orders/:id/status` | token | admin, manager, cashier, waiter, chef | body.disposition, body.expected_version, body.version | changeOrderStatus | yes |
+| 198 | GET | `/api/orders/:id/status-history` | token | admin, manager, cashier, waiter, chef | — | getOrderStatusHistory | yes |
+| 199 | GET | `/api/orders/:id/invoice` | token | admin, manager, cashier | — | getInvoice | yes |
+| 200 | POST | `/api/orders/:id/invoice/issue` | token | admin, manager, cashier | — | issueInvoice | yes |
+| 201 | POST | `/api/orders/:id/invoice/email` | token | admin, manager, cashier | params.id | emailOrderInvoice | yes |
+| 202 | POST | `/api/orders/:id/credit-note` | token | admin, manager | params.id | createCreditNote | yes |
+| 203 | POST | `/api/orders/:id/loyalty/redeem` | token | cashier, manager, admin | — | redeemLoyalty | yes |
+| 204 | POST | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | lockOrder | yes |
+| 205 | DELETE | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | unlockOrder | yes |
+| 206 | POST | `/api/orders/:id/payments` | token | admin, manager, cashier | — | addPayment | yes |
+| 207 | GET | `/api/orders/:id/payments` | token | admin, manager, cashier | — | getPayments | yes |
+| 208 | POST | `/api/orders/:id/refund` | token | admin, manager, cashier | — | createRefund | yes |
+| 209 | GET | `/api/refunds` | token | admin, manager, cashier | — | listRefunds | yes |
+| 210 | PATCH | `/api/refunds/:id/approve` | token | admin, manager | — | approveRefund | yes |
+| 211 | POST | `/api/orders/:id/splits` | token | admin, manager, cashier | — | createSplit | yes |
+| 212 | GET | `/api/orders/:id/splits` | token | admin, manager, cashier, waiter | — | listSplits | yes |
+| 213 | POST | `/api/orders/:id/splits/:splitId/pay` | token | admin, manager, cashier | — | paySplit | yes |
+| 214 | DELETE | `/api/orders/:id/splits/:splitId` | token | admin, manager, cashier | — | cancelSplit | yes |
+| 215 | POST | `/api/print/jobs` | token | any signed-in | — | createPrintJob | yes |
+| 216 | GET | `/api/print/health` | token | admin, manager, cashier, chef | — | printHealth | yes |
+| 217 | GET | `/api/print/recovery` | token | admin, manager, cashier, chef | query.stale_minutes | listPrintRecovery | yes |
+| 218 | POST | `/api/print/recovery` | token | admin, manager, cashier | — | recoverPrintJobs | yes |
+| 219 | GET | `/api/print/jobs` | token | admin, manager, cashier, chef | — | listPrintJobs | yes |
+| 220 | GET | `/api/print/jobs/:id` | token | admin, manager, cashier, chef | — | getPrintJob | yes |
+| 221 | PATCH | `/api/print/jobs/:id` | token | admin, manager, cashier | — | updatePrintJob | yes |
+| 222 | POST | `/api/print/jobs/:id/retry` | token | admin, manager, cashier | — | retryPrintJob | yes |
+| 223 | GET | `/api/production-units/settings` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
+| 224 | PATCH | `/api/production-units/settings` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 225 | GET | `/api/production-units/resolve` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 226 | GET | `/api/production-units` | token | admin, manager, cashier, waiter, chef | (handler not found) | (inline) | **no** |
+| 227 | POST | `/api/production-units` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 228 | PATCH | `/api/production-units/:id` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 229 | DELETE | `/api/production-units/:id` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 230 | GET | `/api/reports/kpis` | token | admin, manager | query.from, query.to | kpis | yes |
+| 231 | GET | `/api/reports/sales` | token | admin, manager | — | sales | yes |
+| 232 | GET | `/api/reports/top-items` | token | admin, manager | query.limit | topItems | yes |
+| 233 | GET | `/api/reports/payment-breakdown` | token | admin, manager | — | paymentBreakdown | yes |
+| 234 | GET | `/api/reports/hourly` | token | admin, manager | query.date | hourly | yes |
+| 235 | GET | `/api/reports/order-types` | token | admin, manager | — | orderTypes | yes |
+| 236 | GET | `/api/reports/reconciliation` | token | admin, manager | — | reconciliation | yes |
+| 237 | GET | `/api/reports/by-branch` | token | admin, manager | — | byBranch | yes |
+| 238 | GET | `/api/reports/menu-engineering` | token | admin, manager | — | menuEngineering | yes |
+| 239 | GET | `/api/reports/sla` | token | admin, manager | — | sla | yes |
+| 240 | GET | `/api/reports/kitchen-performance` | token | admin, manager | query.prep_target_min, query.station | kitchenPerformance | yes |
+| 241 | GET | `/api/reports/cancellations` | token | admin, manager | — | cancellations | yes |
+| 242 | GET | `/api/reports/recalls` | token | admin, manager | — | recalls | yes |
+| 243 | GET | `/api/reports/ledger` | token | admin, manager | query.limit, query.offset | ledger | yes |
+| 244 | GET | `/api/reports/daily-pl` | token | admin, manager | — | dailyPl | yes |
+| 245 | GET | `/api/reports/branches` | token | admin, manager | query.branch_id | branchesConsolidated | yes |
+| 246 | GET | `/api/reports/stock-variance` | token | admin, manager | query.branch_id, query.from, query.to | stockVariance | yes |
+| 247 | GET | `/api/reports/daily-expenses` | token | admin, manager | query.date | listDailyExpenses | yes |
+| 248 | POST | `/api/reports/daily-expenses` | token | admin, manager | — | createDailyExpense | yes |
+| 249 | DELETE | `/api/reports/daily-expenses/:id` | token | admin, manager | params.id | deleteDailyExpense | yes |
+| 250 | GET | `/api/reports/export` | token | admin, manager | query.format, query.report | exportReport | yes |
+| 251 | GET | `/api/reservations` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations | yes |
+| 252 | POST | `/api/reservations` | token | admin, manager, cashier, waiter | — | createReservation | yes |
+| 253 | PATCH | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation | yes |
+| 254 | POST | `/api/reservations/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation | yes |
+| 255 | DELETE | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation | yes |
+| 256 | GET | `/api/service-requests` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations | yes |
+| 257 | POST | `/api/service-requests` | token | admin, manager, cashier, waiter | — | createReservation | yes |
+| 258 | PATCH | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation | yes |
+| 259 | POST | `/api/service-requests/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation | yes |
+| 260 | DELETE | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation | yes |
+| 261 | GET | `/api/settings/smtp` | token | admin | (handler not found) | (inline) | **no** |
+| 262 | PATCH | `/api/settings/smtp` | token | admin | (handler not found) | (inline) | **no** |
+| 263 | GET | `/api/settings/alerts` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 264 | PATCH | `/api/settings/alerts` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 265 | POST | `/api/settings/alerts/run` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 266 | POST | `/api/settings/alerts/test` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 267 | GET | `/api/settings/currency` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 268 | PATCH | `/api/settings/currency` | token | admin, manager | (handler not found) | (inline) | **no** |
+| 269 | GET | `/api/shifts/current` | token | admin, manager, cashier | — | currentShift | yes |
+| 270 | POST | `/api/shifts/open` | token | admin, manager, cashier | — | openShift | yes |
+| 271 | POST | `/api/shifts/:id/close` | token | admin, manager, cashier | — | closeShift | yes |
+| 272 | POST | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | createCashMovement | yes |
+| 273 | GET | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | listCashMovements | yes |
+| 274 | GET | `/api/shifts` | token | admin, manager, cashier | — | listShifts | yes |
+| 275 | GET | `/api/shifts/:id/orders` | token | admin, manager, cashier | — | shiftOrders | yes |
+| 276 | GET | `/api/shifts/report/differences` | token | admin, manager, cashier | — | differenceReport | yes |
+| 277 | GET | `/api/sync/catalog` | token | any signed-in | — | syncCatalog | yes |
+| 278 | POST | `/api/sync/orders` | token | admin, manager, cashier | — | syncOrders | yes |
+| 279 | GET | `/api/staff/payroll` | token | manager, admin | — | getPayroll | yes |
+| 280 | GET | `/api/staff/schedules` | token | any signed-in | — | listSchedules | yes |
+| 281 | POST | `/api/staff/schedules` | token | manager, admin | — | createSchedule | yes |
+| 282 | DELETE | `/api/staff/schedules/:id` | token | manager, admin | — | deleteSchedule | yes |
+| 283 | POST | `/api/staff/:id/check-in` | token | any signed-in | — | checkIn | yes |
+| 284 | POST | `/api/staff/:id/check-out` | token | any signed-in | — | checkOut | yes |
+| 285 | GET | `/api/staff/:id/attendance` | token | manager, admin | — | getAttendance | yes |
+| 286 | GET | `/api/staff` | token | manager, admin | — | listStaff | yes |
+| 287 | POST | `/api/staff` | token | manager, admin | — | createStaff | yes |
+| 288 | PATCH | `/api/staff/:id` | token | manager, admin | — | updateStaff | yes |
+| 289 | DELETE | `/api/staff/:id` | token | manager, admin | — | deleteStaff | yes |
+| 290 | GET | `/api/tables` | token | admin, manager, cashier, waiter | — | listTables | yes |
+| 291 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr | yes |
+| 292 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable | yes |
+| 293 | POST | `/api/tenants` | **public** | any signed-in | (handler not found) | (inline) | **no** |
+| 294 | POST | `/api/tenants/:id/archive` | **public** | any signed-in | (handler not found) | (inline) | **no** |
+| 295 | POST | `/api/tenants/:id/restore` | **public** | any signed-in | (handler not found) | (inline) | **no** |
+| 296 | GET | `/api/tenants/:id/export` | token | any signed-in | — | exportTenant | yes |
+| 297 | POST | `/api/platform/login` | **public** | any signed-in | — | login | yes |
+| 298 | POST | `/api/platform/impersonate` | token | any signed-in | — | impersonate | yes |
+| 299 | GET | `/api/platform/tenants/:id/quota` | token | any signed-in | — | getTenantQuota | yes |
+| 300 | PUT | `/api/platform/tenants/:id/quota` | token | any signed-in | — | setTenantQuota | yes |

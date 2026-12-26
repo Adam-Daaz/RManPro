@@ -2,7 +2,12 @@
 
 const express = require("express");
 const rateLimit = require("express-rate-limit");
-const { login, impersonate } = require("../controllers/platform");
+const {
+  login,
+  impersonate,
+  getTenantQuota,
+  setTenantQuota,
+} = require("../controllers/platform");
 const { authenticatePlatformOperator } = require("../middleware/platform-auth");
 
 const router = express.Router();
@@ -25,6 +30,14 @@ router.post("/login", platformLoginLimiter, async (req, res) => {
 
 router.post("/impersonate", authenticatePlatformOperator, async (req, res) => {
   await impersonate(req, res);
+});
+
+router.get("/tenants/:id/quota", authenticatePlatformOperator, async (req, res) => {
+  await getTenantQuota(req, res);
+});
+
+router.put("/tenants/:id/quota", authenticatePlatformOperator, async (req, res) => {
+  await setTenantQuota(req, res);
 });
 
 module.exports = router;

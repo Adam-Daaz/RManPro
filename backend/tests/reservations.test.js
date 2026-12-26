@@ -29,13 +29,16 @@ async function login(phone, password) {
   return res.body.access_token;
 }
 
-function todayInRiyadh() {
+// A fixed noon slot in Riyadh, N days from today. Keeps the booking and the
+// list query on the same Riyadh day no matter what the UTC clock says.
+function riyadhDayPlus(days) {
+  const base = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Riyadh",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).format(base);
 }
 
 beforeAll(async () => {
@@ -83,7 +86,7 @@ describe("table reservations", () => {
         guest_name: "ضيف اختبار",
         guest_phone: "0500000000",
         party_size: 4,
-        reserved_at: new Date(Date.now() + 3600000).toISOString(),
+        reserved_at: `${riyadhDayPlus(1)}T12:00:00+03:00`,
         table_id: tableId,
         branch_id: branchId,
         note: "قرب النافذة",
@@ -93,7 +96,7 @@ describe("table reservations", () => {
     reservationId = created.body.reservation.id;
 
     const list = await request(app)
-      .get(`/api/reservations?date=${todayInRiyadh()}`)
+      .get(`/api/reservations?date=${riyadhDayPlus(1)}`)
       .set(auth(cashierToken));
     expect(list.status).toBe(200);
     const found = list.body.reservations.find((row) => row.id === reservationId);

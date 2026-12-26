@@ -18,12 +18,18 @@ beforeAll(async () => {
   if (login.status !== 200) throw new Error("login failed");
   token = login.body.access_token;
 
+  // Own branches, so the test does not depend on what other suites leave behind.
+  const tag = Date.now();
   const branches = await pool.query(
-    "SELECT id FROM branches WHERE restaurant_id = $1 ORDER BY name LIMIT 2",
-    [RESTAURANT_ID]
+    `INSERT INTO branches (restaurant_id, name) VALUES ($1, $2), ($1, $3) RETURNING id`,
+    [RESTAURANT_ID, `FIFO A ${tag}`, `FIFO B ${tag}`]
   );
   branchA = branches.rows[0].id;
   branchB = branches.rows[1].id;
+});
+
+afterAll(async () => {
+  await pool.query("DELETE FROM branches WHERE id = ANY($1::uuid[])", [[branchA, branchB]]);
 });
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
