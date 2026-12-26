@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.852.1",
+      ar: "إصلاح ثبات اختبارين (recipes-ops و labor-cost) وقت تغيّر التاريخ: الاختبارات تحسب يوم الرياض بدل يوم الجهاز، والوردية تبدأ الساعة 10 صباحًا بتوقيت الرياض. لا تغيير في الكود أو الشاشات.",
+      en: "Fixed two date-dependent test flakes (recipes-ops and labor-cost): the tests now use the Riyadh day instead of the machine day, and the shift starts at 10:00 Riyadh time. No app or screen changes.",
+    },
+    {
       version: "0.852.0",
       ar: "تنظيف: حذف فرع feature/tenant-isolation محليًا وعلى GitHub بعد التأكد إن كل commitsه موجودة في beam، وتحديث حالة خطة Phase 4. لا تغيير في الكود أو الشاشات.",
       en: "Cleanup: deleted the feature/tenant-isolation branch locally and on GitHub after confirming every commit is in beam, and updated the Phase 4 plan status. No code or screen changes.",

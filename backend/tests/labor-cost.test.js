@@ -38,11 +38,16 @@ function todayInRiyadh() {
   }).format(new Date());
 }
 
+// Put the shift in the middle of today's Riyadh day (10:00 local) so the whole
+// window stays inside the report day at any UTC hour.
 async function closedShift(staffId, hours) {
   const res = await pool.query(
     `INSERT INTO shifts
        (restaurant_id, staff_id, opened_at, closed_at, opening_cash, expected_cash, counted_cash, status)
-     VALUES ($1, $2, now() - ($3 || ' hours')::interval, now(), 0, 0, 0, 'closed')
+     VALUES ($1, $2,
+       ((now() AT TIME ZONE 'Asia/Riyadh')::date + interval '10 hours') AT TIME ZONE 'Asia/Riyadh',
+       ((now() AT TIME ZONE 'Asia/Riyadh')::date + interval '10 hours' + ($3 || ' hours')::interval) AT TIME ZONE 'Asia/Riyadh',
+       0, 0, 0, 'closed')
      RETURNING id`,
     [restaurantId, staffId, String(hours)]
   );

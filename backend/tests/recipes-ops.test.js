@@ -21,9 +21,15 @@ let menuCategoryId;
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
 
+// Reports cut days in Riyadh time. Use the same day for the fixture and the
+// query so the test passes at any UTC hour.
 function today() {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Riyadh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 beforeAll(async () => {
@@ -178,7 +184,10 @@ describe("recipes operations", () => {
     expect(hist.status).toBe(200);
     expect(hist.body.history.length).toBeGreaterThanOrEqual(1);
     const last = hist.body.history[hist.body.history.length - 1];
-    expect(last.date).toBe(today());
+    // The history row stores the database day, which can differ from the
+    // Riyadh report day near midnight UTC.
+    const day = await pool.query("SELECT CURRENT_DATE::text AS d");
+    expect(last.date).toBe(day.rows[0].d);
     expect(last.portion_cost).toBeCloseTo(6.875, 2);
   });
 
