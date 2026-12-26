@@ -1,14 +1,14 @@
 "use strict";
 
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const crypto = require("node:crypto");
 const request = require("supertest");
 const app = require("../src/app");
 const { adminPool } = require("./helpers/db");
 const pool = adminPool;
-const {
-  purgeArchivedTenants,
-  PURGE_DISABLED_MESSAGE,
-} = require("../scripts/purge-archived-tenants");
+const { purgeArchivedTenants } = require("../scripts/purge-archived-tenants");
 
 const SECRET = "test-provision-secret";
 const PHONE = "0500000094";
@@ -171,10 +171,61 @@ describe("tenant archive lifecycle", () => {
     expect(menu.status).toBe(200);
   });
 
-  it("refuses to purge archived tenants while the script is disabled", async () => {
+  it("purges only archived tenants past retention, with approver and backup", async () => {
     expect(channelId).toBeTruthy();
-    await expect(purgeArchivedTenants(pool, 30)).rejects.toThrow(PURGE_DISABLED_MESSAGE);
-    const { rows } = await pool.query("SELECT id FROM restaurants WHERE id = $1", [restaurantId]);
-    expect(rows.length).toBe(1);
+
+    // Active tenant: not a candidate.
+    const dry = await purgeArchivedTenants(pool, { days: 30, execute: false });
+    expect(dry.dry_run).toBe(true);
+    expect(dry.candidates.some((c) => c.id === restaurantId)).toBe(false);
+
+    await archive(restaurantId);
+
+    // Execute needs a named approver.
+    await expect(
+      purgeArchivedTenants(pool, { days: 30, execute: true, approvedBy: "" })
+    ).rejects.toThrow(/approvedBy/);
+
+    // Freshly archived tenant is still inside the retention window.
+    const tooSoon = await purgeArchivedTenants(pool, {
+      days: 30,
+      execute: true,
+      approvedBy: "Policy Owner",
+      backupDir: fs.mkdtempSync(path.join(os.tmpdir(), "rman-purge-")),
+    });
+    expect(tooSoon.purged.some((p) => p.restaurant_id === restaurantId)).toBe(false);
+
+    await pool.query(
+      "UPDATE restaurants SET archived_at = now() - interval '31 days' WHERE id = $1",
+      [restaurantId]
+    );
+    const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), "rman-purge-"));
+    try {
+      const result = await purgeArchivedTenants(pool, {
+        days: 30,
+        execute: true,
+        approvedBy: "Policy Owner",
+        backupDir,
+      });
+      const entry = result.purged.find((p) => p.restaurant_id === restaurantId);
+      expect(entry).toBeTruthy();
+      expect(fs.existsSync(entry.backup_file)).toBe(true);
+      const backup = JSON.parse(fs.readFileSync(entry.backup_file, "utf8"));
+      expect(backup.tables.restaurants).toHaveLength(1);
+      expect(backup.tables.staff.length).toBeGreaterThan(0);
+
+      const left = await pool.query("SELECT 1 FROM restaurants WHERE id = $1", [restaurantId]);
+      expect(left.rows).toHaveLength(0);
+      const log = await pool.query(
+        "SELECT approved_by, backup_file FROM tenant_purge_log WHERE purged_restaurant_id = $1",
+        [restaurantId]
+      );
+      expect(log.rows).toHaveLength(1);
+      expect(log.rows[0].approved_by).toBe("Policy Owner");
+      expect(log.rows[0].backup_file).toBe(entry.backup_file);
+    } finally {
+      await pool.query("DELETE FROM tenant_purge_log WHERE purged_restaurant_id = $1", [restaurantId]);
+      fs.rmSync(backupDir, { recursive: true, force: true });
+    }
   });
 });

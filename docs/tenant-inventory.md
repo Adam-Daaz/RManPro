@@ -3,10 +3,10 @@
 Do not edit by hand. Run `npm run audit:inventory` in `backend/` to
 rebuild it from the live schema. Phase 2 of `plan-tenant-isolation.md`.
 
-Live schema: **79 tables and 4 views** in `information_schema`.
-Classes: **80 tenant-scoped** (own `restaurant_id`), **0 child-of**, **2 global reference**, **1 tenant root** (`restaurants`).
+Live schema: **80 tables and 4 views** in `information_schema`.
+Classes: **80 tenant-scoped** (own `restaurant_id`), **0 child-of**, **3 global reference**, **1 tenant root** (`restaurants`).
 
-Migration files create 78 tables. Every one of them exists in the live database.
+Migration files create 79 tables. Every one of them exists in the live database.
 
 ## Classes
 
@@ -21,7 +21,7 @@ Migration files create 78 tables. Every one of them exists in the live database.
 
 | # | Object | Type | Class | Parent / join key | Code touches |
 |---|---|---|---|---|---|
-| 1 | `restaurants` | table | tenant root | — | `backend/src/services/manager-alerts.js` (9)<br>`backend/src/controllers/settings.js` (8)<br>`backend/src/controllers/reservations.js` (5)<br>`backend/src/controllers/tenants.js` (5)<br>`backend/scripts/tenant-audit.js` (5)<br>`backend/src/controllers/inventory.js` (4)<br>`backend/src/services/ops-mail.js` (4)<br>`backend/src/controllers/recipes.js` (3) +14 more |
+| 1 | `restaurants` | table | tenant root | — | `backend/src/services/manager-alerts.js` (9)<br>`backend/src/controllers/settings.js` (8)<br>`backend/scripts/purge-archived-tenants.js` (6)<br>`backend/src/controllers/reservations.js` (5)<br>`backend/src/controllers/tenants.js` (5)<br>`backend/scripts/tenant-audit.js` (5)<br>`backend/src/controllers/inventory.js` (4)<br>`backend/src/services/ops-mail.js` (4) +15 more |
 | 2 | `aggregator_channels` | table | tenant-scoped | — | `backend/src/controllers/aggregators.js` (11)<br>`backend/scripts/tenant-audit.js` (1) |
 | 3 | `aggregator_menu_map` | table | tenant-scoped | — | `backend/src/controllers/aggregators.js` (4) |
 | 4 | `aggregator_orders` | table | tenant-scoped | — | `backend/src/controllers/aggregators.js` (6) |
@@ -97,13 +97,14 @@ Migration files create 78 tables. Every one of them exists in the live database.
 | 74 | `suppliers` | table | tenant-scoped | — | `backend/src/controllers/suppliers.js` (10)<br>`backend/src/controllers/inventory.js` (6)<br>`backend/src/routes/inventory.js` (4)<br>`backend/scripts/tenant-audit.js` (1) |
 | 75 | `sync_batches` | table | tenant-scoped | — | `backend/src/controllers/sync.js` (3) |
 | 76 | `table_reservations` | table | tenant-scoped | — | `backend/src/controllers/reservations.js` (8) |
-| 77 | `tables` | table | tenant-scoped | — | `backend/scripts/tenant-audit.js` (15)<br>`backend/scripts/tenant-rls-gate.js` (9)<br>`backend/src/controllers/tables.js` (8)<br>`backend/scripts/tenant-backup-drill.js` (7)<br>`backend/scripts/load-test.js` (6)<br>`backend/src/routes/tables.js` (5)<br>`backend/scripts/mobile-check.js` (5)<br>`backend/src/controllers/tenants.js` (4) +8 more |
+| 77 | `tables` | table | tenant-scoped | — | `backend/scripts/tenant-audit.js` (15)<br>`backend/scripts/tenant-rls-gate.js` (9)<br>`backend/src/controllers/tables.js` (8)<br>`backend/scripts/tenant-backup-drill.js` (7)<br>`backend/scripts/load-test.js` (6)<br>`backend/src/routes/tables.js` (5)<br>`backend/scripts/mobile-check.js` (5)<br>`backend/scripts/purge-archived-tenants.js` (5) +9 more |
 | 78 | `tenant_api_keys` | table | tenant-scoped | — | `backend/src/controllers/integrations.js` (3) |
 | 79 | `tenant_feature_flags` | table | tenant-scoped | — | `backend/src/services/feature-flags.js` (3) |
-| 80 | `v_inventory_alerts` | view | tenant-scoped | — | — |
-| 81 | `v_inventory_stock_alerts` | view | tenant-scoped | — | — |
-| 82 | `v_menu_item_cost` | view | tenant-scoped | — | `backend/src/controllers/reports.js` (2)<br>`backend/src/controllers/budgets.js` (1)<br>`backend/src/controllers/menu.js` (1) |
-| 83 | `zatca_credentials` | table | tenant-scoped | — | `backend/src/controllers/invoices.js` (4)<br>`backend/src/services/zatca.js` (1) |
+| 80 | `tenant_purge_log` | table | global reference | no path to a tenant table | `backend/scripts/purge-archived-tenants.js` (1) |
+| 81 | `v_inventory_alerts` | view | tenant-scoped | — | — |
+| 82 | `v_inventory_stock_alerts` | view | tenant-scoped | — | — |
+| 83 | `v_menu_item_cost` | view | tenant-scoped | — | `backend/src/controllers/reports.js` (2)<br>`backend/src/controllers/budgets.js` (1)<br>`backend/src/controllers/menu.js` (1) |
+| 84 | `zatca_credentials` | table | tenant-scoped | — | `backend/src/controllers/invoices.js` (4)<br>`backend/src/services/zatca.js` (1) |
 
 ## Child tables (Phase 14 input)
 
@@ -113,5 +114,5 @@ Migration files create 78 tables. Every one of them exists in the live database.
 ## Checks
 
 - Every object has a class; no row says unknown.
-- Object count equals `information_schema.tables` for the public schema: 83 objects (79 tables + 4 views), plus `schema_migrations`, which `migrate.sh` creates and this build does not have.
+- Object count equals `information_schema.tables` for the public schema: 84 objects (80 tables + 4 views), plus `schema_migrations`, which `migrate.sh` creates and this build does not have.
 - A future migration adds a table here only after it runs; the generator reports any migration table that is missing from the live database.

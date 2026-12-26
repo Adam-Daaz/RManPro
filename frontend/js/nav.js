@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.849.0",
+      ar: "سياسة احتفاظ 90 يوم للمطاعم المؤرشفة + purge محكوم: dry-run افتراضي، موافقة باسم المسؤول، نسخة احتياطية إلزامية، وسجل tenant_purge_log. لا تغيير في الشاشات.",
+      en: "90-day retention policy for archived tenants plus a guarded purge: dry run by default, named approver, mandatory backup and a tenant_purge_log entry. No screen changes.",
+    },
+    {
       version: "0.848.0",
       ar: "بوّابة RLS تلقائية لأي جدول جديد + دور platform_operator: دخول منفصل، انتحال دعم 15 دقيقة، وتصدير بيانات مستأجر مع audit. لا تغيير في الشاشات.",
       en: "Automatic RLS gate for new tables plus the platform_operator role: separate login, 15-minute support impersonation and tenant export with audit. No screen changes.",
