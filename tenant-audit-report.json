@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T17:17:57.962Z",
+  "generatedAt": "2026-12-26T17:49:33.954Z",
   "files": 120,
   "statements": 780,
   "counts": {
@@ -11016,7 +11016,7 @@
     {
       "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
       "file": "backend/src/controllers/tenants.js",
-      "line": 21,
+      "line": 22,
       "function": "provisionTenant",
       "class": "REVIEW",
       "tables": [
@@ -11031,7 +11031,7 @@
     {
       "id": "backend/src/controllers/tenants.js:b99020423649",
       "file": "backend/src/controllers/tenants.js",
-      "line": 30,
+      "line": 31,
       "function": "provisionTenant",
       "class": "SCOPED",
       "tables": [
@@ -11046,7 +11046,7 @@
     {
       "id": "backend/src/controllers/tenants.js:414c66daf14f",
       "file": "backend/src/controllers/tenants.js",
-      "line": 59,
+      "line": 60,
       "function": "archiveTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11061,7 +11061,7 @@
     {
       "id": "backend/src/controllers/tenants.js:34030e5bcbb4",
       "file": "backend/src/controllers/tenants.js",
-      "line": 69,
+      "line": 72,
       "function": "restoreTenant",
       "class": "UNSCOPED",
       "tables": [

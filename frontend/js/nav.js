@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.844.0",
+      ar: "منع WebSocket للمطعم المؤرشف: إغلاق الاتصالات المفتوحة ورفض الجديدة. إضافة تستات 404 للمسارات المحذوفة.",
+      en: "Block WebSocket for archived restaurants: close live sockets and refuse new ones. Add 404 tests for removed routes.",
+    },
+    {
       version: "0.843.0",
       ar: "منع المطعم المؤرشف في الدخول والتحديث والجلسات والمسارات العامة. إزالة impersonate و export مؤقتًا وتعطيل purge. لا تغيير في الشاشات.",
       en: "Block archived restaurants in login, refresh, active tokens and public routes. Remove impersonation/export for now and disable purge. No screen changes.",

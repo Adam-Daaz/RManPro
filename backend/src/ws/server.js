@@ -4,6 +4,7 @@ const { WebSocketServer } = require("ws");
 const jwt = require("jsonwebtoken");
 
 const { jwtSecret } = require("../config");
+const { isTenantArchived } = require("../services/tenant-status");
 
 let wss = null;
 const rooms = new Map(); // room -> Set<WebSocket>
@@ -39,14 +40,36 @@ function attach(server) {
     // Echo the version marker when the browser offers it; the token protocol
     // itself is not selected, it is only a carrier.
     handleProtocols: (protocols) => (protocols.has("rman.v1") ? "rman.v1" : false),
+    // Check the restaurant before the handshake completes. A valid token for
+    // an archived restaurant is accepted and closed with 4403 in the
+    // connection handler; an invalid token still gets 4401 there, so the
+    // close codes stay the same for clients. A database error rejects the
+    // handshake (fail closed).
+    verifyClient: (info, done) => {
+      let user;
+      try {
+        user = jwt.verify(readToken(info.req), jwtSecret);
+      } catch (err) {
+        return done(true);
+      }
+      isTenantArchived(user.restaurant_id)
+        .then((archived) => {
+          info.req.wsUser = user;
+          info.req.wsArchived = archived;
+          done(true);
+        })
+        .catch(() => done(false, 503, "Service Unavailable"));
+    },
   });
 
   wss.on("connection", (socket, req) => {
-    let user;
-    try {
-      user = jwt.verify(readToken(req), jwtSecret);
-    } catch (err) {
+    const user = req.wsUser;
+    if (!user) {
       socket.close(4401, "unauthorized");
+      return;
+    }
+    if (req.wsArchived) {
+      socket.close(4403, "tenant_archived");
       return;
     }
 
@@ -80,6 +103,19 @@ function attach(server) {
   wss.on("close", () => clearInterval(heartbeat));
 }
 
+function closeTenantSockets(restaurantId, code = 4403, reason = "tenant_archived") {
+  const set = rooms.get(`restaurant:${restaurantId}`);
+  if (!set) return;
+  for (const socket of set) {
+    try {
+      socket.close(code, reason);
+    } catch (err) {
+      /* already closed */
+    }
+  }
+  rooms.delete(`restaurant:${restaurantId}`);
+}
+
 function broadcastToRoom(room, payload) {
   const set = rooms.get(room);
   if (!set || set.size === 0) return;
@@ -100,4 +136,4 @@ function broadcastToRoom(room, payload) {
   }
 }
 
-module.exports = { attach, broadcastToRoom };
+module.exports = { attach, broadcastToRoom, closeTenantSockets };

@@ -2,6 +2,7 @@
 
 const bcrypt = require("bcryptjs");
 const { systemPool } = require("../db/system-pool");
+const { closeTenantSockets } = require("../ws/server");
 
 async function provisionTenant(req, res) {
   const secret = process.env.TENANT_PROVISION_SECRET;
@@ -57,6 +58,8 @@ async function archiveTenant(req, res) {
   }
   const { id } = req.params;
   await systemPool.query("UPDATE restaurants SET archived_at = now() WHERE id = $1", [id]);
+  // An archived restaurant loses its live sockets at once, not on reconnect.
+  closeTenantSockets(id);
   return res.json({ archived: true, id });
 }
 
