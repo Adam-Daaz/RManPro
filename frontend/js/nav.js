@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.852.0",
+      ar: "تنظيف: حذف فرع feature/tenant-isolation محليًا وعلى GitHub بعد التأكد إن كل commitsه موجودة في beam، وتحديث حالة خطة Phase 4. لا تغيير في الكود أو الشاشات.",
+      en: "Cleanup: deleted the feature/tenant-isolation branch locally and on GitHub after confirming every commit is in beam, and updated the Phase 4 plan status. No code or screen changes.",
+    },
+    {
       version: "0.851.0",
       ar: "تمرين أسبوعي تلقائي لنسخ واستعادة مستأجر واحد عبر GitHub Actions مع runbook في deployment/RESTORE.md + مقاييس لكل مستأجر (طلبات، أخطاء 5xx، 429، p95 تقريبي) على endpoint محمي /api/internal/metrics مع تنبيهات حسب الحدود. لا تغيير في الشاشات.",
       en: "Weekly scheduled tenant backup/restore drill workflow with a runbook in deployment/RESTORE.md plus per-tenant in-memory metrics (requests, 5xx, 429, approximate p95) on the protected /api/internal/metrics endpoint with threshold alerts. No screen changes.",
