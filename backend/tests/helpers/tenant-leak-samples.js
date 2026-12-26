@@ -312,6 +312,7 @@ const SAMPLES = {
   "GET /api/tables": {  },
   "POST /api/platform/login": { body: {}, public: true },
   "POST /api/platform/impersonate": { body: {} },
+  "GET /api/internal/metrics": {  },
   "GET /api/platform/tenants/:id/quota": { params: {"id":"$restaurant"} },
   "PUT /api/platform/tenants/:id/quota": { params: {"id":"$restaurant"}, body: {} },
   "POST /api/tenants": { body: {}, public: true },

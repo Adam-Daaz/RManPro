@@ -1,0 +1,67 @@
+name: Tenant backup drill
+
+# Weekly proof that one tenant's rows can be backed up, removed and restored
+# byte-for-byte. Also runs on demand from the Actions tab.
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: restaurant_user
+          POSTGRES_PASSWORD: local_dev_password
+          POSTGRES_DB: restaurant_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restaurant_user -d restaurant"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://rman_app:local_dev_password@localhost:5432/restaurant_test
+      DATABASE_URL_SYSTEM: postgres://rman_system:local_dev_password@localhost:5432/restaurant_test
+      DATABASE_URL_MIGRATE: postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test
+      JWT_SECRET: rman-dev-jwt-secret-change-in-production
+      RMAN_APP_PASSWORD: local_dev_password
+      RMAN_SYSTEM_PASSWORD: local_dev_password
+      TENANT_ID: a0000000-0000-0000-0000-000000000001
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Apply migrations and seed
+        run: bash database/migrate.sh --with-seed
+
+      - name: Tenant backup drill
+        id: drill
+        working-directory: backend
+        run: |
+          set -o pipefail
+          node scripts/tenant-backup-drill.js | tee /tmp/tenant-drill.json
+          echo "result=$(cat /tmp/tenant-drill.json)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record failure
+        if: failure()
+        run: |
+          echo "Tenant backup drill failed. Check the Tenant backup drill step log." >> "$GITHUB_STEP_SUMMARY"

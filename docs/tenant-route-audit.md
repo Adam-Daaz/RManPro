@@ -4,13 +4,13 @@ Run `npm run audit:routes` in `backend/` to rebuild. Phase 4 of
 `plan-tenant-isolation.md`. Surfaces that are not HTTP routes are in
 `docs/tenant-surfaces.md`.
 
-Across 36 mounted routers: **300 handlers**.
+Across 37 mounted routers: **301 handlers**.
 
 | Fact | Count |
 |---|---|
 | Routes without `authenticateToken` | 11 |
 | Routes that read an id from params, query or body | 76 |
-| Handlers with no mention of `restaurant_id`/`restaurantId` | 40 |
+| Handlers with no mention of `restaurant_id`/`restaurantId` | 41 |
 
 A handler with no mention of the tenant id is not automatically wrong: it may
 call a helper that scopes, or work only on the signed-in user. It is the first
@@ -76,6 +76,7 @@ list to read in Phase 4 and the first to test in Stage B.
 | POST | `/api/tenants` | any signed-in | (inline) `:0` | (handler not found) |
 | POST | `/api/tenants/:id/archive` | any signed-in | (inline) `:0` | (handler not found) |
 | POST | `/api/tenants/:id/restore` | any signed-in | (inline) `:0` | (handler not found) |
+| GET | `/api/internal/metrics` | any signed-in | (inline) `:0` | (handler not found) |
 
 ## Every route
 
@@ -381,3 +382,4 @@ list to read in Phase 4 and the first to test in Stage B.
 | 298 | POST | `/api/platform/impersonate` | token | any signed-in | — | impersonate | yes |
 | 299 | GET | `/api/platform/tenants/:id/quota` | token | any signed-in | — | getTenantQuota | yes |
 | 300 | PUT | `/api/platform/tenants/:id/quota` | token | any signed-in | — | setTenantQuota | yes |
+| 301 | GET | `/api/internal/metrics` | token | any signed-in | (handler not found) | (inline) | **no** |

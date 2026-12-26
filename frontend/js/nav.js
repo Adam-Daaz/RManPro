@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.851.0",
+      ar: "تمرين أسبوعي تلقائي لنسخ واستعادة مستأجر واحد عبر GitHub Actions مع runbook في deployment/RESTORE.md + مقاييس لكل مستأجر (طلبات، أخطاء 5xx، 429، p95 تقريبي) على endpoint محمي /api/internal/metrics مع تنبيهات حسب الحدود. لا تغيير في الشاشات.",
+      en: "Weekly scheduled tenant backup/restore drill workflow with a runbook in deployment/RESTORE.md plus per-tenant in-memory metrics (requests, 5xx, 429, approximate p95) on the protected /api/internal/metrics endpoint with threshold alerts. No screen changes.",
+    },
+    {
       version: "0.850.0",
       ar: "حدود معدل طلبات دائمة لكل مستأجر مع حصص قابلة للتعديل من المنصة + دورة حياة مفاتيح API: صلاحيات محددة، تاريخ انتهاء، إلغاء وسبب إلغاء، تدوير المفتاح مع مهلة 24 ساعة للسر القديم. لا تغيير في الشاشات.",
       en: "Durable per-tenant rate limits with platform-managed quotas plus API key lifecycle: validated scopes, expiry, revoke with reason, and key rotation with a 24-hour grace window for the previous secret. No screen changes.",

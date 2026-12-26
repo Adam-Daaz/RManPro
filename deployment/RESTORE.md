@@ -88,6 +88,33 @@ PASS: 124 rows across 10 tables restored in 0s, all sums match
 
 **لا تحذف النسخ القديمة قبل نجاح تحقق النسخة الجديدة.**
 
+## استعادة مستأجر واحد (tenant)
+
+النسخة العامة ترجع كل المطاعم. لو المطلوب مطعم واحد فقط (نقل، أو إرجاع بيانات مستأجر بعد خطأ)، استخدم `backend/scripts/tenant-backup-drill.js`:
+
+1. **نسخة المستأجر**: الدالة `backupTenant(pool, tenantId)` تقرأ كل الجداول اللي فيها `restaurant_id` وترجع JSON بالصفوف. خزّنها في ملف:
+   ```bash
+   cd backend
+   node -e '
+     const fs = require("fs");
+     const { adminPool } = require("./tests/helpers/db");
+     const { backupTenant } = require("./scripts/tenant-backup-drill");
+     (async () => {
+       const backup = await backupTenant(adminPool, process.env.TENANT_ID);
+       fs.writeFileSync("/tmp/tenant-backup.json", JSON.stringify(backup));
+       console.log(Object.keys(backup).length, "tables");
+       await adminPool.end();
+     })();
+   '
+   ```
+2. **الاستعادة**: تُستعاد في قاعدة فيها نفس المخطط والهجرات. لو المستأجر موجود، احذف صفوفه الأول أو استعد في قاعدة جديدة. `restoreTenant(pool, backup)` يشغّل `session_replication_role = replica` عشان ترتيب المفاتيح الأجنبية ما يوقفش، فشغّلها بدور المالك (`DATABASE_URL_MIGRATE`).
+3. **التحقق من الصفوف**: قارن عدد الصفوف وكل صف قبل وبعد لكل جدول (نفس اللي يعمله التمرين الأسبوعي):
+   ```bash
+   TENANT_ID=<tenant-uuid> node scripts/tenant-backup-drill.js
+   ```
+   يطبع `{"tables":N,"rows":M}` ويفشل بكود 1 لو أي جدول اختلف عدده أو محتواه. التمرين ده **يمسح صفوف المستأجر ثم يرجعها**، فشغّله على مستأجر تجريبي أو نسخة، مش على الإنتاج.
+4. **الجدولة**: workflow ‎`.github/workflows/tenant-drill.yml`‎ يشغّل التمرين كل أسبوع (الأحد 03:00 UTC) وعلى الطلب من تبويب Actions. لو فشل، GitHub يبعت إشعار للـ workflow، والـ Summary يوضح الخطوة الفاشلة.
+
 ## استعادة حقيقية (كارثة)
 
 1. خذ نسخة من الحالة الحالية إن كانت القاعدة ما زالت تعمل (قد تحتاج التحقيق).

@@ -53,6 +53,8 @@ const splitsRouter = require("./routes/splits");
 const tablesRouter = require("./routes/tables");
 const tenantsRouter = require("./routes/tenants");
 const platformRouter = require("./routes/platform");
+const internalRouter = require("./routes/internal");
+const tenantMetrics = require("./middleware/tenant-metrics");
 
 const isProduction = process.env.NODE_ENV === "production";
 const frontendDir = path.join(__dirname, "..", "..", "frontend");
@@ -107,6 +109,7 @@ app.use(
   })
 );
 app.use(express.json({ limit: "1mb" }));
+app.use(tenantMetrics);
 
 // Env override exists so the authorization matrix can hit every route with every
 // role in one run. Garbage in the env must not disable the limiter.
@@ -211,6 +214,7 @@ app.use("/api/staff", staffRouter);
 app.use("/api/tables", tablesRouter);
 app.use("/api/tenants", tenantsRouter);
 app.use("/api/platform", platformRouter);
+app.use("/api/internal", internalRouter);
 
 // ── API catch-all (returns 404 for unmatched /api/* paths) ───────────────────
 app.use("/api", (req, res) => {

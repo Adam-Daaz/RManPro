@@ -71,6 +71,8 @@ async function tenantRateLimit(req, res, next) {
     return next();
   }
   if (!restaurantId) return next();
+  // Lets the metrics middleware label this request even if the limiter answers 429.
+  req.metricsTenantId = restaurantId;
 
   const nowMs = Date.now();
   let limit;
