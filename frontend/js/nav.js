@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.847.0",
+      ar: "إضافة خطة Phase 4 لمتابعة عزل المستأجرين (8 بنود في 5 مراحل). لا تغيير في الكود.",
+      en: "Add the Phase 4 follow-up plan for tenant isolation (8 items in 5 phases). No code changes.",
+    },
+    {
       version: "0.846.0",
       ar: "قبول أكواد البيانات التجريبية القديمة في التحقق من المدخلات (menu, staff, sync, orders, production units). إصلاح فشل 3 مجموعات اختبار على قاعدة بيانات جديدة.",
       en: "Accept the seeded legacy IDs in input validation (menu, staff, sync, orders, production units). Fix 3 test suites that failed on a fresh database.",
