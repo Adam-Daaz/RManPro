@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-26T17:49:33.954Z",
-  "files": 120,
-  "statements": 780,
+  "generatedAt": "2026-12-26T19:36:41.140Z",
+  "files": 123,
+  "statements": 784,
   "counts": {
-    "SCOPED": 725,
-    "REVIEW": 47,
+    "SCOPED": 727,
+    "REVIEW": 49,
     "UNSCOPED": 8
   },
-  "allowlistEntries": 53,
+  "allowlistEntries": 55,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -7832,6 +7832,36 @@
       "allowReason": ""
     },
     {
+      "id": "backend/src/controllers/platform.js:b07ac77f6c80",
+      "file": "backend/src/controllers/platform.js",
+      "line": 40,
+      "function": "login",
+      "class": "REVIEW",
+      "tables": [
+        "platform_operators"
+      ],
+      "sql": "SELECT id, name, phone, password_hash, is_active FROM platform_operators WHERE phone = $1",
+      "hash": "b07ac77f6c80",
+      "reason": "statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
+      "allowed": true,
+      "allowReason": "Global table: platform operators are cross-tenant by design (own table, no restaurant_id). Login lookup by phone with systemPool; the password check gates the session."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:460334bdebfc",
+      "file": "backend/src/controllers/platform.js",
+      "line": 90,
+      "function": "impersonate",
+      "class": "SCOPED",
+      "tables": [
+        "staff"
+      ],
+      "sql": "SELECT id, name, role, restaurant_id, phone FROM staff WHERE restaurant_id = $1 AND is_active = TRUE AND ($2::uuid IS NULL OR id = $2) ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END LIMIT 1",
+      "hash": "460334bdebfc",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/controllers/prep-estimate.js:d5cdacb94511",
       "file": "backend/src/controllers/prep-estimate.js",
       "line": 35,
@@ -11016,7 +11046,7 @@
     {
       "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
       "file": "backend/src/controllers/tenants.js",
-      "line": 22,
+      "line": 24,
       "function": "provisionTenant",
       "class": "REVIEW",
       "tables": [
@@ -11031,7 +11061,7 @@
     {
       "id": "backend/src/controllers/tenants.js:b99020423649",
       "file": "backend/src/controllers/tenants.js",
-      "line": 31,
+      "line": 33,
       "function": "provisionTenant",
       "class": "SCOPED",
       "tables": [
@@ -11046,7 +11076,7 @@
     {
       "id": "backend/src/controllers/tenants.js:414c66daf14f",
       "file": "backend/src/controllers/tenants.js",
-      "line": 60,
+      "line": 62,
       "function": "archiveTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11061,7 +11091,7 @@
     {
       "id": "backend/src/controllers/tenants.js:34030e5bcbb4",
       "file": "backend/src/controllers/tenants.js",
-      "line": 72,
+      "line": 74,
       "function": "restoreTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11072,6 +11102,21 @@
       "reason": "primary-key write in restoreTenant with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
       "allowed": true,
       "allowReason": "Support operation guarded by provision secret; restores a tenant by primary key."
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:c62224f52b7c",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 90,
+      "function": "exportTenant",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT * FROM restaurants WHERE id = $1",
+      "hash": "c62224f52b7c",
+      "reason": "read or write of the tenant row (restaurants) by its own id in exportTenant; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
     },
     {
       "id": "backend/src/lib/audit.js:79ef952df275",
@@ -11223,6 +11268,21 @@
       "reason": "",
       "allowed": false,
       "allowReason": ""
+    },
+    {
+      "id": "backend/src/middleware/platform-auth.js:643e80d1b5b8",
+      "file": "backend/src/middleware/platform-auth.js",
+      "line": 39,
+      "function": "authenticatePlatformOperator",
+      "class": "REVIEW",
+      "tables": [
+        "platform_operators"
+      ],
+      "sql": "SELECT id, name, phone, is_active FROM platform_operators WHERE id = $1",
+      "hash": "643e80d1b5b8",
+      "reason": "primary-key lookup in authenticatePlatformOperator; no restaurant_id guard found",
+      "allowed": true,
+      "allowReason": "Global table: platform operators are cross-tenant by design. The guard loads the operator by the token subject and checks is_active before any platform route runs."
     },
     {
       "id": "backend/src/routes/orders.js:2d76403ded03",

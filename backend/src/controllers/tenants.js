@@ -1,8 +1,10 @@
 "use strict";
 
 const bcrypt = require("bcryptjs");
+const z = require("zod");
 const { systemPool } = require("../db/system-pool");
 const { closeTenantSockets } = require("../ws/server");
+const { recordAudit } = require("../lib/audit");
 
 async function provisionTenant(req, res) {
   const secret = process.env.TENANT_PROVISION_SECRET;
@@ -73,4 +75,50 @@ async function restoreTenant(req, res) {
   return res.json({ restored: true, id });
 }
 
-module.exports = { provisionTenant, archiveTenant, restoreTenant };
+/**
+ * GET /api/tenants/:id/export - platform operator only (see middleware).
+ * Returns every row that belongs to the tenant, grouped by table, and writes
+ * one audit row with the operator id.
+ */
+async function exportTenant(req, res) {
+  const { id } = req.params;
+  if (!z.guid().safeParse(id).success) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid tenant id" } });
+  }
+  const operator = req.platformOperator;
+
+  const restaurantResult = await systemPool.query("SELECT * FROM restaurants WHERE id = $1", [id]);
+  if (restaurantResult.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "tenant not found" } });
+  }
+
+  const { rows: tableRows } = await systemPool.query(
+    `SELECT c.table_name
+       FROM information_schema.columns c
+       JOIN information_schema.tables t
+         ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+      WHERE c.table_schema = 'public'
+        AND c.column_name = 'restaurant_id'
+        AND t.table_type = 'BASE TABLE'
+      ORDER BY c.table_name`
+  );
+  const tables = tableRows.map((r) => r.table_name).filter((t) => t !== "schema_migrations");
+  const data = { restaurants: restaurantResult.rows };
+  for (const table of tables) {
+    const result = await systemPool.query(`SELECT * FROM "${table}" WHERE restaurant_id = $1`, [id]);
+    data[table] = result.rows;
+  }
+
+  await recordAudit(systemPool, {
+    restaurant_id: id,
+    user: { role: "platform_operator" },
+    action: "tenant.exported",
+    entity_type: "tenant",
+    entity_id: id,
+    details: { platform_operator_id: operator.id, platform_operator_phone: operator.phone },
+  });
+
+  return res.json({ restaurant_id: id, tables: data });
+}
+
+module.exports = { provisionTenant, archiveTenant, restoreTenant, exportTenant };

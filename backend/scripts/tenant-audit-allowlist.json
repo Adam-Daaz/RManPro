@@ -211,6 +211,14 @@
     {
       "id": "backend/src/controllers/tenants.js:34030e5bcbb4",
       "reason": "Support operation guarded by provision secret; restores a tenant by primary key."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:b07ac77f6c80",
+      "reason": "Global table: platform operators are cross-tenant by design (own table, no restaurant_id). Login lookup by phone with systemPool; the password check gates the session."
+    },
+    {
+      "id": "backend/src/middleware/platform-auth.js:643e80d1b5b8",
+      "reason": "Global table: platform operators are cross-tenant by design. The guard loads the operator by the token subject and checks is_active before any platform route runs."
     }
   ]
 }

@@ -150,6 +150,7 @@ MIGRATIONS="
 99_tenant_api_keys.sql
 100_tenant_archive.sql
 101_tenant_feature_flags.sql
+102_platform_operators.sql
 "
 
 psql_run() {

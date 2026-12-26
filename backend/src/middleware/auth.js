@@ -36,6 +36,14 @@ async function authenticateToken(req, res, next) {
     });
   }
 
+  // Only staff tokens act on a tenant. A platform operator token has no
+  // restaurant_id and must go through the platform guard instead.
+  if (!payload.restaurant_id || payload.role === "platform_operator") {
+    return res.status(401).json({
+      error: { code: "unauthenticated", message: "invalid or expired token" },
+    });
+  }
+
   // A live token stops working as soon as its restaurant is archived.
   if (await isTenantArchived(payload.restaurant_id)) {
     return tenantArchived(res);

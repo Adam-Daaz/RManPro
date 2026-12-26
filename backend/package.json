@@ -1,6 +1,6 @@
 {
   "name": "rman-backend",
-  "version": "0.847.0",
+  "version": "0.848.0",
   "private": true,
   "description": "RMan — Restaurant Management API (Express + PostgreSQL + WebSocket)",
   "main": "src/index.js",
@@ -16,7 +16,9 @@
     "check:mobile": "node scripts/mobile-check.js",
     "lint": "eslint .",
     "create-admin": "node scripts/create-admin.js",
+    "create-platform-operator": "node scripts/create-platform-operator.js",
     "audit:inventory": "node scripts/tenant-inventory.js",
+    "audit:rls": "node scripts/tenant-rls-gate.js",
     "audit:tenant": "node scripts/tenant-audit.js",
     "audit:routes": "node scripts/tenant-routes.js"
   },

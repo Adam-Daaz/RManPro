@@ -52,6 +52,7 @@ const staffRouter = require("./routes/staff");
 const splitsRouter = require("./routes/splits");
 const tablesRouter = require("./routes/tables");
 const tenantsRouter = require("./routes/tenants");
+const platformRouter = require("./routes/platform");
 
 const isProduction = process.env.NODE_ENV === "production";
 const frontendDir = path.join(__dirname, "..", "..", "frontend");
@@ -209,6 +210,7 @@ app.use("/api/sync", syncRouter);
 app.use("/api/staff", staffRouter);
 app.use("/api/tables", tablesRouter);
 app.use("/api/tenants", tenantsRouter);
+app.use("/api/platform", platformRouter);
 
 // ── API catch-all (returns 404 for unmatched /api/* paths) ───────────────────
 app.use("/api", (req, res) => {

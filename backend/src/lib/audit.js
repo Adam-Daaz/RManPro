@@ -54,6 +54,8 @@ const AUDIT_ACTIONS = [
   "production_unit.deactivated",
   "production_unit.deleted",
   "production_unit.settings_changed",
+  "auth.impersonated",
+  "tenant.exported",
 ];
 
 module.exports = { recordAudit, AUDIT_ACTIONS };

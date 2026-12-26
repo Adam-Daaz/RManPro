@@ -1,8 +1,8 @@
 "use strict";
 
 /**
- * The support impersonation and tenant export endpoints were removed. They
- * must stay gone until platform-operator permissions exist.
+ * The old support impersonation path stays removed. Tenant export is now
+ * behind the platform operator guard: the provision secret alone is not enough.
  */
 
 const request = require("supertest");
@@ -14,7 +14,7 @@ beforeAll(() => {
   process.env.TENANT_PROVISION_SECRET = SECRET;
 });
 
-describe("removed tenant support endpoints", () => {
+describe("removed and replaced tenant support endpoints", () => {
   it("POST /api/auth/impersonate returns 404", async () => {
     const res = await request(app)
       .post("/api/auth/impersonate")
@@ -23,10 +23,11 @@ describe("removed tenant support endpoints", () => {
     expect(res.status).toBe(404);
   });
 
-  it("GET /api/tenants/:id/export returns 404", async () => {
+  it("GET /api/tenants/:id/export rejects the provision secret without a platform token", async () => {
     const res = await request(app)
       .get("/api/tenants/a0000000-0000-0000-0000-000000000001/export")
       .set("x-tenant-provision-secret", SECRET);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("unauthenticated");
   });
 });

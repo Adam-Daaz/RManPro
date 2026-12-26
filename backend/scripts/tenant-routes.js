@@ -91,7 +91,7 @@ function parseRoutes(file) {
     routes.push({
       method: m[1].toUpperCase(),
       path: pathMatch[2],
-      auth: usesRouterAuth || /authenticateToken/.test(args),
+      auth: usesRouterAuth || /authenticateToken|authenticatePlatformOperator/.test(args),
       roles: rolesMatch
         ? rolesMatch[1]
             .split(",")

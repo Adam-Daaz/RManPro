@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.848.0",
+      ar: "بوّابة RLS تلقائية لأي جدول جديد + دور platform_operator: دخول منفصل، انتحال دعم 15 دقيقة، وتصدير بيانات مستأجر مع audit. لا تغيير في الشاشات.",
+      en: "Automatic RLS gate for new tables plus the platform_operator role: separate login, 15-minute support impersonation and tenant export with audit. No screen changes.",
+    },
+    {
       version: "0.847.0",
       ar: "إضافة خطة Phase 4 لمتابعة عزل المستأجرين (8 بنود في 5 مراحل). لا تغيير في الكود.",
       en: "Add the Phase 4 follow-up plan for tenant isolation (8 items in 5 phases). No code changes.",

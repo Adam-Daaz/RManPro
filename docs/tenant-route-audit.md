@@ -4,11 +4,11 @@ Run `npm run audit:routes` in `backend/` to rebuild. Phase 4 of
 `plan-tenant-isolation.md`. Surfaces that are not HTTP routes are in
 `docs/tenant-surfaces.md`.
 
-Across 35 mounted routers: **293 handlers**.
+Across 36 mounted routers: **296 handlers**.
 
 | Fact | Count |
 |---|---|
-| Routes without `authenticateToken` | 10 |
+| Routes without `authenticateToken` | 11 |
 | Routes that read an id from params, query or body | 77 |
 | Handlers with no mention of `restaurant_id`/`restaurantId` | 40 |
 
@@ -30,6 +30,7 @@ list to read in Phase 4 and the first to test in Stage B.
 | POST | `/api/tenants` | (inline) | (handler not found) |
 | POST | `/api/tenants/:id/archive` | (inline) | (handler not found) |
 | POST | `/api/tenants/:id/restore` | (inline) | (handler not found) |
+| POST | `/api/platform/login` | login | none |
 
 ## Handlers with no tenant id
 
@@ -373,3 +374,6 @@ list to read in Phase 4 and the first to test in Stage B.
 | 291 | POST | `/api/tenants` | **public** | any signed-in | (handler not found) | (inline) | **no** |
 | 292 | POST | `/api/tenants/:id/archive` | **public** | any signed-in | (handler not found) | (inline) | **no** |
 | 293 | POST | `/api/tenants/:id/restore` | **public** | any signed-in | (handler not found) | (inline) | **no** |
+| 294 | GET | `/api/tenants/:id/export` | token | any signed-in | — | exportTenant | yes |
+| 295 | POST | `/api/platform/login` | **public** | any signed-in | — | login | yes |
+| 296 | POST | `/api/platform/impersonate` | token | any signed-in | — | impersonate | yes |

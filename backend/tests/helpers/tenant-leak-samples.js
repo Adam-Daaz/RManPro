@@ -308,9 +308,12 @@ const SAMPLES = {
   "PATCH /api/staff/:id": { params: {"id":"$staffWaiter"}, body: {} },
   "DELETE /api/staff/:id": { params: {"id":"$staffWaiter"}, body: {} },
   "GET /api/tables": {  },
+  "POST /api/platform/login": { body: {}, public: true },
+  "POST /api/platform/impersonate": { body: {} },
   "POST /api/tenants": { body: {}, public: true },
   "POST /api/tenants/:id/archive": { params: {"id":"$restaurant"}, body: {}, public: true },
   "POST /api/tenants/:id/restore": { params: {"id":"$restaurant"}, body: {}, public: true },
+  "GET /api/tenants/:id/export": { params: {"id":"$restaurant"} },
   "GET /api/tables/:id/qr": { params: {"id":"$table"} },
   "PATCH /api/tables/:id": { params: {"id":"$table"}, body: {"status":"occupied"} },
 };

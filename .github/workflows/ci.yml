@@ -64,6 +64,12 @@ jobs:
         working-directory: backend
         run: npm run audit:tenant -- --pass
 
+      # RLS gate: every table with restaurant_id must have RLS enabled, forced
+      # and a tenant policy, so a new migration cannot ship a table uncovered.
+      - name: Tenant RLS gate
+        working-directory: backend
+        run: npm run audit:rls -- --pass
+
       - name: Lint
         working-directory: backend
         run: npm run lint
