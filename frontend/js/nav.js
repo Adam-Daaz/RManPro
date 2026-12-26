@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.852.2",
+      ar: "مزامنة: تحديث ملف خطة Phase 4 (الإصدار 0.852.1) وتأكيد أن كل البنود الثمانية منفذة وCI أخضر. لا تغيير في الكود أو الشاشات.",
+      en: "Sync: updated the Phase 4 plan file to version 0.852.1 and confirmed all 8 items are done with green CI. No code or screen changes.",
+    },
+    {
       version: "0.852.1",
       ar: "إصلاح ثبات اختبارين (recipes-ops و labor-cost) وقت تغيّر التاريخ: الاختبارات تحسب يوم الرياض بدل يوم الجهاز، والوردية تبدأ الساعة 10 صباحًا بتوقيت الرياض. لا تغيير في الكود أو الشاشات.",
       en: "Fixed two date-dependent test flakes (recipes-ops and labor-cost): the tests now use the Riyadh day instead of the machine day, and the shift starts at 10:00 Riyadh time. No app or screen changes.",
