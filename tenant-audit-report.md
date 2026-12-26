@@ -1,12 +1,12 @@
 # Tenant audit report (generated)
 
-Scanned 119 files in `backend/src`: **783 statements** touch a tenant table.
+Scanned 120 files in `backend/src`: **780 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 728 | filters or inserts `restaurant_id` |
-| REVIEW | 46 | primary-key lookup or run-time WHERE; needs the named guard |
-| UNSCOPED | 9 | no tenant filter in the statement |
+| SCOPED | 725 | filters or inserts `restaurant_id` |
+| REVIEW | 47 | primary-key lookup or run-time WHERE; needs the named guard |
+| UNSCOPED | 8 | no tenant filter in the statement |
 
 Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
 
@@ -16,7 +16,7 @@ Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
 |---|---|---|---|---|---|
 | `backend/src/controllers/aggregators.js` | 19 | 13 | 6 | 0 | 0 |
 | `backend/src/controllers/audit.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/controllers/auth.js` | 14 | 14 | 0 | 0 | 0 |
+| `backend/src/controllers/auth.js` | 11 | 11 | 0 | 0 | 0 |
 | `backend/src/controllers/branches.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/controllers/budgets.js` | 10 | 10 | 0 | 0 | 0 |
 | `backend/src/controllers/cancel-reasons.js` | 4 | 4 | 0 | 0 | 0 |
@@ -52,7 +52,7 @@ Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/suppliers.js` | 9 | 8 | 1 | 0 | 0 |
 | `backend/src/controllers/sync.js` | 4 | 4 | 0 | 0 | 0 |
 | `backend/src/controllers/tables.js` | 3 | 3 | 0 | 0 | 0 |
-| `backend/src/controllers/tenants.js` | 5 | 2 | 1 | 2 | 0 |
+| `backend/src/controllers/tenants.js` | 4 | 1 | 1 | 2 | 0 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/error-log.js` | 6 | 4 | 2 | 0 | 0 |
@@ -60,7 +60,7 @@ Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/lib/print-health.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/routes/orders.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/services/alerts.js` | 2 | 2 | 0 | 0 | 0 |
-| `backend/src/services/auth-session.js` | 7 | 2 | 4 | 1 | 0 |
+| `backend/src/services/auth-session.js` | 7 | 2 | 5 | 0 | 0 |
 | `backend/src/services/feature-flags.js` | 3 | 3 | 0 | 0 | 0 |
 | `backend/src/services/invoice-mail.js` | 3 | 3 | 0 | 0 | 0 |
 | `backend/src/services/kitchen-tickets.js` | 5 | 5 | 0 | 0 | 0 |
@@ -68,6 +68,7 @@ Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/services/ops-mail.js` | 13 | 11 | 1 | 1 | 0 |
 | `backend/src/services/receipts.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/services/tax.js` | 3 | 3 | 0 | 0 | 0 |
+| `backend/src/services/tenant-status.js` | 1 | 1 | 0 | 0 | 0 |
 
 ## Unallowed UNSCOPED (ranked: write/delete first)
 
@@ -92,17 +93,16 @@ Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
 | Critical (write) | `backend/src/lib/error-log.js:67` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log WHERE resolved_at IS NOT NULL AND resolved_at < now() - make_interval(days => $1)` |
 | Critical (write) | `backend/src/lib/error-log.js:74` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log e USING ( SELECT id FROM ( SELECT id, row_number() OVER (PARTITION BY restaurant_id ORDER BY at DESC) AS rn FROM error_log ) ranked WHERE rn > $1 ) extra WHERE e.id = extra.id` |
 | Critical (write) | `backend/src/lib/print-alerts.js:23` | notifyFailedPrintJobs | print_jobs | statement built by a helper in notifyFailedPrintJobs; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE print_jobs SET alerted_at = now() WHERE status = 'failed' AND alerted_at IS NULL AND (attempts >= $1 OR next_attempt_at IS NULL) RETURNING id, restaurant_id, type, station, order_id, attempts, last_error` |
-| Critical (write) | `backend/src/services/auth-session.js:138` | revokeRefreshToken | refresh_tokens | statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE token_hash = $1 AND revoked_at IS NULL` |
-| Critical (write) | `backend/src/services/auth-session.js:147` | revokeRefreshToken | refresh_tokens | statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE family_id = $1 AND revoked_at IS NULL` |
-| Critical (write) | `backend/src/services/auth-session.js:154` | revokeRefreshToken | refresh_tokens | statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE token_hash = $1 AND revoked_at IS NULL` |
-| High (read) | `backend/src/controllers/aggregators.js:273` | intakeOrderForChannel | aggregator_orders | keyed by channel_id (aggregator_channels) in intakeOrderForChannel; no restaurant_id guard found in this function | `SELECT order_id FROM aggregator_orders WHERE channel_id = $1 AND external_order_id = $2` |
-| High (read) | `backend/src/controllers/aggregators.js:281` | intakeOrderForChannel | aggregator_menu_map, menu_items | keyed by channel_id (aggregator_channels) in intakeOrderForChannel; no restaurant_id guard found in this function | `SELECT m.external_item_id, m.menu_item_id, mi.price FROM aggregator_menu_map m JOIN menu_items mi ON mi.id = m.menu_item_id WHERE m.channel_id = $1` |
-| High (read) | `backend/src/controllers/orders.js:1992` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; no restaurant_id guard found | `SELECT id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
-| High (read) | `backend/src/services/auth-session.js:97` | parseRefreshToken | refresh_tokens | keyed by staff_id (staff) in parseRefreshToken; no restaurant_id guard found in this function | `SELECT id, revoked_at, expires_at, family_id FROM refresh_tokens WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3` |
-| High (read) | `backend/src/controllers/aggregators.js:196` | listMap | aggregator_menu_map, menu_items | keyed by channel_id (aggregator_channels) in listMap; confirm the parent row was read scoped, nearest restaurant_id at line 190 | `SELECT m.id, m.external_item_id, m.menu_item_id, mi.name AS item_name FROM aggregator_menu_map m JOIN menu_items mi ON mi.id = m.menu_item_id WHERE m.channel_id = $1 ORDER BY m.external_item_id` |
-| High (read) | `backend/src/controllers/aggregators.js:256` | intakeOrder | aggregator_channels | no tenant filter in the literal, but restaurant_id appears at line 256 in intakeOrder; confirm the statement is covered | `SELECT id, restaurant_id, branch_id, is_enabled FROM aggregator_channels WHERE provider = $1 AND api_key_hash = $2` |
-| High (read) | `backend/src/controllers/aggregators.js:362` | queueStatusPush | aggregator_orders | primary-key lookup in queueStatusPush; nearest restaurant_id mention at line 362 | `SELECT a.id, a.restaurant_id FROM aggregator_orders a WHERE a.order_id = $1 AND a.status = 'accepted' ORDER BY a.created_at DESC LIMIT 1` |
-| High (read) | `backend/src/controllers/aggregators.js:396` | pushPending | aggregator_channels, aggregator_orders, aggregator_status_pushes | filter built at run time in pushPending; confirm the added condition includes restaurant_id | `SELECT p.id, p.restaurant_id, p.status, p.attempts, a.external_order_id, c.provider, c.webhook_url, c.webhook_token FROM aggregator_status_pushes p JOIN aggregator_orders a ON a.id = p.aggregator_order_id JOIN aggregator_channels c ON c....` |
+| Critical (write) | `backend/src/services/auth-session.js:126` | parseRefreshToken | refresh_tokens | primary-key write in parseRefreshToken; the parent row was read scoped at line 96 | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'rotated' WHERE id = $1` |
+| Critical (write) | `backend/src/services/auth-session.js:147` | revokeRefreshToken | refresh_tokens | statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE token_hash = $1 AND revoked_at IS NULL` |
+| Critical (write) | `backend/src/services/auth-session.js:156` | revokeRefreshToken | refresh_tokens | statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE family_id = $1 AND revoked_at IS NULL` |
+| Critical (write) | `backend/src/services/auth-session.js:163` | revokeRefreshToken | refresh_tokens | statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE token_hash = $1 AND revoked_at IS NULL` |
+| High (read) | `backend/src/controllers/aggregators.js:277` | intakeOrderForChannel | aggregator_orders | keyed by channel_id (aggregator_channels) in intakeOrderForChannel; no restaurant_id guard found in this function | `SELECT order_id FROM aggregator_orders WHERE channel_id = $1 AND external_order_id = $2` |
+| High (read) | `backend/src/controllers/aggregators.js:285` | intakeOrderForChannel | aggregator_menu_map, menu_items | keyed by channel_id (aggregator_channels) in intakeOrderForChannel; no restaurant_id guard found in this function | `SELECT m.external_item_id, m.menu_item_id, mi.price FROM aggregator_menu_map m JOIN menu_items mi ON mi.id = m.menu_item_id WHERE m.channel_id = $1` |
+| High (read) | `backend/src/controllers/aggregators.js:197` | listMap | aggregator_menu_map, menu_items | keyed by channel_id (aggregator_channels) in listMap; confirm the parent row was read scoped, nearest restaurant_id at line 191 | `SELECT m.id, m.external_item_id, m.menu_item_id, mi.name AS item_name FROM aggregator_menu_map m JOIN menu_items mi ON mi.id = m.menu_item_id WHERE m.channel_id = $1 ORDER BY m.external_item_id` |
+| High (read) | `backend/src/controllers/aggregators.js:257` | intakeOrder | aggregator_channels | no tenant filter in the literal, but restaurant_id appears at line 257 in intakeOrder; confirm the statement is covered | `SELECT id, restaurant_id, branch_id, is_enabled FROM aggregator_channels WHERE provider = $1 AND api_key_hash = $2` |
+| High (read) | `backend/src/controllers/aggregators.js:366` | queueStatusPush | aggregator_orders | primary-key lookup in queueStatusPush; nearest restaurant_id mention at line 366 | `SELECT a.id, a.restaurant_id FROM aggregator_orders a WHERE a.order_id = $1 AND a.status = 'accepted' ORDER BY a.created_at DESC LIMIT 1` |
+| High (read) | `backend/src/controllers/aggregators.js:400` | pushPending | aggregator_channels, aggregator_orders, aggregator_status_pushes | filter built at run time in pushPending; confirm the added condition includes restaurant_id | `SELECT p.id, p.restaurant_id, p.status, p.attempts, a.external_order_id, c.provider, c.webhook_url, c.webhook_token FROM aggregator_status_pushes p JOIN aggregator_orders a ON a.id = p.aggregator_order_id JOIN aggregator_channels c ON c....` |
 | High (read) | `backend/src/controllers/email-schedules.js:244` | processDueSchedules | email_schedules | statement built by a helper in processDueSchedules; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT * FROM email_schedules WHERE enabled = true AND next_run_at IS NOT NULL AND next_run_at <= $1 ORDER BY next_run_at LIMIT $2` |
 | High (read) | `backend/src/controllers/inventory.js:285` | expireExpiredLots | inventory_lots | filter built at run time in expireExpiredLots; confirm the added condition includes restaurant_id | `SELECT l.id, l.inventory_item_id, l.branch_id, l.remaining_qty, l.unit_cost FROM inventory_lots l ? FOR UPDATE` |
 | High (read) | `backend/src/controllers/inventory.js:491` | listInventory | inventory_items | filter built at run time in listInventory; confirm the added condition includes restaurant_id | `SELECT COUNT(*)::int AS c FROM inventory_items i ? ?` |
@@ -120,9 +120,11 @@ Allowlist: 53 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/inventory.js:2259` | postInventoryCount | inventory_count_items | child table (inventory_count_items) in postInventoryCount; ownership comes from the parent row chosen by the caller | `SELECT ci.id, ci.inventory_item_id, ci.book_quantity, ci.actual_quantity FROM inventory_count_items ci WHERE ci.count_id = $1 ORDER BY ci.created_at, ci.id` |
 | High (read) | `backend/src/controllers/inventory.js:3095` | wasteReport | inventory_items, inventory_waste_movements | filter built at run time in wasteReport; confirm the added condition includes restaurant_id | `SELECT i.id AS item_id, i.name AS item_name, i.unit, DATE(it.created_at) AS day, SUM(it.waste_qty)::numeric AS qty, SUM(it.waste_qty * COALESCE(i.unit_cost,0))::numeric AS cost FROM inventory_waste_movements it JOIN inventory_items i ON ...` |
 | High (read) | `backend/src/controllers/invoices.js:545` | processDueSubmissions | invoice_submissions | no tenant filter in the literal, but restaurant_id appears at line 545 in processDueSubmissions; confirm the statement is covered | `SELECT id, restaurant_id FROM invoice_submissions WHERE status = 'rejected' AND attempts < 10 AND (next_retry_at IS NULL OR next_retry_at <= now()) ORDER BY next_retry_at NULLS FIRST, created_at LIMIT $1` |
-| High (read) | `backend/src/controllers/menu.js:624` | publicMenu | tables | primary-key lookup in publicMenu; nearest restaurant_id mention at line 624 | `SELECT restaurant_id, table_number FROM tables WHERE id = $1` |
-| High (read) | `backend/src/controllers/orders.js:1830` | createPublicOrder | tables | primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1830 | `SELECT restaurant_id FROM tables WHERE id = $1` |
+| High (read) | `backend/src/controllers/menu.js:625` | publicMenu | tables | primary-key lookup in publicMenu; nearest restaurant_id mention at line 625 | `SELECT restaurant_id, table_number FROM tables WHERE id = $1` |
+| High (read) | `backend/src/controllers/orders.js:1831` | createPublicOrder | tables | primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1831 | `SELECT restaurant_id FROM tables WHERE id = $1` |
+| High (read) | `backend/src/controllers/orders.js:1997` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 1997 | `SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
 | High (read) | `backend/src/controllers/suppliers.js:154` | listSupplierPrices | inventory_items, supplier_prices, suppliers | filter built at run time in listSupplierPrices; confirm the added condition includes restaurant_id | `SELECT p.id, p.inventory_item_id, i.name AS item_name, i.unit, p.supplier_id, s.name AS supplier_name, p.unit_cost, p.source, p.purchase_order_id, p.recorded_at FROM supplier_prices p JOIN inventory_items i ON i.id = p.inventory_item_id ...` |
+| High (read) | `backend/src/services/auth-session.js:106` | parseRefreshToken | refresh_tokens | keyed by staff_id (staff) in parseRefreshToken; confirm the parent row was read scoped, nearest restaurant_id at line 96 | `SELECT id, revoked_at, expires_at, family_id FROM refresh_tokens WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3` |
 | High (read) | `backend/src/services/ops-mail.js:38` | notifyOverdueOrders | order_items, orders, production_units, restaurants | no tenant filter in the literal, but restaurant_id appears at line 38 in notifyOverdueOrders; confirm the statement is covered | `SELECT o.id, o.restaurant_id, o.created_at, o.order_type, o.grand_total, w.unit_name, w.warning_minutes, r.name AS restaurant_name, r.settings FROM orders o JOIN restaurants r ON r.id = o.restaurant_id -- The strictest warning time among...` |
 
 ## The five files the brief named

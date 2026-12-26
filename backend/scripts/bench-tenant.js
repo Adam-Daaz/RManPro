@@ -30,7 +30,6 @@ process.env.AGGREGATOR_WORKER = "false";
 process.env.EXPIRY_WASTE_WORKER = "false";
 process.env.LOG_LEVEL = "error";
 
-const config = require("../src/config");
 const app = require("../src/app");
 const { closePool } = require("../src/db/pool");
 

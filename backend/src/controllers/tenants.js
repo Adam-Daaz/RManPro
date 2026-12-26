@@ -70,31 +70,4 @@ async function restoreTenant(req, res) {
   return res.json({ restored: true, id });
 }
 
-async function exportTenant(req, res) {
-  const secret = process.env.TENANT_PROVISION_SECRET;
-  if (!secret || req.get("x-tenant-provision-secret") !== secret) {
-    return res.status(401).json({ error: { code: "unauthorized", message: "invalid provision secret" } });
-  }
-  const { id } = req.params;
-  const { rows: tableRows } = await systemPool.query(
-    `SELECT c.table_name
-       FROM information_schema.columns c
-       JOIN information_schema.tables t
-         ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-      WHERE c.table_schema = 'public'
-        AND c.column_name = 'restaurant_id'
-        AND t.table_type = 'BASE TABLE'
-      ORDER BY c.table_name`
-  );
-  const tables = tableRows.map((r) => r.table_name).filter((t) => t !== "schema_migrations");
-  const data = {};
-  const restaurantResult = await systemPool.query(`SELECT * FROM restaurants WHERE id = $1`, [id]);
-  data.restaurants = restaurantResult.rows;
-  for (const table of tables) {
-    const result = await systemPool.query(`SELECT * FROM "${table}" WHERE restaurant_id = $1`, [id]);
-    data[table] = result.rows;
-  }
-  return res.json({ restaurant_id: id, tables: data });
-}
-
-module.exports = { provisionTenant, archiveTenant, restoreTenant, exportTenant };
+module.exports = { provisionTenant, archiveTenant, restoreTenant };

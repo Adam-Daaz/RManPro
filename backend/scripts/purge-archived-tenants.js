@@ -1,31 +1,18 @@
 "use strict";
 
-const { adminPool } = require("../tests/helpers/db");
-const { removeLeakTenant } = require("../tests/helpers/seed-tenant");
+// Final deletion of archived tenants is disabled until a deletion policy is
+// approved. The script refuses to run and the helper refuses to purge.
 
-async function purgeArchivedTenants(pool, retentionDays = 30) {
-  const { rows } = await pool.query(
-    `SELECT id FROM restaurants
-      WHERE archived_at IS NOT NULL
-        AND archived_at < now() - ($1::text || ' days')::interval`,
-    [retentionDays]
-  );
-  for (const row of rows) {
-    await removeLeakTenant(pool, row.id);
-  }
-  return { purged: rows.length, ids: rows.map((r) => r.id) };
+const PURGE_DISABLED_MESSAGE =
+  "tenant purge is disabled until a deletion policy is approved";
+
+async function purgeArchivedTenants() {
+  throw new Error(PURGE_DISABLED_MESSAGE);
 }
 
 if (require.main === module) {
-  (async () => {
-    const retention = Number(process.env.RETENTION_DAYS || 30);
-    const result = await purgeArchivedTenants(adminPool, retention);
-    console.log(JSON.stringify(result));
-    await adminPool.end();
-  })().catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
+  console.error(PURGE_DISABLED_MESSAGE);
+  process.exit(1);
 }
 
-module.exports = { purgeArchivedTenants };
+module.exports = { purgeArchivedTenants, PURGE_DISABLED_MESSAGE };

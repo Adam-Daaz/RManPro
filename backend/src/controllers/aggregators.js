@@ -22,6 +22,7 @@ const { runWithTenant } = require("../db/tenant-context");
 const { systemPool } = require("../db/system-pool");
 const { handleError } = require("../lib/http-error");
 const { insertOrderWithItems } = require("./orders");
+const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
 
 const PROVIDERS = ["hungerstation", "jahez", "talabat"];
 const MAX_PUSH_ATTEMPTS = 10;
@@ -260,6 +261,9 @@ async function intakeOrder(req, res) {
       return res.status(401).json({ error: { code: "unauthorized", message: "invalid channel key" } });
     }
     const ch = channel.rows[0];
+    if (await isTenantArchived(ch.restaurant_id)) {
+      return tenantArchived(res);
+    }
     await runWithTenant(ch.restaurant_id, () =>
       intakeOrderForChannel(req, res, provider, body, externalOrderId, items, ch)
     );

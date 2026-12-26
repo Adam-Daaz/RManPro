@@ -2,7 +2,7 @@
 
 const express = require("express");
 const rateLimit = require("express-rate-limit");
-const { login, refresh, logout, me, updateTheme, impersonate } = require("../controllers/auth");
+const { login, refresh, logout, me, updateTheme } = require("../controllers/auth");
 const mfaCtrl = require("../controllers/mfa");
 const { validate } = require("../middleware/validate");
 const { authenticateToken } = require("../middleware/auth");
@@ -55,11 +55,6 @@ router.post("/refresh", async (req, res) => {
 // ── POST /api/auth/logout ────────────────────────────────────────────────────
 router.post("/logout", authenticateToken, async (req, res) => {
   await logout(req, res);
-});
-
-// ── POST /api/auth/impersonate (support only) ───────────────────────────────
-router.post("/impersonate", async (req, res) => {
-  await impersonate(req, res);
 });
 
 // ── MFA ─────────────────────────────────────────────────────────────────────

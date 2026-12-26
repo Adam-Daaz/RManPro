@@ -7,6 +7,7 @@ const { runWithTenant } = require("../db/tenant-context");
 const { systemPool } = require("../db/system-pool");
 const { recordAudit } = require("../lib/audit");
 const { prepEstimatesByItem } = require("./prep-estimate");
+const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
 const z = require("zod");
 
 const STATIONS = ["kitchen", "bar", "cashier"];
@@ -633,6 +634,10 @@ async function publicMenu(req, res) {
     return res.status(400).json({
       error: { code: "validation_error", message: "restaurant_id or table_id is required" },
     });
+  }
+
+  if (await isTenantArchived(restaurantId)) {
+    return tenantArchived(res);
   }
 
   await runWithTenant(restaurantId, () =>

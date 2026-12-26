@@ -12,6 +12,7 @@ const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
 const { emailInvoice } = require("../services/invoice-mail");
 const { enqueueKitchenTickets } = require("../services/kitchen-tickets");
 const { CANCEL_DISPOSITIONS } = require("../schemas/order-item-status");
+const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
 
 // Helper: recalculate order totals via the DB-side recalc_order_total() function,
 // which is the single source of truth for subtotal/tax_amount/grand_total.
@@ -1837,6 +1838,10 @@ async function createPublicOrder(req, res) {
     return res.status(400).json({ error: { code: "validation_error", message: "restaurant_id or table_id is required" } });
   }
 
+  if (await isTenantArchived(restaurantId)) {
+    return tenantArchived(res);
+  }
+
   const orderType = data.order_type || (data.table_id ? "dine_in" : "takeaway");
   const table_id = data.table_id || null;
 
@@ -1989,14 +1994,19 @@ async function publicOrderStatus(req, res) {
     // Public capability link: the order UUID is the only key, so the lookup
     // must cross tenants before the row's own tenant is known.
     const result = await systemPool.query(
-      `SELECT id, status, payment_status, order_type, created_at
+      `SELECT id, restaurant_id, status, payment_status, order_type, created_at
          FROM orders WHERE id = $1`,
       [id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: { code: "not_found", message: "order not found" } });
     }
-    res.json({ order: result.rows[0] });
+    const order = result.rows[0];
+    if (await isTenantArchived(order.restaurant_id)) {
+      return tenantArchived(res);
+    }
+    delete order.restaurant_id;
+    res.json({ order });
   } catch (err) {
     handleError(res, err, req);
   }

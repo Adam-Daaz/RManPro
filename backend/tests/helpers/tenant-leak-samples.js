@@ -29,7 +29,6 @@ const SAMPLES = {
   "GET /api/budgets/variance": { query: {"period":"2026-12"} },
   "POST /api/auth/login": { body: {}, self: true, public: true },
   "GET /api/auth/me": {  },
-  "POST /api/auth/impersonate": { body: {}, public: true },
   "PATCH /api/auth/theme": { body: {}, self: true },
   "POST /api/auth/refresh": { body: {"refresh_token":"invalid"}, self: true, public: true },
   "POST /api/auth/logout": { body: {}, self: true },
@@ -312,7 +311,6 @@ const SAMPLES = {
   "POST /api/tenants": { body: {}, public: true },
   "POST /api/tenants/:id/archive": { params: {"id":"$restaurant"}, body: {}, public: true },
   "POST /api/tenants/:id/restore": { params: {"id":"$restaurant"}, body: {}, public: true },
-  "GET /api/tenants/:id/export": { params: {"id":"$restaurant"}, public: true },
   "GET /api/tables/:id/qr": { params: {"id":"$table"} },
   "PATCH /api/tables/:id": { params: {"id":"$table"}, body: {"status":"occupied"} },
 };

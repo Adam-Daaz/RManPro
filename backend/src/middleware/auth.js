@@ -4,13 +4,14 @@ const jwt = require("jsonwebtoken");
 const { jwtSecret } = require("../config");
 const { enterTenantContext } = require("../lib/tenant-log-context");
 const { runWithTenant } = require("../db/tenant-context");
+const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
 
 /**
  * Verify JWT token from Authorization header.
  * Attaches req.user and req.restaurant_id if valid.
  * Returns 401 if missing/invalid.
  */
-function authenticateToken(req, res, next) {
+async function authenticateToken(req, res, next) {
   const authHeader = req.headers["authorization"];
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return res.status(401).json({
@@ -22,33 +23,34 @@ function authenticateToken(req, res, next) {
   }
 
   const token = authHeader.split(" ")[1];
-  jwt.verify(
-    token,
-    jwtSecret,
-    { ignoreExpiration: false },
-    (err, payload) => {
-      if (err) {
-        // token expired or invalid
-        return res.status(401).json({
-          error: {
-            code: "unauthenticated",
-            message: "invalid or expired token",
-          },
-        });
-      }
+  let payload;
+  try {
+    payload = jwt.verify(token, jwtSecret, { ignoreExpiration: false });
+  } catch (err) {
+    // token expired or invalid
+    return res.status(401).json({
+      error: {
+        code: "unauthenticated",
+        message: "invalid or expired token",
+      },
+    });
+  }
 
-      //payload: { sub: userId, role, restaurant_id, iat, exp }
-      req.user = payload;
-      req.restaurant_id = payload.restaurant_id;
-      enterTenantContext(payload.restaurant_id);
-      if (req.log && typeof req.log.child === "function") {
-        req.log = req.log.child({ tenant_id: payload.restaurant_id });
-      }
-      // The tenant comes from the verified token only. Every query in this
-      // request runs with app.restaurant_id set to this value.
-      runWithTenant(payload.restaurant_id, next);
-    }
-  );
+  // A live token stops working as soon as its restaurant is archived.
+  if (await isTenantArchived(payload.restaurant_id)) {
+    return tenantArchived(res);
+  }
+
+  //payload: { sub: userId, role, restaurant_id, iat, exp }
+  req.user = payload;
+  req.restaurant_id = payload.restaurant_id;
+  enterTenantContext(payload.restaurant_id);
+  if (req.log && typeof req.log.child === "function") {
+    req.log = req.log.child({ tenant_id: payload.restaurant_id });
+  }
+  // The tenant comes from the verified token only. Every query in this
+  // request runs with app.restaurant_id set to this value.
+  runWithTenant(payload.restaurant_id, next);
 }
 
 /**

@@ -1,6 +1,5 @@
 "use strict";
 
-const http = require("http");
 const request = require("supertest");
 const app = require("../src/app");
 const { adminPool } = require("./helpers/db");

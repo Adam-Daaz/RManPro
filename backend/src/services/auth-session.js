@@ -7,6 +7,7 @@ const jwt = require("jsonwebtoken");
 // request context (login, refresh, logout), so these queries use systemPool.
 const { systemPool } = require("../db/system-pool");
 const { jwtSecret, jwtRefreshSecret } = require("../config");
+const { isTenantArchived } = require("./tenant-status");
 
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const ACCESS_TTL_MS = 15 * 60 * 1000; // 15 min
@@ -88,6 +89,14 @@ async function parseRefreshToken(token) {
 
   if (!payload.family || !payload.sub) {
     throw new Error("invalid refresh token payload");
+  }
+
+  // An archived tenant cannot renew a session. Check before rotating so the
+  // caller keeps no fresh token after the archive.
+  if (await isTenantArchived(payload.restaurant_id)) {
+    const err = new Error("tenant is archived");
+    err.code = "tenant_archived";
+    throw err;
   }
 
   const tokenHash = hashToken(token);
