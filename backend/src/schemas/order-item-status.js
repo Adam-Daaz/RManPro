@@ -17,8 +17,8 @@ const itemStatusSchema = z.object({
 
 const itemsStatusSchema = z.object({
   status: z.enum(["pending", "preparing", "ready", "served"]),
-  item_ids: z.array(z.string().uuid()).max(200).optional(),
-  production_unit_id: z.string().uuid().optional(),
+  item_ids: z.array(z.string().guid()).max(200).optional(),
+  production_unit_id: z.string().guid().optional(),
   source: z.string().trim().max(40).optional(),
   reason: z.string().trim().max(300).optional(),
 });

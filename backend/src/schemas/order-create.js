@@ -6,8 +6,8 @@ const orderItemSchema = z.object({
   menu_item_id: z.string().trim().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u, "invalid menu_item_id format"),
   quantity: z.number().int().positive("quantity must be a positive integer"),
   unit_price: z.number().nonnegative("unit_price must be non-negative").default(0),
-  modifiers: z.array(z.string().trim().uuid()).optional().default([]),
-  split_id: z.string().trim().uuid().optional(),
+  modifiers: z.array(z.string().trim().guid()).optional().default([]),
+  split_id: z.string().trim().guid().optional(),
 });
 
 const uuid = z.string().trim().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u);

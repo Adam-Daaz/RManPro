@@ -11,7 +11,7 @@ const orderStatusSchema = z.object({
   idempotency_key: z.string().trim().max(128).optional(),
   // Recall scope: the whole ticket (default) or only the chosen lines.
   scope: z.enum(["order", "items"]).optional(),
-  item_ids: z.array(z.string().uuid()).max(200).optional(),
+  item_ids: z.array(z.string().guid()).max(200).optional(),
   // A code from cancel_reasons with usage recall or both.
   reason_code: z.string().trim().max(40).optional(),
   // What to do with the stock of the lines an order cancel closes: keep it as

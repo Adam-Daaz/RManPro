@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.846.0",
+      ar: "قبول أكواد البيانات التجريبية القديمة في التحقق من المدخلات (menu, staff, sync, orders, production units). إصلاح فشل 3 مجموعات اختبار على قاعدة بيانات جديدة.",
+      en: "Accept the seeded legacy IDs in input validation (menu, staff, sync, orders, production units). Fix 3 test suites that failed on a fresh database.",
+    },
+    {
       version: "0.845.0",
       ar: "تحديث خطة عزل المستأجرين بالقرارات الأخيرة. لا تغيير في الكود.",
       en: "Update the tenant isolation plan with the latest decisions. No code changes.",

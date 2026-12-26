@@ -16,7 +16,7 @@ const createSchema = z.object({
   pin: z.string().regex(/^\d{6}$/).optional(),
   monthly_salary: z.number().nonnegative().optional(),
   hired_at: z.string().trim().optional(),
-  branch_id: z.string().uuid().nullable().optional(),
+  branch_id: z.string().guid().nullable().optional(),
 });
 
 const updateSchema = z.object({
@@ -28,7 +28,7 @@ const updateSchema = z.object({
   monthly_salary: z.number().nonnegative().optional(),
   hired_at: z.string().trim().optional(),
   is_active: z.boolean().optional(),
-  branch_id: z.string().uuid().nullable().optional(),
+  branch_id: z.string().guid().nullable().optional(),
 });
 
 // A staff member may only be assigned to a branch of their own restaurant.
@@ -204,7 +204,7 @@ async function listSchedules(req, res) {
 
 async function createSchedule(req, res) {
   const schema = z.object({
-    staff_id: z.string().uuid(),
+    staff_id: z.string().guid(),
     work_date: z.string().trim().min(1),
     start_time: z.string().trim().min(1),
     end_time: z.string().trim().min(1),

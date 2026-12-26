@@ -14,29 +14,29 @@ const MAX_ORDERS_PER_BATCH = 20;
 const CATALOG_LIMIT = 5000;
 
 const catalogItemSchema = z.object({
-  menu_item_id: z.string().uuid().optional(),
+  menu_item_id: z.string().guid().optional(),
   quantity: z.number().positive(),
   unit_price: z.number().nonnegative().optional(),
   // What the till displayed. The server bills the live price and reports the gap.
   expected_unit_price: z.number().nonnegative().optional(),
-  split_id: z.string().uuid().optional(),
+  split_id: z.string().guid().optional(),
 });
 
 const catalogOrderSchema = z.object({
-  client_uuid: z.string().uuid(),
-  table_id: z.string().uuid().optional().nullable(),
-  branch_id: z.string().uuid().optional().nullable(),
+  client_uuid: z.string().guid(),
+  table_id: z.string().guid().optional().nullable(),
+  branch_id: z.string().guid().optional().nullable(),
   order_type: z.enum(["dine_in", "takeaway", "delivery"]).optional(),
   delivery_address: z.string().trim().optional().nullable(),
   delivery_fee: z.number().nonnegative().optional(),
   customer_phone: z.string().trim().optional().nullable(),
-  customer_id: z.string().uuid().optional().nullable(),
+  customer_id: z.string().guid().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
   items: z.array(catalogItemSchema).min(1),
 });
 
 const batchSchema = z.object({
-  batch_id: z.string().uuid(),
+  batch_id: z.string().guid(),
   orders: z.array(catalogOrderSchema).min(1).max(MAX_ORDERS_PER_BATCH),
 });
 

@@ -14,7 +14,7 @@ const UNIT_COLUMNS =
 const baseShape = {
   name: z.string().trim().min(1, "name is required").max(80),
   name_en: z.string().trim().max(80).nullable().optional(),
-  branch_id: z.string().uuid().nullable().optional(),
+  branch_id: z.string().guid().nullable().optional(),
   station_kind: z.enum(STATION_KINDS).optional(),
   printer_key: z
     .string()
@@ -306,11 +306,11 @@ async function deleteUnit(req, res) {
 // GET /api/production-units/resolve?menu_item_id=&branch_id= — which unit an item would go to.
 async function resolveUnit(req, res) {
   const itemId = String(req.query.menu_item_id || "");
-  if (!z.string().uuid().safeParse(itemId).success) {
+  if (!z.string().guid().safeParse(itemId).success) {
     return res.status(400).json({ error: { code: "validation_error", message: "menu_item_id (uuid) is required" } });
   }
   let branchId = req.query.branch_id ? String(req.query.branch_id) : null;
-  if (branchId && !z.string().uuid().safeParse(branchId).success) {
+  if (branchId && !z.string().guid().safeParse(branchId).success) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid branch_id" } });
   }
   try {

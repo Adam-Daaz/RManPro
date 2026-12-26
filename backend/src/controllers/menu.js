@@ -83,7 +83,7 @@ const categoryCreateSchema = z.object({
   name: z.string().trim().min(1, "name is required"),
   name_en: z.string().trim().optional(),
   station: z.enum(STATIONS).optional(),
-  production_unit_id: z.string().uuid().nullable().optional(),
+  production_unit_id: z.string().guid().nullable().optional(),
   sort_order: z.number().int().optional(),
 });
 
@@ -91,12 +91,12 @@ const categoryUpdateSchema = z.object({
   name: z.string().trim().min(1).optional(),
   name_en: z.string().trim().optional(),
   station: z.enum(STATIONS).optional(),
-  production_unit_id: z.string().uuid().nullable().optional(),
+  production_unit_id: z.string().guid().nullable().optional(),
   sort_order: z.number().int().optional(),
 });
 
 const itemCreateSchema = z.object({
-  category_id: z.string().uuid(),
+  category_id: z.string().guid(),
   name: z.string().trim().min(1, "name is required"),
   name_en: z.string().trim().optional(),
   description: z.string().trim().optional(),
@@ -105,7 +105,7 @@ const itemCreateSchema = z.object({
   course: z.string().trim().max(40).nullable().optional(),
   course_sort: z.number().int().optional(),
   target_margin_pct: z.number().min(0).max(99.99).nullable().optional(),
-  production_unit_id: z.string().uuid().nullable().optional(),
+  production_unit_id: z.string().guid().nullable().optional(),
   sort_order: z.number().int().optional(),
   waste_rate_pct: z.number().min(0).max(100).optional(),
   extra_labor: z.number().nonnegative().optional(),
@@ -113,7 +113,7 @@ const itemCreateSchema = z.object({
 });
 
 const itemUpdateSchema = z.object({
-  category_id: z.string().uuid().optional(),
+  category_id: z.string().guid().optional(),
   name: z.string().trim().min(1).optional(),
   name_en: z.string().trim().optional(),
   description: z.string().trim().optional(),
@@ -122,7 +122,7 @@ const itemUpdateSchema = z.object({
   course: z.string().trim().max(40).nullable().optional(),
   course_sort: z.number().int().optional(),
   target_margin_pct: z.number().min(0).max(99.99).nullable().optional(),
-  production_unit_id: z.string().uuid().nullable().optional(),
+  production_unit_id: z.string().guid().nullable().optional(),
   sort_order: z.number().int().optional(),
   waste_rate_pct: z.number().min(0).max(100).optional(),
   extra_labor: z.number().nonnegative().optional(),
