@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.845.0",
+      ar: "تحديث خطة عزل المستأجرين بالقرارات الأخيرة. لا تغيير في الكود.",
+      en: "Update the tenant isolation plan with the latest decisions. No code changes.",
+    },
+    {
       version: "0.844.0",
       ar: "منع WebSocket للمطعم المؤرشف: إغلاق الاتصالات المفتوحة ورفض الجديدة. إضافة تستات 404 للمسارات المحذوفة.",
       en: "Block WebSocket for archived restaurants: close live sockets and refuse new ones. Add 404 tests for removed routes.",

@@ -860,6 +860,24 @@ Stage E is in progress.
    coverage strict passes (74/74). tenant-leak-scan passes 3/3.
    Stage F (Phase 17) is next.
 
+## Post-plan hardening (0.843.0–0.844.0)
+
+- Archived tenants are blocked in login, refresh, active access tokens, public
+  menu, public order create/status, aggregator intake and WebSocket. Archiving
+  closes live sockets with 4403 and a new connection gets 4403. Restore reopens
+  access.
+- Support impersonation (`POST /api/auth/impersonate`) and tenant export
+  (`GET /api/tenants/:id/export`) are removed until platform-operator
+  permissions exist. Tests assert both routes return 404.
+- The purge script is disabled: the CLI exits 1 and `purgeArchivedTenants`
+  rejects with `PURGE_DISABLED_MESSAGE`. Hard delete waits for an approved
+  retention/deletion policy.
+- Fixed 4 lint errors. Removed the tests for the deleted endpoints.
+- Suite: 120 suites, 1664 tests, all pass. `npm run lint` and
+  `npm run audit:tenant -- --pass` pass.
+- Local branch `beam` in this workspace still points to `7f9330c` because
+  another worktree checks it out. `origin/beam` is updated.
+
 ## Past entries (kept for history)
 
 Phase 4 of 18 done (Stage A, all of Stage A). `npm run audit:routes`:
