@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.843.0",
+      ar: "منع المطعم المؤرشف في الدخول والتحديث والجلسات والمسارات العامة. إزالة impersonate و export مؤقتًا وتعطيل purge. لا تغيير في الشاشات.",
+      en: "Block archived restaurants in login, refresh, active tokens and public routes. Remove impersonation/export for now and disable purge. No screen changes.",
+    },
+    {
       version: "0.842.0",
       ar: "تحديث audit allowlist و leak-scan samples للمسارات الجديدة. لا تغيير في الشاشات.",
       en: "Update audit allowlist and leak-scan samples for new routes. No screen changes.",
