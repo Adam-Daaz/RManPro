@@ -115,3 +115,18 @@ jobs:
           done
           curl -fsS http://localhost:3000/health
           npm run check:mobile
+
+      - name: UI baseline screenshots
+        working-directory: backend
+        env:
+          BASE_URL: http://localhost:3000
+        run: |
+          nohup npm start > /tmp/rman-ui.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:3000/health
+          npm run ui:baseline || true
+          mkdir -p ui-shots
+          cp -r ../ui-shots/* ui-shots/ 2>/dev/null || true
