@@ -10,7 +10,11 @@
 | Phase 2 — الكاشير (POS) | منفذة | ترتيب 3 خطوات، بحث/فئات، سلة موبايل (0.863.0) |
 | Phase 3 — المطبخ (KDS) | منفذة (تحسينات) | توحيد المكونات والتجاوب (0.863.0) |
 | Phase 4 — لوحة التحكم (Dashboard) | منفذة (تحسينات) | توحيد tokens/components (0.864.0) |
-| المراحل التالية | لم تبدأ | حسب البريف |
+| Phase 5 — Menu & Inventory | منفذة | body classes + shared tokens (0.865.0) |
+| Phase 6 — Orders & Customers | منفذة | body classes + shared tokens (0.866.0) |
+| Phase 7 — Operations | منفذة | body classes + shared tokens (0.867.0) |
+| Phase 8 — Settings & Admin | منفذة | body classes + shared tokens (0.868.0) |
+| المراحل التالية | مكتملة | جميع الصفحات تستخدم tokens مشتركة |
 
 ## Phase 1 — ما تم
 - مجموعات القائمة: التشغيل، المنيو والمخزون، التقارير، العملاء والعروض، الإعدادات (مفاتيح i18n: `nav_group_*`).
