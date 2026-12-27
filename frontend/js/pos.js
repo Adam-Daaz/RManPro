@@ -110,8 +110,8 @@ function renderFailedSales(failed) {
 }
 
 // Conflict resolution UI: when a sync batch is rejected by the server, show a
-// modal that lets the cashier pick keep-local (retry), keep-server (discard),
-// or merge (re-queue with server price) for each conflicted sale.
+// modal that lets the cashier pick keep-local (retry) or keep-server (discard)
+// for each conflicted sale.
 function showConflictResolution(conflicts) {
   const modal = document.getElementById("conflictModal");
   const list = document.getElementById("conflictList");

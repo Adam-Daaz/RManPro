@@ -205,7 +205,8 @@ async function insertOrderWithItems(
         : null;
       const livePrice = branchPrice !== null ? branchPrice : basePrice;
       const hasBranchOverride = branchPrice !== null;
-      if (it.expected_unit_price !== undefined && it.expected_unit_price !== null && Number(it.expected_unit_price) !== livePrice) {
+      const tillSentPrice = it.expected_unit_price != null;
+      if (tillSentPrice && Number(it.expected_unit_price) !== livePrice) {
         warnings.push({
           code: "price_mismatch",
           menu_item_id,
@@ -213,10 +214,11 @@ async function insertOrderWithItems(
           server_price: livePrice,
         });
       }
-      if (hasBranchOverride || (it.expected_unit_price !== undefined && it.expected_unit_price !== null)) {
+      // Use the server's live price when a branch override exists or the till
+      // sent an expected price; otherwise keep the client-supplied unit price.
+      if (hasBranchOverride || tillSentPrice) {
         chargedPrice = livePrice;
       }
-      // else keep the client-supplied unit_price (existing behaviour)
     }
 
     // Menu prices are what the guest was told; for an inclusive restaurant VAT

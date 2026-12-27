@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.905.2",
+      ar: "إصلاحات مراجعة: إزالة أيقونات PWA غير موجودة، تبسيط تسعير P9، دمج ملفات خارطة الطريق.",
+      en: "Review fixes: remove missing PWA icons, simplify P9 pricing, consolidate roadmap files.",
+    },
+    {
       version: "0.905.1",
       ar: "إصلاح: نقل تسجيل Service Worker إلى ملف JS (CSP).",
       en: "Fix: move Service Worker registration to JS (CSP).",
