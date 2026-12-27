@@ -17,6 +17,7 @@ const createSchema = z.object({
   monthly_salary: z.number().nonnegative().optional(),
   hired_at: z.string().trim().optional(),
   branch_id: z.string().guid().nullable().optional(),
+  availability: z.any().optional(),
 });
 
 const updateSchema = z.object({
@@ -29,6 +30,7 @@ const updateSchema = z.object({
   hired_at: z.string().trim().optional(),
   is_active: z.boolean().optional(),
   branch_id: z.string().guid().nullable().optional(),
+  availability: z.any().optional(),
 });
 
 // A staff member may only be assigned to a branch of their own restaurant.
@@ -46,7 +48,7 @@ async function listStaff(req, res) {
   try {
     const result = await pool.query(
       `SELECT s.id, s.name, s.phone, s.role, s.monthly_salary, s.hired_at, s.branch_id,
-              b.name AS branch_name, s.last_login_at, s.is_active, s.created_at
+              b.name AS branch_name, s.last_login_at, s.is_active, s.created_at, s.availability
          FROM staff s
          LEFT JOIN branches b ON b.id = s.branch_id
         WHERE s.restaurant_id = $1 ORDER BY s.name`,
@@ -79,10 +81,10 @@ async function createStaff(req, res) {
     const password_hash = data.password ? await bcrypt.hash(data.password, 10) : null;
     const pin_hash = data.pin ? await bcrypt.hash(data.pin, 10) : null;
     const insert = await pool.query(
-      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, pin_hash, monthly_salary, hired_at, is_active, branch_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9)
-       RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, branch_id, created_at`,
-      [req.restaurant_id, data.name, data.phone, data.role, password_hash, pin_hash, data.monthly_salary || null, data.hired_at || null, data.branch_id || null]
+      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, pin_hash, monthly_salary, hired_at, is_active, branch_id, availability)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9,$10)
+       RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, branch_id, availability, created_at`,
+      [req.restaurant_id, data.name, data.phone, data.role, password_hash, pin_hash, data.monthly_salary || null, data.hired_at || null, data.branch_id || null, data.availability ? JSON.stringify(data.availability) : null]
     );
     res.status(201).json({ staff: insert.rows[0] });
   } catch (err) {
@@ -135,6 +137,7 @@ async function updateStaff(req, res) {
   if (data.hired_at !== undefined) setField("hired_at", data.hired_at || null);
   if (data.is_active !== undefined) setField("is_active", data.is_active);
   if (data.branch_id !== undefined) setField("branch_id", data.branch_id || null);
+  if (data.availability !== undefined) setField("availability", data.availability ? JSON.stringify(data.availability) : null);
   if (data.password) setField("password_hash", await bcrypt.hash(data.password, 10));
   if (data.pin) setField("pin_hash", await bcrypt.hash(data.pin, 10));
 
@@ -148,7 +151,7 @@ async function updateStaff(req, res) {
     const update = await pool.query(
       `UPDATE staff SET ${fields.join(", ")}
         WHERE id = $${idx} AND restaurant_id = $${idx + 1}
-        RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, branch_id, created_at, updated_at`,
+        RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, branch_id, availability, created_at, updated_at`,
       values
     );
     if (update.rows.length === 0) {
@@ -356,6 +359,66 @@ async function getPayroll(req, res) {
   }
 }
 
+async function suggestSchedule(req, res) {
+  const restaurantId = req.restaurant_id;
+  const from = req.query.from;
+  const to = req.query.to;
+  if (!from || !to) {
+    return res.status(400).json({ error: { code: "validation_error", message: "from and to (YYYY-MM-DD) are required" } });
+  }
+  const throughput = Number((req.restaurant && req.restaurant.settings && req.restaurant.settings.orders_per_staff_per_hour) || 6) || 6;
+  try {
+    // Historical demand: average orders per hour-of-day over the last 8 weeks.
+    const demandRes = await pool.query(
+      `SELECT EXTRACT(DOW FROM o.created_at)::int AS dow,
+              EXTRACT(HOUR FROM o.created_at)::int AS hr,
+              COUNT(*)::int AS orders
+         FROM orders o
+        WHERE o.restaurant_id = $1
+          AND o.created_at >= now() - interval '8 weeks'
+        GROUP BY 1, 2`,
+      [restaurantId]
+    );
+    const demand = new Map();
+    for (const r of demandRes.rows) demand.set(`${r.dow}-${r.hr}`, Number(r.orders) / 8);
+
+    const staffRes = await pool.query(
+      `SELECT id, name, role, monthly_salary, hourly_rate, availability
+         FROM staff WHERE restaurant_id = $1 AND is_active = TRUE`,
+      [restaurantId]
+    );
+    const staff = staffRes.rows;
+    const hoursPerMonth = 240;
+    const rateOf = (s) => (s.hourly_rate != null ? Number(s.hourly_rate) : (s.monthly_salary != null ? Number(s.monthly_salary) / hoursPerMonth : 0));
+
+    // Build per-day suggestions.
+    const days = [];
+    const start = new Date(from + "T00:00:00");
+    const end = new Date(to + "T00:00:00");
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const iso = d.toISOString().slice(0, 10);
+      const dow = d.getDay();
+      const hours = [];
+      let dayStaffHours = 0;
+      let dayCost = 0;
+      for (let h = 0; h < 24; h++) {
+        const avgOrders = demand.get(`${dow}-${h}`) || 0;
+        const needed = avgOrders > 0 ? Math.max(1, Math.ceil(avgOrders / throughput)) : 0;
+        hours.push({ hour: h, avg_orders: Math.round(avgOrders * 10) / 10, suggested_staff: needed });
+        dayStaffHours += needed;
+      }
+      // Estimate cost: use cheapest available rate * suggested hours (rough).
+      const rates = staff.map(rateOf).filter((r) => r > 0).sort((a, b) => a - b);
+      const baseRate = rates.length ? rates[0] : 0;
+      dayCost = dayStaffHours * baseRate;
+      days.push({ date: iso, dow, hours, suggested_staff_hours: dayStaffHours, estimated_labor_cost: Math.round(dayCost * 100) / 100 });
+    }
+    res.json({ from, to, throughput_orders_per_staff_per_hour: throughput, days, staff_count: staff.length });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 module.exports = {
   listStaff,
   createStaff,
@@ -368,4 +431,5 @@ module.exports = {
   checkOut,
   getAttendance,
   getPayroll,
+  suggestSchedule,
 };

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.906.0",
+      ar: "P21: تحسين جدولة الموظفين + توقع تكلفة العمل.",
+      en: "P21: staff scheduling optimization + labor forecasting.",
+    },
+    {
       version: "0.905.3",
       ar: "PWA: إضافة أيقونات 192x192 و 512x512 للتطبيق.",
       en: "PWA: add 192x192 and 512x512 app icons.",
