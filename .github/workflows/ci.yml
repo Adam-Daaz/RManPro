@@ -111,16 +111,6 @@ jobs:
           done
           curl -fsS http://localhost:3000/health
           npm run check:mobile
-
-      # UI baseline screenshots reuse the server started above; do not start
-      # a second process on port 3000.
-      - name: UI baseline screenshots
-        working-directory: backend
-        env:
-          BASE_URL: http://localhost:3000
-          UI_OUT_DIR: ../ui-shots/baseline
-        run: |
-          curl -fsS http://localhost:3000/health
-          npm run ui:baseline || true
+          UI_OUT_DIR=../ui-shots/baseline npm run ui:baseline || true
           mkdir -p ui-shots
           cp -r ../ui-shots/* ui-shots/ 2>/dev/null || true
