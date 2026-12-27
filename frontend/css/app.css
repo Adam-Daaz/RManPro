@@ -1262,3 +1262,413 @@ td.empty,
   .card, .section { box-shadow: none; border-color: #ddd; }
   .pay-bar, .rman-nav { display: none; }
 }
+
+/* ── Phase UI-1: navigation shell, sidebar and shared kit ───────────────── */
+:root {
+  --rman-nav-w: 248px;
+}
+
+.rman-nav-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.55);
+  display: none;
+}
+.rman-nav-backdrop.open {
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  html.rman-has-sidebar body {
+    padding-inline-start: calc(var(--rman-nav-w) + 1rem) !important;
+  }
+  html.rman-has-sidebar .rman-nav {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: var(--rman-nav-w);
+    height: 100vh;
+    margin: 0;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 12px;
+    overflow-y: auto;
+    border: 0;
+    border-inline-end: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+    z-index: 900;
+  }
+  html.rman-has-sidebar .rman-nav .rman-menu-toggle {
+    display: none;
+  }
+}
+
+.rman-nav .rman-nav-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.rman-nav .rman-nav-head .rman-brand {
+  padding: 6px 4px;
+  font-weight: 800;
+}
+.rman-nav .rman-nav-head .rman-changelog {
+  min-height: 44px;
+  padding: 0 4px;
+}
+.rman-nav .rman-nav-links {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+}
+.rman-nav .rman-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rman-nav .rman-nav-group-label {
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rman-nav .rman-nav-group-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rman-nav .rman-nav-group-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.rman-nav .rman-nav-group-links a:hover {
+  background: var(--surface-2);
+}
+.rman-nav .rman-nav-group-links a.active {
+  background: var(--accent);
+  color: var(--accent-on);
+}
+.rman-nav .rman-nav-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.rman-nav .rman-nav-user-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rman-nav .rman-nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rman-nav .rman-nav-actions .rman-logout,
+.rman-nav .rman-nav-actions .rman-theme,
+.rman-nav .rman-menu-toggle {
+  min-height: 44px;
+}
+.rman-nav .rman-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+}
+
+/* POS and KDS: no permanent bar. One menu button opens the drawer. */
+html.rman-fullscreen body {
+  padding-top: 4rem !important;
+}
+html.rman-fullscreen .rman-nav {
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  z-index: 1000;
+}
+html.rman-fullscreen .rman-nav .rman-nav-head {
+  flex-wrap: nowrap;
+}
+html.rman-fullscreen .rman-nav .rman-menu-toggle {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
+}
+html.rman-fullscreen .rman-nav:not(.is-open) .rman-brand,
+html.rman-fullscreen .rman-nav:not(.is-open) .rman-version,
+html.rman-fullscreen .rman-nav:not(.is-open) .rman-changelog,
+html.rman-fullscreen .rman-nav:not(.is-open) .rman-nav-links,
+html.rman-fullscreen .rman-nav:not(.is-open) .rman-nav-footer {
+  display: none;
+}
+html.rman-fullscreen .rman-nav.is-open {
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: min(300px, 86vw);
+  height: 100vh;
+  margin: 0;
+  padding: 16px 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  z-index: 1001;
+}
+html.rman-fullscreen .rman-nav.is-open .rman-nav-head {
+  flex-wrap: wrap;
+}
+html.rman-fullscreen .rman-nav.is-open .rman-nav-links {
+  display: flex;
+}
+html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
+  display: flex;
+}
+
+@media (max-width: 1023.98px) {
+  .rman-nav {
+    position: sticky;
+    top: 0;
+    z-index: 950;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .rman-nav .rman-nav-head {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+  .rman-nav .rman-brand {
+    white-space: nowrap;
+  }
+  .rman-nav .rman-version,
+  .rman-nav .rman-changelog,
+  .rman-nav .rman-nav-links,
+  .rman-nav .rman-nav-footer {
+    display: none;
+  }
+  .rman-nav .rman-menu-toggle {
+    display: inline-flex;
+    margin-inline-start: auto;
+  }
+  .rman-nav.is-open {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: min(300px, 86vw);
+    height: 100vh;
+    margin: 0;
+    padding: 16px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    overflow-y: auto;
+    border-inline-end: 1px solid var(--border);
+    border-bottom: 0;
+    z-index: 1001;
+  }
+  .rman-nav.is-open .rman-nav-head {
+    flex-wrap: wrap;
+  }
+  .rman-nav.is-open .rman-version,
+  .rman-nav.is-open .rman-changelog {
+    display: inline-flex;
+  }
+  .rman-nav.is-open .rman-nav-links,
+  .rman-nav.is-open .rman-nav-footer {
+    display: flex;
+  }
+}
+
+/* Shared kit: tabs, toolbars, search, table scroll, error and icon buttons. */
+.ui-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  margin-bottom: var(--step-3);
+  scrollbar-width: thin;
+}
+.ui-tab {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ui-tab:hover {
+  background: var(--surface-2);
+}
+.ui-tab[aria-selected="true"],
+.ui-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+}
+.ui-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--step-2);
+  margin-bottom: var(--step-3);
+}
+.ui-toolbar .field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.ui-search {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.ui-search:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.ui-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: var(--step-5) var(--step-4);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  color: var(--text);
+  text-align: center;
+}
+.ui-error-state strong {
+  color: var(--danger);
+}
+.ui-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ui-icon-btn:hover {
+  background: var(--surface-2);
+}
+.ui-kit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--step-3);
+}
+.ui-kit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--step-2);
+  margin: var(--step-2) 0;
+}
+.ui-pos-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--step-3);
+  align-items: start;
+}
+.ui-pos-preview .ui-preview-menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.ui-pos-preview .ui-preview-item {
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.ui-pos-preview .ui-preview-item span {
+  color: var(--muted);
+  font-weight: 600;
+}
+.ui-pos-preview .ui-preview-order {
+  position: sticky;
+  top: 12px;
+}
+@media (max-width: 900px) {
+  .ui-pos-preview {
+    grid-template-columns: 1fr;
+  }
+  .ui-pos-preview .ui-preview-order {
+    position: static;
+  }
+}

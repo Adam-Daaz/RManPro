@@ -85,6 +85,39 @@
     { href: "/demo.html", label: "وضع الديمو", i18nKey: "nav_demo", roles: ["admin"] },
   ];
 
+  const NAV_GROUPS = [
+    { id: "ops", i18nKey: "nav_group_ops" },
+    { id: "stock", i18nKey: "nav_group_stock" },
+    { id: "reports", i18nKey: "nav_group_reports" },
+    { id: "customers", i18nKey: "nav_group_customers" },
+    { id: "settings", i18nKey: "nav_group_settings" },
+  ];
+
+  const NAV_LINK_GROUP = {
+    "/pos.html": "ops",
+    "/shifts.html": "ops",
+    "/reservations.html": "ops",
+    "/tables-qr.html": "ops",
+    "/kds.html": "ops",
+    "/driver.html": "ops",
+    "/menu-admin.html": "stock",
+    "/materials.html": "stock",
+    "/inventory.html": "stock",
+    "/recipes.html": "stock",
+    "/dashboard.html": "reports",
+    "/orders.html": "reports",
+    "/customers.html": "customers",
+    "/promotions.html": "customers",
+    "/settings-operations.html": "settings",
+    "/zatca.html": "settings",
+    "/smtp-setup.html": "settings",
+    "/audit.html": "settings",
+    "/demo.html": "settings",
+  };
+  NAV_LINKS.forEach((link) => {
+    link.group = NAV_LINK_GROUP[link.href] || "ops";
+  });
+
   function roleHome(role) {
     const link = NAV_LINKS.find((item) => item.roles.includes(role));
     return link ? link.href : null;
@@ -176,36 +209,6 @@
          horizontally. Wide tables scroll inside their own box instead. */
       html,body{max-width:100%;overflow-x:hidden}
       @supports (overflow-x:clip){html,body{overflow-x:clip}}
-      /* The look lives in /css/app.css. These rules only hold the layout in
-         case that file did not load. */
-      .rman-nav{background:var(--surface,#fff);color:var(--text,#1c1917);
-        padding:.5rem .75rem;border:1px solid var(--border,#e4e0d8);border-radius:14px;
-        margin-bottom:1rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
-        font-family:inherit;font-size:.9375rem}
-      .rman-nav a{color:inherit;text-decoration:none;padding:6px 12px;border-radius:999px}
-      .rman-nav a:hover{background:var(--surface-2,#f1efea)}
-      .rman-nav a.active{background:var(--accent,#b45309);color:var(--accent-on,#fff)}
-      .rman-nav .rman-brand{font-weight:800;letter-spacing:.02em;color:var(--accent-strong,#92400e)}
-      .rman-nav .rman-changelog{background:none;border:0;color:var(--muted);font:inherit;font-size:.75rem;
-        text-decoration:underline;cursor:pointer;padding:0 .25rem;min-height:28px}
-      .rman-nav .rman-changelog:hover{color:var(--accent-strong)}
-      .rman-nav .rman-version{font-size:.6875rem;font-weight:600;color:var(--muted,#78716c);margin-inline-start:.35rem;letter-spacing:0}
-      .rman-nav .rman-nav-spacer{flex:1}
-      .rman-nav .rman-user{color:var(--muted,#78716c);display:inline-flex;align-items:center;gap:.35rem;font-size:.8125rem}
-      .rman-nav .rman-role{font-size:.8125rem;background:var(--surface-2,#f1efea);border:1px solid var(--border,#e4e0d8);padding:1px 10px;border-radius:999px}
-      .rman-nav .rman-logout{background:var(--surface,#fff);color:inherit;border:1px solid var(--border-strong,#cfc9bd);border-radius:999px;
-        padding:.35rem .8rem;font-family:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;min-height:34px}
-      .rman-nav .rman-logout:hover{background:var(--surface-2,#f1efea)}
-      .rman-nav .rman-menu-toggle{display:none;align-items:center;gap:.35rem;background:var(--surface,#fff);
-        color:inherit;border:1px solid var(--border-strong,#cfc9bd);border-radius:999px;
-        padding:.35rem .8rem;font-family:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;min-height:34px}
-      .rman-nav-links{display:contents}
-      @media (max-width:720px){
-        .rman-nav .rman-menu-toggle{display:inline-flex;margin-inline-start:auto}
-        .rman-nav .rman-nav-links{display:none;flex-basis:100%;flex-wrap:wrap;gap:2px;padding-top:.35rem}
-        .rman-nav.is-open .rman-nav-links{display:flex}
-        .rman-nav .rman-nav-spacer{display:none}
-      }
       a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent,#b45309);outline-offset:2px}
     `;
     document.head.appendChild(style);
@@ -215,6 +218,11 @@
   // One date format and one toast for every page, so times never mix
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
+    {
+      version: "0.862.0",
+      ar: "المرحلة 1 من تحسين الواجهة: قائمة جانبية مجمعة على الديسكتوب (التشغيل، المنيو والمخزون، التقارير، العملاء والعروض، الإعدادات) بدل الشريط الطويل، وقائمة drawer على الموبايل. شاشتي الكاشير والمطبخ بقوا بشاشة كاملة مع زر قائمة عائم بدل شريط التنقل. أضفنا مكونات موحدة في app.css (تبويبات، شريط أدوات وبحث، جدول بتمرير أفقي، حالة خطأ، زر أيقونة) وصفحة معاينة ui-kit.html غير مربوطة في القائمة.",
+      en: "UI refresh Phase 1: a grouped sidebar on desktop (Operations, Menu & Stock, Reports, Customers & Offers, Settings) replaces the long top bar, with a drawer menu on phones. POS and KDS are now full-screen with one floating menu button instead of a navigation bar. Added shared kit components in app.css (tabs, toolbar and search, horizontally scrolling table, error state, icon button) and an unlinked ui-kit.html preview page.",
+    },
     {
       version: "0.861.0",
       ar: "خط الأساس لتحسين الواجهة (Phase 0): سكربت ui:baseline بيصور كل الشاشات على 1366×768 و390×844 بالعربي والإنجليزي ويعد ضغطات 3 رحلات (طلب 3 أصناف لطاولة، دفعه، وتحضيره في المطبخ). أضفنا workflow يدوي ui-screenshots لحفظ الصور والتقرير كـ artifact. لا تغيير في الشاشات.",
@@ -1233,22 +1241,63 @@
     root.setAttribute("aria-label", t("main_nav_aria"));
     root.setAttribute("data-i18n-attr", "aria-label:main_nav_aria");
 
+    // POS and KDS are full-screen work surfaces: the navigation stays behind
+    // one menu button instead of taking a row at the top.
+    const currentPage = currentKey.replace(/^\//, "");
+    const fullscreen = currentPage === "pos" || currentPage === "kds";
+    document.documentElement.classList.toggle("rman-fullscreen", fullscreen);
+    const noNav = currentPage === "print-a4" || currentPage === "tables-qr";
+    document.documentElement.classList.toggle("rman-has-sidebar", !fullscreen && !noNav);
+
+    let backdrop = document.getElementById("rmanNavBackdrop");
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.id = "rmanNavBackdrop";
+      backdrop.className = "rman-nav-backdrop";
+      document.body.appendChild(backdrop);
+    }
+    const setOpen = (open) => {
+      root.classList.toggle("is-open", open);
+      backdrop.classList.toggle("open", open);
+      document.body.classList.toggle("rman-nav-open", open);
+      const btn = root.querySelector(".rman-menu-toggle");
+      if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    backdrop.addEventListener("click", () => setOpen(false));
+    if (!window.__rmanNavEscBound) {
+      window.__rmanNavEscBound = true;
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        const nav = document.querySelector(".rman-nav.is-open");
+        if (!nav) return;
+        nav.classList.remove("is-open");
+        const b = document.getElementById("rmanNavBackdrop");
+        if (b) b.classList.remove("open");
+        document.body.classList.remove("rman-nav-open");
+        const btn = nav.querySelector(".rman-menu-toggle");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+      });
+    }
+
     root.innerHTML = "";
     root.className = "rman-nav";
+
+    const head = document.createElement("div");
+    head.className = "rman-nav-head";
 
     const brand = document.createElement("a");
     brand.href = home;
     brand.className = "rman-brand";
     brand.textContent = t("brand");
     brand.setAttribute("data-i18n", "brand");
-    root.appendChild(brand);
+    head.appendChild(brand);
 
     // Version stays a sibling, so changing the language does not erase it.
     const version = document.createElement("span");
     version.className = "rman-version";
     version.textContent = APP_VERSION ? `v${APP_VERSION}` : "";
     version.title = APP_VERSION ? `RMan Beam v${APP_VERSION}` : "RMan Beam";
-    root.appendChild(version);
+    head.appendChild(version);
 
     const changelogBtn = document.createElement("button");
     changelogBtn.type = "button";
@@ -1256,14 +1305,12 @@
     changelogBtn.textContent = t("whats_new");
     changelogBtn.setAttribute("data-i18n", "whats_new");
     changelogBtn.addEventListener("click", openChangelog);
-    root.appendChild(changelogBtn);
+    head.appendChild(changelogBtn);
 
-    // Below 720px the links fold into a menu button. The links stay in the
-    // document, so the page guard and every test still see them.
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "rman-menu-toggle";
-    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-expanded", root.classList.contains("is-open") ? "true" : "false");
     toggle.setAttribute("aria-label", t("main_nav_toggle"));
     toggle.setAttribute("data-i18n-attr", "aria-label:main_nav_toggle");
     const toggleIcon = document.createElement("span");
@@ -1273,28 +1320,43 @@
     toggleText.setAttribute("data-i18n", "main_nav_toggle");
     toggleText.textContent = t("main_nav_toggle");
     toggle.append(toggleIcon, toggleText);
-    toggle.addEventListener("click", () => {
-      const open = root.classList.toggle("is-open");
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-    root.appendChild(toggle);
+    toggle.addEventListener("click", () => setOpen(!root.classList.contains("is-open")));
+    head.appendChild(toggle);
+    root.appendChild(head);
 
-    const linksBox = document.createElement("span");
+    const linksBox = document.createElement("div");
     linksBox.className = "rman-nav-links";
-    links.forEach((link) => {
-      const a = document.createElement("a");
-      a.href = link.href;
-      a.textContent = t(link.i18nKey || link.label);
-      if (link.i18nKey) a.setAttribute("data-i18n", link.i18nKey);
-      if (pageKey(link.href) === currentKey) a.classList.add("active");
-      linksBox.appendChild(a);
+    NAV_GROUPS.forEach((group) => {
+      const groupLinks = links.filter((link) => link.group === group.id);
+      if (groupLinks.length === 0) return;
+      const groupBox = document.createElement("div");
+      groupBox.className = "rman-nav-group";
+      groupBox.dataset.group = group.id;
+      const label = document.createElement("span");
+      label.className = "rman-nav-group-label";
+      label.textContent = t(group.i18nKey);
+      label.setAttribute("data-i18n", group.i18nKey);
+      groupBox.appendChild(label);
+      const list = document.createElement("div");
+      list.className = "rman-nav-group-links";
+      groupLinks.forEach((link) => {
+        const a = document.createElement("a");
+        a.href = link.href;
+        a.textContent = t(link.i18nKey || link.label);
+        if (link.i18nKey) a.setAttribute("data-i18n", link.i18nKey);
+        if (pageKey(link.href) === currentKey) a.classList.add("active");
+        list.appendChild(a);
+      });
+      groupBox.appendChild(list);
+      linksBox.appendChild(groupBox);
     });
     root.appendChild(linksBox);
 
-    const spacer = document.createElement("span");
-    spacer.className = "rman-nav-spacer";
-    root.appendChild(spacer);
+    const footer = document.createElement("div");
+    footer.className = "rman-nav-footer";
 
+    const userRow = document.createElement("div");
+    userRow.className = "rman-nav-user-row";
     const userEl = document.createElement("span");
     userEl.className = "rman-user";
     userEl.append(
@@ -1304,14 +1366,18 @@
     chip.className = "rman-role";
     chip.textContent = roleLabel(role);
     userEl.appendChild(chip);
-    root.appendChild(userEl);
+    userRow.appendChild(userEl);
+    footer.appendChild(userRow);
+
+    const actions = document.createElement("div");
+    actions.className = "rman-nav-actions";
 
     // Theme switch: dark is the default, this button turns the light theme on.
     const themeBtn = document.createElement("button");
     themeBtn.type = "button";
     themeBtn.className = "rman-logout rman-theme";
     themeBtn.setAttribute("data-theme-toggle", "");
-    root.appendChild(themeBtn);
+    actions.appendChild(themeBtn);
     if (window.RManTheme) window.RManTheme.wire();
 
     const langBtn = document.createElement("button");
@@ -1325,7 +1391,7 @@
       // Re-render nav labels by re-running init labels.
       render(root, user);
     });
-    root.appendChild(langBtn);
+    actions.appendChild(langBtn);
 
     const logoutBtn = document.createElement("button");
     logoutBtn.type = "button";
@@ -1333,7 +1399,10 @@
     logoutBtn.textContent = t("nav_logout");
     logoutBtn.setAttribute("data-i18n", "nav_logout");
     logoutBtn.addEventListener("click", logout);
-    root.appendChild(logoutBtn);
+    actions.appendChild(logoutBtn);
+
+    footer.appendChild(actions);
+    root.appendChild(footer);
   }
 
   async function init() {

@@ -13,3 +13,4 @@ print-out/
 
 # Local database dumps from scripts/backup.sh
 backups/
+ui-shots/

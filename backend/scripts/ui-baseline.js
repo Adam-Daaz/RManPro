@@ -50,6 +50,7 @@ const SCREEN_PAGES = [
   ["demo", "/demo.html"],
   ["print-a4", "/print-a4.html"],
   ["api-docs", "/api-docs.html"],
+  ["ui-kit", "/ui-kit.html"],
 ];
 
 async function api(token, method, url, body) {

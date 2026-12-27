@@ -88,4 +88,4 @@ jobs:
         with:
           name: ui-shots-${{ inputs.label }}-${{ github.sha }}
           path: ui-shots/${{ inputs.label }}
-          if-no-files-found: warning
+          if-no-files-found: warn

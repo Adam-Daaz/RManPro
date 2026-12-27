@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title data-i18n="ui_kit_title">مكونات الواجهة — RMan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="max" id="main-content" role="main" tabindex="-1">
+    <div id="appNav"></div>
+
+    <h1 data-i18n="ui_kit_title">مكونات الواجهة</h1>
+    <p class="muted" data-i18n="ui_kit_hint">معاينة موحدة للأزرار والحقول والجداول والتبويبات والنوافذ والتنبيهات المستخدمة في شاشات RMan.</p>
+
+    <div class="ui-kit-grid">
+      <section class="card">
+        <h2 data-i18n="ui_kit_buttons">الأزرار</h2>
+        <div class="ui-kit-row">
+          <button type="button" class="btn btn-primary" data-i18n="pay_btn">إكمال الدفع</button>
+          <button type="button" class="btn btn-secondary" data-i18n="pos_add_order">إرسال للمطبخ</button>
+          <button type="button" class="btn btn-danger" data-i18n="item_cancel">إلغاء</button>
+          <button type="button" class="ui-icon-btn" aria-label="مثال">＋</button>
+        </div>
+        <div class="ui-kit-row">
+          <button type="button" class="btn btn-primary" disabled data-i18n="ui_kit_disabled">زر معطل</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-i18n="refresh">تحديث</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="ui_kit_fields">الحقول</h2>
+        <div class="ui-toolbar">
+          <label class="field">
+            <span data-i18n="pos_order_type">نوع الطلب</span>
+            <input class="ui-search" type="search" data-i18n-attr="placeholder:ui_kit_search_placeholder" placeholder="ابحث...">
+          </label>
+          <label class="field">
+            <span data-i18n="branches_heading">الفروع</span>
+            <select>
+              <option data-i18n="ui_kit_branch_main">الفرع الرئيسي</option>
+              <option data-i18n="ui_kit_branch_second">فرع ثانٍ</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="ui_kit_tabs">التبويبات</h2>
+        <div class="ui-tabs" role="tablist">
+          <button type="button" class="ui-tab" role="tab" aria-selected="true" data-i18n="ui_kit_tab_all">الكل</button>
+          <button type="button" class="ui-tab" role="tab" aria-selected="false" data-i18n="ui_preview_cat1">المشاوي</button>
+          <button type="button" class="ui-tab" role="tab" aria-selected="false" data-i18n="ui_preview_cat2">المشروبات</button>
+        </div>
+        <div class="ui-tabs">
+          <button type="button" class="ui-tab" data-i18n="ui_kit_tab_today">اليوم</button>
+          <button type="button" class="ui-tab active" data-i18n="ui_kit_tab_week">الأسبوع</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="ui_kit_alerts">التنبيهات والحالات</h2>
+        <div class="alert alert-success" role="status" data-i18n="paid_ok">تم الدفع بنجاح</div>
+        <div class="alert alert-error" role="alert" data-i18n="ui_kit_error_text">تعذر حفظ البيانات. حاول مرة أخرى.</div>
+        <div class="empty-state" data-i18n="ui_kit_empty_text">لا توجد بيانات لعرضها.</div>
+        <div class="ui-error-state" role="alert">
+          <strong data-i18n="ui_kit_error_title">حدث خطأ</strong>
+          <span data-i18n="ui_kit_error_text">تعذر حفظ البيانات. حاول مرة أخرى.</span>
+          <button type="button" class="btn btn-secondary" data-i18n="refresh">تحديث</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2 data-i18n="ui_kit_table">الجدول</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="ui_kit_col_name">الصنف</th>
+              <th data-i18n="ui_kit_col_qty">الكمية</th>
+              <th data-i18n="ui_kit_col_price">السعر</th>
+              <th data-i18n="ui_kit_col_status">الحالة</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td data-label="الصنف">مشاوي مشكلة</td>
+              <td data-label="الكمية">1</td>
+              <td data-label="السعر">95.00</td>
+              <td data-label="الحالة"><span class="badge paid" data-i18n="status_paid">مدفوع</span></td>
+            </tr>
+            <tr>
+              <td data-label="الصنف">عصير ليمون</td>
+              <td data-label="الكمية">2</td>
+              <td data-label="السعر">24.00</td>
+              <td data-label="الحالة"><span class="badge preparing" data-i18n="status_preparing">قيد التحضير</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="ui_kit_pos_preview">تصور مبدئي للكاشير</h2>
+      <div class="ui-pos-preview">
+        <div>
+          <div class="ui-tabs" role="tablist">
+            <button type="button" class="ui-tab" role="tab" aria-selected="true" data-i18n="ui_preview_cat1">المشاوي</button>
+            <button type="button" class="ui-tab" role="tab" aria-selected="false" data-i18n="ui_preview_cat2">المشروبات</button>
+            <button type="button" class="ui-tab" role="tab" aria-selected="false" data-i18n="ui_preview_cat3">الحلويات</button>
+          </div>
+          <input class="ui-search" type="search" data-i18n-attr="placeholder:ui_kit_search_placeholder" placeholder="ابحث...">
+          <div class="ui-preview-menu">
+            <div class="ui-preview-item"><strong data-i18n="ui_preview_item1">مشاوي مشكلة</strong><span>95.00</span></div>
+            <div class="ui-preview-item"><strong data-i18n="ui_preview_item2">شيش طاووق</strong><span>45.00</span></div>
+            <div class="ui-preview-item"><strong data-i18n="ui_preview_item3">عصير ليمون</strong><span>12.00</span></div>
+            <div class="ui-preview-item"><strong data-i18n="ui_preview_item4">كنافة</strong><span>32.00</span></div>
+          </div>
+        </div>
+        <aside class="card ui-preview-order">
+          <h3 data-i18n="current_order">الطلب الحالي</h3>
+          <div class="summary-row"><span data-i18n="ui_preview_item1">مشاوي مشكلة</span><span>95.00 × 1</span></div>
+          <div class="summary-row"><span data-i18n="ui_preview_item3">عصير ليمون</span><span>12.00 × 2</span></div>
+          <div class="summary-row total-row"><strong data-i18n="grand_total">الإجمالي</strong><strong>119.00</strong></div>
+          <div class="pay-bar">
+            <button type="button" class="btn btn-secondary" data-i18n="pos_add_order">إرسال للمطبخ</button>
+            <button type="button" class="btn btn-primary" data-i18n="pay_btn">إكمال الدفع</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <script src="/js/ui-kit.js" defer></script>
+  <script src="/js/i18n.js" defer></script>
+  <script src="/js/nav.js" defer></script>
+</body>
+</html>
