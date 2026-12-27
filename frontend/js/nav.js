@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.905.1",
+      ar: "إصلاح: نقل تسجيل Service Worker إلى ملف JS (CSP).",
+      en: "Fix: move Service Worker registration to JS (CSP).",
+    },
+    {
       version: "0.905.0",
       ar: "P20: تطبيق كاشير موبايل (PWA) — تم التحقق.",
       en: "P20: mobile cashier app (PWA) — verified.",

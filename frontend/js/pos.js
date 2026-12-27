@@ -160,6 +160,10 @@ function showConflictResolution(conflicts) {
   modal.hidden = false;
 }
 
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const closeBtn = document.getElementById("conflictClose");
   if (closeBtn) {
