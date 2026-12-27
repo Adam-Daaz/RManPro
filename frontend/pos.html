@@ -96,6 +96,7 @@
   </style>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="manifest" href="/manifest.json">
 </head>
 <body class="pos-page rman-page">
   <div class="max" id="main-content" role="main" tabindex="-1">
@@ -260,5 +261,10 @@
   <script src="/js/sync-client.js" defer></script>
   <script src="/js/print-a4.js" defer></script>
   <script src="/js/pos.js" defer></script>
-  </body>
+    <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  </script>
+</body>
 </html>

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.905.0",
+      ar: "P20: تطبيق كاشير موبايل (PWA) — تم التحقق.",
+      en: "P20: mobile cashier app (PWA) — verified.",
+    },
+    {
       version: "0.904.0",
       ar: "P19: تنبيهات الاحتيال وإساءة الاستخدام — تم التحقق.",
       en: "P19: fraud and abuse alerts — verified.",
