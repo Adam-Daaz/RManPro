@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const os = require("node:os");
+const { Client } = require("pg");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const request = require("supertest");
@@ -180,6 +181,39 @@ describe("tenant archive lifecycle", () => {
 
     const menu = await request(app).get(`/api/menu/public?restaurant_id=${restaurantId}`);
     expect(menu.status).toBe(200);
+  });
+
+  it("works when called with a connected pg Client like the CLI", async () => {
+    const id = "c3000000-0000-4000-8000-0000000000c9";
+    const client = new Client({
+      connectionString: process.env.DATABASE_URL_MIGRATE || process.env.DATABASE_URL,
+    });
+    await client.connect();
+    const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), "rman-purge-client-"));
+    try {
+      await pool.query(
+        `INSERT INTO restaurants (id, name, phone, archived_at)
+         VALUES ($1, 'Purge Client Cafe', '0500000994', now() - interval '40 days')
+         ON CONFLICT (id) DO UPDATE SET archived_at = EXCLUDED.archived_at`,
+        [id]
+      );
+      const result = await purgeArchivedTenants(client, {
+        days: 30,
+        execute: true,
+        approvedBy: "Drill",
+        backupDir,
+      });
+      const entry = result.purged.find((p) => p.restaurant_id === id);
+      expect(entry).toBeTruthy();
+      expect(fs.existsSync(entry.backup_file)).toBe(true);
+      const left = await pool.query("SELECT 1 FROM restaurants WHERE id = $1", [id]);
+      expect(left.rows).toHaveLength(0);
+    } finally {
+      await client.end().catch(() => {});
+      await pool.query("DELETE FROM tenant_purge_log WHERE purged_restaurant_id = $1", [id]).catch(() => {});
+      await pool.query("DELETE FROM restaurants WHERE id = $1", [id]).catch(() => {});
+      fs.rmSync(backupDir, { recursive: true, force: true });
+    }
   });
 
   it("purges only archived tenants past retention, with approver and backup", async () => {

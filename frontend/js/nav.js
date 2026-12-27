@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.858.1",
+      ar: "إصلاحان بعد تشغيل CI والتمارين: فحص الموبايل كان بيفشل لأن الثابت MIN_TARGET مش موجود داخل المتصفح، وتمرين الحذف كان بيفشل لأن السكريبت بيعيد استخدام اتصال قاعدة بيانات متصل بالفعل. الاتنين اتصلحوا. لا تغيير في الشاشات.",
+      en: "Two fixes found by CI and the drills: the phone layout check failed because MIN_TARGET was not defined in the browser context, and the purge drill failed because the script reused an already connected database client. Both are fixed. No screen changes.",
+    },
+    {
       version: "0.858.0",
       ar: "المرحلة 6 من متابعات عزل المستأجرين: تمرين النسخ بقى يتحقق إن نسخة المستأجر مفيهاش أي صف أو علامة من مستأجر تاني، ويستعيدها في قاعدة scratch نظيفة ويتأكد إن المستأجر الأول بس موجود. أي فشل في تمرين النسخ يفتح GitHub issue تلقائيًا (أو يضيف تعليق لو issue مفتوح). أضفنا تمرين حذف شهري للمستأجر المؤرشف مع تحقق من السجل والنسخة الاحتياطية والاستعادة. وفحص الموبايل بقى إلزامي في CI. لا تغيير في الشاشات.",
       en: "Phase 5 item 7: the backup drill now checks that the tenant backup holds no row or marker from another tenant, restores it into a clean scratch database, and proves only the first tenant is there. A drill failure opens a GitHub issue automatically (or comments on an open one). Added a monthly purge drill for archived tenants that checks the purge log, backup file and a scratch restore. The phone layout check is now a required CI gate. No screen changes.",

@@ -71,7 +71,7 @@ async function demoTableId(token) {
   }
 }
 
-function pageProblems() {
+function pageProblems(minTarget) {
   const vw = window.innerWidth;
   const problems = {};
 
@@ -108,7 +108,7 @@ function pageProblems() {
   document.querySelectorAll("button").forEach((el) => {
     const rect = el.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    if (rect.height >= MIN_TARGET) return;
+    if (rect.height >= minTarget) return;
     if (el.closest("[hidden]")) return;
     small.push({
       tag: el.tagName.toLowerCase(),
@@ -129,7 +129,7 @@ async function checkPage(context, path, width) {
     const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 30000 });
     if (res && res.status() >= 400) problems.status = res.status();
     await page.waitForTimeout(1000);
-    Object.assign(problems, await page.evaluate(pageProblems));
+    Object.assign(problems, await page.evaluate(pageProblems, MIN_TARGET));
 
     if (path !== "/print-a4.html" && path !== "/api-docs.html") {
       const toggle = await page.evaluate(() => {

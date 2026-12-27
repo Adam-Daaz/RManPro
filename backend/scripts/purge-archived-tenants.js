@@ -66,7 +66,9 @@ async function purgeTenant(db, candidate, { approvedBy, backupDir }) {
   const backupFile = writeBackup(backupDir, backup);
 
   const tables = Object.keys(backup.tables).filter((t) => t !== "restaurants");
-  const client = await db.connect();
+  // The CLI passes a connected pg Client; tests pass a Pool.
+  const isClient = db instanceof Client;
+  const client = isClient ? db : await db.connect();
   try {
     await client.query("BEGIN");
     // Every row of the tenant is deleted together: skip append-only triggers
@@ -94,7 +96,7 @@ async function purgeTenant(db, candidate, { approvedBy, backupDir }) {
     await client.query("ROLLBACK").catch(() => {});
     throw err;
   } finally {
-    client.release();
+    if (!isClient) client.release();
   }
 }
 
