@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.852.3",
+      ar: "اعتماد قرارات خطة Phase 5 لمتابعات عزل المستأجرين (إلغاء السر المشترك فورًا مع MFA إلزامي، احتفاظ المقاييس 30 يوم والتنبيه لصاحب المطعم وplatform ops، PostgreSQL LISTEN/NOTIFY، حد systemPool 12 مع توثيق اتصال WebSocket، تنبيه فشل التمرين عبر GitHub issue، فحص الموبايل إلزامي) + تصحيح كلمة «الوردات» إلى «الورديات» في لوحة التحكم.",
+      en: "Approved the decisions for the Phase 5 tenant follow-up plan (remove the shared secret now with mandatory MFA, 30-day metrics retention with alerts to the owner email and platform ops, PostgreSQL LISTEN/NOTIFY, systemPool limit 12 with the WebSocket connection documented, drill failure alerts via GitHub issue, blocking phone check) and fixed the dashboard Arabic word for shifts (الوردات → الورديات).",
+    },
+    {
       version: "0.852.2",
       ar: "مزامنة: تحديث ملف خطة Phase 4 (الإصدار 0.852.1) وتأكيد أن كل البنود الثمانية منفذة وCI أخضر. لا تغيير في الكود أو الشاشات.",
       en: "Sync: updated the Phase 4 plan file to version 0.852.1 and confirmed all 8 items are done with green CI. No code or screen changes.",
