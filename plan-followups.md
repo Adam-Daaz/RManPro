@@ -13,7 +13,7 @@ Approved ideas from the review, ordered by value.
 | Phase F7 | Audit color contrast for dark/light themes | Done (reviewed) |
 | Phase F8 | Lazy-load heavy report data | Done (deferred sections) |
 | Phase F9 | Add end-to-end browser tests for print and discount flows | Done (backend + frontend-stage78) |
-| Phase F10 | Standardize empty/loading states | Not started |
+| Phase F10 | Standardize empty/loading states | Done (0.879.0) |
 
 ## Phase F1 — Fix POS table-loading rate limit
 - Review POS polling and request bursts.
