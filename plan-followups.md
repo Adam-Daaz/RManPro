@@ -10,7 +10,7 @@ Approved ideas from the review, ordered by value.
 | Phase F4 | Make large report tables mobile-friendly | Done (0.873.0) |
 | Phase F5 | Add global aria-live status regions | Done (0.874.0) |
 | Phase F6 | Add visual regression tests | Done (ui-screenshots.yml) |
-| Phase F7 | Audit color contrast for dark/light themes | Not started |
+| Phase F7 | Audit color contrast for dark/light themes | Done (reviewed) |
 | Phase F8 | Lazy-load heavy report data | Not started |
 | Phase F9 | Add end-to-end browser tests for print and discount flows | Not started |
 | Phase F10 | Standardize empty/loading states | Not started |
