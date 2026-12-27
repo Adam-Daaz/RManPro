@@ -1664,6 +1664,11 @@ html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
   position: sticky;
   top: 12px;
 }
+.ui-pos-preview .ui-preview-order .pay-bar {
+  position: static;
+  background: none;
+  padding-top: var(--step-3);
+}
 @media (max-width: 900px) {
   .ui-pos-preview {
     grid-template-columns: 1fr;

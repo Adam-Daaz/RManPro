@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.862.2",
+      ar: "تعديل بسيط في صفحة المعاينة ui-kit: شريط أزرار الطلب في تصور الكاشير بقى ثابت داخل الكارت بدل ما يغطي الأصناف أثناء التصوير. لا تغيير في POS.",
+      en: "Small preview page fix: the order action bar in the cashier concept stays inside its card instead of covering items while capturing. No POS change.",
+    },
+    {
       version: "0.862.1",
       ar: "إصلاح اختبار إحصاءات المستأجرين اللي كان مربوط بوقت ثابت 12:00 فبيرسب بعد 12:15. الاختبار بقى يحسب الوقت من الساعة الحالية. لا تغيير في الواجهة.",
       en: "Fixed the durable tenant metrics test that was pinned to a fixed 12:00 time and failed after 12:15. The test now derives its time from the current clock. No UI change.",
