@@ -1780,3 +1780,9 @@ html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
 .dashboard-page .refresh { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
 .dashboard-page .table-scroll { overflow-x: auto; }
 @media (max-width: 900px) { .dashboard-page .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
+
+/* ── Phase 5 — Menu & Inventory ───────────────────────────────────── */
+.menu-admin-page .max, .materials-page .max, .recipes-page .max, .inventory-page .max { max-width: 1200px; padding: 0 12px 24px; }
+.menu-admin-page .card, .materials-page .card, .recipes-page .card, .inventory-page .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+.menu-admin-page .toolbar, .materials-page .toolbar, .recipes-page .toolbar, .inventory-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.menu-admin-page .table-scroll, .materials-page .table-scroll, .recipes-page .table-scroll, .inventory-page .table-scroll { overflow-x: auto; }
