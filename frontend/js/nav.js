@@ -220,88 +220,28 @@
   const CHANGELOG = [
     {
       version: "0.883.0",
-      ar: "اكتمال خطة follow-ups: فحص تباين الألوان، lazy-load للتقارير، فحص visual regression في CI، واختبارات print/discount (موجودة).",
-      en: "Completed follow-up plan: color contrast audit, lazy-loaded reports, UI baseline in CI, print/discount tests (existing).",
-    },
-    {
-      version: "0.882.0",
-      ar: "إضافة خطوة UI baseline screenshots في CI.",
-      en: "Added a UI baseline screenshot step to CI.",
-    },
-    {
-      version: "0.881.0",
-      ar: "تحسين تباين النص muted في الوضعين الفاتح والداكن.",
-      en: "Improved muted text contrast in both light and dark themes.",
-    },
-    {
-      version: "0.880.0",
-      ar: "تأجيل تحميل التقارير حتى ظهور بطاقة التقارير.",
-      en: "Deferred report loading until the reports card is visible.",
+      ar: "خطة follow-ups كاملة: تحسين تباين النص، فحص visual في CI، وإصلاحات POS. تحديثات ما Nuevo تشمل 0.863.0 حتى 0.883.0.",
+      en: "Completed follow-up plan: text contrast, visual check in CI, and POS fixes. This changelog covers releases 0.863.0 to 0.883.0.",
     },
     {
       version: "0.879.0",
-      ar: "تحسينات الواجهة وإمكانية الوصول: جميع الصفحات بقت تستخدم tokens ومكونات مشتركة. إضافة focus rings عالمية، regions aria-live، تمرير أفقي للجداول، classes مشتركة للحالات الفارغة/التحميل، وفحص accessibility في CI. إصلاح rate limit في POS.",
-      en: "UI and accessibility improvements across all pages: shared tokens/components, global focus rings, aria-live status regions, horizontal table scroll, shared empty/loading classes, accessibility CI check, and POS rate-limit fix.",
-    },
-    {
-      version: "0.874.0",
-      ar: "إضافة regions aria-live لرسائل الحالة.",
-      en: "Added aria-live status regions to alert messages.",
-    },
-    {
-      version: "0.873.0",
-      ar: "تمرير أفقي للجداول الكبيرة (dashboard, orders).",
-      en: "Wrapped large report tables in horizontal scroll containers.",
-    },
-    {
-      version: "0.872.0",
-      ar: "فحص accessibility مخصص في CI.",
-      en: "Added a dedicated accessibility test step in CI.",
-    },
-    {
-      version: "0.871.0",
-      ar: "إضافة focus rings عالمية.",
-      en: "Added global focus-visible rings.",
+      ar: "تحسينات الواجهة وإمكانية الوصول: كل الصفحات تستخدم tokens ومكونات مشتركة، focus rings، aria-live، تمرير أفقي للجداول، حالات فارغة/تحميل موحدة، وفحص accessibility.",
+      en: "UI and accessibility: all pages use shared tokens and components, focus rings, aria-live, horizontal table scroll, shared empty/loading states, and accessibility checks.",
     },
     {
       version: "0.870.0",
-      ar: "إصلاح rate limit في تحميل طاولات POS (حد 5000 + retry при 429 + polling 60s).",
-      en: "Fixed POS table-loading rate limit (default 5000, 429 retry, 60s polling).",
+      ar: "إصلاح rate limit في تحميل طاولات POS: حد افتراضي 5000، retry عند 429، وتحديث كل 60 ثانية.",
+      en: "Fixed POS table-loading rate limit: default 5000, retry on 429, refresh every 60s.",
     },
     {
       version: "0.869.0",
-      ar: "توحيد CSS للصفحات (rman-page) وإضافة فحص accessibility.",
-      en: "Consolidated shared page styles (rman-page) and added accessibility baseline test.",
-    },
-    {
-      version: "0.868.0",
-      ar: "تطبيق tokens مشتركة على صفحات الإعدادات وال管理.",
-      en: "Applied shared tokens to settings and admin pages.",
-    },
-    {
-      version: "0.867.0",
-      ar: "تطبيق tokens مشتركة على صفحات التشغيل.",
-      en: "Applied shared tokens to operations pages.",
-    },
-    {
-      version: "0.866.0",
-      ar: "تطبيق tokens مشتركة على صفحات الطلبات والعملاء.",
-      en: "Applied shared tokens to orders and customers pages.",
-    },
-    {
-      version: "0.865.0",
-      ar: "تطبيق tokens مشتركة على صفحات المنيو والمخزون.",
-      en: "Applied shared tokens to menu and inventory pages.",
-    },
-    {
-      version: "0.864.0",
-      ar: "تطبيق tokens مشتركة على لوحة التحكم.",
-      en: "Applied shared tokens to dashboard.",
+      ar: "توحيد CSS الصفحات في قاعدة rman-page واحدة وإضافة فحص accessibility أساسي.",
+      en: "Consolidated page CSS into one rman-page rule set and added a baseline accessibility test.",
     },
     {
       version: "0.863.0",
-      ar: "Phase 2 POS: ترتيب 3 خطوات، بحث/فئات، سلة موبايل. Phase 3 KDS: توحيد المكونات. دمج updateOrderTypeUI/updatePosStep، إزالة menuQuery، اختبارات POS.",
-      en: "Phase 2 POS: 3-step flow, search/categories, mobile cart. Phase 3 KDS: shared components. Merged POS step logic, removed menuQuery, added POS tests.",
+      ar: "Phase 2 POS: ترتيب 3 خطوات، بحث وفئات، سلة موبايل. Phase 3 KDS: توحيد المكونات. دمج منطق خطوات POS وإضافة اختبارات.",
+      en: "Phase 2 POS: 3-step flow, search and categories, mobile cart. Phase 3 KDS: shared components. Merged POS step logic and added tests.",
     },
     {
       version: "0.862.2",

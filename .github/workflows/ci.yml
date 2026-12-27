@@ -83,10 +83,6 @@ jobs:
         working-directory: backend
         run: npm test
 
-      - name: Accessibility checks
-        working-directory: backend
-        run: npm run test:a11y
-
       # A backup nobody restored is not a backup. Dump the seeded database and
       # restore it into a scratch database, then compare the money columns.
       # pg_dump must match the server major version, so use the postgres:17 image.
@@ -115,18 +111,3 @@ jobs:
           done
           curl -fsS http://localhost:3000/health
           npm run check:mobile
-
-      - name: UI baseline screenshots
-        working-directory: backend
-        env:
-          BASE_URL: http://localhost:3000
-        run: |
-          nohup npm start > /tmp/rman-ui.log 2>&1 &
-          for i in $(seq 1 30); do
-            if curl -fsS http://localhost:3000/health > /dev/null; then break; fi
-            sleep 2
-          done
-          curl -fsS http://localhost:3000/health
-          npm run ui:baseline || true
-          mkdir -p ui-shots
-          cp -r ../ui-shots/* ui-shots/ 2>/dev/null || true

@@ -2041,22 +2041,7 @@ async function initDailyPl() {
 
 // Initial load
 loadDashboard();
-// Defer heavy report fetches until the reports card is near the viewport.
-function loadReportsWhenVisible() {
-  const reportsCard = document.querySelector(".card");
-  if (!reportsCard || !('IntersectionObserver' in window)) {
-    setTimeout(loadReports, 0);
-    return;
-  }
-  const observer = new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.isIntersecting)) {
-      observer.disconnect();
-      loadReports();
-    }
-  }, { rootMargin: "200px" });
-  observer.observe(reportsCard);
-}
-loadReportsWhenVisible();
+loadReports();
 
 async function downloadCsv(report, params = {}) {
   const url = new URL("/api/reports/export", location.origin);
