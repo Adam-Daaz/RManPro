@@ -1767,40 +1767,16 @@ html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
   .kds-page #stationFilter, .kds-page #courseFilter { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 }
 
-/* ── Phase 4 — Dashboard redesign ──────────────────────────────────── */
-.dashboard-page .max { max-width: 1200px; padding: 0 12px 24px; }
-.dashboard-page .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
-.dashboard-page .card h2 { margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 1.1rem; }
-.dashboard-page .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
-.dashboard-page .metric { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; text-align: center; }
-.dashboard-page .metric-value { font-size: 1.8rem; font-weight: 700; color: var(--text); margin-bottom: 2px; }
-.dashboard-page .metric-label { font-size: 0.8rem; color: var(--muted); }
-.dashboard-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.85rem; color: var(--muted); }
-.dashboard-page .toolbar select, .dashboard-page .toolbar input { min-height: 36px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); font-family: inherit; }
-.dashboard-page .refresh { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
-.dashboard-page .table-scroll { overflow-x: auto; }
-@media (max-width: 900px) { .dashboard-page .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
-
-/* ── Phase 5 — Menu & Inventory ───────────────────────────────────── */
-.menu-admin-page .max, .materials-page .max, .recipes-page .max, .inventory-page .max { max-width: 1200px; padding: 0 12px 24px; }
-.menu-admin-page .card, .materials-page .card, .recipes-page .card, .inventory-page .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
-.menu-admin-page .toolbar, .materials-page .toolbar, .recipes-page .toolbar, .inventory-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.menu-admin-page .table-scroll, .materials-page .table-scroll, .recipes-page .table-scroll, .inventory-page .table-scroll { overflow-x: auto; }
-
-/* ── Phase 6 — Orders & Customers ─────────────────────────────────── */
-.orders-page .max, .customers-page .max, .promotions-page .max { max-width: 1200px; padding: 0 12px 24px; }
-.orders-page .card, .customers-page .card, .promotions-page .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
-.orders-page .toolbar, .customers-page .toolbar, .promotions-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.orders-page .table-scroll, .customers-page .table-scroll, .promotions-page .table-scroll { overflow-x: auto; }
-
-/* ── Phase 7 — Operations ─────────────────────────────────────────── */
-.shifts-page .max, .reservations-page .max, .tables-qr-page .max, .driver-page .max { max-width: 1200px; padding: 0 12px 24px; }
-.shifts-page .card, .reservations-page .card, .tables-qr-page .card, .driver-page .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
-.shifts-page .toolbar, .reservations-page .toolbar, .tables-qr-page .toolbar, .driver-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.shifts-page .table-scroll, .reservations-page .table-scroll, .tables-qr-page .table-scroll, .driver-page .table-scroll { overflow-x: auto; }
-
-/* ── Phase 8 — Settings & Admin ───────────────────────────────────── */
-.settings-operations-page .max, .smtp-setup-page .max, .audit-page .max, .zatca-page .max, .demo-page .max, .self-order-page .max { max-width: 1200px; padding: 0 12px 24px; }
-.settings-operations-page .card, .smtp-setup-page .card, .audit-page .card, .zatca-page .card, .demo-page .card, .self-order-page .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
-.settings-operations-page .toolbar, .smtp-setup-page .toolbar, .audit-page .toolbar, .zatca-page .toolbar, .demo-page .toolbar, .self-order-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.settings-operations-page .table-scroll, .smtp-setup-page .table-scroll, .audit-page .table-scroll, .zatca-page .table-scroll, .demo-page .table-scroll, .self-order-page .table-scroll { overflow-x: auto; }
+/* ── Shared page layout (all pages) ───────────────────────────────── */
+.rman-page .max { max-width: 1200px; padding: 0 12px 24px; }
+.rman-page .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+.rman-page .card h2 { margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 1.1rem; }
+.rman-page .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.rman-page .metric { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; text-align: center; }
+.rman-page .metric-value { font-size: 1.8rem; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.rman-page .metric-label { font-size: 0.8rem; color: var(--muted); }
+.rman-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.85rem; color: var(--muted); }
+.rman-page .toolbar select, .rman-page .toolbar input { min-height: 36px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); font-family: inherit; }
+.rman-page .refresh { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
+.rman-page .table-scroll { overflow-x: auto; }
+@media (max-width: 900px) { .rman-page .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
