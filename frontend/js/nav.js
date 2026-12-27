@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.888.0",
+      ar: "P4: خصم المخزون عند الدفع (وصفات) — تم التحقق.",
+      en: "P4: stock deduction on payment (recipes) — verified.",
+    },
+    {
       version: "0.887.0",
       ar: "P3: أوامر الشراء + الاستلام — تم التحقق.",
       en: "P3: purchase orders + receiving — verified.",
