@@ -3,7 +3,7 @@
 Run `npm run audit:routes` in `backend/` to rebuild. Surfaces that are
 not HTTP routes are in `docs/tenant-surfaces.md`.
 
-Across 37 mounted routers: **303 handlers**.
+Across 37 mounted routers: **306 handlers**.
 
 Auth types: `token` = restaurant staff JWT, `platform_operator` = platform
 operator token, `platform_setup` = short-lived MFA setup token,
@@ -13,7 +13,7 @@ no auth middleware.
 | Fact | Count |
 |---|---|
 | Routes without authentication | 8 |
-| Routes that read an id from params, query or body | 83 |
+| Routes that read an id from params, query or body | 86 |
 | Handlers with no mention of `restaurant_id`/`restaurantId` | 15 |
 
 A handler with no mention of the tenant id is not automatically wrong: it may
@@ -231,131 +231,134 @@ call a helper that scopes, or work only on the signed-in user.
 | 173 | POST | `/api/menu/margin-check` | token | manager, admin | — | runCheck `src/controllers/margin.js:121` | yes |
 | 174 | PATCH | `/api/menu/margin-alerts/:id/resolve` | token | manager, admin | — | resolveAlert `src/controllers/margin.js:165` | yes |
 | 175 | PATCH | `/api/menu/items/:id/availability` | token | admin, manager, cashier, waiter, chef | — | setItemAvailability `src/controllers/menu.js:536` | yes |
-| 176 | GET | `/api/menu/modifier-groups` | token | any signed-in | — | listModifierGroups `src/controllers/modifiers.js:10` | yes |
-| 177 | POST | `/api/menu/modifier-groups` | token | admin, manager | — | createModifierGroup `src/controllers/modifiers.js:56` | yes |
-| 178 | PATCH | `/api/menu/modifier-groups/:id` | token | admin, manager | — | updateModifierGroup `src/controllers/modifiers.js:86` | yes |
-| 179 | DELETE | `/api/menu/modifier-groups/:id` | token | admin, manager | — | deleteModifierGroup `src/controllers/modifiers.js:114` | yes |
-| 180 | POST | `/api/menu/modifier-groups/:id/modifiers` | token | admin, manager | — | addModifierOption `src/controllers/modifiers.js:132` | yes |
-| 181 | PATCH | `/api/menu/modifiers/:id` | token | admin, manager | — | updateModifierOption `src/controllers/modifiers.js:174` | yes |
-| 182 | GET | `/api/menu/items/:id/modifiers` | token | any signed-in | — | getItemModifiers `src/controllers/modifiers.js:200` | yes |
-| 183 | GET | `/api/menu/items/:id/modifier-groups` | token | any signed-in | — | getItemModifierGroups `src/controllers/modifiers.js:266` | yes |
-| 184 | PUT | `/api/menu/items/:id/modifier-groups` | token | admin, manager | — | setItemModifierGroups `src/controllers/modifiers.js:289` | yes |
-| 185 | POST | `/api/menu/items/:id/combo` | token | admin, manager | — | addComboComponent `src/controllers/modifiers.js:219` | yes |
-| 186 | GET | `/api/monitoring/overview` | token | admin, manager | — | overview `src/controllers/dashboard.js:10` | yes |
-| 187 | GET | `/api/monitoring/errors` | token | admin, manager | query.limit, query.resolved | listErrors `src/controllers/monitoring.js:260` | yes |
-| 188 | POST | `/api/monitoring/errors/resolve` | token | admin, manager | — | resolveErrors `src/controllers/monitoring.js:273` | yes |
-| 189 | POST | `/api/orders/public` | **public** | any signed-in | — | createPublicOrder `src/controllers/orders.js:1798` | yes |
-| 190 | GET | `/api/orders/public/:id` | **public** | any signed-in | params.id | publicOrderStatus `src/controllers/orders.js:1988` | yes |
-| 191 | GET | `/api/orders` | token | admin, manager, cashier, waiter, chef | query.limit, query.offset, query.order_type, query.since, query.table_id, query.unit, query.unpaid | listOrders `src/controllers/orders.js:1470` | yes |
-| 192 | POST | `/api/orders` | token | admin, manager, cashier, waiter | — | createOrder `src/controllers/orders.js:277` | yes |
-| 193 | POST | `/api/orders/:id/items` | token | admin, manager, cashier, waiter | body.items, params.id | addOrderItems `src/controllers/orders.js:1665` | yes |
-| 194 | PATCH | `/api/orders/:id/items/status` | token | admin, manager, cashier, waiter, chef | params.id | changeItemsStatus `src/controllers/orders.js:1221` | yes |
-| 195 | PATCH | `/api/orders/:id/items/:itemId/status` | token | admin, manager, cashier, waiter, chef | params.id, params.itemId | changeItemStatus `src/controllers/orders.js:1145` | yes |
-| 196 | POST | `/api/orders/:id/items/:itemId/cancel` | token | admin, manager, cashier, waiter, chef | body.source, params.id, params.itemId | cancelOrderItem `src/controllers/orders.js:1307` | yes |
-| 197 | PATCH | `/api/orders/:id/status` | token | admin, manager, cashier, waiter, chef | body.disposition, body.expected_version, body.version | changeOrderStatus `src/controllers/orders.js:483` | yes |
-| 198 | GET | `/api/orders/:id/status-history` | token | admin, manager, cashier, waiter, chef | — | getOrderStatusHistory `src/controllers/orders.js:1443` | yes |
-| 199 | GET | `/api/orders/:id/invoice` | token | admin, manager, cashier | — | getInvoice `src/controllers/invoices.js:363` | yes |
-| 200 | POST | `/api/orders/:id/invoice/issue` | token | admin, manager, cashier | — | issueInvoice `src/controllers/invoices.js:93` | yes |
-| 201 | POST | `/api/orders/:id/invoice/email` | token | admin, manager, cashier | params.id | emailOrderInvoice `src/controllers/orders.js:2019` | yes |
-| 202 | POST | `/api/orders/:id/credit-note` | token | admin, manager | params.id | createCreditNote `src/controllers/invoices.js:695` | yes |
-| 203 | POST | `/api/orders/:id/loyalty/redeem` | token | cashier, manager, admin | body.customer_id, params.id | (inline) `src/routes/orders.js:173` | yes |
-| 204 | POST | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | lockOrder `src/controllers/orders.js:2090` | yes |
-| 205 | DELETE | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | unlockOrder `src/controllers/orders.js:2143` | yes |
-| 206 | POST | `/api/orders/:id/payments` | token | admin, manager, cashier | — | addPayment `src/controllers/payments.js:14` | yes |
-| 207 | GET | `/api/orders/:id/payments` | token | admin, manager, cashier | — | getPayments `src/controllers/payments.js:294` | yes |
-| 208 | POST | `/api/orders/:id/refund` | token | admin, manager, cashier | — | createRefund `src/controllers/payments.js:319` | yes |
-| 209 | GET | `/api/refunds` | token | admin, manager, cashier | — | listRefunds `src/controllers/payments.js:478` | yes |
-| 210 | PATCH | `/api/refunds/:id/approve` | token | admin, manager | — | approveRefund `src/controllers/payments.js:507` | yes |
-| 211 | POST | `/api/orders/:id/splits` | token | admin, manager, cashier | — | createSplit `src/controllers/splits.js:12` | yes |
-| 212 | GET | `/api/orders/:id/splits` | token | admin, manager, cashier, waiter | — | listSplits `src/controllers/splits.js:142` | yes |
-| 213 | POST | `/api/orders/:id/splits/:splitId/pay` | token | admin, manager, cashier | — | paySplit `src/controllers/splits.js:166` | yes |
-| 214 | DELETE | `/api/orders/:id/splits/:splitId` | token | admin, manager, cashier | — | cancelSplit `src/controllers/splits.js:273` | yes |
-| 215 | POST | `/api/print/jobs` | token | any signed-in | — | createPrintJob `src/controllers/print.js:19` | yes |
-| 216 | GET | `/api/print/health` | token | admin, manager, cashier, chef | — | printHealth `src/controllers/monitoring.js:17` | yes |
-| 217 | GET | `/api/print/recovery` | token | admin, manager, cashier, chef | query.stale_minutes | listPrintRecovery `src/controllers/print.js:243` | yes |
-| 218 | POST | `/api/print/recovery` | token | admin, manager, cashier | — | recoverPrintJobs `src/controllers/print.js:273` | yes |
-| 219 | GET | `/api/print/jobs` | token | admin, manager, cashier, chef | — | listPrintJobs `src/controllers/print.js:98` | yes |
-| 220 | GET | `/api/print/jobs/:id` | token | admin, manager, cashier, chef | — | getPrintJob `src/controllers/print.js:138` | yes |
-| 221 | PATCH | `/api/print/jobs/:id` | token | admin, manager, cashier | — | updatePrintJob `src/controllers/print.js:150` | yes |
-| 222 | POST | `/api/print/jobs/:id/retry` | token | admin, manager, cashier | — | retryPrintJob `src/controllers/print.js:320` | yes |
-| 223 | GET | `/api/production-units/settings` | token | admin, manager, cashier, waiter, chef | — | getSettings `src/controllers/production-units.js:337` | yes |
-| 224 | PATCH | `/api/production-units/settings` | token | admin, manager | — | updateSettings `src/controllers/production-units.js:347` | yes |
-| 225 | GET | `/api/production-units/resolve` | token | admin, manager | query.branch_id, query.menu_item_id | resolveUnit `src/controllers/production-units.js:307` | yes |
-| 226 | GET | `/api/production-units` | token | admin, manager, cashier, waiter, chef | query.branch_id, query.include_inactive | listUnits `src/controllers/production-units.js:58` | yes |
-| 227 | POST | `/api/production-units` | token | admin, manager | — | createUnit `src/controllers/production-units.js:94` | yes |
-| 228 | PATCH | `/api/production-units/:id` | token | admin, manager | params.id | updateUnit `src/controllers/production-units.js:149` | yes |
-| 229 | DELETE | `/api/production-units/:id` | token | admin, manager | params.id | deleteUnit `src/controllers/production-units.js:249` | yes |
-| 230 | GET | `/api/reports/kpis` | token | admin, manager | query.from, query.to | kpis `src/controllers/reports.js:122` | yes |
-| 231 | GET | `/api/reports/sales` | token | admin, manager | — | sales `src/controllers/reports.js:198` | yes |
-| 232 | GET | `/api/reports/top-items` | token | admin, manager | query.limit | topItems `src/controllers/reports.js:247` | yes |
-| 233 | GET | `/api/reports/payment-breakdown` | token | admin, manager | — | paymentBreakdown `src/controllers/reports.js:273` | yes |
-| 234 | GET | `/api/reports/hourly` | token | admin, manager | query.date | hourly `src/controllers/reports.js:306` | yes |
-| 235 | GET | `/api/reports/order-types` | token | admin, manager | — | orderTypes `src/controllers/reports.js:329` | yes |
-| 236 | GET | `/api/reports/reconciliation` | token | admin, manager | — | reconciliation `src/controllers/reports.js:349` | yes |
-| 237 | GET | `/api/reports/by-branch` | token | admin, manager | — | byBranch `src/controllers/reports.js:407` | yes |
-| 238 | GET | `/api/reports/menu-engineering` | token | admin, manager | — | menuEngineering `src/controllers/reports.js:753` | yes |
-| 239 | GET | `/api/reports/sla` | token | admin, manager | — | sla `src/controllers/reports.js:926` | yes |
-| 240 | GET | `/api/reports/kitchen-performance` | token | admin, manager | query.prep_target_min, query.station | kitchenPerformance `src/controllers/reports.js:977` | yes |
-| 241 | GET | `/api/reports/cancellations` | token | admin, manager | — | cancellations `src/controllers/reports.js:1147` | yes |
-| 242 | GET | `/api/reports/recalls` | token | admin, manager | — | recalls `src/controllers/reports.js:1356` | yes |
-| 243 | GET | `/api/reports/ledger` | token | admin, manager | query.limit, query.offset | ledger `src/controllers/reports.js:1479` | yes |
-| 244 | GET | `/api/reports/daily-pl` | token | admin, manager | — | dailyPl `src/controllers/daily-pl.js:554` | yes |
-| 245 | GET | `/api/reports/branches` | token | admin, manager | query.branch_id | branchesConsolidated `src/controllers/daily-pl.js:469` | yes |
-| 246 | GET | `/api/reports/stock-variance` | token | admin, manager | query.branch_id, query.from, query.to | stockVariance `src/controllers/stock-variance.js:225` | yes |
-| 247 | GET | `/api/reports/daily-expenses` | token | admin, manager | query.date | listDailyExpenses `src/controllers/daily-pl.js:574` | yes |
-| 248 | POST | `/api/reports/daily-expenses` | token | admin, manager | — | createDailyExpense `src/controllers/daily-pl.js:602` | yes |
-| 249 | DELETE | `/api/reports/daily-expenses/:id` | token | admin, manager | params.id | deleteDailyExpense `src/controllers/daily-pl.js:632` | yes |
-| 250 | GET | `/api/reports/export` | token | admin, manager | query.format, query.report | exportReport `src/controllers/reports.js:441` | yes |
-| 251 | GET | `/api/reservations` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations `src/controllers/reservations.js:70` | yes |
-| 252 | POST | `/api/reservations` | token | admin, manager, cashier, waiter | — | createReservation `src/controllers/reservations.js:110` | yes |
-| 253 | PATCH | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:163` | yes |
-| 254 | POST | `/api/reservations/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:192` | yes |
-| 255 | DELETE | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:280` | yes |
-| 256 | GET | `/api/service-requests` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations `src/controllers/reservations.js:70` | yes |
-| 257 | POST | `/api/service-requests` | token | admin, manager, cashier, waiter | — | createReservation `src/controllers/reservations.js:110` | yes |
-| 258 | PATCH | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:163` | yes |
-| 259 | POST | `/api/service-requests/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:192` | yes |
-| 260 | DELETE | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:280` | yes |
-| 261 | GET | `/api/settings/smtp` | token | admin | — | getSmtpSettings `src/controllers/settings.js:11` | yes |
-| 262 | PATCH | `/api/settings/smtp` | token | admin | — | updateSmtpSettings `src/controllers/settings.js:35` | yes |
-| 263 | GET | `/api/settings/alerts` | token | admin, manager | — | getAlertSettings `src/controllers/settings.js:92` | yes |
-| 264 | PATCH | `/api/settings/alerts` | token | admin, manager | — | updateAlertSettings `src/controllers/settings.js:123` | yes |
-| 265 | POST | `/api/settings/alerts/run` | token | admin, manager | — | runAlertsNow `src/controllers/settings.js:183` | yes |
-| 266 | POST | `/api/settings/alerts/test` | token | admin, manager | — | sendTestAlertEmail `src/controllers/settings.js:193` | yes |
-| 267 | GET | `/api/settings/currency` | token | admin, manager | — | getCurrencySettings `src/controllers/settings.js:202` | yes |
-| 268 | PATCH | `/api/settings/currency` | token | admin, manager | — | updateCurrencySettings `src/controllers/settings.js:217` | yes |
-| 269 | GET | `/api/shifts/current` | token | admin, manager, cashier | — | currentShift `src/controllers/shifts.js:56` | yes |
-| 270 | POST | `/api/shifts/open` | token | admin, manager, cashier | — | openShift `src/controllers/shifts.js:81` | yes |
-| 271 | POST | `/api/shifts/:id/close` | token | admin, manager, cashier | — | closeShift `src/controllers/shifts.js:168` | yes |
-| 272 | POST | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | createCashMovement `src/controllers/shifts.js:433` | yes |
-| 273 | GET | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | listCashMovements `src/controllers/shifts.js:540` | yes |
-| 274 | GET | `/api/shifts` | token | admin, manager, cashier | — | listShifts `src/controllers/shifts.js:326` | yes |
-| 275 | GET | `/api/shifts/:id/orders` | token | admin, manager, cashier | — | shiftOrders `src/controllers/shifts.js:363` | yes |
-| 276 | GET | `/api/shifts/report/differences` | token | admin, manager, cashier | — | differenceReport `src/controllers/shifts.js:380` | yes |
-| 277 | GET | `/api/sync/catalog` | token | any signed-in | — | syncCatalog `src/controllers/sync.js:79` | yes |
-| 278 | POST | `/api/sync/orders` | token | admin, manager, cashier | — | syncOrders `src/controllers/sync.js:266` | yes |
-| 279 | GET | `/api/staff/payroll` | token | manager, admin | — | getPayroll `src/controllers/staff.js:335` | yes |
-| 280 | GET | `/api/staff/schedules` | token | any signed-in | — | listSchedules `src/controllers/staff.js:184` | yes |
-| 281 | POST | `/api/staff/schedules` | token | manager, admin | — | createSchedule `src/controllers/staff.js:205` | yes |
-| 282 | DELETE | `/api/staff/schedules/:id` | token | manager, admin | — | deleteSchedule `src/controllers/staff.js:239` | yes |
-| 283 | POST | `/api/staff/:id/check-in` | token | any signed-in | — | checkIn `src/controllers/staff.js:256` | yes |
-| 284 | POST | `/api/staff/:id/check-out` | token | any signed-in | — | checkOut `src/controllers/staff.js:293` | yes |
-| 285 | GET | `/api/staff/:id/attendance` | token | manager, admin | — | getAttendance `src/controllers/staff.js:314` | yes |
-| 286 | GET | `/api/staff` | token | manager, admin | — | listStaff `src/controllers/staff.js:45` | yes |
-| 287 | POST | `/api/staff` | token | manager, admin | — | createStaff `src/controllers/staff.js:61` | yes |
-| 288 | PATCH | `/api/staff/:id` | token | manager, admin | — | updateStaff `src/controllers/staff.js:96` | yes |
-| 289 | DELETE | `/api/staff/:id` | token | manager, admin | — | deleteStaff `src/controllers/staff.js:166` | yes |
-| 290 | GET | `/api/tables` | token | admin, manager, cashier, waiter | — | listTables `src/controllers/tables.js:15` | yes |
-| 291 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr `src/controllers/tables.js:95` | yes |
-| 292 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable `src/controllers/tables.js:61` | yes |
-| 293 | POST | `/api/tenants` | platform_operator | any signed-in | — | provisionTenant `src/controllers/tenants.js:16` | yes |
-| 294 | POST | `/api/tenants/:id/archive` | platform_operator | any signed-in | — | archiveTenant `src/controllers/tenants.js:73` | yes |
-| 295 | POST | `/api/tenants/:id/restore` | platform_operator | any signed-in | — | restoreTenant `src/controllers/tenants.js:97` | yes |
-| 296 | GET | `/api/tenants/:id/export` | platform_operator | any signed-in | — | exportTenant `src/controllers/tenants.js:123` | yes |
-| 297 | POST | `/api/platform/login` | **public** | any signed-in | — | login `src/controllers/platform.js:35` | **no** |
-| 298 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | — | enrollMfa `src/controllers/platform.js:169` | **no** |
-| 299 | POST | `/api/platform/mfa/verify` | platform_setup | any signed-in | — | verifyMfa `src/controllers/platform.js:189` | yes |
-| 300 | POST | `/api/platform/impersonate` | platform_operator | any signed-in | — | impersonate `src/controllers/platform.js:239` | yes |
-| 301 | GET | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | getTenantQuota `src/controllers/platform.js:310` | yes |
-| 302 | PUT | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | setTenantQuota `src/controllers/platform.js:328` | yes |
-| 303 | GET | `/api/internal/metrics` | metrics_secret | any signed-in | query.window | (inline) `src/routes/internal.js:28` | **no** |
+| 176 | GET | `/api/menu/items/:id/branch-prices` | token | manager, admin | params.id | listBranchPrices `src/controllers/menu.js:706` | yes |
+| 177 | PUT | `/api/menu/items/:id/branch-prices/:branchId` | token | manager, admin | body.price, params.branchId, params.id | setBranchPrice `src/controllers/menu.js:730` | yes |
+| 178 | DELETE | `/api/menu/items/:id/branch-prices/:branchId` | token | manager, admin | params.branchId, params.id | deleteBranchPrice `src/controllers/menu.js:769` | yes |
+| 179 | GET | `/api/menu/modifier-groups` | token | any signed-in | — | listModifierGroups `src/controllers/modifiers.js:10` | yes |
+| 180 | POST | `/api/menu/modifier-groups` | token | admin, manager | — | createModifierGroup `src/controllers/modifiers.js:56` | yes |
+| 181 | PATCH | `/api/menu/modifier-groups/:id` | token | admin, manager | — | updateModifierGroup `src/controllers/modifiers.js:86` | yes |
+| 182 | DELETE | `/api/menu/modifier-groups/:id` | token | admin, manager | — | deleteModifierGroup `src/controllers/modifiers.js:114` | yes |
+| 183 | POST | `/api/menu/modifier-groups/:id/modifiers` | token | admin, manager | — | addModifierOption `src/controllers/modifiers.js:132` | yes |
+| 184 | PATCH | `/api/menu/modifiers/:id` | token | admin, manager | — | updateModifierOption `src/controllers/modifiers.js:174` | yes |
+| 185 | GET | `/api/menu/items/:id/modifiers` | token | any signed-in | — | getItemModifiers `src/controllers/modifiers.js:200` | yes |
+| 186 | GET | `/api/menu/items/:id/modifier-groups` | token | any signed-in | — | getItemModifierGroups `src/controllers/modifiers.js:266` | yes |
+| 187 | PUT | `/api/menu/items/:id/modifier-groups` | token | admin, manager | — | setItemModifierGroups `src/controllers/modifiers.js:289` | yes |
+| 188 | POST | `/api/menu/items/:id/combo` | token | admin, manager | — | addComboComponent `src/controllers/modifiers.js:219` | yes |
+| 189 | GET | `/api/monitoring/overview` | token | admin, manager | — | overview `src/controllers/dashboard.js:10` | yes |
+| 190 | GET | `/api/monitoring/errors` | token | admin, manager | query.limit, query.resolved | listErrors `src/controllers/monitoring.js:260` | yes |
+| 191 | POST | `/api/monitoring/errors/resolve` | token | admin, manager | — | resolveErrors `src/controllers/monitoring.js:273` | yes |
+| 192 | POST | `/api/orders/public` | **public** | any signed-in | — | createPublicOrder `src/controllers/orders.js:1812` | yes |
+| 193 | GET | `/api/orders/public/:id` | **public** | any signed-in | params.id | publicOrderStatus `src/controllers/orders.js:2007` | yes |
+| 194 | GET | `/api/orders` | token | admin, manager, cashier, waiter, chef | query.limit, query.offset, query.order_type, query.since, query.table_id, query.unit, query.unpaid | listOrders `src/controllers/orders.js:1480` | yes |
+| 195 | POST | `/api/orders` | token | admin, manager, cashier, waiter | — | createOrder `src/controllers/orders.js:287` | yes |
+| 196 | POST | `/api/orders/:id/items` | token | admin, manager, cashier, waiter | body.items, params.id | addOrderItems `src/controllers/orders.js:1675` | yes |
+| 197 | PATCH | `/api/orders/:id/items/status` | token | admin, manager, cashier, waiter, chef | params.id | changeItemsStatus `src/controllers/orders.js:1231` | yes |
+| 198 | PATCH | `/api/orders/:id/items/:itemId/status` | token | admin, manager, cashier, waiter, chef | params.id, params.itemId | changeItemStatus `src/controllers/orders.js:1155` | yes |
+| 199 | POST | `/api/orders/:id/items/:itemId/cancel` | token | admin, manager, cashier, waiter, chef | body.source, params.id, params.itemId | cancelOrderItem `src/controllers/orders.js:1317` | yes |
+| 200 | PATCH | `/api/orders/:id/status` | token | admin, manager, cashier, waiter, chef | body.disposition, body.expected_version, body.version | changeOrderStatus `src/controllers/orders.js:493` | yes |
+| 201 | GET | `/api/orders/:id/status-history` | token | admin, manager, cashier, waiter, chef | — | getOrderStatusHistory `src/controllers/orders.js:1453` | yes |
+| 202 | GET | `/api/orders/:id/invoice` | token | admin, manager, cashier | — | getInvoice `src/controllers/invoices.js:363` | yes |
+| 203 | POST | `/api/orders/:id/invoice/issue` | token | admin, manager, cashier | — | issueInvoice `src/controllers/invoices.js:93` | yes |
+| 204 | POST | `/api/orders/:id/invoice/email` | token | admin, manager, cashier | params.id | emailOrderInvoice `src/controllers/orders.js:2038` | yes |
+| 205 | POST | `/api/orders/:id/credit-note` | token | admin, manager | params.id | createCreditNote `src/controllers/invoices.js:695` | yes |
+| 206 | POST | `/api/orders/:id/loyalty/redeem` | token | cashier, manager, admin | body.customer_id, params.id | (inline) `src/routes/orders.js:173` | yes |
+| 207 | POST | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | lockOrder `src/controllers/orders.js:2109` | yes |
+| 208 | DELETE | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | unlockOrder `src/controllers/orders.js:2162` | yes |
+| 209 | POST | `/api/orders/:id/payments` | token | admin, manager, cashier | — | addPayment `src/controllers/payments.js:14` | yes |
+| 210 | GET | `/api/orders/:id/payments` | token | admin, manager, cashier | — | getPayments `src/controllers/payments.js:294` | yes |
+| 211 | POST | `/api/orders/:id/refund` | token | admin, manager, cashier | — | createRefund `src/controllers/payments.js:319` | yes |
+| 212 | GET | `/api/refunds` | token | admin, manager, cashier | — | listRefunds `src/controllers/payments.js:478` | yes |
+| 213 | PATCH | `/api/refunds/:id/approve` | token | admin, manager | — | approveRefund `src/controllers/payments.js:507` | yes |
+| 214 | POST | `/api/orders/:id/splits` | token | admin, manager, cashier | — | createSplit `src/controllers/splits.js:12` | yes |
+| 215 | GET | `/api/orders/:id/splits` | token | admin, manager, cashier, waiter | — | listSplits `src/controllers/splits.js:142` | yes |
+| 216 | POST | `/api/orders/:id/splits/:splitId/pay` | token | admin, manager, cashier | — | paySplit `src/controllers/splits.js:166` | yes |
+| 217 | DELETE | `/api/orders/:id/splits/:splitId` | token | admin, manager, cashier | — | cancelSplit `src/controllers/splits.js:273` | yes |
+| 218 | POST | `/api/print/jobs` | token | any signed-in | — | createPrintJob `src/controllers/print.js:19` | yes |
+| 219 | GET | `/api/print/health` | token | admin, manager, cashier, chef | — | printHealth `src/controllers/monitoring.js:17` | yes |
+| 220 | GET | `/api/print/recovery` | token | admin, manager, cashier, chef | query.stale_minutes | listPrintRecovery `src/controllers/print.js:243` | yes |
+| 221 | POST | `/api/print/recovery` | token | admin, manager, cashier | — | recoverPrintJobs `src/controllers/print.js:273` | yes |
+| 222 | GET | `/api/print/jobs` | token | admin, manager, cashier, chef | — | listPrintJobs `src/controllers/print.js:98` | yes |
+| 223 | GET | `/api/print/jobs/:id` | token | admin, manager, cashier, chef | — | getPrintJob `src/controllers/print.js:138` | yes |
+| 224 | PATCH | `/api/print/jobs/:id` | token | admin, manager, cashier | — | updatePrintJob `src/controllers/print.js:150` | yes |
+| 225 | POST | `/api/print/jobs/:id/retry` | token | admin, manager, cashier | — | retryPrintJob `src/controllers/print.js:320` | yes |
+| 226 | GET | `/api/production-units/settings` | token | admin, manager, cashier, waiter, chef | — | getSettings `src/controllers/production-units.js:337` | yes |
+| 227 | PATCH | `/api/production-units/settings` | token | admin, manager | — | updateSettings `src/controllers/production-units.js:347` | yes |
+| 228 | GET | `/api/production-units/resolve` | token | admin, manager | query.branch_id, query.menu_item_id | resolveUnit `src/controllers/production-units.js:307` | yes |
+| 229 | GET | `/api/production-units` | token | admin, manager, cashier, waiter, chef | query.branch_id, query.include_inactive | listUnits `src/controllers/production-units.js:58` | yes |
+| 230 | POST | `/api/production-units` | token | admin, manager | — | createUnit `src/controllers/production-units.js:94` | yes |
+| 231 | PATCH | `/api/production-units/:id` | token | admin, manager | params.id | updateUnit `src/controllers/production-units.js:149` | yes |
+| 232 | DELETE | `/api/production-units/:id` | token | admin, manager | params.id | deleteUnit `src/controllers/production-units.js:249` | yes |
+| 233 | GET | `/api/reports/kpis` | token | admin, manager | query.from, query.to | kpis `src/controllers/reports.js:122` | yes |
+| 234 | GET | `/api/reports/sales` | token | admin, manager | — | sales `src/controllers/reports.js:198` | yes |
+| 235 | GET | `/api/reports/top-items` | token | admin, manager | query.limit | topItems `src/controllers/reports.js:247` | yes |
+| 236 | GET | `/api/reports/payment-breakdown` | token | admin, manager | — | paymentBreakdown `src/controllers/reports.js:273` | yes |
+| 237 | GET | `/api/reports/hourly` | token | admin, manager | query.date | hourly `src/controllers/reports.js:306` | yes |
+| 238 | GET | `/api/reports/order-types` | token | admin, manager | — | orderTypes `src/controllers/reports.js:329` | yes |
+| 239 | GET | `/api/reports/reconciliation` | token | admin, manager | — | reconciliation `src/controllers/reports.js:349` | yes |
+| 240 | GET | `/api/reports/by-branch` | token | admin, manager | — | byBranch `src/controllers/reports.js:407` | yes |
+| 241 | GET | `/api/reports/menu-engineering` | token | admin, manager | — | menuEngineering `src/controllers/reports.js:753` | yes |
+| 242 | GET | `/api/reports/sla` | token | admin, manager | — | sla `src/controllers/reports.js:926` | yes |
+| 243 | GET | `/api/reports/kitchen-performance` | token | admin, manager | query.prep_target_min, query.station | kitchenPerformance `src/controllers/reports.js:977` | yes |
+| 244 | GET | `/api/reports/cancellations` | token | admin, manager | — | cancellations `src/controllers/reports.js:1147` | yes |
+| 245 | GET | `/api/reports/recalls` | token | admin, manager | — | recalls `src/controllers/reports.js:1356` | yes |
+| 246 | GET | `/api/reports/ledger` | token | admin, manager | query.limit, query.offset | ledger `src/controllers/reports.js:1479` | yes |
+| 247 | GET | `/api/reports/daily-pl` | token | admin, manager | — | dailyPl `src/controllers/daily-pl.js:554` | yes |
+| 248 | GET | `/api/reports/branches` | token | admin, manager | query.branch_id | branchesConsolidated `src/controllers/daily-pl.js:469` | yes |
+| 249 | GET | `/api/reports/stock-variance` | token | admin, manager | query.branch_id, query.from, query.to | stockVariance `src/controllers/stock-variance.js:225` | yes |
+| 250 | GET | `/api/reports/daily-expenses` | token | admin, manager | query.date | listDailyExpenses `src/controllers/daily-pl.js:574` | yes |
+| 251 | POST | `/api/reports/daily-expenses` | token | admin, manager | — | createDailyExpense `src/controllers/daily-pl.js:602` | yes |
+| 252 | DELETE | `/api/reports/daily-expenses/:id` | token | admin, manager | params.id | deleteDailyExpense `src/controllers/daily-pl.js:632` | yes |
+| 253 | GET | `/api/reports/export` | token | admin, manager | query.format, query.report | exportReport `src/controllers/reports.js:441` | yes |
+| 254 | GET | `/api/reservations` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations `src/controllers/reservations.js:70` | yes |
+| 255 | POST | `/api/reservations` | token | admin, manager, cashier, waiter | — | createReservation `src/controllers/reservations.js:110` | yes |
+| 256 | PATCH | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:163` | yes |
+| 257 | POST | `/api/reservations/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:192` | yes |
+| 258 | DELETE | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:280` | yes |
+| 259 | GET | `/api/service-requests` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations `src/controllers/reservations.js:70` | yes |
+| 260 | POST | `/api/service-requests` | token | admin, manager, cashier, waiter | — | createReservation `src/controllers/reservations.js:110` | yes |
+| 261 | PATCH | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:163` | yes |
+| 262 | POST | `/api/service-requests/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:192` | yes |
+| 263 | DELETE | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:280` | yes |
+| 264 | GET | `/api/settings/smtp` | token | admin | — | getSmtpSettings `src/controllers/settings.js:11` | yes |
+| 265 | PATCH | `/api/settings/smtp` | token | admin | — | updateSmtpSettings `src/controllers/settings.js:35` | yes |
+| 266 | GET | `/api/settings/alerts` | token | admin, manager | — | getAlertSettings `src/controllers/settings.js:92` | yes |
+| 267 | PATCH | `/api/settings/alerts` | token | admin, manager | — | updateAlertSettings `src/controllers/settings.js:123` | yes |
+| 268 | POST | `/api/settings/alerts/run` | token | admin, manager | — | runAlertsNow `src/controllers/settings.js:183` | yes |
+| 269 | POST | `/api/settings/alerts/test` | token | admin, manager | — | sendTestAlertEmail `src/controllers/settings.js:193` | yes |
+| 270 | GET | `/api/settings/currency` | token | admin, manager | — | getCurrencySettings `src/controllers/settings.js:202` | yes |
+| 271 | PATCH | `/api/settings/currency` | token | admin, manager | — | updateCurrencySettings `src/controllers/settings.js:217` | yes |
+| 272 | GET | `/api/shifts/current` | token | admin, manager, cashier | — | currentShift `src/controllers/shifts.js:56` | yes |
+| 273 | POST | `/api/shifts/open` | token | admin, manager, cashier | — | openShift `src/controllers/shifts.js:81` | yes |
+| 274 | POST | `/api/shifts/:id/close` | token | admin, manager, cashier | — | closeShift `src/controllers/shifts.js:168` | yes |
+| 275 | POST | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | createCashMovement `src/controllers/shifts.js:433` | yes |
+| 276 | GET | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | listCashMovements `src/controllers/shifts.js:540` | yes |
+| 277 | GET | `/api/shifts` | token | admin, manager, cashier | — | listShifts `src/controllers/shifts.js:326` | yes |
+| 278 | GET | `/api/shifts/:id/orders` | token | admin, manager, cashier | — | shiftOrders `src/controllers/shifts.js:363` | yes |
+| 279 | GET | `/api/shifts/report/differences` | token | admin, manager, cashier | — | differenceReport `src/controllers/shifts.js:380` | yes |
+| 280 | GET | `/api/sync/catalog` | token | any signed-in | — | syncCatalog `src/controllers/sync.js:79` | yes |
+| 281 | POST | `/api/sync/orders` | token | admin, manager, cashier | — | syncOrders `src/controllers/sync.js:266` | yes |
+| 282 | GET | `/api/staff/payroll` | token | manager, admin | — | getPayroll `src/controllers/staff.js:335` | yes |
+| 283 | GET | `/api/staff/schedules` | token | any signed-in | — | listSchedules `src/controllers/staff.js:184` | yes |
+| 284 | POST | `/api/staff/schedules` | token | manager, admin | — | createSchedule `src/controllers/staff.js:205` | yes |
+| 285 | DELETE | `/api/staff/schedules/:id` | token | manager, admin | — | deleteSchedule `src/controllers/staff.js:239` | yes |
+| 286 | POST | `/api/staff/:id/check-in` | token | any signed-in | — | checkIn `src/controllers/staff.js:256` | yes |
+| 287 | POST | `/api/staff/:id/check-out` | token | any signed-in | — | checkOut `src/controllers/staff.js:293` | yes |
+| 288 | GET | `/api/staff/:id/attendance` | token | manager, admin | — | getAttendance `src/controllers/staff.js:314` | yes |
+| 289 | GET | `/api/staff` | token | manager, admin | — | listStaff `src/controllers/staff.js:45` | yes |
+| 290 | POST | `/api/staff` | token | manager, admin | — | createStaff `src/controllers/staff.js:61` | yes |
+| 291 | PATCH | `/api/staff/:id` | token | manager, admin | — | updateStaff `src/controllers/staff.js:96` | yes |
+| 292 | DELETE | `/api/staff/:id` | token | manager, admin | — | deleteStaff `src/controllers/staff.js:166` | yes |
+| 293 | GET | `/api/tables` | token | admin, manager, cashier, waiter | — | listTables `src/controllers/tables.js:15` | yes |
+| 294 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr `src/controllers/tables.js:95` | yes |
+| 295 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable `src/controllers/tables.js:61` | yes |
+| 296 | POST | `/api/tenants` | platform_operator | any signed-in | — | provisionTenant `src/controllers/tenants.js:16` | yes |
+| 297 | POST | `/api/tenants/:id/archive` | platform_operator | any signed-in | — | archiveTenant `src/controllers/tenants.js:73` | yes |
+| 298 | POST | `/api/tenants/:id/restore` | platform_operator | any signed-in | — | restoreTenant `src/controllers/tenants.js:97` | yes |
+| 299 | GET | `/api/tenants/:id/export` | platform_operator | any signed-in | — | exportTenant `src/controllers/tenants.js:123` | yes |
+| 300 | POST | `/api/platform/login` | **public** | any signed-in | — | login `src/controllers/platform.js:35` | **no** |
+| 301 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | — | enrollMfa `src/controllers/platform.js:169` | **no** |
+| 302 | POST | `/api/platform/mfa/verify` | platform_setup | any signed-in | — | verifyMfa `src/controllers/platform.js:189` | yes |
+| 303 | POST | `/api/platform/impersonate` | platform_operator | any signed-in | — | impersonate `src/controllers/platform.js:239` | yes |
+| 304 | GET | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | getTenantQuota `src/controllers/platform.js:310` | yes |
+| 305 | PUT | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | setTenantQuota `src/controllers/platform.js:328` | yes |
+| 306 | GET | `/api/internal/metrics` | metrics_secret | any signed-in | query.window | (inline) `src/routes/internal.js:28` | **no** |

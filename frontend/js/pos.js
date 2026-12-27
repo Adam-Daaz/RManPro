@@ -109,6 +109,79 @@ function renderFailedSales(failed) {
   });
 }
 
+// Conflict resolution UI: when a sync batch is rejected by the server, show a
+// modal that lets the cashier pick keep-local (retry), keep-server (discard),
+// or merge (re-queue with server price) for each conflicted sale.
+function showConflictResolution(conflicts) {
+  const modal = document.getElementById("conflictModal");
+  const list = document.getElementById("conflictList");
+  if (!modal || !list) return;
+  list.innerHTML = "";
+  (conflicts || []).forEach((c) => {
+    const entry = c.entry;
+    const result = c.result || {};
+    const li = document.createElement("li");
+    const info = document.createElement("span");
+    const total = entry && entry.payload && entry.payload.grandTotal;
+    info.textContent = (entry && entry.timestamp ? entry.timestamp : "").slice(0, 16).replace("T", " ") +
+      (total !== undefined ? " · " + Number(total).toFixed(2) : "");
+    const reason = document.createElement("span");
+    reason.className = "reason";
+    reason.textContent = result.message || result.error || "";
+    info.appendChild(reason);
+
+    const actions = document.createElement("span");
+    const keepLocal = document.createElement("button");
+    keepLocal.type = "button";
+    keepLocal.className = "btn-secondary";
+    keepLocal.textContent = t("sync_conflict_keep_local");
+    keepLocal.addEventListener("click", () => {
+      if (offlineQueue.retryFailed(entry.id)) {
+        offlineQueue.sync().then(renderSyncChip, renderSyncChip);
+      }
+      li.remove();
+      if (!list.children.length) modal.hidden = true;
+    });
+    const keepServer = document.createElement("button");
+    keepServer.type = "button";
+    keepServer.className = "btn-danger";
+    keepServer.textContent = t("sync_conflict_keep_server");
+    keepServer.addEventListener("click", () => {
+      if (!confirm(t("sync_remove_confirm"))) return;
+      offlineQueue.removeFailed(entry.id);
+      renderSyncChip();
+      li.remove();
+      if (!list.children.length) modal.hidden = true;
+    });
+    const merge = document.createElement("button");
+    merge.type = "button";
+    merge.className = "btn-secondary";
+    merge.textContent = t("sync_conflict_merge");
+    merge.addEventListener("click", () => {
+      // Merge means re-queue the local sale so the server price is used on retry.
+      if (offlineQueue.retryFailed(entry.id)) {
+        offlineQueue.sync().then(renderSyncChip, renderSyncChip);
+      }
+      li.remove();
+      if (!list.children.length) modal.hidden = true;
+    });
+    actions.append(keepLocal, keepServer, merge);
+    li.append(info, actions);
+    list.appendChild(li);
+  });
+  modal.hidden = false;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const closeBtn = document.getElementById("conflictClose");
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      const modal = document.getElementById("conflictModal");
+      if (modal) modal.hidden = true;
+    });
+  }
+});
+
 window.setInterval(renderSyncChip, 15000);
 window.addEventListener("online", renderSyncChip);
 window.addEventListener("offline", renderSyncChip);
@@ -1650,6 +1723,7 @@ async function processBatch(entries) {
   const results = new Map((data.results || []).map((r) => [r.client_uuid, r]));
   const outcomes = [];
   const conflictMessages = [];
+  const conflicts = [];
   const mismatchCount = { n: 0 };
 
   for (const entry of entries) {
@@ -1660,6 +1734,7 @@ async function processBatch(entries) {
     }
     if (result.status === "conflict") {
       conflictMessages.push(result.message || "rejected by server");
+      conflicts.push({ entry, result });
       outcomes.push({
         client_uuid: entry.client_uuid,
         ok: false,
@@ -1690,6 +1765,7 @@ async function processBatch(entries) {
           })),
       "error"
     );
+    showConflictResolution(conflicts);
   } else if (mismatchCount.n > 0) {
     showStatus(t("sync_price_mismatch", { count: mismatchCount.n }), "error");
   }

@@ -186,7 +186,7 @@ async function insertOrderWithItems(
     // A menu item from another restaurant must never leak its name or be sold here.
     if (menu_item_id) {
       const menuCheck = await client.query(
-        `SELECT mi.name, COALESCE(bp.price, mi.price) AS price, mi.is_available
+        `SELECT mi.name, mi.price AS base_price, bp.price AS branch_price, COALESCE(bp.price, mi.price) AS price, mi.is_available
            FROM menu_items mi
            LEFT JOIN menu_item_branch_prices bp
              ON bp.menu_item_id = mi.id AND bp.branch_id = $3 AND bp.restaurant_id = mi.restaurant_id
@@ -199,7 +199,12 @@ async function insertOrderWithItems(
       if (menuCheck.rows[0].is_available === false && !allowUnavailable) {
         throw orderError(409, "item_unavailable", `${menuCheck.rows[0].name} is out of stock`);
       }
-      const livePrice = Number(menuCheck.rows[0].price);
+      const basePrice = Number(menuCheck.rows[0].base_price);
+      const branchPrice = menuCheck.rows[0].branch_price !== null && menuCheck.rows[0].branch_price !== undefined
+        ? Number(menuCheck.rows[0].branch_price)
+        : null;
+      const livePrice = branchPrice !== null ? branchPrice : basePrice;
+      const hasBranchOverride = branchPrice !== null;
       if (it.expected_unit_price !== undefined && it.expected_unit_price !== null && Number(it.expected_unit_price) !== livePrice) {
         warnings.push({
           code: "price_mismatch",
@@ -208,7 +213,10 @@ async function insertOrderWithItems(
           server_price: livePrice,
         });
       }
-      chargedPrice = livePrice;
+      if (hasBranchOverride || (it.expected_unit_price !== undefined && it.expected_unit_price !== null)) {
+        chargedPrice = livePrice;
+      }
+      // else keep the client-supplied unit_price (existing behaviour)
     }
 
     // Menu prices are what the guest was told; for an inclusive restaurant VAT

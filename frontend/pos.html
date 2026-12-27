@@ -53,6 +53,13 @@
     #syncFailedList li{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;border-top:1px dashed var(--border);padding:.4rem 0;font-size:.8rem}
     #syncFailedList .reason{display:block;color:var(--muted);font-size:.72rem;overflow-wrap:anywhere;margin-top:.15rem}
     #syncFailedList button{font-size:.75rem;padding:.3rem .6rem;min-height:32px}
+    .conflict-modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:1000;padding:1rem}
+    .conflict-modal[hidden]{display:none}
+    .conflict-modal-card{background:var(--card,#fff);border-radius:8px;padding:1rem;max-width:32rem;width:100%;max-height:80vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+    .conflict-modal-card ul{list-style:none;margin:.5rem 0;padding:0}
+    .conflict-modal-card li{border-top:1px dashed var(--border);padding:.5rem 0;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between}
+    .conflict-modal-card .reason{display:block;color:var(--muted);font-size:.75rem;margin-top:.15rem}
+    .conflict-modal-actions{margin-top:.75rem;display:flex;justify-content:flex-end}
 
     /* Cashier layout: the working area on one side, the running bill on the other. */
     .pos-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:1rem;align-items:start}
@@ -100,6 +107,17 @@
       <h3 data-i18n="sync_failed_heading">مبيعات مرفوضة</h3>
       <p class="sync-note" data-i18n="sync_failed_hint">راجع كل مبيعة، ثم أعد المحاولة أو احذفها بعد تسجيلها يدوياً.</p>
       <ul id="syncFailedList"></ul>
+    </div>
+
+    <div id="conflictModal" class="conflict-modal" hidden role="dialog" aria-modal="true" aria-labelledby="conflictModalTitle">
+      <div class="conflict-modal-card">
+        <h3 id="conflictModalTitle" data-i18n="sync_conflict_heading">حل تعارض المزامنة</h3>
+        <p class="sync-note" data-i18n="sync_conflict_hint">اختر لكل مبيعة: إبقاء المحلي (إعادة المحاولة)، إبقاء الخادم (حذف)، أو دمج.</p>
+        <ul id="conflictList"></ul>
+        <div class="conflict-modal-actions">
+          <button type="button" id="conflictClose" class="btn-secondary" data-i18n="sync_conflict_close">إغلاق</button>
+        </div>
+      </div>
     </div>
 
     <div class="pos-grid">
