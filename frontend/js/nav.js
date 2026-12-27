@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.905.3",
+      ar: "PWA: إضافة أيقونات 192x192 و 512x512 للتطبيق.",
+      en: "PWA: add 192x192 and 512x512 app icons.",
+    },
+    {
       version: "0.905.2",
       ar: "إصلاحات مراجعة: إزالة أيقونات PWA غير موجودة، تبسيط تسعير P9، دمج ملفات خارطة الطريق.",
       en: "Review fixes: remove missing PWA icons, simplify P9 pricing, consolidate roadmap files.",
