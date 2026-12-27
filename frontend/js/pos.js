@@ -153,19 +153,7 @@ function showConflictResolution(conflicts) {
       li.remove();
       if (!list.children.length) modal.hidden = true;
     });
-    const merge = document.createElement("button");
-    merge.type = "button";
-    merge.className = "btn-secondary";
-    merge.textContent = t("sync_conflict_merge");
-    merge.addEventListener("click", () => {
-      // Merge means re-queue the local sale so the server price is used on retry.
-      if (offlineQueue.retryFailed(entry.id)) {
-        offlineQueue.sync().then(renderSyncChip, renderSyncChip);
-      }
-      li.remove();
-      if (!list.children.length) modal.hidden = true;
-    });
-    actions.append(keepLocal, keepServer, merge);
+    actions.append(keepLocal, keepServer);
     li.append(info, actions);
     list.appendChild(li);
   });

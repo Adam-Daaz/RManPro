@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.896.1",
+      ar: "تبسيط واجهة حل تعارض المزامنة (إبقاء المحلي / إبقاء الخادم).",
+      en: "Simplified sync conflict modal (keep local / keep server).",
+    },
+    {
       version: "0.896.0",
       ar: "واجهة حل تعارض مزامنة نقاط البيع دون اتصال (إبقاء المحلي / إبقاء الخادم / دمج).",
       en: "Offline POS sync conflict resolution UI (keep local / keep server / merge).",
