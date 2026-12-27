@@ -34,7 +34,7 @@
 - إصدار مقترح: 0.908.0.
 - ملاحظة: يتطلب قرار بوابة دفع (Mada/Stripe) — بحث gravity_index عند البدء.
 
-### P24 — إمكانية الوصول (a11y) + أداء
+### P24 — إمكانية الوصول (a11y) + أداء ✅ (0.909.0)
 - الهدف: تقليل أخطاء الكاشير في الورديات الطويلة + سرعة PWA.
 - النطاق: ARIA labels/roles، تباين، تنقل لوحة مفاتيح، lazy loading، code splitting، Lighthouse ≥ 90.
 - الملفات: `frontend/*.html`, `frontend/js/*`, `frontend/css/*`.

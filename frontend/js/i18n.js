@@ -662,6 +662,7 @@ const DICT = {
     login_failed: "فشل الدخول",
 
     pos_title: "نظام نقاط البيع — RMan",
+    skip_to_content: "تخطي إلى المحتوى",
     tables_heading: "اختر طاولة",
     tables_empty: "لا توجد طاولات",
     pos_context_hint: "اختر نوع الطلب والفرع، ثم طاولة",
@@ -1991,6 +1992,7 @@ const DICT = {
     login_failed: "Sign-in failed",
 
     pos_title: "POS — RMan",
+    skip_to_content: "Skip to content",
     tables_heading: "Choose a table",
     tables_empty: "No tables",
     pos_context_hint: "Choose the order type and branch, then a table",

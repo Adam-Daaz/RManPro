@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.909.0",
+      ar: "P24: إمكانية الوصول + أداء (skip link, focus, reduced motion).",
+      en: "P24: accessibility + performance (skip link, focus, reduced motion).",
+    },
+    {
       version: "0.908.0",
       ar: "P23: تسجيل ذاتي SaaS + إعداد أولي (الفوترة مؤجلة).",
       en: "P23: SaaS self-serve signup + initial setup (billing deferred).",
