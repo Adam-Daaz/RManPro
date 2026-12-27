@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.910.0",
+      ar: "P25: نسخ احتياطي آلي + استعادة (DR).",
+      en: "P25: automated backup + restore (DR).",
+    },
+    {
       version: "0.909.0",
       ar: "P24: إمكانية الوصول + أداء (skip link, focus, reduced motion).",
       en: "P24: accessibility + performance (skip link, focus, reduced motion).",
