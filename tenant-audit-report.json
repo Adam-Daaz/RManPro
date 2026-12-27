@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-27T09:32:10.191Z",
-  "files": 126,
-  "statements": 804,
+  "generatedAt": "2026-12-27T09:59:00.181Z",
+  "files": 128,
+  "statements": 810,
   "counts": {
-    "SCOPED": 737,
-    "REVIEW": 53,
+    "SCOPED": 741,
+    "REVIEW": 55,
     "UNSCOPED": 14
   },
   "allowlistEntries": 62,
@@ -11423,7 +11423,7 @@
     {
       "id": "backend/src/lib/error-log.js:4c64b4326dd5",
       "file": "backend/src/lib/error-log.js",
-      "line": 67,
+      "line": 68,
       "function": "prune",
       "class": "REVIEW",
       "tables": [
@@ -11438,7 +11438,7 @@
     {
       "id": "backend/src/lib/error-log.js:6dbc431326f2",
       "file": "backend/src/lib/error-log.js",
-      "line": 74,
+      "line": 75,
       "function": "prune",
       "class": "REVIEW",
       "tables": [
@@ -11451,9 +11451,24 @@
       "allowReason": "Global retention: deletes old error rows across tenants. Administration path, uses systemPool (Phase 13 allowlist)."
     },
     {
+      "id": "backend/src/lib/error-log.js:002cee3bb07f",
+      "file": "backend/src/lib/error-log.js",
+      "line": 88,
+      "function": "prune",
+      "class": "REVIEW",
+      "tables": [
+        "tenant_metrics_windows"
+      ],
+      "sql": "DELETE FROM tenant_metrics_windows WHERE window_start < now() - make_interval(days => $1)",
+      "hash": "002cee3bb07f",
+      "reason": "no tenant filter in the literal, but restaurant_id appears at line 78 in prune; confirm the statement is covered",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/lib/error-log.js:98538e5b780b",
       "file": "backend/src/lib/error-log.js",
-      "line": 90,
+      "line": 101,
       "function": "resolveAll",
       "class": "SCOPED",
       "tables": [
@@ -12042,6 +12057,81 @@
       "sql": "INSERT INTO alert_log (restaurant_id, kind, subject_key, channel, detail) SELECT $1, $2, key, 'mail', NULL FROM unnest($3::text[]) AS key",
       "hash": "3f287f2e500a",
       "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/services/metrics-alerts.js:cf82efb3c5b5",
+      "file": "backend/src/services/metrics-alerts.js",
+      "line": 67,
+      "function": "outcome",
+      "class": "SCOPED",
+      "tables": [
+        "alert_log"
+      ],
+      "sql": "SELECT 1 FROM alert_log WHERE restaurant_id = $1 AND kind = $2 AND subject_key = $3 AND sent_at > now() - make_interval(mins => $4::int) LIMIT 1",
+      "hash": "cf82efb3c5b5",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/services/metrics-alerts.js:ca9955e6d04f",
+      "file": "backend/src/services/metrics-alerts.js",
+      "line": 75,
+      "function": "outcome",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT name, settings FROM restaurants WHERE id = $1",
+      "hash": "ca9955e6d04f",
+      "reason": "read or write of the tenant row (restaurants) by its own id in outcome; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/services/metrics-alerts.js:586e4b1cfdb7",
+      "file": "backend/src/services/metrics-alerts.js",
+      "line": 85,
+      "function": "outcome",
+      "class": "SCOPED",
+      "tables": [
+        "alert_log"
+      ],
+      "sql": "INSERT INTO alert_log (restaurant_id, kind, subject_key, channel, detail) VALUES ($1, $2, $3, 'mail', $4::jsonb)",
+      "hash": "586e4b1cfdb7",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/services/metrics-flusher.js:a1d0b948cd5a",
+      "file": "backend/src/services/metrics-flusher.js",
+      "line": 34,
+      "function": "BUCKET_COLUMNS",
+      "class": "SCOPED",
+      "tables": [
+        "tenant_metrics_windows"
+      ],
+      "sql": "INSERT INTO tenant_metrics_windows (restaurant_id, window_start, requests, errors_5xx, rate_limited, ?) VALUES ($1, $2, $3, $4, $5, ${BUCKET_COLUMNS.map((_, i) =>",
+      "hash": "a1d0b948cd5a",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/services/metrics-flusher.js:a26f805ac0a9",
+      "file": "backend/src/services/metrics-flusher.js",
+      "line": 89,
+      "function": "sums",
+      "class": "REVIEW",
+      "tables": [
+        "tenant_metrics_windows"
+      ],
+      "sql": "SELECT restaurant_id, COALESCE(SUM(requests), 0) AS requests, COALESCE(SUM(errors_5xx), 0) AS errors_5xx, COALESCE(SUM(rate_limited), 0) AS rate_limited, ? FROM tenant_metrics_windows WHERE window_start >= $1::timestamptz GROUP BY restau...",
+      "hash": "a26f805ac0a9",
+      "reason": "filter built at run time in sums; confirm the added condition includes restaurant_id",
       "allowed": false,
       "allowReason": ""
     },

@@ -1,11 +1,11 @@
 # Tenant audit report (generated)
 
-Scanned 126 files in `backend/src`: **804 statements** touch a tenant table.
+Scanned 128 files in `backend/src`: **810 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 737 | filters or inserts `restaurant_id` |
-| REVIEW | 53 | primary-key lookup or run-time WHERE; needs the named guard |
+| SCOPED | 741 | filters or inserts `restaurant_id` |
+| REVIEW | 55 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 14 | no tenant filter in the statement |
 
 Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
@@ -56,7 +56,7 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/tenants.js` | 5 | 2 | 1 | 2 | 0 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/lib/error-log.js` | 6 | 4 | 2 | 0 | 0 |
+| `backend/src/lib/error-log.js` | 7 | 4 | 3 | 0 | 0 |
 | `backend/src/lib/print-alerts.js` | 1 | 0 | 1 | 0 | 0 |
 | `backend/src/lib/print-health.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/middleware/platform-auth.js` | 1 | 0 | 1 | 0 | 0 |
@@ -69,6 +69,8 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/services/invoice-mail.js` | 3 | 3 | 0 | 0 | 0 |
 | `backend/src/services/kitchen-tickets.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/services/manager-alerts.js` | 9 | 8 | 0 | 1 | 0 |
+| `backend/src/services/metrics-alerts.js` | 3 | 3 | 0 | 0 | 0 |
+| `backend/src/services/metrics-flusher.js` | 2 | 1 | 1 | 0 | 0 |
 | `backend/src/services/ops-mail.js` | 13 | 11 | 1 | 1 | 0 |
 | `backend/src/services/receipts.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/services/tax.js` | 3 | 3 | 0 | 0 | 0 |
@@ -95,8 +97,9 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | Critical (write) | `backend/src/controllers/recipes.js:731` | placeholders | recipes | filter built at run time in placeholders; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (?) RETURNING id` |
 | Critical (write) | `backend/src/controllers/recipes.js:1695` | defaultDish | recipes | filter built at run time in defaultDish; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (${cols.map((_, i) =>` |
 | Critical (write) | `backend/src/controllers/tenants.js:30` | provisionTenant | restaurants | statement built by a helper in provisionTenant; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id` |
-| Critical (write) | `backend/src/lib/error-log.js:67` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log WHERE resolved_at IS NOT NULL AND resolved_at < now() - make_interval(days => $1)` |
-| Critical (write) | `backend/src/lib/error-log.js:74` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log e USING ( SELECT id FROM ( SELECT id, row_number() OVER (PARTITION BY restaurant_id ORDER BY at DESC) AS rn FROM error_log ) ranked WHERE rn > $1 ) extra WHERE e.id = extra.id` |
+| Critical (write) | `backend/src/lib/error-log.js:68` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log WHERE resolved_at IS NOT NULL AND resolved_at < now() - make_interval(days => $1)` |
+| Critical (write) | `backend/src/lib/error-log.js:75` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log e USING ( SELECT id FROM ( SELECT id, row_number() OVER (PARTITION BY restaurant_id ORDER BY at DESC) AS rn FROM error_log ) ranked WHERE rn > $1 ) extra WHERE e.id = extra.id` |
+| Critical (write) | `backend/src/lib/error-log.js:88` | prune | tenant_metrics_windows | no tenant filter in the literal, but restaurant_id appears at line 78 in prune; confirm the statement is covered | `DELETE FROM tenant_metrics_windows WHERE window_start < now() - make_interval(days => $1)` |
 | Critical (write) | `backend/src/lib/print-alerts.js:23` | notifyFailedPrintJobs | print_jobs | statement built by a helper in notifyFailedPrintJobs; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE print_jobs SET alerted_at = now() WHERE status = 'failed' AND alerted_at IS NULL AND (attempts >= $1 OR next_attempt_at IS NULL) RETURNING id, restaurant_id, type, station, order_id, attempts, last_error` |
 | Critical (write) | `backend/src/services/auth-session.js:126` | parseRefreshToken | refresh_tokens | primary-key write in parseRefreshToken; the parent row was read scoped at line 96 | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'rotated' WHERE id = $1` |
 | Critical (write) | `backend/src/services/auth-session.js:147` | revokeRefreshToken | refresh_tokens | statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE token_hash = $1 AND revoked_at IS NULL` |
@@ -135,6 +138,7 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/suppliers.js:154` | listSupplierPrices | inventory_items, supplier_prices, suppliers | filter built at run time in listSupplierPrices; confirm the added condition includes restaurant_id | `SELECT p.id, p.inventory_item_id, i.name AS item_name, i.unit, p.supplier_id, s.name AS supplier_name, p.unit_cost, p.source, p.purchase_order_id, p.recorded_at FROM supplier_prices p JOIN inventory_items i ON i.id = p.inventory_item_id ...` |
 | High (read) | `backend/src/services/auth-session.js:106` | parseRefreshToken | refresh_tokens | keyed by staff_id (staff) in parseRefreshToken; confirm the parent row was read scoped, nearest restaurant_id at line 96 | `SELECT id, revoked_at, expires_at, family_id FROM refresh_tokens WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3` |
 | High (read) | `backend/src/services/integrations.js:70` | verifyTenantApiKey | tenant_api_keys | no tenant filter in the literal, but restaurant_id appears at line 70 in verifyTenantApiKey; confirm the statement is covered | `SELECT id, restaurant_id, scopes, revoked_at, expires_at FROM tenant_api_keys WHERE key_hash = $1` |
+| High (read) | `backend/src/services/metrics-flusher.js:89` | sums | tenant_metrics_windows | filter built at run time in sums; confirm the added condition includes restaurant_id | `SELECT restaurant_id, COALESCE(SUM(requests), 0) AS requests, COALESCE(SUM(errors_5xx), 0) AS errors_5xx, COALESCE(SUM(rate_limited), 0) AS rate_limited, ? FROM tenant_metrics_windows WHERE window_start >= $1::timestamptz GROUP BY restau...` |
 | High (read) | `backend/src/services/ops-mail.js:38` | notifyOverdueOrders | order_items, orders, production_units, restaurants | no tenant filter in the literal, but restaurant_id appears at line 38 in notifyOverdueOrders; confirm the statement is covered | `SELECT o.id, o.restaurant_id, o.created_at, o.order_type, o.grand_total, w.unit_name, w.warning_minutes, r.name AS restaurant_name, r.settings FROM orders o JOIN restaurants r ON r.id = o.restaurant_id -- The strictest warning time among...` |
 
 ## The five files the brief named

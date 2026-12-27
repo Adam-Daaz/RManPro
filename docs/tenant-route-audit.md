@@ -13,7 +13,7 @@ no auth middleware.
 | Fact | Count |
 |---|---|
 | Routes without authentication | 8 |
-| Routes that read an id from params, query or body | 82 |
+| Routes that read an id from params, query or body | 83 |
 | Handlers with no mention of `restaurant_id`/`restaurantId` | 15 |
 
 A handler with no mention of the tenant id is not automatically wrong: it may
@@ -50,7 +50,7 @@ call a helper that scopes, or work only on the signed-in user.
 | POST | `/api/invoices/process-retries` | token | admin, manager | (inline) `src/routes/invoices.js:81` | none |
 | POST | `/api/platform/login` | public | any signed-in | login `src/controllers/platform.js:35` | none |
 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | enrollMfa `src/controllers/platform.js:169` | none |
-| GET | `/api/internal/metrics` | metrics_secret | any signed-in | (inline) `src/routes/internal.js:28` | none |
+| GET | `/api/internal/metrics` | metrics_secret | any signed-in | (inline) `src/routes/internal.js:28` | query.window |
 
 ## Every route
 
@@ -358,4 +358,4 @@ call a helper that scopes, or work only on the signed-in user.
 | 300 | POST | `/api/platform/impersonate` | platform_operator | any signed-in | — | impersonate `src/controllers/platform.js:239` | yes |
 | 301 | GET | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | getTenantQuota `src/controllers/platform.js:310` | yes |
 | 302 | PUT | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | setTenantQuota `src/controllers/platform.js:328` | yes |
-| 303 | GET | `/api/internal/metrics` | metrics_secret | any signed-in | — | (inline) `src/routes/internal.js:28` | **no** |
+| 303 | GET | `/api/internal/metrics` | metrics_secret | any signed-in | query.window | (inline) `src/routes/internal.js:28` | **no** |

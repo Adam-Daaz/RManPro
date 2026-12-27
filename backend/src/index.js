@@ -69,6 +69,16 @@ server.listen(PORT, HOST, () => {
     summary.unref();
   }
 
+  // Flush per-tenant request metrics into tenant_metrics_windows.
+  // Disable with METRICS_FLUSH_WORKER=false.
+  if (process.env.METRICS_FLUSH_WORKER !== "false") {
+    const { flushMetrics } = require("./services/metrics-flusher");
+    const interval = setInterval(() => {
+      flushMetrics().catch((err) => console.error(`metrics flush: ${err.message}`));
+    }, Number(process.env.METRICS_FLUSH_INTERVAL_MS) || 10000);
+    interval.unref();
+  }
+
   // Keep error_log bounded: drop handled errors after the retention window and
   // cap the rows per restaurant. Disable with ERROR_LOG_PRUNE_WORKER=false.
   if (process.env.ERROR_LOG_PRUNE_WORKER !== "false") {

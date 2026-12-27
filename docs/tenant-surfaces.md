@@ -90,3 +90,21 @@ No export builds its own SQL outside the controller that the audit scans.
 
 - **S3** (ambiguous parent for a backfill): not hit. Phase 2 found 6 child tables, each with one owning foreign key.
 - **S4** (print agent cannot be scoped): cleared above.
+
+## Per-tenant metrics (phase 5)
+
+- `middleware/tenant-metrics.js` records one sample per request into memory
+  (`lib/tenant-metrics.js`), with 12 duration histogram buckets.
+- `services/metrics-flusher.js` drains memory every `METRICS_FLUSH_INTERVAL_MS`
+  (default 10s) into `tenant_metrics_windows`, one row per tenant per minute,
+  with atomic add upserts written through `runWithTenant` (RLS applies).
+- `GET /api/internal/metrics?window=15m` flushes first, reads the window from
+  the database (platform guard: `x-metrics-secret` or platform operator), and
+  returns the same shape as before (`tenants`, `thresholds`, `alerts`) plus
+  `window_ms`. Totals survive a restart and add up across instances.
+- Alerts (`high_5xx_rate`, `high_p95_ms`, `frequent_429`) are mailed to the
+  restaurant owner from settings and to `PLATFORM_OPS_ALERT_EMAIL` (optional
+  `PLATFORM_OPS_SMTP_*`). Cooldown is stored in `alert_log`
+  (`kind = metrics_<kind>`, `METRICS_ALERT_COOLDOWN_MINUTES`, default 60).
+- Retention: `METRICS_RETENTION_DAYS` (default 30). Old windows are deleted by
+  the existing `error-log.prune()` sweep, so no new systemPool path is added.

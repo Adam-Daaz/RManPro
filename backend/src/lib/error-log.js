@@ -61,6 +61,7 @@ const MAX_ROWS_PER_RESTAURANT = 500;
 async function prune({
   days = RESOLVED_RETENTION_DAYS,
   maxPerRestaurant = MAX_ROWS_PER_RESTAURANT,
+  metricsDays = Number(process.env.METRICS_RETENTION_DAYS) || 30,
 } = {}) {
   // Scheduler path: retention is global and crosses tenants.
   const old = await systemPool.query(
@@ -82,7 +83,17 @@ async function prune({
       WHERE e.id = extra.id`,
     [maxPerRestaurant]
   );
-  return { deleted_resolved: old.rowCount, trimmed: trimmed.rowCount };
+  // Durable metrics share this sweep so no new systemPool path is added.
+  const metrics = await systemPool.query(
+    `DELETE FROM tenant_metrics_windows
+      WHERE window_start < now() - make_interval(days => $1)`,
+    [metricsDays]
+  );
+  return {
+    deleted_resolved: old.rowCount,
+    trimmed: trimmed.rowCount,
+    metrics_deleted: metrics.rowCount,
+  };
 }
 
 async function resolveAll(restaurantId, staffId) {

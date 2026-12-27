@@ -1,19 +1,29 @@
 "use strict";
 
 /**
- * In-memory per-tenant request metrics and alert thresholds.
+ * Per-tenant request metrics, histogram buckets and alert thresholds.
  *
- * Kept deliberately small: one counter object per tenant and a bounded ring
- * of request durations so p95 stays approximate without large allocations.
- * Metrics live in one process (a restart resets them); logs still carry
- * tenant_id for durable history.
+ * Memory holds the counters since the process started. A periodic flusher
+ * drains them into `tenant_metrics_windows` (one row per tenant per minute),
+ * so the numbers survive a restart and add up across server instances. The
+ * duration is kept as a fixed histogram instead of raw samples.
  */
 
-const MAX_SAMPLES = 1000;
+// 11 finite bounds in ms plus one overflow bucket (> 10s).
+const BUCKET_BOUNDS = [5, 10, 25, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+const BUCKET_UPPERS = [...BUCKET_BOUNDS, 20000];
+const BUCKET_COUNT = BUCKET_UPPERS.length;
 const DEFAULT_MIN_REQUESTS = 20;
 
 const tenants = new Map();
 const startedAt = Date.now();
+
+function bucketIndex(ms) {
+  for (let i = 0; i < BUCKET_BOUNDS.length; i += 1) {
+    if (ms <= BUCKET_BOUNDS[i]) return i;
+  }
+  return BUCKET_COUNT - 1;
+}
 
 function entryFor(tenantId) {
   let entry = tenants.get(tenantId);
@@ -22,9 +32,7 @@ function entryFor(tenantId) {
       requests: 0,
       errors_5xx: 0,
       rate_limited: 0,
-      durations: new Float64Array(MAX_SAMPLES),
-      durationCount: 0,
-      durationNext: 0,
+      buckets: new Array(BUCKET_COUNT).fill(0),
     };
     tenants.set(tenantId, entry);
   }
@@ -37,16 +45,20 @@ function recordTenantMetric({ tenantId, statusCode, durationMs }) {
   if (statusCode >= 500) entry.errors_5xx += 1;
   if (statusCode === 429) entry.rate_limited += 1;
   const ms = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 0;
-  entry.durations[entry.durationNext] = ms;
-  entry.durationNext = (entry.durationNext + 1) % MAX_SAMPLES;
-  if (entry.durationCount < MAX_SAMPLES) entry.durationCount += 1;
+  entry.buckets[bucketIndex(ms)] += 1;
 }
 
-function p95Of(entry) {
-  if (entry.durationCount === 0) return 0;
-  const samples = Array.from(entry.durations.slice(0, entry.durationCount)).sort((a, b) => a - b);
-  const index = Math.min(samples.length - 1, Math.ceil(samples.length * 0.95) - 1);
-  return Math.round(samples[index] * 10) / 10;
+function p95OfBuckets(buckets) {
+  const counts = Array.from(buckets || [], (n) => Number(n) || 0);
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (total === 0) return 0;
+  const target = Math.ceil(total * 0.95);
+  let seen = 0;
+  for (let i = 0; i < BUCKET_UPPERS.length; i += 1) {
+    seen += counts[i] || 0;
+    if (seen >= target) return Math.round(BUCKET_UPPERS[i] * 10) / 10;
+  }
+  return BUCKET_UPPERS[BUCKET_UPPERS.length - 1];
 }
 
 function numberEnv(name, fallback) {
@@ -63,56 +75,96 @@ function thresholds() {
   };
 }
 
-function snapshot(nowMs = Date.now()) {
-  const limits = thresholds();
-  const out = {};
+function buildAlerts(byTenant, limits) {
   const alerts = [];
-  for (const [tenantId, entry] of tenants.entries()) {
-    const errorRate = entry.requests ? Math.round((entry.errors_5xx / entry.requests) * 10000) / 10000 : 0;
-    const p95 = p95Of(entry);
-    out[tenantId] = {
-      requests: entry.requests,
-      errors_5xx: entry.errors_5xx,
-      rate_limited: entry.rate_limited,
-      error_rate_5xx: errorRate,
-      p95_ms: p95,
-    };
-    if (entry.requests >= limits.min_requests && errorRate > limits.error_rate_5xx) {
+  for (const [tenantId, stats] of Object.entries(byTenant)) {
+    if (stats.requests >= limits.min_requests && stats.error_rate_5xx > limits.error_rate_5xx) {
       alerts.push({
         tenant_id: tenantId,
         kind: "high_5xx_rate",
-        value: errorRate,
+        value: stats.error_rate_5xx,
         threshold: limits.error_rate_5xx,
       });
     }
-    if (entry.requests >= limits.min_requests && p95 > limits.p95_ms) {
+    if (stats.requests >= limits.min_requests && stats.p95_ms > limits.p95_ms) {
       alerts.push({
         tenant_id: tenantId,
         kind: "high_p95_ms",
-        value: p95,
+        value: stats.p95_ms,
         threshold: limits.p95_ms,
       });
     }
-    if (entry.rate_limited > limits.rate_limited) {
+    if (stats.rate_limited > limits.rate_limited) {
       alerts.push({
         tenant_id: tenantId,
         kind: "frequent_429",
-        value: entry.rate_limited,
+        value: stats.rate_limited,
         threshold: limits.rate_limited,
       });
     }
+  }
+  return alerts;
+}
+
+function statsFromCounts({ requests, errors_5xx, rate_limited, buckets }) {
+  const total = Number(requests) || 0;
+  const errors = Number(errors_5xx) || 0;
+  const errorRate = total ? Math.round((errors / total) * 10000) / 10000 : 0;
+  return {
+    requests: total,
+    errors_5xx: errors,
+    rate_limited: Number(rate_limited) || 0,
+    error_rate_5xx: errorRate,
+    p95_ms: p95OfBuckets(buckets),
+  };
+}
+
+function snapshot(nowMs = Date.now()) {
+  const limits = thresholds();
+  const out = {};
+  for (const [tenantId, entry] of tenants.entries()) {
+    out[tenantId] = statsFromCounts(entry);
   }
   return {
     generated_at: new Date(nowMs).toISOString(),
     since: new Date(startedAt).toISOString(),
     thresholds: limits,
     tenants: out,
-    alerts,
+    alerts: buildAlerts(out, limits),
   };
+}
+
+/** Return the counters collected so far and clear them (used by the flusher). */
+function drainTenantMetrics() {
+  const entries = [];
+  for (const [tenantId, entry] of tenants.entries()) {
+    entries.push({
+      tenantId,
+      requests: entry.requests,
+      errors_5xx: entry.errors_5xx,
+      rate_limited: entry.rate_limited,
+      buckets: [...entry.buckets],
+    });
+  }
+  tenants.clear();
+  return entries;
 }
 
 function resetTenantMetrics() {
   tenants.clear();
 }
 
-module.exports = { recordTenantMetric, snapshot, resetTenantMetrics };
+module.exports = {
+  BUCKET_BOUNDS,
+  BUCKET_UPPERS,
+  BUCKET_COUNT,
+  bucketIndex,
+  recordTenantMetric,
+  snapshot,
+  drainTenantMetrics,
+  resetTenantMetrics,
+  thresholds,
+  buildAlerts,
+  statsFromCounts,
+  p95OfBuckets,
+};

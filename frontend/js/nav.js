@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.855.0",
+      ar: "المرحلة 3 من متابعات عزل المستأجرين: المقاييس بقت دائمة في جدول tenant_metrics_windows (نافذة دقيقة لكل مستأجر مع histogram للمدة)، الـ flusher بيكتب عبر runWithTenant كل 10 ثواني، والـ endpoint بيقرأ من قاعدة البيانات ويرجع نفس الشكل بعد أي restart. التنبيهات بتتبعت لإيميل صاحب المطعم وplatform ops مع cooldown في alert_log، والاحتفاظ 30 يوم مدموج مع تنظيف error_log. لا تغيير في الشاشات.",
+      en: "Phase 5 item 4: per-tenant metrics are now durable in tenant_metrics_windows (one minute window per tenant with a duration histogram). The flusher writes through runWithTenant every 10s, and /api/internal/metrics reads the window from the database so totals survive restarts and add up across instances. Metric alerts go to the owner email and platform ops with an alert_log cooldown; 30-day retention is merged into the existing error_log prune. No screen changes.",
+    },
+    {
       version: "0.854.0",
       ar: "المرحلة 2 من متابعات عزل المستأجرين: تصحيح مولّد مراجعة المسارات (نوع الحراسة لكل مسار، الـ handlers المكتوبة inline، وربط كل handler بملفه الصحيح) مع اختبار يضمن تطابق الوثيقة. تثبيت توقيت الرياض Asia/Riyadh للاختبارات وقاعدة البيانات في CI وإضافة helper ليوم الرياض واختبار بوابة يمنع تواريخ محلية جديدة. إصلاح إرجاع أعمدة التاريخ DATE في تاريخ تكلفة الوصفات وقوائم الـ lots حتى لا ترجع يومًا للخلف. لا تغيير في الشاشات.",
       en: "Phase 5 item 2-3: fixed the route audit generator (real guard type per route, inline handlers, and each handler mapped to the right file) with a test that keeps the document in sync. Pinned tests and the database session to Asia/Riyadh in CI, added a Riyadh-day helper and a gate test against new local-date constructors. Fixed DATE column serialization in recipe cost history and inventory lots so a date no longer moves back one day. No screen changes.",

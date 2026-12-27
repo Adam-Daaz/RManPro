@@ -3,7 +3,7 @@
 const crypto = require("node:crypto");
 const express = require("express");
 const { authenticatePlatformOperator } = require("../middleware/platform-auth");
-const { snapshot } = require("../lib/tenant-metrics");
+const { durableSnapshot } = require("../services/metrics-flusher");
 
 const router = express.Router();
 
@@ -25,8 +25,12 @@ async function authenticateMetrics(req, res, next) {
   return authenticatePlatformOperator(req, res, next);
 }
 
-router.get("/metrics", authenticateMetrics, (req, res) => {
-  res.json(snapshot());
+router.get("/metrics", authenticateMetrics, async (req, res, next) => {
+  try {
+    res.json(await durableSnapshot({ window: req.query.window }));
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;
