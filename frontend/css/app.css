@@ -1766,3 +1766,17 @@ html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
   .kds-page .header { flex-direction: column; align-items: stretch; }
   .kds-page #stationFilter, .kds-page #courseFilter { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 }
+
+/* ── Phase 4 — Dashboard redesign ──────────────────────────────────── */
+.dashboard-page .max { max-width: 1200px; padding: 0 12px 24px; }
+.dashboard-page .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+.dashboard-page .card h2 { margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 1.1rem; }
+.dashboard-page .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.dashboard-page .metric { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; text-align: center; }
+.dashboard-page .metric-value { font-size: 1.8rem; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.dashboard-page .metric-label { font-size: 0.8rem; color: var(--muted); }
+.dashboard-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.85rem; color: var(--muted); }
+.dashboard-page .toolbar select, .dashboard-page .toolbar input { min-height: 36px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); font-family: inherit; }
+.dashboard-page .refresh { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
+.dashboard-page .table-scroll { overflow-x: auto; }
+@media (max-width: 900px) { .dashboard-page .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
