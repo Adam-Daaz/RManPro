@@ -1780,3 +1780,7 @@ html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
 .rman-page .refresh { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
 .rman-page .table-scroll { overflow-x: auto; }
 @media (max-width: 900px) { .rman-page .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
+
+/* ── Focus rings (all pages) ──────────────────────────────────────── */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 2px var(--accent-soft); }
