@@ -60,7 +60,7 @@
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/app.css">
 </head>
-<body>
+<body class="kds-page">
   <div class="max" id="main-content" role="main" tabindex="-1">
     <div id="appNav"></div>
     <div class="header">
@@ -75,8 +75,8 @@
       <div data-i18n="sync_failed_actions_heading">إجراءات مرفوضة</div>
       <ul id="kdsFailedList"></ul>
     </div>
-    <div id="stationFilter" style="margin-bottom:1rem;display:flex;gap:0.5rem;flex-wrap:wrap"></div>
-    <div id="courseFilter" style="margin-bottom:1rem;display:none;gap:0.5rem;flex-wrap:wrap"></div>
+    <div id="stationFilter" class="filter-row"></div>
+    <div id="courseFilter" class="filter-row" style="display:none"></div>
     <div id="allDayPanel" role="status"></div>
     <div id="ordersList" class="order-list">
       <div class="no-orders" data-i18n="no_orders_now">لا توجد طلبات حالياً</div>

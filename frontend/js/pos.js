@@ -31,6 +31,8 @@ let displayedMenuCategories = null;
 // The course the cashier chose ("all" or the course text). A course is only a
 // label the manager puts on items, so the filter is built from what is loaded.
 let selectedCourse = "all";
+let selectedCategory = "all";
+let currentTableNumber = null;
 
 const offlineQueue = new OfflineQueue();
 
@@ -227,7 +229,12 @@ async function loadTables(options = {}) {
     // Keep the cashier on the same table after a reload (a sent order or a
     // payment both refresh this list).
     if (table.id === currentTable) btn.classList.add("selected");
+    const statusLabel = table.status === "free" ? t("pos_table_free") : t("pos_table_occupied");
     btn.textContent = t("table_option", { number: table.table_number, capacity: table.capacity });
+    const meta = document.createElement("span");
+    meta.className = "table-meta";
+    meta.textContent = statusLabel;
+    btn.appendChild(meta);
     // The server marks a table late when its oldest open bill passed the
     // attention limit; the till only shows it.
     if (table.is_late) {
@@ -326,6 +333,7 @@ async function loadBranches() {
       select.value = active[0].id;
     }
   }
+  if (select.value && placeholder.parentNode) placeholder.parentNode.removeChild(placeholder);
   currentBranch = select.value || null;
 
   const hint = document.getElementById("branchHint");
@@ -371,15 +379,29 @@ function updateOrderTypeUI() {
   const unpaid = document.getElementById("unpaidSection");
   const addressField = document.getElementById("deliveryAddressField");
   const menu = document.getElementById("menuSection");
+  const selectedBar = document.getElementById("selectedTableBar");
+  const selectedLabel = document.getElementById("selectedTableLabel");
+
   if (tables) tables.style.display = orderType === "dine_in" ? "" : "none";
   if (unpaid) unpaid.style.display = orderType === "dine_in" ? "none" : "";
   if (addressField) addressField.style.display = orderType === "delivery" ? "" : "none";
-  if (orderType === "dine_in") {
-    if (!currentTable) menu.style.display = "none";
-  } else {
+
+  if (orderType !== "dine_in") {
     // No table to pick: the menu opens straight away.
+    if (tables) tables.style.display = "none";
+    if (menu) menu.style.display = "block";
+    if (selectedBar) selectedBar.hidden = true;
     loadMenu();
     loadUnpaid();
+  } else if (!currentTable) {
+    if (tables) tables.style.display = "";
+    if (menu) menu.style.display = "none";
+    if (selectedBar) selectedBar.hidden = true;
+  } else {
+    if (tables) tables.style.display = "none";
+    if (menu) menu.style.display = "block";
+    if (selectedBar) selectedBar.hidden = false;
+    if (selectedLabel) selectedLabel.textContent = t("pos_selected_table", { number: currentTableNumber });
   }
   renderOrder();
 }
@@ -445,6 +467,7 @@ function openUnpaidOrder(order) {
   clearStatus();
   orderType = order.order_type || orderType;
   currentTable = null;
+  currentTableNumber = null;
   loadedOrder = null;
   newItems = [];
   pendingOrderId = order.id;
@@ -459,6 +482,8 @@ function openUnpaidOrder(order) {
   updateOrderTypeUI();
   document.getElementById("menuSection").style.display = "block";
   document.getElementById("orderSection").style.display = "block";
+  const _selectedBar = document.getElementById("selectedTableBar");
+  if (_selectedBar) _selectedBar.hidden = true;
   const tag = document.getElementById("orderTag");
   if (tag) tag.hidden = false;
   renderOrder();
@@ -483,6 +508,7 @@ function clearTicketForTypeChange() {
   pendingOrderId = null;
   pendingDiscountApplied = false;
   currentTable = null;
+  currentTableNumber = null;
   resetPromotionPreview();
   const codeEl = document.getElementById("discountCode");
   if (codeEl) {
@@ -523,28 +549,38 @@ function selectTable(table, btn) {
   }
   lastPaidOrderId = null;
   hideReceiptActions();
+
+  const resuming = currentTable === table.id;
+  if (!resuming) {
+    orderItems = [];
+    newItems = [];
+    loadedOrder = null;
+    pendingOrderId = null;
+    pendingDiscountApplied = false;
+    resetPromotionPreview();
+    const tag = document.getElementById("orderTag");
+    if (tag) tag.hidden = true;
+    const codeEl = document.getElementById("discountCode");
+    if (codeEl) {
+      codeEl.value = "";
+      codeEl.disabled = false;
+    }
+  }
+
   currentTable = table.id;
+  currentTableNumber = table.table_number;
   document.querySelectorAll(".table-btn").forEach((b) => {
     b.classList.remove("selected");
   });
-  btn.classList.add("selected");
-  document.getElementById("menuSection").style.display = "block";
+  if (btn) btn.classList.add("selected");
   document.getElementById("orderSection").style.display = "none";
-  orderItems = [];
-  newItems = [];
-  loadedOrder = null;
-  pendingOrderId = null;
-  pendingDiscountApplied = false;
-  resetPromotionPreview();
-  const tag = document.getElementById("orderTag");
-  if (tag) tag.hidden = true;
-  const codeEl = document.getElementById("discountCode");
-  if (codeEl) {
-    codeEl.value = "";
-    codeEl.disabled = false;
-  }
   renderOrder();
   clearStatus();
+  updateOrderTypeUI();
+  if (resuming) {
+    loadMenu();
+    return;
+  }
   loadMenu();
   loadOpenOrderForTable(table.id);
 }
@@ -610,7 +646,36 @@ function courseKeys(categories) {
 // Render the category/item buttons for a loaded catalog.
 function renderMenu(categories) {
   const container = document.getElementById("menuList");
+  if (!container) return;
   container.innerHTML = "";
+
+  const tabsBox = document.getElementById("menuTabs");
+  if (tabsBox) tabsBox.innerHTML = "";
+
+  const searchEl = document.getElementById("menuSearch");
+  const query = String((searchEl && searchEl.value) || "").trim().toLowerCase();
+
+  // Category keys for the tab bar.
+  const categoryKeys = categories.map((cat, idx) => String(cat.id || cat.name || idx));
+  if (!categoryKeys.includes(selectedCategory)) selectedCategory = "all";
+
+  if (tabsBox) {
+    const addTab = (key, label) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ui-tab" + (selectedCategory === key ? " active" : "");
+      btn.textContent = label;
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", selectedCategory === key ? "true" : "false");
+      btn.addEventListener("click", () => {
+        selectedCategory = key;
+        renderMenu(categories);
+      });
+      tabsBox.appendChild(btn);
+    };
+    addTab("all", t("pos_all_categories"));
+    categories.forEach((cat, idx) => addTab(categoryKeys[idx], cat.name));
+  }
 
   // A course bar only appears once a manager filed something under a course.
   const keys = courseKeys(categories);
@@ -634,28 +699,48 @@ function renderMenu(categories) {
     container.appendChild(bar);
   }
 
-  categories.forEach((cat) => {
-    const items = (cat.items || []).filter(
-      (mi) => selectedCourse === "all" || (mi.course || "") === selectedCourse
-    );
+  let renderedCount = 0;
+  const visibleCategories = selectedCategory === "all"
+    ? categories
+    : categories.filter((_, idx) => categoryKeys[idx] === selectedCategory);
+
+  visibleCategories.forEach((cat) => {
+    const items = (cat.items || []).filter((mi) => {
+      if (selectedCourse !== "all" && (mi.course || "") !== selectedCourse) return false;
+      if (query && !String(mi.name || "").toLowerCase().includes(query)) return false;
+      return true;
+    });
     if (items.length === 0) return;
-    const catDiv = document.createElement("div");
-    catDiv.innerHTML = `<div><strong>${escapeHtml(cat.name)}</strong></div>`;
-    container.appendChild(catDiv);
+    if (selectedCategory === "all") {
+      const catDiv = document.createElement("div");
+      catDiv.className = "menu-category";
+      catDiv.innerHTML = `<div class="menu-category-name"><strong>${escapeHtml(cat.name)}</strong></div>`;
+      container.appendChild(catDiv);
+    }
     items.forEach((mi) => {
       const soldOut = mi.is_available === false;
       const el = document.createElement("div");
       el.className = soldOut ? "menu-item sold-out" : "menu-item";
-      el.textContent = soldOut
-        ? t("sold_out_line", { name: mi.name })
-        : t("price_line", { name: mi.name, price: Number(mi.price).toFixed(2) });
+      const nameEl = document.createElement("span");
+      nameEl.className = "menu-item-name";
+      nameEl.textContent = mi.name;
+      const priceEl = document.createElement("span");
+      priceEl.className = "menu-item-price";
       if (soldOut) {
-        // Shown, not hidden: the cashier must be able to tell a customer it is
-        // finished rather than say the item does not exist.
+        el.textContent = t("sold_out_line", { name: mi.name });
+      } else {
+        nameEl.textContent = mi.name;
+        priceEl.textContent = `${Number(mi.price).toFixed(2)} ${t("currency")}`.trim();
+        el.appendChild(nameEl);
+        el.appendChild(priceEl);
+      }
+      if (soldOut) {
         el.setAttribute("aria-disabled", "true");
         el.setAttribute("role", "button");
         el.setAttribute("tabindex", "-1");
-        return container.appendChild(el);
+        container.appendChild(el);
+        renderedCount += 1;
+        return;
       }
       el.setAttribute("role", "button");
       el.setAttribute("tabindex", "0");
@@ -668,8 +753,17 @@ function renderMenu(categories) {
         }
       });
       container.appendChild(el);
+      renderedCount += 1;
     });
   });
+
+  if (renderedCount === 0) {
+    const empty = document.createElement("div");
+    empty.className = "muted";
+    empty.style.fontSize = "0.9rem";
+    empty.textContent = query ? t("pos_search_empty") : t("pos_no_results");
+    container.appendChild(empty);
+  }
 }
 
 // Add item to order
@@ -893,6 +987,15 @@ function renderOrder() {
   // needs one clear way out to the next sale.
   const newOrderBtn = document.getElementById("newOrderBtn");
   if (newOrderBtn) newOrderBtn.hidden = !pendingOrderId;
+
+  const mobileBtn = document.getElementById("mobileCartBtn");
+  if (mobileBtn) {
+    const mobileCount = document.getElementById("mobileCartCount");
+    const mobileTotal = document.getElementById("mobileCartTotal");
+    if (mobileCount) mobileCount.textContent = t("pos_items_count", { count: visibleItems.length });
+    if (mobileTotal) mobileTotal.textContent = grandTotal.toFixed(2);
+    mobileBtn.hidden = visibleItems.length === 0;
+  }
 }
 
 // Open the table's latest unpaid order in the till so it can be paid here.
@@ -967,6 +1070,7 @@ function resetOrderUI() {
   orderItems = [];
   newItems = [];
   currentTable = null;
+  currentTableNumber = null;
   pendingOrderId = null;
   pendingDiscountApplied = false;
   loadedOrder = null;
@@ -986,9 +1090,8 @@ function resetOrderUI() {
   const deliveryField = document.getElementById("deliveryAddress");
   if (deliveryField) deliveryField.value = "";
   // A takeaway or delivery cashier keeps taking orders, so keep the menu open.
-  document.getElementById("menuSection").style.display =
-    orderType === "dine_in" ? "none" : "block";
   document.getElementById("orderSection").style.display = "none";
+  updateOrderTypeUI();
   renderOrder();
 }
 
@@ -1417,6 +1520,32 @@ async function sendOrderToKitchen() {
 }
 
 document.getElementById("addOrderBtn").addEventListener("click", sendOrderToKitchen);
+
+const _menuSearch = document.getElementById("menuSearch");
+if (_menuSearch) {
+  _menuSearch.addEventListener("input", () => {
+    if (displayedMenuCategories) renderMenu(displayedMenuCategories);
+  });
+}
+
+const _changeTableBtn = document.getElementById("changeTableBtn");
+if (_changeTableBtn) {
+  _changeTableBtn.addEventListener("click", () => {
+    currentTable = null;
+    currentTableNumber = null;
+    document.querySelectorAll(".table-btn.selected").forEach((b) => b.classList.remove("selected"));
+    updateOrderTypeUI();
+    loadTables().catch(() => {});
+  });
+}
+
+const _mobileCartBtn = document.getElementById("mobileCartBtn");
+if (_mobileCartBtn) {
+  _mobileCartBtn.addEventListener("click", () => {
+    const panel = document.getElementById("orderPanel");
+    if (panel) panel.scrollIntoView({ behavior: "smooth" });
+  });
+}
 
 document.getElementById("newOrderBtn").addEventListener("click", startNewOrder);
 

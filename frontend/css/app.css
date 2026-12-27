@@ -1677,3 +1677,92 @@ html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
     position: static;
   }
 }
+
+/* ── Phase 2 — POS redesign ────────────────────────────────────────── */
+.pos-page .max { max-width: 100%; padding: 0 12px 24px; }
+.pos-page .page-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 8px; }
+.pos-page .page-header h2 { margin: 0; font-size: 1.25rem; }
+.pos-page .page-header .muted { margin: 0; }
+.pos-page .pos-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .pos-page .pos-grid { grid-template-columns: 1fr; } }
+.pos-page .pos-main, .pos-page .pos-order { min-width: 0; }
+.pos-page .section { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 12px; }
+.pos-page .pos-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.pos-page .pos-heading h3 { margin: 0; font-size: 1.05rem; }
+.pos-page .pos-context { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-bottom: 12px; }
+@media (max-width: 900px) { .pos-page .pos-context { grid-template-columns: 1fr; } }
+.pos-page .pos-context .section { margin-bottom: 0; }
+.pos-page .pos-table-chip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pos-page .pos-tag { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; background: var(--primary); color: #fff; font-weight: 700; font-size: 0.85rem; }
+.pos-page .pos-table-chip .ui-icon-btn { min-height: 36px; }
+.pos-page .table-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
+.pos-page .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.pos-page .legend-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+.pos-page .legend-item.free .legend-dot { background: var(--success); }
+.pos-page .legend-item.occupied .legend-dot { background: var(--danger); }
+.pos-page .legend-item.selected .legend-dot { background: var(--primary); }
+.pos-page .legend-item.late .legend-dot { background: var(--warning); }
+.pos-page .pos-step-hint { margin: 4px 0 8px; font-size: 0.85rem; }
+.pos-page .pos-menu-tools { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.pos-page .pos-menu-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.pos-page .ui-tabs .ui-tab { min-height: 36px; }
+.pos-page .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pos-page .menu-item { min-height: 72px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; transition: transform 0.1s ease, border-color 0.1s ease; }
+.pos-page .menu-item:hover { border-color: var(--primary); }
+.pos-page .menu-item:active { transform: scale(0.98); }
+.pos-page .menu-item.sold-out { opacity: 0.55; cursor: not-allowed; text-decoration: line-through; }
+.pos-page .menu-item-name { font-weight: 600; font-size: 0.95rem; }
+.pos-page .menu-item-price { font-size: 0.85rem; color: var(--muted); }
+.pos-page .course-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.pos-page .course-btn { min-height: 36px; }
+.pos-page .table-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.pos-page .table-btn { min-height: 44px; padding: 8px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); cursor: pointer; position: relative; text-align: center; font-size: 0.85rem; }
+.pos-page .table-btn.free { border-color: var(--success); }
+.pos-page .table-btn.occupied { border-color: var(--danger); }
+.pos-page .table-btn.selected { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pos-page .table-btn.late { border-color: var(--warning); }
+.pos-page .table-late { display: inline-block; margin-top: 4px; font-size: 0.72rem; color: var(--warning); }
+.pos-page .pos-order { position: sticky; top: 12px; }
+@media (max-width: 900px) { .pos-page .pos-order { position: static; } }
+.pos-page .order-lines { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow: auto; }
+.pos-page .order-line { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); }
+.pos-page .order-line .line-info { flex: 1; min-width: 0; }
+.pos-page .order-line .line-name { font-weight: 600; font-size: 0.9rem; }
+.pos-page .order-line .line-meta { font-size: 0.8rem; color: var(--muted); }
+.pos-page .order-line .qty-controls { display: inline-flex; align-items: center; gap: 4px; }
+.pos-page .order-line .qty-controls button { min-height: 32px; min-width: 32px; padding: 0 8px; }
+.pos-page .order-line .remove-btn { min-height: 32px; }
+.pos-page .pos-summary { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px; }
+.pos-page .pos-summary .summary-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 0.9rem; }
+.pos-page .pos-summary .summary-row.grand { font-weight: 700; font-size: 1.05rem; }
+.pos-page .pos-paybar { position: sticky; bottom: 0; background: var(--card); padding: 10px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.pos-page .mobile-cart-bar { display: none; position: fixed; bottom: 12px; left: 12px; right: 12px; min-height: 48px; border-radius: var(--radius); background: var(--primary); color: #fff; border: none; font-weight: 700; z-index: 50; align-items: center; justify-content: space-between; padding: 0 14px; gap: 10px; }
+@media (max-width: 900px) { .pos-page .mobile-cart-bar { display: flex; } }
+.pos-page .mobile-cart-bar[hidden] { display: none !important; }
+@media (max-width: 900px) { .pos-page .mobile-cart-bar:not([hidden]) { display: flex; } }
+.pos-page .btn-small { min-height: 36px; }
+.pos-page .table-meta { display: block; font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+.pos-page .menu-category { margin: 8px 0 4px; font-size: 0.9rem; }
+.pos-page .menu-category-name { color: var(--muted); }
+
+/* ── Phase 3 — KDS redesign ────────────────────────────────────────── */
+.kds-page .max { max-width: 1200px; padding: 0 12px 24px; }
+.kds-page .header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 8px; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+.kds-page .header h1 { margin: 0; font-size: 1.25rem; flex: 1; }
+.kds-page .header .refresh-btn { min-height: 44px; }
+.kds-page #stationFilter, .kds-page #courseFilter, .kds-page .filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.kds-page .station-btn { min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.kds-page .station-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.kds-page .station-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,0.2); font-size: 0.75rem; }
+.kds-page .station-btn:not(.active) .station-count { background: var(--surface-2); color: var(--muted); }
+.kds-page #allDayPanel { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.kds-page .all-day-label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.kds-page .all-day-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font-size: 0.85rem; }
+.kds-page .order-card { border-radius: var(--radius); }
+.kds-page .order-item { padding: 6px 0; }
+.kds-page .item-btn { min-height: 44px; }
+.kds-page .no-orders { border-radius: var(--radius); }
+@media (max-width: 900px) {
+  .kds-page .header { flex-direction: column; align-items: stretch; }
+  .kds-page #stationFilter, .kds-page #courseFilter { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+}
