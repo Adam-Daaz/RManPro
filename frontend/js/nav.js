@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.901.0",
+      ar: "P16: تتبع طلب العميل وإيصال رقمي (QR) — تم التحقق.",
+      en: "P16: customer order tracking and digital receipt (QR) — verified.",
+    },
+    {
       version: "0.900.0",
       ar: "P15: بوابة الموردين وإعادة طلب تلقائي — تم التحقق.",
       en: "P15: supplier portal and auto-reorder — verified.",
