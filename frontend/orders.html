@@ -60,14 +60,14 @@
         </label>
         <button class="btn" id="refreshBtn" type="button" data-i18n="refresh">تحديث</button>
       </div>
-      <table>
+      <div class="table-scroll"><table>
         <thead><tr>
           <th data-i18n="orders_id">الطلب</th><th data-i18n="grand_total">الإجمالي</th>
           <th data-i18n="status">الحالة</th><th data-i18n="orders_payment">الدفع</th>
           <th data-i18n="date">التاريخ</th><th></th>
         </tr></thead>
         <tbody id="ordersBody"></tbody>
-      </table>
+      </table></div>
     </div>
 
     <div class="section" id="orderPanel">
@@ -87,13 +87,13 @@
         <label class="field"><span data-i18n="amount">المبلغ</span><input name="amount" type="number" min="0.01" step="0.01" required style="width:110px"></label>
         <button class="btn" type="submit" data-i18n="orders_add_split">إضافة قسم</button>
       </form>
-      <table>
+      <div class="table-scroll"><table>
         <thead><tr>
           <th data-i18n="orders_split_label">الاسم</th><th data-i18n="amount">المبلغ</th>
           <th data-i18n="status">الحالة</th><th></th>
         </tr></thead>
         <tbody id="splitsBody"></tbody>
-      </table>
+      </table></div>
 
       <h3 style="font-size:0.95rem;margin-top:1rem" data-i18n="orders_refund">استرجاع</h3>
       <form id="refundForm" class="form-row">
@@ -106,13 +106,13 @@
 
     <div class="section">
       <h2 data-i18n="orders_pending_refunds">استرجاعات بانتظار الموافقة</h2>
-      <table>
+      <div class="table-scroll"><table>
         <thead><tr>
           <th data-i18n="orders_id">الطلب</th><th data-i18n="amount">المبلغ</th>
           <th data-i18n="reason">السبب</th><th data-i18n="date">التاريخ</th><th></th>
         </tr></thead>
         <tbody id="pendingRefundsBody"></tbody>
-      </table>
+      </table></div>
     </div>
     <div class="section">
       <h2 data-i18n="print_rec_heading">استرداد الطباعة</h2>
@@ -129,7 +129,7 @@
           <th></th>
         </tr></thead>
         <tbody id="printRecoveryBody"></tbody>
-      </table>
+      </table></div>
     </div>
   </div>
 

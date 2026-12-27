@@ -7,7 +7,7 @@ Approved ideas from the review, ordered by value.
 | Phase F1 | Fix POS table-loading rate limit | Done (0.870.0) |
 | Phase F2 | Extend keyboard navigation and focus rings to all pages | Done (0.871.0) |
 | Phase F3 | Add automated accessibility checks in CI | Done (0.872.0) |
-| Phase F4 | Make large report tables mobile-friendly | Not started |
+| Phase F4 | Make large report tables mobile-friendly | Done (0.873.0) |
 | Phase F5 | Add global aria-live status regions | Not started |
 | Phase F6 | Add visual regression tests | Not started |
 | Phase F7 | Audit color contrast for dark/light themes | Not started |
