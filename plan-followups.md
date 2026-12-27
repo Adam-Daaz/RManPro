@@ -12,7 +12,7 @@ Approved ideas from the review, ordered by value.
 | Phase F6 | Add visual regression tests | Done (0.882.0) |
 | Phase F7 | Audit color contrast for dark/light themes | Done (0.881.0) |
 | Phase F8 | Lazy-load heavy report data | Done (0.880.0) |
-| Phase F9 | Add end-to-end browser tests for print and discount flows | Existing tests only |
+| Phase F9 | Add end-to-end browser tests for print and discount flows | Done (existing tests) |
 | Phase F10 | Standardize empty/loading states | Done (0.879.0) |
 
 ## Phase F1 — Fix POS table-loading rate limit
