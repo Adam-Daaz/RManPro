@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.891.0",
+      ar: "P7: دفع idempotent — تم التحقق.",
+      en: "P7: idempotent payments — verified.",
+    },
+    {
       version: "0.890.0",
       ar: "P6: أتمتة إعادة الطلب — تم التحقق.",
       en: "P6: reorder automation — verified.",
