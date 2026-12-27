@@ -26,7 +26,7 @@
 - اختبارات: inventory expiry + FEFO + reports.
 - إصدار مقترح: 0.907.0.
 
-### P23 — SaaS onboarding + فوترة متعددة المستأجرين
+### P23 — SaaS onboarding + فوترة متعددة المستأجرين ✅ (0.908.0)
 - الهدف: بيع RMan لعدة مطاعم (نمو المنصة).
 - النطاق: self-serve signup، إعداد أولي (فرع/قائمة)، خطط/فوترة (Stripe أو محلي)، عزل المستأجرين (P0) مُفعل.
 - الملفات: `backend/src/controllers/tenants*`, `backend/src/routes/platform*`, `frontend/*`.

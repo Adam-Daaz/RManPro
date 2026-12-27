@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.908.0",
+      ar: "P23: تسجيل ذاتي SaaS + إعداد أولي (الفوترة مؤجلة).",
+      en: "P23: SaaS self-serve signup + initial setup (billing deferred).",
+    },
+    {
       version: "0.907.0",
       ar: "P22: انتهاء صلاحية FEFO + لوحة هدر — تم التحقق.",
       en: "P22: FEFO expiry + waste dashboard — verified.",
