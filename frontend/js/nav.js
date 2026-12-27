@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.892.0",
+      ar: "P8: موافقات role-based — تم التحقق.",
+      en: "P8: role-based approvals — verified.",
+    },
+    {
       version: "0.891.0",
       ar: "P7: دفع idempotent — تم التحقق.",
       en: "P7: idempotent payments — verified.",
