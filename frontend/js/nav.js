@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.897.0",
+      ar: "P12: تنبيهات المخزون اللحظية في نقطة البيع (WebSocket) — تم التحقق.",
+      en: "P12: real-time stock alerts at POS (WebSocket) — verified.",
+    },
+    {
       version: "0.896.1",
       ar: "تبسيط واجهة حل تعارض المزامنة (إبقاء المحلي / إبقاء الخادم).",
       en: "Simplified sync conflict modal (keep local / keep server).",
