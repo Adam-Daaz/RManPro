@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.894.0",
+      ar: "P10: توقعات الطلب — تم التحقق.",
+      en: "P10: demand forecast — verified.",
+    },
+    {
       version: "0.893.0",
       ar: "P9: تسعير per branch — تم التنفيذ والتحقق.",
       en: "P9: per-branch pricing — implemented and verified.",
