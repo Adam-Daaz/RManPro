@@ -13,14 +13,19 @@ const request = require("supertest");
 const app = require("../src/app");
 const { attach } = require("../src/ws/server");
 const { adminPool } = require("./helpers/db");
-
-const SECRET = "test-provision-secret";
+const {
+  createOperatorToken,
+  deletePlatformOperator,
+} = require("./helpers/platform-operator");
 
 let server;
 let port;
 let restaurantId;
 let token;
+let operator;
+let operatorToken;
 const sockets = [];
+const auth = () => ({ Authorization: `Bearer ${operatorToken}` });
 
 function closeCode(protocols) {
   return new Promise((resolve, reject) => {
@@ -41,7 +46,9 @@ function openSocket(protocols) {
 }
 
 beforeAll(async () => {
-  process.env.TENANT_PROVISION_SECRET = SECRET;
+  const created = await createOperatorToken(app, { phone: "0500000083", name: "WS Archive Operator" });
+  operator = created.operator;
+  operatorToken = created.token;
   const { rows } = await adminPool.query(
     "INSERT INTO restaurants (name, phone) VALUES ('WS Archive Cafe', '0500000098') RETURNING id"
   );
@@ -67,7 +74,9 @@ afterAll(async () => {
     }
   }
   await new Promise((resolve) => server.close(resolve));
+  await adminPool.query("DELETE FROM audit_log WHERE restaurant_id = $1", [restaurantId]).catch(() => {});
   await adminPool.query("DELETE FROM restaurants WHERE id = $1", [restaurantId]).catch(() => {});
+  await deletePlatformOperator(operator && operator.id);
   await adminPool.end();
 });
 
@@ -79,7 +88,7 @@ describe("websocket archive lifecycle", () => {
     const closed = new Promise((resolve) => socket.once("close", (code) => resolve(code)));
     await request(app)
       .post(`/api/tenants/${restaurantId}/archive`)
-      .set("x-tenant-provision-secret", SECRET)
+      .set(auth())
       .expect(200);
 
     await expect(closed).resolves.toBe(4403);
@@ -92,7 +101,7 @@ describe("websocket archive lifecycle", () => {
   it("opens a new socket again after restore", async () => {
     await request(app)
       .post(`/api/tenants/${restaurantId}/restore`)
-      .set("x-tenant-provision-secret", SECRET)
+      .set(auth())
       .expect(200);
 
     const socket = await openSocket(["rman.v1", `bearer.${token}`]);

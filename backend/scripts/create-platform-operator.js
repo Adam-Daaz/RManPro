@@ -14,6 +14,10 @@
  *   DATABASE_URL          fallback when DATABASE_URL_MIGRATE is not set
  *
  * Idempotent for the phone number: an existing account is left unchanged.
+ *
+ * The account is created without MFA. On first login the operator gets a
+ * short-lived setup token and must enroll TOTP at /api/platform/mfa/enroll
+ * and /api/platform/mfa/verify before an access token is issued.
  */
 
 const bcrypt = require("bcryptjs");

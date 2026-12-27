@@ -4,11 +4,16 @@ const express = require("express");
 const rateLimit = require("express-rate-limit");
 const {
   login,
+  enrollMfa,
+  verifyMfa,
   impersonate,
   getTenantQuota,
   setTenantQuota,
 } = require("../controllers/platform");
-const { authenticatePlatformOperator } = require("../middleware/platform-auth");
+const {
+  authenticatePlatformOperator,
+  authenticatePlatformSetup,
+} = require("../middleware/platform-auth");
 
 const router = express.Router();
 
@@ -26,6 +31,14 @@ const platformLoginLimiter = rateLimit({
 
 router.post("/login", platformLoginLimiter, async (req, res) => {
   await login(req, res);
+});
+
+router.post("/mfa/enroll", authenticatePlatformSetup, async (req, res) => {
+  await enrollMfa(req, res);
+});
+
+router.post("/mfa/verify", authenticatePlatformSetup, async (req, res) => {
+  await verifyMfa(req, res);
 });
 
 router.post("/impersonate", authenticatePlatformOperator, async (req, res) => {

@@ -6,11 +6,15 @@ const { systemPool } = require("../db/system-pool");
 const { closeTenantSockets } = require("../ws/server");
 const { recordAudit } = require("../lib/audit");
 
+function operatorDetails(operator) {
+  return {
+    platform_operator_id: operator.id,
+    platform_operator_phone: operator.phone,
+  };
+}
+
 async function provisionTenant(req, res) {
-  const secret = process.env.TENANT_PROVISION_SECRET;
-  if (!secret || req.get("x-tenant-provision-secret") !== secret) {
-    return res.status(401).json({ error: { code: "unauthorized", message: "invalid provision secret" } });
-  }
+  const operator = req.platformOperator;
 
   const { name, adminName, adminPhone, adminPassword, timezone, currency } = req.body || {};
   if (!name || !adminName || !adminPhone || !adminPassword) {
@@ -18,6 +22,8 @@ async function provisionTenant(req, res) {
   }
 
   const client = await systemPool.connect();
+  let restaurantId;
+  let adminId;
   try {
     await client.query("BEGIN");
     const restaurant = await client.query(
@@ -26,7 +32,7 @@ async function provisionTenant(req, res) {
        RETURNING id`,
       [name, adminPhone, timezone || "Asia/Riyadh", currency || "SAR"]
     );
-    const restaurantId = restaurant.rows[0].id;
+    restaurantId = restaurant.rows[0].id;
 
     const passwordHash = await bcrypt.hash(adminPassword, 10);
     const staff = await client.query(
@@ -35,12 +41,9 @@ async function provisionTenant(req, res) {
        RETURNING id`,
       [restaurantId, adminName, adminPhone, passwordHash]
     );
+    adminId = staff.rows[0].id;
 
     await client.query("COMMIT");
-    return res.status(201).json({
-      restaurant_id: restaurantId,
-      admin_id: staff.rows[0].id,
-    });
   } catch (err) {
     try {
       await client.query("ROLLBACK");
@@ -51,27 +54,63 @@ async function provisionTenant(req, res) {
   } finally {
     client.release();
   }
+
+  await recordAudit(systemPool, {
+    restaurant_id: restaurantId,
+    user: { role: "platform_operator" },
+    action: "tenant.provisioned",
+    entity_type: "tenant",
+    entity_id: restaurantId,
+    details: { ...operatorDetails(operator), name, admin_id: adminId },
+  });
+
+  return res.status(201).json({
+    restaurant_id: restaurantId,
+    admin_id: adminId,
+  });
 }
 
 async function archiveTenant(req, res) {
-  const secret = process.env.TENANT_PROVISION_SECRET;
-  if (!secret || req.get("x-tenant-provision-secret") !== secret) {
-    return res.status(401).json({ error: { code: "unauthorized", message: "invalid provision secret" } });
-  }
+  const operator = req.platformOperator;
   const { id } = req.params;
-  await systemPool.query("UPDATE restaurants SET archived_at = now() WHERE id = $1", [id]);
+  const result = await systemPool.query(
+    "UPDATE restaurants SET archived_at = now() WHERE id = $1 RETURNING id",
+    [id]
+  );
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "tenant not found" } });
+  }
   // An archived restaurant loses its live sockets at once, not on reconnect.
   closeTenantSockets(id);
+  await recordAudit(systemPool, {
+    restaurant_id: id,
+    user: { role: "platform_operator" },
+    action: "tenant.archived",
+    entity_type: "tenant",
+    entity_id: id,
+    details: operatorDetails(operator),
+  });
   return res.json({ archived: true, id });
 }
 
 async function restoreTenant(req, res) {
-  const secret = process.env.TENANT_PROVISION_SECRET;
-  if (!secret || req.get("x-tenant-provision-secret") !== secret) {
-    return res.status(401).json({ error: { code: "unauthorized", message: "invalid provision secret" } });
-  }
+  const operator = req.platformOperator;
   const { id } = req.params;
-  await systemPool.query("UPDATE restaurants SET archived_at = NULL WHERE id = $1", [id]);
+  const result = await systemPool.query(
+    "UPDATE restaurants SET archived_at = NULL WHERE id = $1 RETURNING id",
+    [id]
+  );
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "tenant not found" } });
+  }
+  await recordAudit(systemPool, {
+    restaurant_id: id,
+    user: { role: "platform_operator" },
+    action: "tenant.restored",
+    entity_type: "tenant",
+    entity_id: id,
+    details: operatorDetails(operator),
+  });
   return res.json({ restored: true, id });
 }
 
@@ -115,7 +154,7 @@ async function exportTenant(req, res) {
     action: "tenant.exported",
     entity_type: "tenant",
     entity_id: id,
-    details: { platform_operator_id: operator.id, platform_operator_phone: operator.phone },
+    details: operatorDetails(operator),
   });
 
   return res.json({ restaurant_id: id, tables: data });

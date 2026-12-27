@@ -3,10 +3,10 @@
 Do not edit by hand. Run `npm run audit:inventory` in `backend/` to
 rebuild it from the live schema. Phase 2 of `plan-tenant-isolation.md`.
 
-Live schema: **82 tables and 4 views** in `information_schema`.
-Classes: **82 tenant-scoped** (own `restaurant_id`), **0 child-of**, **3 global reference**, **1 tenant root** (`restaurants`).
+Live schema: **83 tables and 4 views** in `information_schema`.
+Classes: **82 tenant-scoped** (own `restaurant_id`), **0 child-of**, **4 global reference**, **1 tenant root** (`restaurants`).
 
-Migration files create 81 tables. Every one of them exists in the live database.
+Migration files create 82 tables. Every one of them exists in the live database.
 
 ## Classes
 
@@ -74,39 +74,40 @@ Migration files create 81 tables. Every one of them exists in the live database.
 | 51 | `order_status_log` | table | tenant-scoped | — | `backend/src/controllers/reports.js` (5)<br>`backend/src/controllers/orders.js` (4)<br>`backend/src/controllers/demo.js` (1)<br>`backend/src/schemas/order-status.js` (1) |
 | 52 | `orders` | table | tenant-scoped | — | `backend/src/controllers/orders.js` (55)<br>`backend/src/controllers/reports.js` (49)<br>`backend/src/routes/orders.js` (18)<br>`backend/src/services/ops-mail.js` (16)<br>`backend/src/controllers/discounts.js` (12)<br>`backend/src/controllers/demo.js` (10)<br>`backend/src/controllers/payments.js` (10)<br>`backend/scripts/bench-tenant.js` (10) +38 more |
 | 53 | `payments` | table | tenant-scoped | — | `backend/src/controllers/reports.js` (18)<br>`backend/src/controllers/payments.js` (11)<br>`backend/src/routes/payments.js` (6)<br>`backend/src/controllers/shifts.js` (4)<br>`backend/src/controllers/daily-pl.js` (2)<br>`backend/src/controllers/dashboard.js` (2)<br>`backend/src/controllers/demo.js` (2)<br>`backend/src/app.js` (1) +3 more |
-| 54 | `platform_operators` | table | global reference | no path to a tenant table | `backend/scripts/create-platform-operator.js` (2)<br>`backend/src/controllers/platform.js` (1)<br>`backend/src/middleware/platform-auth.js` (1) |
-| 55 | `print_jobs` | table | tenant-scoped | — | `backend/src/controllers/print.js` (11)<br>`print-agent/worker-core.js` (5)<br>`backend/src/lib/print-alerts.js` (2)<br>`backend/src/services/kitchen-tickets.js` (2)<br>`backend/src/controllers/demo.js` (1)<br>`backend/src/controllers/shifts.js` (1)<br>`backend/src/lib/print-health.js` (1)<br>`print-agent/escpos.js` (1) +1 more |
-| 56 | `production_units` | table | tenant-scoped | — | `backend/src/controllers/production-units.js` (9)<br>`backend/src/controllers/reports.js` (5)<br>`backend/src/controllers/menu.js` (1)<br>`backend/src/controllers/orders.js` (1)<br>`backend/src/controllers/print.js` (1)<br>`backend/src/services/kitchen-tickets.js` (1)<br>`backend/src/services/ops-mail.js` (1)<br>`backend/scripts/tenant-audit.js` (1) |
-| 57 | `purchase_order_items` | table | tenant-scoped | — | `backend/src/controllers/inventory.js` (12)<br>`backend/src/controllers/demo.js` (1)<br>`backend/scripts/tenant-audit.js` (1) |
-| 58 | `purchase_orders` | table | tenant-scoped | — | `backend/src/controllers/inventory.js` (14)<br>`backend/src/controllers/demo.js` (2)<br>`backend/scripts/tenant-audit.js` (2) |
-| 59 | `receipt_deliveries` | table | tenant-scoped | — | `backend/src/controllers/invoices.js` (2)<br>`backend/src/services/receipts.js` (2) |
-| 60 | `recipe_categories` | table | tenant-scoped | — | `backend/src/controllers/recipes.js` (12) |
-| 61 | `recipe_cost_history` | table | tenant-scoped | — | `backend/src/controllers/recipes.js` (2) |
-| 62 | `recipe_lines` | table | tenant-scoped | — | `backend/src/controllers/recipes.js` (7)<br>`backend/src/controllers/inventory.js` (1)<br>`backend/src/lib/recipe-cost.js` (1) |
-| 63 | `recipe_price_changes` | table | tenant-scoped | — | `backend/src/controllers/recipes.js` (1) |
-| 64 | `recipes` | table | tenant-scoped | — | `backend/src/controllers/recipes.js` (33)<br>`backend/src/lib/recipe-cost.js` (11)<br>`backend/src/app.js` (2)<br>`backend/src/controllers/inventory.js` (2)<br>`backend/src/controllers/stock-variance.js` (2)<br>`backend/src/controllers/daily-pl.js` (1)<br>`backend/src/controllers/margin.js` (1)<br>`backend/src/controllers/reports.js` (1) +3 more |
-| 65 | `refresh_tokens` | table | tenant-scoped | — | `backend/src/services/auth-session.js` (7) |
-| 66 | `refunds` | table | tenant-scoped | — | `backend/src/controllers/reports.js` (14)<br>`backend/src/controllers/payments.js` (11)<br>`backend/src/routes/payments.js` (5)<br>`backend/src/controllers/shifts.js` (3)<br>`backend/src/controllers/daily-pl.js` (2)<br>`backend/src/controllers/dashboard.js` (2)<br>`backend/src/controllers/demo.js` (1)<br>`backend/src/controllers/inventory.js` (1) +2 more |
-| 67 | `schedules` | table | tenant-scoped | — | `backend/src/controllers/staff.js` (6)<br>`backend/src/routes/staff.js` (3)<br>`backend/src/app.js` (2)<br>`backend/src/controllers/email-schedules.js` (2)<br>`backend/src/controllers/reports.js` (1)<br>`backend/src/db/system-pool.js` (1)<br>`backend/src/index.js` (1)<br>`backend/src/routes/email-schedules.js` (1) |
-| 68 | `schema_migrations` | table | global reference | no path to a tenant table | `backend/src/controllers/tenants.js` (1)<br>`backend/scripts/tenant-backup-drill.js` (1)<br>`backend/scripts/tenant-rls-gate.js` (1) |
-| 69 | `service_requests` | table | tenant-scoped | — | `backend/src/controllers/reservations.js` (4)<br>`backend/src/services/manager-alerts.js` (1) |
-| 70 | `shifts` | table | tenant-scoped | — | `backend/src/controllers/shifts.js` (23)<br>`backend/src/routes/shifts.js` (10)<br>`backend/src/controllers/monitoring.js` (6)<br>`backend/src/controllers/reports.js` (6)<br>`backend/src/controllers/dashboard.js` (5)<br>`backend/src/services/ops-mail.js` (5)<br>`backend/src/controllers/daily-pl.js` (4)<br>`backend/src/controllers/demo.js` (3) +8 more |
-| 71 | `staff` | table | tenant-scoped | — | `backend/src/controllers/reports.js` (26)<br>`backend/src/controllers/staff.js` (21)<br>`backend/src/controllers/platform.js` (14)<br>`backend/src/controllers/shifts.js` (12)<br>`backend/src/controllers/auth.js` (11)<br>`backend/src/controllers/mfa.js` (11)<br>`backend/src/controllers/inventory.js` (7)<br>`backend/src/controllers/payments.js` (5) +25 more |
-| 72 | `staff_devices` | table | tenant-scoped | — | `backend/src/controllers/mfa.js` (6)<br>`backend/scripts/tenant-audit.js` (1) |
-| 73 | `supplier_prices` | table | tenant-scoped | — | `backend/src/controllers/suppliers.js` (5) |
-| 74 | `suppliers` | table | tenant-scoped | — | `backend/src/controllers/suppliers.js` (10)<br>`backend/src/controllers/inventory.js` (6)<br>`backend/src/routes/inventory.js` (4)<br>`backend/scripts/tenant-audit.js` (1) |
-| 75 | `sync_batches` | table | tenant-scoped | — | `backend/src/controllers/sync.js` (3) |
-| 76 | `table_reservations` | table | tenant-scoped | — | `backend/src/controllers/reservations.js` (8) |
-| 77 | `tables` | table | tenant-scoped | — | `backend/scripts/tenant-audit.js` (15)<br>`backend/scripts/tenant-rls-gate.js` (9)<br>`backend/src/controllers/tables.js` (8)<br>`backend/scripts/tenant-backup-drill.js` (7)<br>`backend/scripts/load-test.js` (6)<br>`backend/src/routes/tables.js` (5)<br>`backend/scripts/mobile-check.js` (5)<br>`backend/scripts/purge-archived-tenants.js` (5) +9 more |
-| 78 | `tenant_api_keys` | table | tenant-scoped | — | `backend/src/controllers/integrations.js` (6)<br>`backend/src/services/integrations.js` (2) |
-| 79 | `tenant_feature_flags` | table | tenant-scoped | — | `backend/src/services/feature-flags.js` (3) |
-| 80 | `tenant_purge_log` | table | global reference | no path to a tenant table | `backend/scripts/purge-archived-tenants.js` (1) |
-| 81 | `tenant_quotas` | table | tenant-scoped | — | `backend/src/controllers/platform.js` (2)<br>`backend/src/middleware/tenant-rate-limit.js` (2) |
-| 82 | `tenant_rate_buckets` | table | tenant-scoped | — | `backend/src/middleware/tenant-rate-limit.js` (4) |
-| 83 | `v_inventory_alerts` | view | tenant-scoped | — | — |
-| 84 | `v_inventory_stock_alerts` | view | tenant-scoped | — | — |
-| 85 | `v_menu_item_cost` | view | tenant-scoped | — | `backend/src/controllers/reports.js` (2)<br>`backend/src/controllers/budgets.js` (1)<br>`backend/src/controllers/menu.js` (1) |
-| 86 | `zatca_credentials` | table | tenant-scoped | — | `backend/src/controllers/invoices.js` (4)<br>`backend/src/services/zatca.js` (1) |
+| 54 | `platform_mfa_recovery_codes` | table | global reference | no path to a tenant table | `backend/src/controllers/platform.js` (4) |
+| 55 | `platform_operators` | table | global reference | no path to a tenant table | `backend/src/controllers/platform.js` (7)<br>`backend/scripts/create-platform-operator.js` (2)<br>`backend/src/middleware/platform-auth.js` (1) |
+| 56 | `print_jobs` | table | tenant-scoped | — | `backend/src/controllers/print.js` (11)<br>`print-agent/worker-core.js` (5)<br>`backend/src/lib/print-alerts.js` (2)<br>`backend/src/services/kitchen-tickets.js` (2)<br>`backend/src/controllers/demo.js` (1)<br>`backend/src/controllers/shifts.js` (1)<br>`backend/src/lib/print-health.js` (1)<br>`print-agent/escpos.js` (1) +1 more |
+| 57 | `production_units` | table | tenant-scoped | — | `backend/src/controllers/production-units.js` (9)<br>`backend/src/controllers/reports.js` (5)<br>`backend/src/controllers/menu.js` (1)<br>`backend/src/controllers/orders.js` (1)<br>`backend/src/controllers/print.js` (1)<br>`backend/src/services/kitchen-tickets.js` (1)<br>`backend/src/services/ops-mail.js` (1)<br>`backend/scripts/tenant-audit.js` (1) |
+| 58 | `purchase_order_items` | table | tenant-scoped | — | `backend/src/controllers/inventory.js` (12)<br>`backend/src/controllers/demo.js` (1)<br>`backend/scripts/tenant-audit.js` (1) |
+| 59 | `purchase_orders` | table | tenant-scoped | — | `backend/src/controllers/inventory.js` (14)<br>`backend/src/controllers/demo.js` (2)<br>`backend/scripts/tenant-audit.js` (2) |
+| 60 | `receipt_deliveries` | table | tenant-scoped | — | `backend/src/controllers/invoices.js` (2)<br>`backend/src/services/receipts.js` (2) |
+| 61 | `recipe_categories` | table | tenant-scoped | — | `backend/src/controllers/recipes.js` (12) |
+| 62 | `recipe_cost_history` | table | tenant-scoped | — | `backend/src/controllers/recipes.js` (2) |
+| 63 | `recipe_lines` | table | tenant-scoped | — | `backend/src/controllers/recipes.js` (7)<br>`backend/src/controllers/inventory.js` (1)<br>`backend/src/lib/recipe-cost.js` (1) |
+| 64 | `recipe_price_changes` | table | tenant-scoped | — | `backend/src/controllers/recipes.js` (1) |
+| 65 | `recipes` | table | tenant-scoped | — | `backend/src/controllers/recipes.js` (33)<br>`backend/src/lib/recipe-cost.js` (11)<br>`backend/src/app.js` (2)<br>`backend/src/controllers/inventory.js` (2)<br>`backend/src/controllers/stock-variance.js` (2)<br>`backend/src/controllers/daily-pl.js` (1)<br>`backend/src/controllers/margin.js` (1)<br>`backend/src/controllers/reports.js` (1) +3 more |
+| 66 | `refresh_tokens` | table | tenant-scoped | — | `backend/src/services/auth-session.js` (7) |
+| 67 | `refunds` | table | tenant-scoped | — | `backend/src/controllers/reports.js` (14)<br>`backend/src/controllers/payments.js` (11)<br>`backend/src/routes/payments.js` (5)<br>`backend/src/controllers/shifts.js` (3)<br>`backend/src/controllers/daily-pl.js` (2)<br>`backend/src/controllers/dashboard.js` (2)<br>`backend/src/controllers/demo.js` (1)<br>`backend/src/controllers/inventory.js` (1) +2 more |
+| 68 | `schedules` | table | tenant-scoped | — | `backend/src/controllers/staff.js` (6)<br>`backend/src/routes/staff.js` (3)<br>`backend/src/app.js` (2)<br>`backend/src/controllers/email-schedules.js` (2)<br>`backend/src/controllers/reports.js` (1)<br>`backend/src/db/system-pool.js` (1)<br>`backend/src/index.js` (1)<br>`backend/src/routes/email-schedules.js` (1) |
+| 69 | `schema_migrations` | table | global reference | no path to a tenant table | `backend/src/controllers/tenants.js` (1)<br>`backend/scripts/tenant-backup-drill.js` (1)<br>`backend/scripts/tenant-rls-gate.js` (1) |
+| 70 | `service_requests` | table | tenant-scoped | — | `backend/src/controllers/reservations.js` (4)<br>`backend/src/services/manager-alerts.js` (1) |
+| 71 | `shifts` | table | tenant-scoped | — | `backend/src/controllers/shifts.js` (23)<br>`backend/src/routes/shifts.js` (10)<br>`backend/src/controllers/monitoring.js` (6)<br>`backend/src/controllers/reports.js` (6)<br>`backend/src/controllers/dashboard.js` (5)<br>`backend/src/services/ops-mail.js` (5)<br>`backend/src/controllers/daily-pl.js` (4)<br>`backend/src/controllers/demo.js` (3) +8 more |
+| 72 | `staff` | table | tenant-scoped | — | `backend/src/controllers/reports.js` (26)<br>`backend/src/controllers/staff.js` (21)<br>`backend/src/controllers/platform.js` (14)<br>`backend/src/controllers/shifts.js` (12)<br>`backend/src/controllers/auth.js` (11)<br>`backend/src/controllers/mfa.js` (11)<br>`backend/src/controllers/inventory.js` (7)<br>`backend/src/controllers/payments.js` (5) +26 more |
+| 73 | `staff_devices` | table | tenant-scoped | — | `backend/src/controllers/mfa.js` (6)<br>`backend/scripts/tenant-audit.js` (1) |
+| 74 | `supplier_prices` | table | tenant-scoped | — | `backend/src/controllers/suppliers.js` (5) |
+| 75 | `suppliers` | table | tenant-scoped | — | `backend/src/controllers/suppliers.js` (10)<br>`backend/src/controllers/inventory.js` (6)<br>`backend/src/routes/inventory.js` (4)<br>`backend/scripts/tenant-audit.js` (1) |
+| 76 | `sync_batches` | table | tenant-scoped | — | `backend/src/controllers/sync.js` (3) |
+| 77 | `table_reservations` | table | tenant-scoped | — | `backend/src/controllers/reservations.js` (8) |
+| 78 | `tables` | table | tenant-scoped | — | `backend/scripts/tenant-audit.js` (15)<br>`backend/scripts/tenant-rls-gate.js` (9)<br>`backend/src/controllers/tables.js` (8)<br>`backend/scripts/tenant-backup-drill.js` (7)<br>`backend/scripts/load-test.js` (6)<br>`backend/src/routes/tables.js` (5)<br>`backend/scripts/mobile-check.js` (5)<br>`backend/scripts/purge-archived-tenants.js` (5) +9 more |
+| 79 | `tenant_api_keys` | table | tenant-scoped | — | `backend/src/controllers/integrations.js` (6)<br>`backend/src/services/integrations.js` (2) |
+| 80 | `tenant_feature_flags` | table | tenant-scoped | — | `backend/src/services/feature-flags.js` (3) |
+| 81 | `tenant_purge_log` | table | global reference | no path to a tenant table | `backend/scripts/purge-archived-tenants.js` (1) |
+| 82 | `tenant_quotas` | table | tenant-scoped | — | `backend/src/controllers/platform.js` (2)<br>`backend/src/middleware/tenant-rate-limit.js` (2) |
+| 83 | `tenant_rate_buckets` | table | tenant-scoped | — | `backend/src/middleware/tenant-rate-limit.js` (4) |
+| 84 | `v_inventory_alerts` | view | tenant-scoped | — | — |
+| 85 | `v_inventory_stock_alerts` | view | tenant-scoped | — | — |
+| 86 | `v_menu_item_cost` | view | tenant-scoped | — | `backend/src/controllers/reports.js` (2)<br>`backend/src/controllers/budgets.js` (1)<br>`backend/src/controllers/menu.js` (1) |
+| 87 | `zatca_credentials` | table | tenant-scoped | — | `backend/src/controllers/invoices.js` (4)<br>`backend/src/services/zatca.js` (1) |
 
 ## Child tables (Phase 14 input)
 
@@ -116,5 +117,5 @@ Migration files create 81 tables. Every one of them exists in the live database.
 ## Checks
 
 - Every object has a class; no row says unknown.
-- Object count equals `information_schema.tables` for the public schema: 86 objects (82 tables + 4 views), plus `schema_migrations`, which `migrate.sh` creates and this build does not have.
+- Object count equals `information_schema.tables` for the public schema: 87 objects (83 tables + 4 views), plus `schema_migrations`, which `migrate.sh` creates and this build does not have.
 - A future migration adds a table here only after it runs; the generator reports any migration table that is missing from the live database.

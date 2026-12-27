@@ -4,13 +4,13 @@ Run `npm run audit:routes` in `backend/` to rebuild. Phase 4 of
 `plan-tenant-isolation.md`. Surfaces that are not HTTP routes are in
 `docs/tenant-surfaces.md`.
 
-Across 37 mounted routers: **301 handlers**.
+Across 37 mounted routers: **303 handlers**.
 
 | Fact | Count |
 |---|---|
-| Routes without `authenticateToken` | 11 |
+| Routes without `authenticateToken` | 8 |
 | Routes that read an id from params, query or body | 76 |
-| Handlers with no mention of `restaurant_id`/`restaurantId` | 41 |
+| Handlers with no mention of `restaurant_id`/`restaurantId` | 44 |
 
 A handler with no mention of the tenant id is not automatically wrong: it may
 call a helper that scopes, or work only on the signed-in user. It is the first
@@ -27,15 +27,13 @@ list to read in Phase 4 and the first to test in Stage B.
 | GET | `/api/menu/public` | publicMenu | query.restaurant, query.restaurant_id, query.table, query.table_id |
 | POST | `/api/orders/public` | createPublicOrder | none |
 | GET | `/api/orders/public/:id` | publicOrderStatus | params.id |
-| POST | `/api/tenants` | (inline) | (handler not found) |
-| POST | `/api/tenants/:id/archive` | (inline) | (handler not found) |
-| POST | `/api/tenants/:id/restore` | (inline) | (handler not found) |
 | POST | `/api/platform/login` | login | none |
 
 ## Handlers with no tenant id
 
 | Method | Path | Roles | Handler | Input ids |
 |---|---|---|---|---|
+| POST | `/api/auth/login` | any signed-in | login `src/controllers/platform.js:35` | none |
 | POST | `/api/auth/refresh` | any signed-in | refresh `src/controllers/auth.js:252` | none |
 | POST | `/api/auth/logout` | any signed-in | logout `src/controllers/auth.js:285` | none |
 | GET | `/api/demo/status` | any signed-in | publicStatus `src/controllers/demo.js:18` | none |
@@ -76,6 +74,8 @@ list to read in Phase 4 and the first to test in Stage B.
 | POST | `/api/tenants` | any signed-in | (inline) `:0` | (handler not found) |
 | POST | `/api/tenants/:id/archive` | any signed-in | (inline) `:0` | (handler not found) |
 | POST | `/api/tenants/:id/restore` | any signed-in | (inline) `:0` | (handler not found) |
+| POST | `/api/platform/login` | any signed-in | login `src/controllers/platform.js:35` | none |
+| POST | `/api/platform/mfa/enroll` | any signed-in | enrollMfa `src/controllers/platform.js:169` | none |
 | GET | `/api/internal/metrics` | any signed-in | (inline) `:0` | (handler not found) |
 
 ## Every route
@@ -99,7 +99,7 @@ list to read in Phase 4 and the first to test in Stage B.
 | 15 | POST | `/api/budgets` | token | admin, manager | — | upsertBudget | yes |
 | 16 | DELETE | `/api/budgets/:id` | token | admin, manager | — | deleteBudget | yes |
 | 17 | GET | `/api/budgets/variance` | token | admin, manager | query.branch_id, query.period | budgetVariance | yes |
-| 18 | POST | `/api/auth/login` | **public** | any signed-in | — | login | yes |
+| 18 | POST | `/api/auth/login` | **public** | any signed-in | — | login | **no** |
 | 19 | GET | `/api/auth/me` | token | any signed-in | — | me | yes |
 | 20 | PATCH | `/api/auth/theme` | token | any signed-in | body.theme | updateTheme | yes |
 | 21 | POST | `/api/auth/refresh` | **public** | any signed-in | — | refresh | **no** |
@@ -374,12 +374,14 @@ list to read in Phase 4 and the first to test in Stage B.
 | 290 | GET | `/api/tables` | token | admin, manager, cashier, waiter | — | listTables | yes |
 | 291 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr | yes |
 | 292 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable | yes |
-| 293 | POST | `/api/tenants` | **public** | any signed-in | (handler not found) | (inline) | **no** |
-| 294 | POST | `/api/tenants/:id/archive` | **public** | any signed-in | (handler not found) | (inline) | **no** |
-| 295 | POST | `/api/tenants/:id/restore` | **public** | any signed-in | (handler not found) | (inline) | **no** |
+| 293 | POST | `/api/tenants` | token | any signed-in | (handler not found) | (inline) | **no** |
+| 294 | POST | `/api/tenants/:id/archive` | token | any signed-in | (handler not found) | (inline) | **no** |
+| 295 | POST | `/api/tenants/:id/restore` | token | any signed-in | (handler not found) | (inline) | **no** |
 | 296 | GET | `/api/tenants/:id/export` | token | any signed-in | — | exportTenant | yes |
-| 297 | POST | `/api/platform/login` | **public** | any signed-in | — | login | yes |
-| 298 | POST | `/api/platform/impersonate` | token | any signed-in | — | impersonate | yes |
-| 299 | GET | `/api/platform/tenants/:id/quota` | token | any signed-in | — | getTenantQuota | yes |
-| 300 | PUT | `/api/platform/tenants/:id/quota` | token | any signed-in | — | setTenantQuota | yes |
-| 301 | GET | `/api/internal/metrics` | token | any signed-in | (handler not found) | (inline) | **no** |
+| 297 | POST | `/api/platform/login` | **public** | any signed-in | — | login | **no** |
+| 298 | POST | `/api/platform/mfa/enroll` | token | any signed-in | — | enrollMfa | **no** |
+| 299 | POST | `/api/platform/mfa/verify` | token | any signed-in | — | verifyMfa | yes |
+| 300 | POST | `/api/platform/impersonate` | token | any signed-in | — | impersonate | yes |
+| 301 | GET | `/api/platform/tenants/:id/quota` | token | any signed-in | — | getTenantQuota | yes |
+| 302 | PUT | `/api/platform/tenants/:id/quota` | token | any signed-in | — | setTenantQuota | yes |
+| 303 | GET | `/api/internal/metrics` | token | any signed-in | (handler not found) | (inline) | **no** |

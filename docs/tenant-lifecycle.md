@@ -5,6 +5,17 @@ public ordering, order status, aggregator intake and WebSocket all answer 403
 `tenant_archived`. Archiving closes live sockets at once. Restore reopens
 access with the same data.
 
+## Support operations (provision, archive, restore)
+
+- `POST /api/tenants`, `POST /api/tenants/:id/archive` and
+  `POST /api/tenants/:id/restore` require a **platform operator** token from
+  `POST /api/platform/login`. The old `TENANT_PROVISION_SECRET` header is gone.
+- Platform operator sign-in needs **mandatory MFA** (TOTP). A new operator
+  gets only a short-lived setup token until MFA enrollment is verified.
+- Five wrong passwords lock the operator phone for 15 minutes.
+- Each provision, archive and restore writes an `audit_log` row with the
+  operator id (`tenant.provisioned`, `tenant.archived`, `tenant.restored`).
+
 ## Retention policy
 
 - Default retention after `archived_at`: **90 days**.

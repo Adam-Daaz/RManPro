@@ -9,20 +9,22 @@
  * - thresholds raise alerts.
  */
 
-const bcrypt = require("bcryptjs");
 const request = require("supertest");
 const app = require("../src/app");
 const { adminPool } = require("./helpers/db");
 const { recordTenantMetric, snapshot, resetTenantMetrics } = require("../src/lib/tenant-metrics");
+const {
+  createOperatorToken,
+  deletePlatformOperator,
+  provisionTenant,
+} = require("./helpers/platform-operator");
 
 const pool = adminPool;
-const SECRET = "test-provision-secret";
 const METRICS_SECRET = "metrics-test-secret";
 const PASSWORD = "Password@1234";
 const PHONE_A = "0500000093";
 const PHONE_B = "0500000092";
 const OPERATOR_PHONE = "0500000089";
-const OPERATOR_PASSWORD = "Operator@1234";
 
 let operatorId;
 let restaurantA;
@@ -33,32 +35,26 @@ let operatorToken;
 
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
-async function provision(name, phone) {
-  const res = await request(app)
-    .post("/api/tenants")
-    .set("x-tenant-provision-secret", SECRET)
-    .send({ name, adminName: `${name} Admin`, adminPhone: phone, adminPassword: PASSWORD });
+async function provision(name, phone, token) {
+  const res = await provisionTenant(app, token, {
+    name,
+    adminName: `${name} Admin`,
+    adminPhone: phone,
+    adminPassword: PASSWORD,
+  });
   expect(res.status).toBe(201);
   return res.body.restaurant_id;
 }
 
 beforeAll(async () => {
-  process.env.TENANT_PROVISION_SECRET = SECRET;
   resetTenantMetrics();
 
-  const hash = await bcrypt.hash(OPERATOR_PASSWORD, 10);
-  const op = await pool.query(
-    `INSERT INTO platform_operators (name, phone, password_hash)
-     VALUES ('Metrics Operator', $1, $2)
-     ON CONFLICT (phone) DO UPDATE
-       SET password_hash = EXCLUDED.password_hash, is_active = TRUE
-     RETURNING id`,
-    [OPERATOR_PHONE, hash]
-  );
-  operatorId = op.rows[0].id;
+  const created = await createOperatorToken(app, { phone: OPERATOR_PHONE, name: "Metrics Operator" });
+  operatorId = created.operator.id;
+  operatorToken = created.token;
 
-  restaurantA = await provision("Metrics Tenant A", PHONE_A);
-  restaurantB = await provision("Metrics Tenant B", PHONE_B);
+  restaurantA = await provision("Metrics Tenant A", PHONE_A, operatorToken);
+  restaurantB = await provision("Metrics Tenant B", PHONE_B, operatorToken);
 
   const loginA = await request(app)
     .post("/api/auth/login")
@@ -69,11 +65,6 @@ beforeAll(async () => {
     .send({ restaurant_id: restaurantB, phone: PHONE_B, password: PASSWORD });
   tokenB = loginB.body.access_token;
 
-  const opLogin = await request(app)
-    .post("/api/platform/login")
-    .send({ phone: OPERATOR_PHONE, password: OPERATOR_PASSWORD });
-  expect(opLogin.status).toBe(200);
-  operatorToken = opLogin.body.access_token;
 });
 
 afterAll(async () => {
@@ -81,11 +72,10 @@ afterAll(async () => {
   resetTenantMetrics();
   for (const id of [restaurantA, restaurantB].filter(Boolean)) {
     await pool.query("DELETE FROM tenant_quotas WHERE restaurant_id = $1", [id]).catch(() => {});
+    await pool.query("DELETE FROM audit_log WHERE restaurant_id = $1", [id]).catch(() => {});
     await pool.query("DELETE FROM restaurants WHERE id = $1", [id]).catch(() => {});
   }
-  if (operatorId) {
-    await pool.query("DELETE FROM platform_operators WHERE id = $1", [operatorId]).catch(() => {});
-  }
+  await deletePlatformOperator(operatorId);
   await pool.end();
 });
 

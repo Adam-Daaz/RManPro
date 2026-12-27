@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.853.0",
+      ar: "المرحلة 1 من متابعات عزل المستأجرين: إزالة السر المشترك TENANT_PROVISION_SECRET نهائيًا. إنشاء/أرشفة/استرجاع المستأجر تحتاج توكن platform_operator فقط مع صف audit لكل عملية. دخول المنصة أصبح بـ MFA إلزامي (TOTP + رموز استرجاع) وقفل 15 دقيقة بعد 5 محاولات فاشلة. لا تغيير في الشاشات.",
+      en: "Phase 5 item 1: removed the shared TENANT_PROVISION_SECRET. Tenant provision, archive and restore now require a platform operator token only, with an audit row for each action. Platform sign-in now requires MFA (TOTP plus recovery codes) and locks out for 15 minutes after 5 failed attempts. No screen changes.",
+    },
+    {
       version: "0.852.3",
       ar: "اعتماد قرارات خطة Phase 5 لمتابعات عزل المستأجرين (إلغاء السر المشترك فورًا مع MFA إلزامي، احتفاظ المقاييس 30 يوم والتنبيه لصاحب المطعم وplatform ops، PostgreSQL LISTEN/NOTIFY، حد systemPool 12 مع توثيق اتصال WebSocket، تنبيه فشل التمرين عبر GitHub issue، فحص الموبايل إلزامي) + تصحيح كلمة «الوردات» إلى «الورديات» في لوحة التحكم.",
       en: "Approved the decisions for the Phase 5 tenant follow-up plan (remove the shared secret now with mandatory MFA, 30-day metrics retention with alerts to the owner email and platform ops, PostgreSQL LISTEN/NOTIFY, systemPool limit 12 with the WebSocket connection documented, drill failure alerts via GitHub issue, blocking phone check) and fixed the dashboard Arabic word for shifts (الوردات → الورديات).",

@@ -1,14 +1,14 @@
 # Tenant audit report (generated)
 
-Scanned 126 files in `backend/src`: **795 statements** touch a tenant table.
+Scanned 126 files in `backend/src`: **804 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
 | SCOPED | 737 | filters or inserts `restaurant_id` |
-| REVIEW | 50 | primary-key lookup or run-time WHERE; needs the named guard |
-| UNSCOPED | 8 | no tenant filter in the statement |
+| REVIEW | 53 | primary-key lookup or run-time WHERE; needs the named guard |
+| UNSCOPED | 14 | no tenant filter in the statement |
 
-Allowlist: 56 entries. Unallowed UNSCOPED: **0**.
+Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 
 ## Findings by file
 
@@ -38,7 +38,7 @@ Allowlist: 56 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/monitoring.js` | 7 | 7 | 0 | 0 | 0 |
 | `backend/src/controllers/orders.js` | 64 | 62 | 2 | 0 | 0 |
 | `backend/src/controllers/payments.js` | 27 | 27 | 0 | 0 | 0 |
-| `backend/src/controllers/platform.js` | 5 | 4 | 1 | 0 | 0 |
+| `backend/src/controllers/platform.js` | 14 | 4 | 4 | 6 | 0 |
 | `backend/src/controllers/prep-estimate.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/controllers/print.js` | 12 | 12 | 0 | 0 | 0 |
 | `backend/src/controllers/production-units.js` | 16 | 15 | 0 | 1 | 0 |
@@ -91,9 +91,10 @@ Allowlist: 56 entries. Unallowed UNSCOPED: **0**.
 | Critical (write) | `backend/src/controllers/inventory.js:2207` | updateInventoryCount | inventory_count_items | child table (inventory_count_items) in updateInventoryCount; ownership comes from the parent row chosen by the caller | `UPDATE inventory_count_items SET actual_quantity = $1 WHERE count_id = $2 AND inventory_item_id = $3 RETURNING id` |
 | Critical (write) | `backend/src/controllers/inventory.js:2632` | createReorderDrafts | purchase_order_items | child table (purchase_order_items) in createReorderDrafts; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
 | Critical (write) | `backend/src/controllers/inventory.js:2871` | createSuggestionsOrder | purchase_order_items | child table (purchase_order_items) in createSuggestionsOrder; ownership comes from the parent row chosen by the caller | `INSERT INTO purchase_order_items (purchase_order_id, inventory_item_id, quantity, unit_cost) VALUES ($1, $2, $3, $4)` |
+| Critical (write) | `backend/src/controllers/platform.js:219` | verifyMfa | platform_mfa_recovery_codes | statement built by a helper in verifyMfa; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO platform_mfa_recovery_codes (operator_id, code_hash) VALUES ($1, $2)` |
 | Critical (write) | `backend/src/controllers/recipes.js:731` | placeholders | recipes | filter built at run time in placeholders; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (?) RETURNING id` |
 | Critical (write) | `backend/src/controllers/recipes.js:1695` | defaultDish | recipes | filter built at run time in defaultDish; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (${cols.map((_, i) =>` |
-| Critical (write) | `backend/src/controllers/tenants.js:24` | provisionTenant | restaurants | statement built by a helper in provisionTenant; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id` |
+| Critical (write) | `backend/src/controllers/tenants.js:30` | provisionTenant | restaurants | statement built by a helper in provisionTenant; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id` |
 | Critical (write) | `backend/src/lib/error-log.js:67` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log WHERE resolved_at IS NOT NULL AND resolved_at < now() - make_interval(days => $1)` |
 | Critical (write) | `backend/src/lib/error-log.js:74` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log e USING ( SELECT id FROM ( SELECT id, row_number() OVER (PARTITION BY restaurant_id ORDER BY at DESC) AS rn FROM error_log ) ranked WHERE rn > $1 ) extra WHERE e.id = extra.id` |
 | Critical (write) | `backend/src/lib/print-alerts.js:23` | notifyFailedPrintJobs | print_jobs | statement built by a helper in notifyFailedPrintJobs; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE print_jobs SET alerted_at = now() WHERE status = 'failed' AND alerted_at IS NULL AND (attempts >= $1 OR next_attempt_at IS NULL) RETURNING id, restaurant_id, type, station, order_id, attempts, last_error` |
@@ -103,7 +104,8 @@ Allowlist: 56 entries. Unallowed UNSCOPED: **0**.
 | Critical (write) | `backend/src/services/auth-session.js:163` | revokeRefreshToken | refresh_tokens | statement built by a helper in revokeRefreshToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'logout' WHERE token_hash = $1 AND revoked_at IS NULL` |
 | High (read) | `backend/src/controllers/aggregators.js:277` | intakeOrderForChannel | aggregator_orders | keyed by channel_id (aggregator_channels) in intakeOrderForChannel; no restaurant_id guard found in this function | `SELECT order_id FROM aggregator_orders WHERE channel_id = $1 AND external_order_id = $2` |
 | High (read) | `backend/src/controllers/aggregators.js:285` | intakeOrderForChannel | aggregator_menu_map, menu_items | keyed by channel_id (aggregator_channels) in intakeOrderForChannel; no restaurant_id guard found in this function | `SELECT m.external_item_id, m.menu_item_id, mi.price FROM aggregator_menu_map m JOIN menu_items mi ON mi.id = m.menu_item_id WHERE m.channel_id = $1` |
-| High (read) | `backend/src/middleware/platform-auth.js:39` | authenticatePlatformOperator | platform_operators | primary-key lookup in authenticatePlatformOperator; no restaurant_id guard found | `SELECT id, name, phone, is_active FROM platform_operators WHERE id = $1` |
+| High (read) | `backend/src/controllers/platform.js:193` | verifyMfa | platform_operators | primary-key lookup in verifyMfa; no restaurant_id guard found | `SELECT mfa_secret, mfa_enabled FROM platform_operators WHERE id = $1` |
+| High (read) | `backend/src/middleware/platform-auth.js:39` | verifyOperator | platform_operators | primary-key lookup in verifyOperator; no restaurant_id guard found | `SELECT id, name, phone, is_active, mfa_enabled FROM platform_operators WHERE id = $1` |
 | High (read) | `backend/src/controllers/aggregators.js:197` | listMap | aggregator_menu_map, menu_items | keyed by channel_id (aggregator_channels) in listMap; confirm the parent row was read scoped, nearest restaurant_id at line 191 | `SELECT m.id, m.external_item_id, m.menu_item_id, mi.name AS item_name FROM aggregator_menu_map m JOIN menu_items mi ON mi.id = m.menu_item_id WHERE m.channel_id = $1 ORDER BY m.external_item_id` |
 | High (read) | `backend/src/controllers/aggregators.js:257` | intakeOrder | aggregator_channels | no tenant filter in the literal, but restaurant_id appears at line 257 in intakeOrder; confirm the statement is covered | `SELECT id, restaurant_id, branch_id, is_enabled FROM aggregator_channels WHERE provider = $1 AND api_key_hash = $2` |
 | High (read) | `backend/src/controllers/aggregators.js:366` | queueStatusPush | aggregator_orders | primary-key lookup in queueStatusPush; nearest restaurant_id mention at line 366 | `SELECT a.id, a.restaurant_id FROM aggregator_orders a WHERE a.order_id = $1 AND a.status = 'accepted' ORDER BY a.created_at DESC LIMIT 1` |
@@ -128,7 +130,8 @@ Allowlist: 56 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/menu.js:625` | publicMenu | tables | primary-key lookup in publicMenu; nearest restaurant_id mention at line 625 | `SELECT restaurant_id, table_number FROM tables WHERE id = $1` |
 | High (read) | `backend/src/controllers/orders.js:1831` | createPublicOrder | tables | primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1831 | `SELECT restaurant_id FROM tables WHERE id = $1` |
 | High (read) | `backend/src/controllers/orders.js:1997` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 1997 | `SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
-| High (read) | `backend/src/controllers/platform.js:40` | login | platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT id, name, phone, password_hash, is_active FROM platform_operators WHERE phone = $1` |
+| High (read) | `backend/src/controllers/platform.js:45` | login | platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT id, name, phone, password_hash, is_active, failed_login_attempts, locked_until, mfa_secret, mfa_enabled FROM platform_operators WHERE phone = $1` |
+| High (read) | `backend/src/controllers/platform.js:120` | login | platform_mfa_recovery_codes, platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT rc.id FROM platform_mfa_recovery_codes rc JOIN platform_operators o ON o.id = rc.operator_id WHERE rc.operator_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND o.is_active = TRUE` |
 | High (read) | `backend/src/controllers/suppliers.js:154` | listSupplierPrices | inventory_items, supplier_prices, suppliers | filter built at run time in listSupplierPrices; confirm the added condition includes restaurant_id | `SELECT p.id, p.inventory_item_id, i.name AS item_name, i.unit, p.supplier_id, s.name AS supplier_name, p.unit_cost, p.source, p.purchase_order_id, p.recorded_at FROM supplier_prices p JOIN inventory_items i ON i.id = p.inventory_item_id ...` |
 | High (read) | `backend/src/services/auth-session.js:106` | parseRefreshToken | refresh_tokens | keyed by staff_id (staff) in parseRefreshToken; confirm the parent row was read scoped, nearest restaurant_id at line 96 | `SELECT id, revoked_at, expires_at, family_id FROM refresh_tokens WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3` |
 | High (read) | `backend/src/services/integrations.js:70` | verifyTenantApiKey | tenant_api_keys | no tenant filter in the literal, but restaurant_id appears at line 70 in verifyTenantApiKey; confirm the statement is covered | `SELECT id, restaurant_id, scopes, revoked_at, expires_at FROM tenant_api_keys WHERE key_hash = $1` |
@@ -203,8 +206,14 @@ The scan is static: it proves a filter is in the statement, not that every route
 | `backend/src/services/auth-session.js:abf672f1cfe0` | Refresh-token lookup: the caller presents the signed token, so token_hash + staff_id + family_id prove the session. Login path is cross-tenant by design. |
 | `backend/src/services/ops-mail.js:b23648de4f5f` | Scheduler: notifyOverdueOrders lists overdue orders for every restaurant, then sends mail per restaurant group. Uses systemPool (Phase 13 allowlist). |
 | `backend/src/controllers/reservations.js:d5efc040653f` | Scheduler: markNoShows lists restaurants with systemPool, then marks each restaurant's late bookings on the normal pool inside its tenant context. |
-| `backend/src/controllers/tenants.js:414c66daf14f` | Support operation guarded by provision secret; archives a tenant by primary key. |
-| `backend/src/controllers/tenants.js:34030e5bcbb4` | Support operation guarded by provision secret; restores a tenant by primary key. |
+| `backend/src/controllers/tenants.js:431e9707d7ce` | Platform operator only: archives a tenant by primary key. Guarded by authenticatePlatformOperator and writes a tenant.archived audit row. |
+| `backend/src/controllers/tenants.js:bd384664a8c3` | Platform operator only: restores a tenant by primary key. Guarded by authenticatePlatformOperator and writes a tenant.restored audit row. |
 | `backend/src/controllers/platform.js:b07ac77f6c80` | Global table: platform operators are cross-tenant by design (own table, no restaurant_id). Login lookup by phone with systemPool; the password check gates the session. |
+| `backend/src/controllers/platform.js:0ff2b4503fda` | Global table: platform operator lockout counter is keyed by the operator id loaded by phone; no tenant scope exists on this table. |
+| `backend/src/controllers/platform.js:46567f932345` | Global table: one-time recovery code consumed by its own row id after matching the operator id and hash. Platform operators are cross-tenant by design. |
+| `backend/src/controllers/platform.js:2dc7157bea8e` | Global table: clears the lockout counter for the authenticated platform operator id. No tenant scope exists on this table. |
+| `backend/src/controllers/platform.js:ea5d53242e26` | Global table: stores the encrypted TOTP secret for the operator holding the short-lived setup token. |
+| `backend/src/controllers/platform.js:d08ac46877df` | Global table: marks MFA enabled for the operator holding the setup token after verifying a TOTP code. |
+| `backend/src/controllers/platform.js:2d3feac7e894` | Global table: replaces recovery codes for the operator id being verified; platform operators are cross-tenant by design. |
 | `backend/src/middleware/platform-auth.js:643e80d1b5b8` | Global table: platform operators are cross-tenant by design. The guard loads the operator by the token subject and checks is_active before any platform route runs. |
 | `backend/src/services/integrations.js:b88c5012a265` | API key lookup by key hash before the tenant is known (same cross-tenant path as login). After lookup every write filters by the key's own restaurant_id, and revoked/expired/missing-scope keys are refused. |

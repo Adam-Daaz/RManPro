@@ -4,22 +4,22 @@ const jwt = require("jsonwebtoken");
 const { jwtSecret } = require("../config");
 const { systemPool } = require("../db/system-pool");
 
-/**
- * Guard for /api/platform/* and the platform-only tenant export.
- *
- * A platform token carries role "platform_operator" and no restaurant_id.
- * A valid restaurant token gets 403: it is signed in, but not allowed here.
- * The operator row is re-read on every call so deactivating it stops access.
- */
-async function authenticatePlatformOperator(req, res, next) {
+const SETUP_ROLE = "platform_operator_setup";
+
+function bearerToken(req) {
   const authHeader = req.headers["authorization"];
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  return authHeader.split(" ")[1];
+}
+
+async function verifyOperator(req, res, next, expectedRole) {
+  const token = bearerToken(req);
+  if (!token) {
     return res.status(401).json({
       error: { code: "unauthenticated", message: "missing or malformed Bearer token" },
     });
   }
 
-  const token = authHeader.split(" ")[1];
   let payload;
   try {
     payload = jwt.verify(token, jwtSecret, { ignoreExpiration: false });
@@ -29,14 +29,14 @@ async function authenticatePlatformOperator(req, res, next) {
     });
   }
 
-  if (payload.role !== "platform_operator") {
+  if (payload.role !== expectedRole) {
     return res.status(403).json({
       error: { code: "forbidden", message: "platform operator role required" },
     });
   }
 
   const result = await systemPool.query(
-    "SELECT id, name, phone, is_active FROM platform_operators WHERE id = $1",
+    "SELECT id, name, phone, is_active, mfa_enabled FROM platform_operators WHERE id = $1",
     [payload.sub]
   );
   const operator = result.rows[0];
@@ -50,4 +50,24 @@ async function authenticatePlatformOperator(req, res, next) {
   return next();
 }
 
-module.exports = { authenticatePlatformOperator };
+/**
+ * Guard for /api/platform/* and the platform-only tenant export.
+ *
+ * A platform token carries role "platform_operator" and no restaurant_id.
+ * A valid restaurant token gets 403: it is signed in, but not allowed here.
+ * The operator row is re-read on every call so deactivating it stops access.
+ */
+function authenticatePlatformOperator(req, res, next) {
+  return verifyOperator(req, res, next, "platform_operator");
+}
+
+/**
+ * Short-lived token issued by /api/platform/login before MFA enrollment is
+ * complete. It only reaches the MFA enroll/verify endpoints, never the tenant
+ * administration routes.
+ */
+function authenticatePlatformSetup(req, res, next) {
+  return verifyOperator(req, res, next, SETUP_ROLE);
+}
+
+module.exports = { authenticatePlatformOperator, authenticatePlatformSetup, SETUP_ROLE };

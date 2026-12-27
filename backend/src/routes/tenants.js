@@ -5,9 +5,9 @@ const { provisionTenant, archiveTenant, restoreTenant, exportTenant } = require(
 const { authenticatePlatformOperator } = require("../middleware/platform-auth");
 
 const router = express.Router();
-router.post("/", provisionTenant);
-router.post("/:id/archive", archiveTenant);
-router.post("/:id/restore", restoreTenant);
+router.post("/", authenticatePlatformOperator, provisionTenant);
+router.post("/:id/archive", authenticatePlatformOperator, archiveTenant);
+router.post("/:id/restore", authenticatePlatformOperator, restoreTenant);
 // Platform operator only: tenant data export for support and portability.
 router.get("/:id/export", authenticatePlatformOperator, async (req, res) => {
   await exportTenant(req, res);

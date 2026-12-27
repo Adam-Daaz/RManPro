@@ -8,13 +8,18 @@ const { jwtSecret } = require("../config");
 const { systemPool } = require("../db/system-pool");
 const { recordAudit } = require("../lib/audit");
 const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
+const mfa = require("../services/mfa");
 
 const PLATFORM_TOKEN_TTL_SEC = 60 * 60; // 1 hour
 const IMPERSONATION_TTL_SEC = 15 * 60; // 15 minutes
+const MFA_SETUP_TTL_SEC = 10 * 60; // 10 minutes
+const MAX_FAILED_LOGINS = 5;
+const LOCKOUT_MS = 15 * 60 * 1000;
 
 const loginSchema = z.object({
   phone: z.string().trim().min(1),
   password: z.string().min(1),
+  mfa_code: z.string().trim().optional(),
 });
 
 const impersonateSchema = z.object({
@@ -34,19 +39,110 @@ async function login(req, res) {
       error: { code: "validation_error", message: "phone and password are required" },
     });
   }
-  const { phone, password } = parsed.data;
+  const { phone, password, mfa_code } = parsed.data;
 
   const result = await systemPool.query(
-    "SELECT id, name, phone, password_hash, is_active FROM platform_operators WHERE phone = $1",
+    `SELECT id, name, phone, password_hash, is_active, failed_login_attempts, locked_until,
+            mfa_secret, mfa_enabled
+       FROM platform_operators
+      WHERE phone = $1`,
     [phone]
   );
   const operator = result.rows[0];
-  const ok = operator && operator.is_active ? await bcrypt.compare(password, operator.password_hash) : false;
-  if (!ok) {
+  if (!operator || !operator.is_active) {
     return res.status(401).json({
       error: { code: "unauthenticated", message: "invalid credentials" },
     });
   }
+  if (operator.locked_until && new Date(operator.locked_until) > new Date()) {
+    return res.status(423).json({
+      error: {
+        code: "locked_out",
+        message: "too many failed attempts; try again later",
+        retry_at: operator.locked_until,
+      },
+    });
+  }
+
+  const ok = await bcrypt.compare(password, operator.password_hash);
+  if (!ok) {
+    const attempts = Number(operator.failed_login_attempts || 0) + 1;
+    const shouldLock = attempts >= MAX_FAILED_LOGINS;
+    await systemPool.query(
+      `UPDATE platform_operators
+          SET failed_login_attempts = $1, locked_until = $2, updated_at = now()
+        WHERE id = $3`,
+      [
+        shouldLock ? 0 : attempts,
+        shouldLock ? new Date(Date.now() + LOCKOUT_MS) : null,
+        operator.id,
+      ]
+    );
+    return res.status(401).json({
+      error: { code: "unauthenticated", message: "invalid credentials" },
+    });
+  }
+
+  // Mandatory MFA. An operator without MFA enrolled gets only a short-lived
+  // setup token that can reach the enroll/verify endpoints, never an access
+  // token or tenant administration routes.
+  if (!operator.mfa_enabled) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const setupToken = jwt.sign(
+      {
+        sub: operator.id,
+        role: "platform_operator_setup",
+        purpose: "mfa_setup",
+        iat: nowSec,
+        exp: nowSec + MFA_SETUP_TTL_SEC,
+      },
+      jwtSecret
+    );
+    return res.status(403).json({
+      error: {
+        code: "mfa_setup_required",
+        message: "mfa setup is required before sign-in",
+        setup_token: setupToken,
+        expires_in: MFA_SETUP_TTL_SEC,
+      },
+    });
+  }
+
+  if (!mfa_code) {
+    return res.status(401).json({
+      error: { code: "mfa_required", message: "mfa code is required" },
+    });
+  }
+  let mfaOk = mfa.verifyTotp(mfa.decryptSecret(operator.mfa_secret), mfa_code);
+  if (!mfaOk) {
+    const hash = mfa.hashRecoveryCode(mfa_code);
+    const rc = await systemPool.query(
+      `SELECT rc.id
+         FROM platform_mfa_recovery_codes rc
+         JOIN platform_operators o ON o.id = rc.operator_id
+        WHERE rc.operator_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND o.is_active = TRUE`,
+      [operator.id, hash]
+    );
+    if (rc.rows.length > 0) {
+      mfaOk = true;
+      await systemPool.query("UPDATE platform_mfa_recovery_codes SET used_at = now() WHERE id = $1", [
+        rc.rows[0].id,
+      ]);
+    }
+  }
+  if (!mfaOk) {
+    return res.status(401).json({
+      error: { code: "unauthenticated", message: "invalid mfa code" },
+    });
+  }
+
+  // Successful login clears the lockout window.
+  await systemPool.query(
+    `UPDATE platform_operators
+        SET failed_login_attempts = 0, locked_until = NULL, updated_at = now()
+      WHERE id = $1`,
+    [operator.id]
+  );
 
   const nowSec = Math.floor(Date.now() / 1000);
   const accessToken = jwt.sign(
@@ -64,6 +160,74 @@ async function login(req, res) {
     expires_in: PLATFORM_TOKEN_TTL_SEC,
     operator: { id: operator.id, name: operator.name, phone: operator.phone },
   });
+}
+
+/**
+ * POST /api/platform/mfa/enroll - start TOTP enrollment for the operator
+ * holding a setup token. Returns the secret once; it is stored encrypted.
+ */
+async function enrollMfa(req, res) {
+  const operator = req.platformOperator;
+  if (operator.mfa_enabled) {
+    return res.status(409).json({ error: { code: "conflict", message: "mfa already enabled" } });
+  }
+  const secret = mfa.generateSecret();
+  await systemPool.query(
+    "UPDATE platform_operators SET mfa_secret = $1, updated_at = now() WHERE id = $2",
+    [mfa.encryptSecret(secret), operator.id]
+  );
+  return res.json({
+    secret,
+    otpauth_url: mfa.buildOtpAuthUrl(secret, operator.phone || operator.id, "RMan Platform"),
+  });
+}
+
+/**
+ * POST /api/platform/mfa/verify - finish enrollment with a TOTP code and
+ * return one-time recovery codes.
+ */
+async function verifyMfa(req, res) {
+  const operator = req.platformOperator;
+  const code = (req.body || {}).code;
+  const result = await systemPool.query(
+    "SELECT mfa_secret, mfa_enabled FROM platform_operators WHERE id = $1",
+    [operator.id]
+  );
+  const row = result.rows[0];
+  if (!row || row.mfa_enabled) {
+    return res.status(409).json({ error: { code: "conflict", message: "mfa already enabled" } });
+  }
+  const secret = mfa.decryptSecret(row.mfa_secret);
+  if (!secret) {
+    return res.status(400).json({ error: { code: "validation_error", message: "enrollment not started" } });
+  }
+  if (!mfa.verifyTotp(secret, code)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid mfa code" } });
+  }
+
+  const recoveryCodes = mfa.generateRecoveryCodes();
+  const client = await systemPool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "UPDATE platform_operators SET mfa_enabled = TRUE, mfa_verified_at = now(), updated_at = now() WHERE id = $1",
+      [operator.id]
+    );
+    await client.query("DELETE FROM platform_mfa_recovery_codes WHERE operator_id = $1", [operator.id]);
+    for (const recoveryCode of recoveryCodes) {
+      await client.query(
+        "INSERT INTO platform_mfa_recovery_codes (operator_id, code_hash) VALUES ($1, $2)",
+        [operator.id, mfa.hashRecoveryCode(recoveryCode)]
+      );
+    }
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  return res.json({ message: "mfa enabled", recovery_codes: recoveryCodes });
 }
 
 /**
@@ -205,9 +369,12 @@ function DEFAULT_WINDOW_LIMIT() {
 
 module.exports = {
   login,
+  enrollMfa,
+  verifyMfa,
   impersonate,
   getTenantQuota,
   setTenantQuota,
   PLATFORM_TOKEN_TTL_SEC,
   IMPERSONATION_TTL_SEC,
+  MFA_SETUP_TTL_SEC,
 };

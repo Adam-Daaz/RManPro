@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-26T20:54:56.544Z",
+  "generatedAt": "2026-12-27T09:02:59.473Z",
   "files": 126,
-  "statements": 795,
+  "statements": 804,
   "counts": {
     "SCOPED": 737,
-    "REVIEW": 50,
-    "UNSCOPED": 8
+    "REVIEW": 53,
+    "UNSCOPED": 14
   },
-  "allowlistEntries": 56,
+  "allowlistEntries": 62,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -7877,24 +7877,160 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/platform.js:b07ac77f6c80",
+      "id": "backend/src/controllers/platform.js:acb11e21fee1",
       "file": "backend/src/controllers/platform.js",
-      "line": 40,
+      "line": 45,
       "function": "login",
       "class": "REVIEW",
       "tables": [
         "platform_operators"
       ],
-      "sql": "SELECT id, name, phone, password_hash, is_active FROM platform_operators WHERE phone = $1",
-      "hash": "b07ac77f6c80",
+      "sql": "SELECT id, name, phone, password_hash, is_active, failed_login_attempts, locked_until, mfa_secret, mfa_enabled FROM platform_operators WHERE phone = $1",
+      "hash": "acb11e21fee1",
       "reason": "statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/platform.js:0ff2b4503fda",
+      "file": "backend/src/controllers/platform.js",
+      "line": 72,
+      "function": "login",
+      "class": "UNSCOPED",
+      "tables": [
+        "platform_operators"
+      ],
+      "sql": "UPDATE platform_operators SET failed_login_attempts = $1, locked_until = $2, updated_at = now() WHERE id = $3",
+      "hash": "0ff2b4503fda",
+      "reason": "primary-key write in login with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
       "allowed": true,
-      "allowReason": "Global table: platform operators are cross-tenant by design (own table, no restaurant_id). Login lookup by phone with systemPool; the password check gates the session."
+      "allowReason": "Global table: platform operator lockout counter is keyed by the operator id loaded by phone; no tenant scope exists on this table."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:c370befc30a1",
+      "file": "backend/src/controllers/platform.js",
+      "line": 120,
+      "function": "login",
+      "class": "REVIEW",
+      "tables": [
+        "platform_mfa_recovery_codes",
+        "platform_operators"
+      ],
+      "sql": "SELECT rc.id FROM platform_mfa_recovery_codes rc JOIN platform_operators o ON o.id = rc.operator_id WHERE rc.operator_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND o.is_active = TRUE",
+      "hash": "c370befc30a1",
+      "reason": "statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/platform.js:46567f932345",
+      "file": "backend/src/controllers/platform.js",
+      "line": 128,
+      "function": "login",
+      "class": "UNSCOPED",
+      "tables": [
+        "platform_mfa_recovery_codes"
+      ],
+      "sql": "UPDATE platform_mfa_recovery_codes SET used_at = now() WHERE id = $1",
+      "hash": "46567f932345",
+      "reason": "primary-key write in login with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
+      "allowed": true,
+      "allowReason": "Global table: one-time recovery code consumed by its own row id after matching the operator id and hash. Platform operators are cross-tenant by design."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:2dc7157bea8e",
+      "file": "backend/src/controllers/platform.js",
+      "line": 141,
+      "function": "login",
+      "class": "UNSCOPED",
+      "tables": [
+        "platform_operators"
+      ],
+      "sql": "UPDATE platform_operators SET failed_login_attempts = 0, locked_until = NULL, updated_at = now() WHERE id = $1",
+      "hash": "2dc7157bea8e",
+      "reason": "primary-key write in login with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
+      "allowed": true,
+      "allowReason": "Global table: clears the lockout counter for the authenticated platform operator id. No tenant scope exists on this table."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:ea5d53242e26",
+      "file": "backend/src/controllers/platform.js",
+      "line": 176,
+      "function": "enrollMfa",
+      "class": "UNSCOPED",
+      "tables": [
+        "platform_operators"
+      ],
+      "sql": "UPDATE platform_operators SET mfa_secret = $1, updated_at = now() WHERE id = $2",
+      "hash": "ea5d53242e26",
+      "reason": "primary-key write in enrollMfa with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
+      "allowed": true,
+      "allowReason": "Global table: stores the encrypted TOTP secret for the operator holding the short-lived setup token."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:a2cd2bfb97b9",
+      "file": "backend/src/controllers/platform.js",
+      "line": 193,
+      "function": "verifyMfa",
+      "class": "REVIEW",
+      "tables": [
+        "platform_operators"
+      ],
+      "sql": "SELECT mfa_secret, mfa_enabled FROM platform_operators WHERE id = $1",
+      "hash": "a2cd2bfb97b9",
+      "reason": "primary-key lookup in verifyMfa; no restaurant_id guard found",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/platform.js:d08ac46877df",
+      "file": "backend/src/controllers/platform.js",
+      "line": 213,
+      "function": "verifyMfa",
+      "class": "UNSCOPED",
+      "tables": [
+        "platform_operators"
+      ],
+      "sql": "UPDATE platform_operators SET mfa_enabled = TRUE, mfa_verified_at = now(), updated_at = now() WHERE id = $1",
+      "hash": "d08ac46877df",
+      "reason": "primary-key write in verifyMfa with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
+      "allowed": true,
+      "allowReason": "Global table: marks MFA enabled for the operator holding the setup token after verifying a TOTP code."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:2d3feac7e894",
+      "file": "backend/src/controllers/platform.js",
+      "line": 216,
+      "function": "verifyMfa",
+      "class": "UNSCOPED",
+      "tables": [
+        "platform_mfa_recovery_codes"
+      ],
+      "sql": "DELETE FROM platform_mfa_recovery_codes WHERE operator_id = $1",
+      "hash": "2d3feac7e894",
+      "reason": "tenant table(s) platform_mfa_recovery_codes read without restaurant_id in verifyMfa",
+      "allowed": true,
+      "allowReason": "Global table: replaces recovery codes for the operator id being verified; platform operators are cross-tenant by design."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:8f8b161be341",
+      "file": "backend/src/controllers/platform.js",
+      "line": 219,
+      "function": "verifyMfa",
+      "class": "REVIEW",
+      "tables": [
+        "platform_mfa_recovery_codes"
+      ],
+      "sql": "INSERT INTO platform_mfa_recovery_codes (operator_id, code_hash) VALUES ($1, $2)",
+      "hash": "8f8b161be341",
+      "reason": "statement built by a helper in verifyMfa; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
+      "allowed": false,
+      "allowReason": ""
     },
     {
       "id": "backend/src/controllers/platform.js:460334bdebfc",
       "file": "backend/src/controllers/platform.js",
-      "line": 90,
+      "line": 254,
       "function": "impersonate",
       "class": "SCOPED",
       "tables": [
@@ -7909,7 +8045,7 @@
     {
       "id": "backend/src/controllers/platform.js:d86aa35291fa",
       "file": "backend/src/controllers/platform.js",
-      "line": 152,
+      "line": 316,
       "function": "getTenantQuota",
       "class": "SCOPED",
       "tables": [
@@ -7924,7 +8060,7 @@
     {
       "id": "backend/src/controllers/platform.js:3e85dc407c3d",
       "file": "backend/src/controllers/platform.js",
-      "line": 175,
+      "line": 339,
       "function": "setTenantQuota",
       "class": "SCOPED",
       "tables": [
@@ -7939,7 +8075,7 @@
     {
       "id": "backend/src/controllers/platform.js:e9e5a5e3084b",
       "file": "backend/src/controllers/platform.js",
-      "line": 180,
+      "line": 344,
       "function": "setTenantQuota",
       "class": "SCOPED",
       "tables": [
@@ -11136,7 +11272,7 @@
     {
       "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
       "file": "backend/src/controllers/tenants.js",
-      "line": 24,
+      "line": 30,
       "function": "provisionTenant",
       "class": "REVIEW",
       "tables": [
@@ -11151,7 +11287,7 @@
     {
       "id": "backend/src/controllers/tenants.js:b99020423649",
       "file": "backend/src/controllers/tenants.js",
-      "line": 33,
+      "line": 39,
       "function": "provisionTenant",
       "class": "SCOPED",
       "tables": [
@@ -11164,39 +11300,39 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/tenants.js:414c66daf14f",
+      "id": "backend/src/controllers/tenants.js:431e9707d7ce",
       "file": "backend/src/controllers/tenants.js",
-      "line": 62,
+      "line": 77,
       "function": "archiveTenant",
       "class": "UNSCOPED",
       "tables": [
         "restaurants"
       ],
-      "sql": "UPDATE restaurants SET archived_at = now() WHERE id = $1",
-      "hash": "414c66daf14f",
+      "sql": "UPDATE restaurants SET archived_at = now() WHERE id = $1 RETURNING id",
+      "hash": "431e9707d7ce",
       "reason": "primary-key write in archiveTenant with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
       "allowed": true,
-      "allowReason": "Support operation guarded by provision secret; archives a tenant by primary key."
+      "allowReason": "Platform operator only: archives a tenant by primary key. Guarded by authenticatePlatformOperator and writes a tenant.archived audit row."
     },
     {
-      "id": "backend/src/controllers/tenants.js:34030e5bcbb4",
+      "id": "backend/src/controllers/tenants.js:bd384664a8c3",
       "file": "backend/src/controllers/tenants.js",
-      "line": 74,
+      "line": 100,
       "function": "restoreTenant",
       "class": "UNSCOPED",
       "tables": [
         "restaurants"
       ],
-      "sql": "UPDATE restaurants SET archived_at = NULL WHERE id = $1",
-      "hash": "34030e5bcbb4",
+      "sql": "UPDATE restaurants SET archived_at = NULL WHERE id = $1 RETURNING id",
+      "hash": "bd384664a8c3",
       "reason": "primary-key write in restoreTenant with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
       "allowed": true,
-      "allowReason": "Support operation guarded by provision secret; restores a tenant by primary key."
+      "allowReason": "Platform operator only: restores a tenant by primary key. Guarded by authenticatePlatformOperator and writes a tenant.restored audit row."
     },
     {
       "id": "backend/src/controllers/tenants.js:c62224f52b7c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 90,
+      "line": 129,
       "function": "exportTenant",
       "class": "SCOPED",
       "tables": [
@@ -11360,19 +11496,19 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/middleware/platform-auth.js:643e80d1b5b8",
+      "id": "backend/src/middleware/platform-auth.js:b6e88c7c3e43",
       "file": "backend/src/middleware/platform-auth.js",
       "line": 39,
-      "function": "authenticatePlatformOperator",
+      "function": "verifyOperator",
       "class": "REVIEW",
       "tables": [
         "platform_operators"
       ],
-      "sql": "SELECT id, name, phone, is_active FROM platform_operators WHERE id = $1",
-      "hash": "643e80d1b5b8",
-      "reason": "primary-key lookup in authenticatePlatformOperator; no restaurant_id guard found",
-      "allowed": true,
-      "allowReason": "Global table: platform operators are cross-tenant by design. The guard loads the operator by the token subject and checks is_active before any platform route runs."
+      "sql": "SELECT id, name, phone, is_active, mfa_enabled FROM platform_operators WHERE id = $1",
+      "hash": "b6e88c7c3e43",
+      "reason": "primary-key lookup in verifyOperator; no restaurant_id guard found",
+      "allowed": false,
+      "allowReason": ""
     },
     {
       "id": "backend/src/middleware/tenant-rate-limit.js:432b0d530af1",

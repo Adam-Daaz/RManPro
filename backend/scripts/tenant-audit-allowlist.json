@@ -205,16 +205,40 @@
       "reason": "Scheduler: markNoShows lists restaurants with systemPool, then marks each restaurant's late bookings on the normal pool inside its tenant context."
     },
     {
-      "id": "backend/src/controllers/tenants.js:414c66daf14f",
-      "reason": "Support operation guarded by provision secret; archives a tenant by primary key."
+      "id": "backend/src/controllers/tenants.js:431e9707d7ce",
+      "reason": "Platform operator only: archives a tenant by primary key. Guarded by authenticatePlatformOperator and writes a tenant.archived audit row."
     },
     {
-      "id": "backend/src/controllers/tenants.js:34030e5bcbb4",
-      "reason": "Support operation guarded by provision secret; restores a tenant by primary key."
+      "id": "backend/src/controllers/tenants.js:bd384664a8c3",
+      "reason": "Platform operator only: restores a tenant by primary key. Guarded by authenticatePlatformOperator and writes a tenant.restored audit row."
     },
     {
       "id": "backend/src/controllers/platform.js:b07ac77f6c80",
       "reason": "Global table: platform operators are cross-tenant by design (own table, no restaurant_id). Login lookup by phone with systemPool; the password check gates the session."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:0ff2b4503fda",
+      "reason": "Global table: platform operator lockout counter is keyed by the operator id loaded by phone; no tenant scope exists on this table."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:46567f932345",
+      "reason": "Global table: one-time recovery code consumed by its own row id after matching the operator id and hash. Platform operators are cross-tenant by design."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:2dc7157bea8e",
+      "reason": "Global table: clears the lockout counter for the authenticated platform operator id. No tenant scope exists on this table."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:ea5d53242e26",
+      "reason": "Global table: stores the encrypted TOTP secret for the operator holding the short-lived setup token."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:d08ac46877df",
+      "reason": "Global table: marks MFA enabled for the operator holding the setup token after verifying a TOTP code."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:2d3feac7e894",
+      "reason": "Global table: replaces recovery codes for the operator id being verified; platform operators are cross-tenant by design."
     },
     {
       "id": "backend/src/middleware/platform-auth.js:643e80d1b5b8",

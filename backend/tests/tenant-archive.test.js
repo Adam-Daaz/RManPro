@@ -9,25 +9,29 @@ const app = require("../src/app");
 const { adminPool } = require("./helpers/db");
 const pool = adminPool;
 const { purgeArchivedTenants } = require("../scripts/purge-archived-tenants");
+const {
+  createOperatorToken,
+  deletePlatformOperator,
+  provisionTenant,
+} = require("./helpers/platform-operator");
 
-const SECRET = "test-provision-secret";
 const PHONE = "0500000094";
 const PASSWORD = "Password@1234";
+
+let operator;
+let operatorToken;
+const auth = () => ({ Authorization: `Bearer ${operatorToken}` });
 
 function hashKey(key) {
   return crypto.createHash("sha256").update(String(key)).digest("hex");
 }
 
 async function archive(restaurantId) {
-  return request(app)
-    .post(`/api/tenants/${restaurantId}/archive`)
-    .set("x-tenant-provision-secret", SECRET);
+  return request(app).post(`/api/tenants/${restaurantId}/archive`).set(auth());
 }
 
 async function restore(restaurantId) {
-  return request(app)
-    .post(`/api/tenants/${restaurantId}/restore`)
-    .set("x-tenant-provision-secret", SECRET);
+  return request(app).post(`/api/tenants/${restaurantId}/restore`).set(auth());
 }
 
 async function login(restaurantId) {
@@ -36,11 +40,14 @@ async function login(restaurantId) {
     .send({ restaurant_id: restaurantId, phone: PHONE, password: PASSWORD });
 }
 
-beforeAll(() => {
-  process.env.TENANT_PROVISION_SECRET = SECRET;
+beforeAll(async () => {
+  const created = await createOperatorToken(app, { phone: "0500000078", name: "Archive Operator" });
+  operator = created.operator;
+  operatorToken = created.token;
 });
 
 afterAll(async () => {
+  await deletePlatformOperator(operator && operator.id);
   await pool.end();
 });
 
@@ -56,10 +63,12 @@ describe("tenant archive lifecycle", () => {
   const channelKey = "rman_archive_test_key";
 
   beforeAll(async () => {
-    const res = await request(app)
-      .post("/api/tenants")
-      .set("x-tenant-provision-secret", SECRET)
-      .send({ name: "Archive Cafe", adminName: "Archive Admin", adminPhone: PHONE, adminPassword: PASSWORD });
+    const res = await provisionTenant(app, operatorToken, {
+      name: "Archive Cafe",
+      adminName: "Archive Admin",
+      adminPhone: PHONE,
+      adminPassword: PASSWORD,
+    });
     restaurantId = res.body.restaurant_id;
 
     const cat = await pool.query(
@@ -98,6 +107,8 @@ describe("tenant archive lifecycle", () => {
   });
 
   afterAll(async () => {
+    await pool.query("DELETE FROM tenant_purge_log WHERE purged_restaurant_id = $1", [restaurantId]).catch(() => {});
+    await pool.query("DELETE FROM audit_log WHERE restaurant_id = $1", [restaurantId]).catch(() => {});
     await pool.query("DELETE FROM aggregator_channels WHERE restaurant_id = $1", [restaurantId]).catch(() => {});
     await pool.query("DELETE FROM order_items WHERE order_id = $1", [orderId]).catch(() => {});
     await pool.query("DELETE FROM orders WHERE id = $1", [orderId]).catch(() => {});
