@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.879.0",
+      ar: "تحسينات الواجهة وإمكانية الوصول: جميع الصفحات (POS، KDS، لوحة التحكم، المنيو، المخزون، الطلبات، العملاء، التشغيل، الإعدادات) بقت تستخدم tokens ومكونات مشتركة. إضافة focus rings عالمية، regions aria-live لرسائل الحالة، تمرير أفقي للجداول الكبيرة، classes مشتركة للحالات الفارغة/التحميل، وفحص accessibility في CI. إصلاح rate limit في تحميل طاولات POS (حد افتراضي 5000 وretry عند 429).",
+      en: "UI and accessibility improvements: all pages (POS, KDS, dashboard, menu, inventory, orders, customers, operations, settings) now use shared tokens and components. Added global focus rings, aria-live status regions, horizontal scroll for large tables, shared empty/loading state classes, and an accessibility CI check. Fixed the POS table-loading rate limit (default 5000 with 429 retry).",
+    },
+    {
       version: "0.862.2",
       ar: "تعديل بسيط في صفحة المعاينة ui-kit: شريط أزرار الطلب في تصور الكاشير بقى ثابت داخل الكارت بدل ما يغطي الأصناف أثناء التصوير. لا تغيير في POS.",
       en: "Small preview page fix: the order action bar in the cashier concept stays inside its card instead of covering items while capturing. No POS change.",
