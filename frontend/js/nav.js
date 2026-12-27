@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.899.0",
+      ar: "P14: جدولة الموظفين وتحليل تكلفة العمل — تم التحقق.",
+      en: "P14: staff scheduling and labor cost analytics — verified.",
+    },
+    {
       version: "0.898.0",
       ar: "P13: حجز الطاولات وقائمة الانتظار — تم التحقق.",
       en: "P13: table reservations and waitlist — verified.",
