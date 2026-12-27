@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.904.0",
+      ar: "P19: تنبيهات الاحتيال وإساءة الاستخدام — تم التحقق.",
+      en: "P19: fraud and abuse alerts — verified.",
+    },
+    {
       version: "0.903.0",
       ar: "P18: تحليل وقت التحضير في المطبخ وتنبيهات الاختناق — تم التحقق.",
       en: "P18: kitchen prep-time analytics and bottleneck alerts — verified.",
