@@ -2,12 +2,18 @@
 
 const request = require("supertest");
 
-jest.mock("../src/ws/server", () => ({ broadcastToRoom: jest.fn() }));
+jest.mock("../src/ws/fanout", () => {
+  const actual = jest.requireActual("../src/ws/fanout");
+  return {
+    ...actual,
+    fanout: { ...actual.fanout, publish: jest.fn(), closeTenant: jest.fn() },
+  };
+});
 
 const app = require("../src/app");
 const { adminPool } = require("./helpers/db");
 const pool = adminPool; // fixture queries use the owner role; the app uses rman_app
-const ws = require("../src/ws/server");
+const { fanout } = require("../src/ws/fanout");
 const { notifyFailedPrintJobs } = require("../src/lib/print-alerts");
 
 const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
@@ -37,7 +43,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  ws.broadcastToRoom.mockClear();
+  fanout.publish.mockClear();
 });
 
 afterAll(async () => {
@@ -46,7 +52,7 @@ afterAll(async () => {
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
 const announced = (ids) =>
-  ws.broadcastToRoom.mock.calls.filter(([, payload]) => ids.includes(payload?.job?.id));
+  fanout.publish.mock.calls.filter(([, payload]) => ids.includes(payload?.job?.id));
 
 describe("print:job_failed alerts", () => {
   it("announces an exhausted job once, to its restaurant room", async () => {

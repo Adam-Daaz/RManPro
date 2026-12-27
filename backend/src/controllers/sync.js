@@ -212,8 +212,8 @@ async function applyQueuedOrder(entry, restaurantId, userId) {
     await client.query("COMMIT");
 
     try {
-      const ws = require("../ws/server");
-      ws.broadcastToRoom(`restaurant:${restaurantId}`, {
+      const { fanout } = require("../ws/fanout");
+      fanout.publish(`restaurant:${restaurantId}`, {
         type: "order:new",
         orderId,
         status: "pending",

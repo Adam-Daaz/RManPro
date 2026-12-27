@@ -402,7 +402,7 @@ async function createOrder(req, res) {
     // broadcast to kitchen WebSocket room (after commit so clients never see a
     // phantom order that failed to persist)
     try {
-      const ws = require("../ws/server");
+      const { fanout } = require("../ws/fanout");
       const room = `restaurant:${order.restaurant_id}`;
       const payload = {
         type: "order:new",
@@ -410,7 +410,7 @@ async function createOrder(req, res) {
         status: "pending",
         restaurant_id: order.restaurant_id,
       };
-      ws.broadcastToRoom(room, payload);
+      fanout.publish(room, payload);
     } catch (e) {
       // WebSocket broadcast is optional (not available in tests); ignore.
     }
@@ -944,10 +944,10 @@ async function changeOrderStatus(req, res) {
     // Broadcast status changes (including KDS recall) so kitchen screens refresh.
     // All broadcasts happen AFTER commit so clients never see a phantom order.
     try {
-      const ws = require("../ws/server");
+      const { fanout } = require("../ws/fanout");
       const room = `restaurant:${order.restaurant_id}`;
       if (status === "confirmed") {
-        ws.broadcastToRoom(room, {
+        fanout.publish(room, {
           type: "order:confirmed",
           orderId: id,
           status,
@@ -955,7 +955,7 @@ async function changeOrderStatus(req, res) {
         });
       }
       if (recallRequested) {
-        ws.broadcastToRoom(room, {
+        fanout.publish(room, {
           type: "order:recalled",
           orderId: id,
           status,
@@ -966,14 +966,14 @@ async function changeOrderStatus(req, res) {
           restaurant_id: order.restaurant_id,
         });
       }
-      ws.broadcastToRoom(room, {
+      fanout.publish(room, {
         type: "order:status",
         orderId: id,
         status,
         restaurant_id: order.restaurant_id,
       });
       if (status === "paid" || status === "cancelled") {
-        ws.broadcastToRoom(room, {
+        fanout.publish(room, {
           type: "order:unlocked",
           orderId: id,
           restaurant_id: order.restaurant_id,
@@ -1134,8 +1134,8 @@ function insertItemStatusLog(client, { restaurantId, orderId, itemId, fromStatus
 
 function broadcastLineChange(restaurantId, payload) {
   try {
-    const ws = require("../ws/server");
-    ws.broadcastToRoom(`restaurant:${restaurantId}`, { ...payload, restaurant_id: restaurantId });
+    const { fanout } = require("../ws/fanout");
+    fanout.publish(`restaurant:${restaurantId}`, { ...payload, restaurant_id: restaurantId });
   } catch (e) {
     // WebSocket broadcast is optional; ignore.
   }
@@ -2120,8 +2120,8 @@ async function lockOrder(req, res) {
     const nameRes = await pool.query("SELECT name FROM staff WHERE id = $1 AND restaurant_id = $2", [req.user.sub, req.restaurant_id]);
     const name = (nameRes.rows[0] && nameRes.rows[0].name) || req.user.role || "staff";
     try {
-      const ws = require("../ws/server");
-      ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
+      const { fanout } = require("../ws/fanout");
+      fanout.publish(`restaurant:${req.restaurant_id}`, {
         type: "order:locked",
         orderId: id,
         locked_by: req.user.sub,
@@ -2164,8 +2164,8 @@ async function unlockOrder(req, res) {
     await client.query("UPDATE orders SET locked_by = NULL, locked_at = NULL WHERE id = $1 AND restaurant_id = $2", [id, req.restaurant_id]);
     await client.query("COMMIT");
     try {
-      const ws = require("../ws/server");
-      ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
+      const { fanout } = require("../ws/fanout");
+      fanout.publish(`restaurant:${req.restaurant_id}`, {
         type: "order:unlocked",
         orderId: id,
         restaurant_id: req.restaurant_id,

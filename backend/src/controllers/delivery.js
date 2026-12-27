@@ -3,7 +3,7 @@
 const { handleError } = require("../lib/http-error");
 
 const { pool } = require("../db/pool");
-const ws = require("../ws/server");
+const { fanout } = require("../ws/fanout");
 
 const VALID_STATUSES = ["out_for_delivery", "delivered", "failed", "cancelled"];
 // Cancelling is a commercial decision, so drivers cannot report it.
@@ -108,7 +108,7 @@ async function assignDriver(req, res) {
     }
     // Dispatch and the driver's phone both listen on the restaurant room, so a
     // reassignment moves the delivery on both screens at once.
-    ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
+    fanout.publish(`restaurant:${req.restaurant_id}`, {
       type: "delivery.updated",
       action: "assigned",
       order_id: result.rows[0].id,
@@ -157,7 +157,7 @@ async function updateDeliveryStatus(req, res) {
       }
       return res.status(404).json({ error: { code: "not_found", message: "delivery order not found" } });
     }
-    ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
+    fanout.publish(`restaurant:${req.restaurant_id}`, {
       type: "delivery.updated",
       action: "status",
       order_id: result.rows[0].id,

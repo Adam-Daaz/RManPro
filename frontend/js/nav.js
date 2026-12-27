@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.859.0",
+      ar: "إصلاحات مراجعة المرحلة 5: كل رسائل WebSocket الإنتاجية (الطلبات، الدفع، المنيو، التوصيل، المزامنة، تنبيه فشل الطباعة) بقت بتمر على fanout.publish عشان توصل بين النسخ لما WS_FANOUT=pg. سكريبت مشغل المنصة بقى يدعم --enable و--disable، وقفل الدخول بيرجع 429 زي الخطة. توثيق المشغل وإعدادات المقاييس اتحدث. لا تغيير في الشاشات.",
+      en: "Phase 5 review fixes: every production WebSocket message (orders, payments, menu, delivery, sync, failed print alerts) now goes through fanout.publish so it reaches all instances with WS_FANOUT=pg. The platform operator script now supports --enable and --disable, and sign-in lockout returns 429 as planned. Operator docs and metrics settings were updated. No screen changes.",
+    },
+    {
       version: "0.858.1",
       ar: "إصلاحان بعد تشغيل CI والتمارين: فحص الموبايل كان بيفشل لأن الثابت MIN_TARGET مش موجود داخل المتصفح، وتمرين الحذف كان بيفشل لأن السكريبت بيعيد استخدام اتصال قاعدة بيانات متصل بالفعل. الاتنين اتصلحوا. لا تغيير في الشاشات.",
       en: "Two fixes found by CI and the drills: the phone layout check failed because MIN_TARGET was not defined in the browser context, and the purge drill failed because the script reused an already connected database client. Both are fixed. No screen changes.",

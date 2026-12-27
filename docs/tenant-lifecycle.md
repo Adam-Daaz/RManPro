@@ -12,9 +12,25 @@ access with the same data.
   `POST /api/platform/login`. The old `TENANT_PROVISION_SECRET` header is gone.
 - Platform operator sign-in needs **mandatory MFA** (TOTP). A new operator
   gets only a short-lived setup token until MFA enrollment is verified.
-- Five wrong passwords lock the operator phone for 15 minutes.
+- Five wrong passwords lock the operator phone for 15 minutes (HTTP 429).
 - Each provision, archive and restore writes an `audit_log` row with the
   operator id (`tenant.provisioned`, `tenant.archived`, `tenant.restored`).
+- First operator:
+
+  ```bash
+  OPERATOR_PHONE=05xxxxxxxx OPERATOR_PASSWORD='strong-password-10+' \
+    node backend/scripts/create-platform-operator.js
+  ```
+
+  The account starts without MFA. First login returns a short-lived setup
+  token; enroll TOTP at `POST /api/platform/mfa/enroll` then verify at
+  `POST /api/platform/mfa/verify`.
+- Disable or re-enable an operator (same phone and password env vars):
+
+  ```bash
+  node backend/scripts/create-platform-operator.js --disable
+  node backend/scripts/create-platform-operator.js --enable
+  ```
 
 ## Retention policy
 

@@ -277,7 +277,7 @@ describe("platform operator", () => {
         expect(bad.status).toBe(401);
       }
       const blocked = await loginPlatform(app, locked);
-      expect(blocked.status).toBe(423);
+      expect(blocked.status).toBe(429);
       expect(blocked.body.error.code).toBe("locked_out");
     } finally {
       await deletePlatformOperator(locked.id);

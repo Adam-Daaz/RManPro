@@ -13,7 +13,12 @@
  *   DATABASE_URL_MIGRATE  owner connection string
  *   DATABASE_URL          fallback when DATABASE_URL_MIGRATE is not set
  *
- * Idempotent for the phone number: an existing account is left unchanged.
+ * Manage an existing account (same phone and password env vars):
+ *   node scripts/create-platform-operator.js --disable   stop sign-in
+ *   node scripts/create-platform-operator.js --enable    allow sign-in again
+ *
+ * Idempotent for the phone number: without a flag an existing account is left
+ * unchanged.
  *
  * The account is created without MFA. On first login the operator gets a
  * short-lived setup token and must enroll TOTP at /api/platform/mfa/enroll
@@ -57,12 +62,35 @@ const pool = new Pool({
 });
 
 async function main() {
-  const existing = await pool.query("SELECT id FROM platform_operators WHERE phone = $1", [phone]);
+  const args = process.argv.slice(2);
+  const disable = args.includes("--disable");
+  const enable = args.includes("--enable");
+  if (disable && enable) fail("use either --enable or --disable, not both");
+
+  const existing = await pool.query(
+    "SELECT id, is_active FROM platform_operators WHERE phone = $1",
+    [phone]
+  );
   if (existing.rows.length > 0) {
+    const row = existing.rows[0];
+    if (disable || enable) {
+      const active = enable ? true : false;
+      await pool.query(
+        "UPDATE platform_operators SET is_active = $1, updated_at = now() WHERE id = $2",
+        [active, row.id]
+      );
+      console.log(
+        `create-platform-operator: account (id=${row.id}, phone=${phone}) is now ${active ? "active" : "disabled"}.`
+      );
+      return;
+    }
     console.log(
-      `create-platform-operator: account with phone ${phone} already exists (id=${existing.rows[0].id}); nothing to do.`
+      `create-platform-operator: account with phone ${phone} already exists (id=${row.id}); nothing to do.`
     );
     return;
+  }
+  if (disable || enable) {
+    fail(`account with phone ${phone} not found; create it first without --enable/--disable`);
   }
   const hash = await bcrypt.hash(password, 10);
   const inserted = await pool.query(

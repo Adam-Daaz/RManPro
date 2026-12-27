@@ -15,7 +15,7 @@ const request = require("supertest");
 const app = require("../src/app");
 const { adminPool } = require("./helpers/db");
 const pool = adminPool; // fixture queries use the owner role; the app uses rman_app
-const ws = require("../src/ws/server");
+const { fanout } = require("../src/ws/fanout");
 
 const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
 
@@ -82,7 +82,7 @@ afterAll(async () => {
 
 describe("PATCH /api/menu/items/:id/availability", () => {
   it("takes an item off sale and pushes the change to the restaurant", async () => {
-    const spy = jest.spyOn(ws, "broadcastToRoom").mockImplementation(() => {});
+    const spy = jest.spyOn(fanout, "publish").mockImplementation(() => {});
     try {
       const res = await setAvailability(cashierToken, itemId, false);
       expect(res.status).toBe(200);

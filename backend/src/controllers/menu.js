@@ -581,8 +581,8 @@ async function setItemAvailability(req, res) {
     await client.query("COMMIT");
 
     try {
-      const ws = require("../ws/server");
-      ws.broadcastToRoom(`restaurant:${req.restaurant_id}`, {
+      const { fanout } = require("../ws/fanout");
+      fanout.publish(`restaurant:${req.restaurant_id}`, {
         type: "menu.item.availability",
         item_id: after.id,
         name: after.name,

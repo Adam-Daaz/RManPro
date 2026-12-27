@@ -2,7 +2,7 @@
 
 // Scheduler path: claim failed print jobs across tenants for one socket event.
 const { systemPool } = require("../db/system-pool");
-const { broadcastToRoom } = require("../ws/server");
+const { fanout } = require("../ws/fanout");
 const { PRINT_MAX_ATTEMPTS } = require("./print-health");
 
 /**
@@ -30,7 +30,7 @@ async function notifyFailedPrintJobs() {
   );
 
   for (const job of result.rows) {
-    broadcastToRoom(`restaurant:${job.restaurant_id}`, {
+    fanout.publish(`restaurant:${job.restaurant_id}`, {
       type: "print:job_failed",
       job: {
         id: job.id,

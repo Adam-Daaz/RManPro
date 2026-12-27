@@ -55,7 +55,7 @@ async function login(req, res) {
     });
   }
   if (operator.locked_until && new Date(operator.locked_until) > new Date()) {
-    return res.status(423).json({
+    return res.status(429).json({
       error: {
         code: "locked_out",
         message: "too many failed attempts; try again later",

@@ -259,8 +259,8 @@ async function addPayment(req, res) {
 
     // Real-time sync: tell kitchen screens that payment status changed.
     try {
-      const ws = require("../ws/server");
-      ws.broadcastToRoom(`restaurant:${restaurantId}`, {
+      const { fanout } = require("../ws/fanout");
+      fanout.publish(`restaurant:${restaurantId}`, {
         type: "order:payment",
         orderId,
         payment_status: updatedOrder.rows[0].payment_status,
