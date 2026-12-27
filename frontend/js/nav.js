@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.884.0",
+      ar: "P0: إغلاق عزل المستأجرين (RLS/leak scan/audits) — verified.",
+      en: "P0: tenant isolation closed (RLS/leak scan/audits) — verified.",
+    },
+    {
       version: "0.883.0",
       ar: "خطة follow-ups كاملة: تحسين تباين النص، فحص visual في CI، وإصلاحات POS. تحديثات ما Nuevo تشمل 0.863.0 حتى 0.883.0.",
       en: "Completed follow-up plan: text contrast, visual check in CI, and POS fixes. This changelog covers releases 0.863.0 to 0.883.0.",
