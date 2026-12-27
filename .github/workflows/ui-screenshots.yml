@@ -1,0 +1,91 @@
+name: UI screenshots
+
+# Phase 0 baseline and before/after screenshots for the UI refresh.
+# Run on demand and download the artifact ui-shots-<label>-<sha>.
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: "Artifact label (for example before or phase-1)"
+        required: false
+        default: "before"
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: restaurant_user
+          POSTGRES_PASSWORD: local_dev_password
+          POSTGRES_DB: restaurant_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restaurant_user -d restaurant"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://rman_app:local_dev_password@localhost:5432/restaurant_test
+      DATABASE_URL_SYSTEM: postgres://rman_system:local_dev_password@localhost:5432/restaurant_test
+      DATABASE_URL_MIGRATE: postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test
+      JWT_SECRET: rman-dev-jwt-secret-change-in-production
+      RMAN_APP_PASSWORD: local_dev_password
+      RMAN_SYSTEM_PASSWORD: local_dev_password
+      TZ: Asia/Riyadh
+      PGTZ: Asia/Riyadh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: backend
+        run: npx playwright install --with-deps chromium
+
+      - name: Apply migrations and seed
+        run: bash database/migrate.sh --with-seed
+
+      - name: Capture screens and journeys
+        working-directory: backend
+        env:
+          BASE_URL: http://localhost:3000
+          UI_LABEL: ${{ inputs.label }}
+          UI_OUT_DIR: ../ui-shots/${{ inputs.label }}
+        run: |
+          nohup npm start > /tmp/rman-ui.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:3000/health
+          npm run ui:baseline
+
+      - name: Upload screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots-${{ inputs.label }}-${{ github.sha }}
+          path: ui-shots/${{ inputs.label }}
+          if-no-files-found: warning

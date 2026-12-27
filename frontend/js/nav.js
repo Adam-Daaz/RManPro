@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.861.0",
+      ar: "خط الأساس لتحسين الواجهة (Phase 0): سكربت ui:baseline بيصور كل الشاشات على 1366×768 و390×844 بالعربي والإنجليزي ويعد ضغطات 3 رحلات (طلب 3 أصناف لطاولة، دفعه، وتحضيره في المطبخ). أضفنا workflow يدوي ui-screenshots لحفظ الصور والتقرير كـ artifact. لا تغيير في الشاشات.",
+      en: "UI refresh baseline (Phase 0): the ui:baseline script captures every screen at 1366x768 and 390x844 in Arabic and English and counts the clicks in 3 journeys (order 3 items for a table, pay it, prepare it in the kitchen). Added a manual ui-screenshots workflow that saves the images and report as an artifact. No screen changes.",
+    },
+    {
       version: "0.860.1",
       ar: "إصلاح فحص الموبايل في شاشة المطبخ: صف الصنف في شاشة المطبخ بقى يلتف على 360px بدل ما أزرار الإلغاء تخرج برا الشاشة. لا تغيير في الشاشات غير ده.",
       en: "Fixed the phone layout check on the kitchen screen: the item row now wraps at 360px instead of letting the cancel buttons overflow past the screen. No other screen changes.",
