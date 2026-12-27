@@ -2671,6 +2671,20 @@ const DICT = {
     sr_load_fail: "Could not load the service requests.",
     sr_pick_table: "Pick a table first.",
   },
+  ur: {
+    brand: "RMan Beam",
+    whats_new: "نیا کیا ہے",
+    save: "محفوظ کریں",
+    cancel: "منسوخ",
+    delete: "حذف",
+    edit: "ترمیم",
+    search: "تلاش",
+    loading: "لوڈ ہو رہا ہے",
+    error: "خرابی",
+    success: "کامیاب",
+    pos_title: "پوائنٹ آف سیل — RMan",
+    skip_to_content: "مواد پر جائیں",
+  },
 };
 
 // One HTML escaper for every page. Values that come from the database (item
@@ -2690,7 +2704,7 @@ function getLang() {
   } catch (e) {
     v = null;
   }
-  return v === "en" ? "en" : "ar";
+  return v === "en" || v === "ur" ? v : "ar";
 }
 
 // Currency comes from the restaurant settings (saved at login / settings page).
@@ -2738,7 +2752,8 @@ function formatMoney(value) {
 function has(key) {
   return (
     (DICT.ar && Object.prototype.hasOwnProperty.call(DICT.ar, key)) ||
-    (DICT.en && Object.prototype.hasOwnProperty.call(DICT.en, key))
+    (DICT.en && Object.prototype.hasOwnProperty.call(DICT.en, key)) ||
+    (DICT.ur && Object.prototype.hasOwnProperty.call(DICT.ur, key))
   );
 }
 
@@ -2749,6 +2764,8 @@ function t(key, params) {
     value = DICT[lang][key];
   } else if (DICT.ar && Object.prototype.hasOwnProperty.call(DICT.ar, key)) {
     value = DICT.ar[key];
+  } else if (DICT.en && Object.prototype.hasOwnProperty.call(DICT.en, key)) {
+    value = DICT.en[key];
   } else {
     value = key;
   }
@@ -2780,7 +2797,7 @@ function paymentLabel(method) {
 }
 
 function applyLanguage(lang) {
-  lang = lang === "en" ? "en" : "ar";
+  lang = lang === "en" || lang === "ur" ? lang : "ar";
   try {
     localStorage.setItem(LANG_KEY, lang);
   } catch (e) {
@@ -2789,7 +2806,7 @@ function applyLanguage(lang) {
   if (typeof document === "undefined") return;
   if (document.documentElement) {
     document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.documentElement.dir = lang === "ar" || lang === "ur" ? "rtl" : "ltr";
   }
   if (typeof document.querySelectorAll !== "function") return;
   document.querySelectorAll("[data-i18n]").forEach((el) => {
@@ -2825,7 +2842,9 @@ function setLang(lang) {
 }
 
 function toggleLanguage() {
-  applyLanguage(getLang() === "ar" ? "en" : "ar");
+  const cur = getLang();
+  const next = cur === "ar" ? "en" : cur === "en" ? "ur" : "ar";
+  applyLanguage(next);
 }
 
 function onChange(handler) {

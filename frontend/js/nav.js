@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.911.0",
+      ar: "P26: ترجمة Urdu (بداية + fallback).",
+      en: "P26: Urdu localization (starter + fallback).",
+    },
+    {
       version: "0.910.0",
       ar: "P25: نسخ احتياطي آلي + استعادة (DR).",
       en: "P25: automated backup + restore (DR).",

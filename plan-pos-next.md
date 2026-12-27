@@ -48,7 +48,7 @@
 - اختبارات: restore drill in CI.
 - إصدار مقترح: 0.910.0.
 
-### P26 — ترجمة Urdu ( localized )
+### P26 — ترجمة Urdu ✅ (0.911.0)
 - الهدف: تقليل سوء تفاهم في المطبخ (فريق Urdu).
 - النطاق: إضافة locale `ur`، ترجمة مفاتيح i18n، RTL support، اختيار لغة per user.
 - الملفات: `frontend/js/i18n.js`, `frontend/js/nav.js`, all `data-i18n`.
