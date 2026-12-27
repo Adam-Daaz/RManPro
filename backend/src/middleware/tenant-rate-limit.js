@@ -17,7 +17,7 @@ const { runWithTenant } = require("../db/tenant-context");
  * tenant isolation still run after this middleware.
  */
 const WINDOW_MS = 15 * 60 * 1000;
-const DEFAULT_LIMIT = 1000;
+const DEFAULT_LIMIT = 5000;
 
 function defaultLimit() {
   const limit = Number(process.env.TENANT_RATE_LIMIT_MAX);

@@ -212,6 +212,12 @@ async function loadTables(options = {}) {
     return;
   }
   if (handleUnauthorized(res)) return;
+  if (res.status === 429) {
+    const retryAfter = Number(res.headers.get("Retry-After")) || 30;
+    if (!quiet) showStatus(t("pos_rate_limited", { seconds: retryAfter }));
+    setTimeout(() => loadTables({ silent: true }), retryAfter * 1000);
+    return;
+  }
   if (!res.ok) {
     if (!quiet) showStatus(t("pos_load_tables_fail", { error: await parseError(res) }));
     return;
@@ -1768,7 +1774,7 @@ function refreshTablesQuietly() {
 }
 window.setInterval(() => {
   if (document.visibilityState === "visible") refreshTablesQuietly();
-}, 30000);
+}, 60000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") refreshTablesQuietly();
 });
