@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.902.0",
+      ar: "P17: برنامج الولاء وتقرير ROI للعروض — تم التحقق.",
+      en: "P17: loyalty program and promotion ROI — verified.",
+    },
+    {
       version: "0.901.0",
       ar: "P16: تتبع طلب العميل وإيصال رقمي (QR) — تم التحقق.",
       en: "P16: customer order tracking and digital receipt (QR) — verified.",
