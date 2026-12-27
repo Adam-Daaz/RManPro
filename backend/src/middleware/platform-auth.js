@@ -45,6 +45,13 @@ async function verifyOperator(req, res, next, expectedRole) {
       error: { code: "unauthenticated", message: "invalid or expired token" },
     });
   }
+  // Access tokens are only issued after MFA enrollment. Re-check the row so a
+  // cleared MFA flag also stops an already issued token.
+  if (expectedRole === "platform_operator" && !operator.mfa_enabled) {
+    return res.status(401).json({
+      error: { code: "unauthenticated", message: "mfa is required for platform operators" },
+    });
+  }
 
   req.platformOperator = operator;
   return next();

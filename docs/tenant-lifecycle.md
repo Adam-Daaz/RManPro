@@ -15,6 +15,9 @@ access with the same data.
 - Five wrong passwords lock the operator phone for 15 minutes (HTTP 429).
 - Each provision, archive and restore writes an `audit_log` row with the
   operator id (`tenant.provisioned`, `tenant.archived`, `tenant.restored`).
+- `POST /api/platform/impersonate` and `GET /api/tenants/:id/export` use the
+  same platform operator guard (active operator with MFA enabled). Each writes
+  an audit row (`auth.impersonated`, `tenant.exported`).
 - First operator:
 
   ```bash
@@ -40,35 +43,19 @@ access with the same data.
   `archived_at` is older than the retention window.
 - Active tenants are never purge candidates.
 
-## Who approves a purge
+## Purge is disabled for now
 
-- Only a **platform operator** may request or run a purge.
-- A purge needs a named approver: `--approved-by "Name"` on the command line or
-  `TENANT_PURGE_APPROVED_BY` in the environment.
-- Without an approver the script refuses and exits 1.
+- Permanent purge is disabled until a deletion policy is approved.
+- Dry run still lists candidates and changes nothing:
 
-## Safe purge procedure
+  ```bash
+  node backend/scripts/purge-archived-tenants.js
+  ```
 
-1. Confirm the tenant is archived and the retention window has passed.
-2. Dry run first (default): prints the candidates and changes nothing.
-
-   ```bash
-   node backend/scripts/purge-archived-tenants.js
-   ```
-
-3. Keep a backup before deleting. The script writes one JSON file per tenant
-   (`TENANT_BACKUP_DIR`, default `<repo>/backups`) and refuses to delete if the
-   backup cannot be written. Copy the file off the server as usual.
-4. Run the purge with an approver:
-
-   ```bash
-   node backend/scripts/purge-archived-tenants.js --execute --approved-by "Owner Name"
-   ```
-
-5. The purge runs in one transaction: all rows with the tenant's
-   `restaurant_id`, then the `restaurants` row. It writes one row to
-   `tenant_purge_log` (purged restaurant id, name, approver, backup path, row
-   counts, time).
+- `--execute` is refused with an error and exit 1, even with `--approved-by`.
+- The monthly `tenant-purge-drill` workflow is disabled.
+- To re-enable, set `PURGE_ENABLED = true` in
+  `backend/scripts/purge-archived-tenants.js` after the policy is approved.
 
 ## Notes
 

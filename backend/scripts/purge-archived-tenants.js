@@ -4,13 +4,11 @@
 // docs/tenant-lifecycle.md.
 //
 // Default run is a dry run: it lists candidates and changes nothing.
-// A real purge needs --execute and a named approver (--approved-by or
-// TENANT_PURGE_APPROVED_BY). It writes one backup file per tenant first and
-// refuses to delete if the backup cannot be written.
+// Permanent purge is disabled until a deletion policy is approved.
+// --execute is refused with an error until PURGE_ENABLED is set to true.
 //
 // Run:
 //   node scripts/purge-archived-tenants.js
-//   node scripts/purge-archived-tenants.js --execute --approved-by "Name"
 //   node scripts/purge-archived-tenants.js --days 90
 
 const fs = require("fs");
@@ -19,6 +17,9 @@ const { Client } = require("pg");
 const { backupTenant } = require("./tenant-backup-drill");
 
 const DEFAULT_RETENTION_DAYS = 90;
+// Disabled after the security review until a deletion policy is approved.
+const PURGE_ENABLED = false;
+const PURGE_DISABLED_MESSAGE = "permanent tenant purge is disabled until a deletion policy is approved";
 
 function retentionDays() {
   const raw = process.env.TENANT_RETENTION_DAYS;
@@ -114,6 +115,9 @@ async function purgeArchivedTenants(
   if (!execute) {
     return { dry_run: true, retention_days: days, candidates };
   }
+  if (!PURGE_ENABLED) {
+    throw new Error(PURGE_DISABLED_MESSAGE);
+  }
   const approver = String(approvedBy || "").trim();
   if (!approver) {
     throw new Error("approvedBy is required to purge archived tenants");
@@ -138,6 +142,10 @@ async function main() {
     process.exit(1);
   }
   const approvedBy = flag("--approved-by") || process.env.TENANT_PURGE_APPROVED_BY || "";
+  if (execute && !PURGE_ENABLED) {
+    console.error(`purge: ${PURGE_DISABLED_MESSAGE}`);
+    process.exit(1);
+  }
   const url =
     process.env.DATABASE_URL_MIGRATE ||
     process.env.DATABASE_URL ||
@@ -159,4 +167,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { purgeArchivedTenants, listCandidates, retentionDays };
+module.exports = { purgeArchivedTenants, listCandidates, retentionDays, PURGE_ENABLED, PURGE_DISABLED_MESSAGE };

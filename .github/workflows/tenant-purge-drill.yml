@@ -1,11 +1,8 @@
 name: Tenant purge drill
 
-# Monthly proof that an archived tenant older than the retention period can be
-# purged: dry run, approved execute, purge log row, backup file, and a restore
-# of that backup into a clean scratch database. Runs on demand too.
+# DISABLED until a deletion policy is approved. The purge script also refuses
+# --execute. To re-enable, restore the schedule and remove `if: ${{ false }}`.
 on:
-  schedule:
-    - cron: "0 4 1 * *"
   workflow_dispatch:
 
 permissions:
@@ -14,6 +11,7 @@ permissions:
 
 jobs:
   purge:
+    if: ${{ false }}
     runs-on: ubuntu-latest
 
     services:

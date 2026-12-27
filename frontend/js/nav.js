@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.860.0",
+      ar: "إصلاحات مراجعة الأمان: الحذف النهائي للمستأجرين (purge) اتقفل في السكريبت (dry-run فقط، و--execute مرفوض) والـ workflow الشهري اتعطل لحد ما تتقرر سياسة الحذف. توكن مشغّل المنصة بقى يترفض لو MFA اتشالت من حسابه حتى لو التوكن قديم. impersonate وexport باقيين تحت platform operator مع MFA وaudit، والمطعم المؤرشف مغطى في login وrefresh والجلسات والمسارات العامة بـWebSocket. الوثائق والاختبارات اتحدثت. لا تغيير في الشاشات.",
+      en: "Security review fixes: permanent tenant purge is disabled in the script (dry run only, --execute refused) and the monthly workflow is disabled until a deletion policy is decided. A platform operator token is now rejected if MFA was cleared on the operator row, even for an old token. Impersonation and export stay under the platform operator guard with MFA and audit, and archived restaurants remain blocked in login, refresh, active sessions, public routes and WebSocket. Docs and tests updated. No screen changes.",
+    },
+    {
       version: "0.859.0",
       ar: "إصلاحات مراجعة المرحلة 5: كل رسائل WebSocket الإنتاجية (الطلبات، الدفع، المنيو، التوصيل، المزامنة، تنبيه فشل الطباعة) بقت بتمر على fanout.publish عشان توصل بين النسخ لما WS_FANOUT=pg. سكريبت مشغل المنصة بقى يدعم --enable و--disable، وقفل الدخول بيرجع 429 زي الخطة. توثيق المشغل وإعدادات المقاييس اتحدث. لا تغيير في الشاشات.",
       en: "Phase 5 review fixes: every production WebSocket message (orders, payments, menu, delivery, sync, failed print alerts) now goes through fanout.publish so it reaches all instances with WS_FANOUT=pg. The platform operator script now supports --enable and --disable, and sign-in lockout returns 429 as planned. Operator docs and metrics settings were updated. No screen changes.",

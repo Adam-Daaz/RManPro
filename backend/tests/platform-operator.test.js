@@ -297,6 +297,33 @@ describe("platform operator", () => {
     expect(asPlatform.body.error.code).toBe("unauthenticated");
   });
 
+  it("rejects platform tokens after MFA is cleared on the operator row", async () => {
+    const created = await createPlatformOperator({
+      phone: "0500000075",
+      name: "No MFA Operator",
+    });
+    const login = await loginPlatform(app, created);
+    expect(login.status).toBe(200);
+    const token = login.body.access_token;
+    try {
+      await pool.query("UPDATE platform_operators SET mfa_enabled = FALSE WHERE id = $1", [
+        created.id,
+      ]);
+      const imp = await request(app)
+        .post("/api/platform/impersonate")
+        .set(auth(token))
+        .send({ restaurant_id: restaurantA });
+      expect(imp.status).toBe(401);
+      expect(imp.body.error.code).toBe("unauthenticated");
+
+      const exp = await request(app).get(`/api/tenants/${restaurantA}/export`).set(auth(token));
+      expect(exp.status).toBe(401);
+      expect(exp.body.error.code).toBe("unauthenticated");
+    } finally {
+      await deletePlatformOperator(created.id);
+    }
+  });
+
   it("impersonates a staff member for 15 minutes and writes an audit row", async () => {
     const res = await request(app)
       .post("/api/platform/impersonate")
