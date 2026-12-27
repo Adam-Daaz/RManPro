@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.898.0",
+      ar: "P13: حجز الطاولات وقائمة الانتظار — تم التحقق.",
+      en: "P13: table reservations and waitlist — verified.",
+    },
+    {
       version: "0.897.0",
       ar: "P12: تنبيهات المخزون اللحظية في نقطة البيع (WebSocket) — تم التحقق.",
       en: "P12: real-time stock alerts at POS (WebSocket) — verified.",
