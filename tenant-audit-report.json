@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T09:02:59.473Z",
+  "generatedAt": "2026-12-27T09:32:10.191Z",
   "files": 126,
   "statements": 804,
   "counts": {
@@ -4881,7 +4881,7 @@
       "allowReason": "Child table (no restaurant_id column): the statement carries the parent id (purchase_order_id / count_id / transfer_id) and the parent row is read scoped first. Allowed after review; Phase 14 adds restaurant_id here."
     },
     {
-      "id": "backend/src/controllers/inventory.js:fdd8db65a57f",
+      "id": "backend/src/controllers/inventory.js:b9f52f4a0989",
       "file": "backend/src/controllers/inventory.js",
       "line": 2912,
       "function": "listLots",
@@ -4891,8 +4891,8 @@
         "inventory_items",
         "inventory_lots"
       ],
-      "sql": "SELECT l.id, l.inventory_item_id, i.name AS item_name, i.unit, l.branch_id, b.name AS branch_name, l.batch_no, l.expiry_date, l.received_qty, l.remaining_qty, l.unit_cost, (l.expiry_date IS NOT NULL AND l.expiry_date < CURRENT_DATE) AS i...",
-      "hash": "fdd8db65a57f",
+      "sql": "SELECT l.id, l.inventory_item_id, i.name AS item_name, i.unit, l.branch_id, b.name AS branch_name, l.batch_no, l.expiry_date::text AS expiry_date, l.received_qty, l.remaining_qty, l.unit_cost, (l.expiry_date IS NOT NULL AND l.expiry_date...",
+      "hash": "b9f52f4a0989",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -9221,7 +9221,7 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/recipes.js:2cbf73e03aea",
+      "id": "backend/src/controllers/recipes.js:480bceb5c095",
       "file": "backend/src/controllers/recipes.js",
       "line": 1337,
       "function": "getRecipeHistory",
@@ -9229,8 +9229,8 @@
       "tables": [
         "recipe_cost_history"
       ],
-      "sql": "SELECT captured_on, price, portion_cost, food_cost, waste_cost, fc_pct, tc_pct, margin FROM recipe_cost_history WHERE restaurant_id = $1 AND recipe_id = $2 ORDER BY captured_on DESC LIMIT $3",
-      "hash": "2cbf73e03aea",
+      "sql": "SELECT captured_on::text AS captured_on, price, portion_cost, food_cost, waste_cost, fc_pct, tc_pct, margin FROM recipe_cost_history WHERE restaurant_id = $1 AND recipe_id = $2 ORDER BY captured_on DESC LIMIT $3",
+      "hash": "480bceb5c095",
       "reason": "",
       "allowed": false,
       "allowReason": ""

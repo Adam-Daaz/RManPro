@@ -1334,7 +1334,7 @@ async function getRecipeHistory(req, res) {
       return res.status(404).json({ error: { code: "not_found", message: "recipe not found" } });
     }
     const result = await pool.query(
-      `SELECT captured_on, price, portion_cost, food_cost, waste_cost, fc_pct, tc_pct, margin
+      `SELECT captured_on::text AS captured_on, price, portion_cost, food_cost, waste_cost, fc_pct, tc_pct, margin
          FROM recipe_cost_history
         WHERE restaurant_id = $1 AND recipe_id = $2
         ORDER BY captured_on DESC LIMIT $3`,

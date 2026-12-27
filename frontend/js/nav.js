@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.854.0",
+      ar: "المرحلة 2 من متابعات عزل المستأجرين: تصحيح مولّد مراجعة المسارات (نوع الحراسة لكل مسار، الـ handlers المكتوبة inline، وربط كل handler بملفه الصحيح) مع اختبار يضمن تطابق الوثيقة. تثبيت توقيت الرياض Asia/Riyadh للاختبارات وقاعدة البيانات في CI وإضافة helper ليوم الرياض واختبار بوابة يمنع تواريخ محلية جديدة. إصلاح إرجاع أعمدة التاريخ DATE في تاريخ تكلفة الوصفات وقوائم الـ lots حتى لا ترجع يومًا للخلف. لا تغيير في الشاشات.",
+      en: "Phase 5 item 2-3: fixed the route audit generator (real guard type per route, inline handlers, and each handler mapped to the right file) with a test that keeps the document in sync. Pinned tests and the database session to Asia/Riyadh in CI, added a Riyadh-day helper and a gate test against new local-date constructors. Fixed DATE column serialization in recipe cost history and inventory lots so a date no longer moves back one day. No screen changes.",
+    },
+    {
       version: "0.853.0",
       ar: "المرحلة 1 من متابعات عزل المستأجرين: إزالة السر المشترك TENANT_PROVISION_SECRET نهائيًا. إنشاء/أرشفة/استرجاع المستأجر تحتاج توكن platform_operator فقط مع صف audit لكل عملية. دخول المنصة أصبح بـ MFA إلزامي (TOTP + رموز استرجاع) وقفل 15 دقيقة بعد 5 محاولات فاشلة. لا تغيير في الشاشات.",
       en: "Phase 5 item 1: removed the shared TENANT_PROVISION_SECRET. Tenant provision, archive and restore now require a platform operator token only, with an audit row for each action. Platform sign-in now requires MFA (TOTP plus recovery codes) and locks out for 15 minutes after 5 failed attempts. No screen changes.",

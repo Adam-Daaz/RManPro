@@ -30,6 +30,8 @@ jobs:
       JWT_SECRET: rman-dev-jwt-secret-change-in-production
       RMAN_APP_PASSWORD: local_dev_password
       RMAN_SYSTEM_PASSWORD: local_dev_password
+      TZ: Asia/Riyadh
+      PGTZ: Asia/Riyadh
 
     steps:
       - name: Checkout

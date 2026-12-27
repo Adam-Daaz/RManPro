@@ -33,6 +33,8 @@ jobs:
       JWT_SECRET: rman-dev-jwt-secret-change-in-production
       RMAN_APP_PASSWORD: local_dev_password
       RMAN_SYSTEM_PASSWORD: local_dev_password
+      TZ: Asia/Riyadh
+      PGTZ: Asia/Riyadh
       TENANT_ID: a0000000-0000-0000-0000-000000000001
 
     steps:

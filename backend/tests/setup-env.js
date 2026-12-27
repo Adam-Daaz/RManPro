@@ -4,13 +4,28 @@
 // environment; make sure `npm test` always declares it.
 process.env.NODE_ENV = process.env.NODE_ENV || "test";
 
+// Reports cut days in the Riyadh day (REPORT_TIME_ZONE). Pin both the Node
+// process and every database session to Asia/Riyadh so no test depends on the
+// machine timezone or on the UTC day boundary.
+process.env.TZ = "Asia/Riyadh";
+
+function withRiyadhTimezone(url) {
+  if (!url || /[?&]options=/.test(url)) return url;
+  return url + (url.includes("?") ? "&" : "?") + "options=" + encodeURIComponent("-c timezone=Asia/Riyadh");
+}
+for (const key of ["TEST_DATABASE_URL", "DATABASE_URL", "DATABASE_URL_MIGRATE", "DATABASE_URL_SYSTEM"]) {
+  if (process.env[key]) process.env[key] = withRiyadhTimezone(process.env[key]);
+}
+
 // Tests truncate orders and write menu rows. Point them at a throwaway database
 // so a local demo keeps its data.
 if (process.env.TEST_DATABASE_URL) {
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 }
 if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant";
+  process.env.DATABASE_URL = withRiyadhTimezone(
+    "postgres://restaurant_user:local_dev_password@localhost:5432/restaurant"
+  );
 }
 // Fixtures, seeds and global truncation use the owner role. The app under test
 // derives its rman_app / rman_system URLs from DATABASE_URL and the passwords.

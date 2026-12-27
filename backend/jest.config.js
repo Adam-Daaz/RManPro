@@ -1,5 +1,9 @@
 "use strict";
 
+// Reports cut days in the Riyadh day. Pin the process timezone before any test
+// worker starts so Date matches the database session timezone set in setup-env.js.
+process.env.TZ = "Asia/Riyadh";
+
 module.exports = {
   testEnvironment: "node",
   testMatch: ["<rootDir>/tests/**/*.test.js"],

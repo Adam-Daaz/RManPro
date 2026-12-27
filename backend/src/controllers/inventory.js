@@ -2911,7 +2911,7 @@ async function listLots(req, res) {
   const result = await pool.query(
     `SELECT l.id, l.inventory_item_id, i.name AS item_name, i.unit,
             l.branch_id, b.name AS branch_name,
-            l.batch_no, l.expiry_date,
+            l.batch_no, l.expiry_date::text AS expiry_date,
             l.received_qty, l.remaining_qty, l.unit_cost,
             (l.expiry_date IS NOT NULL AND l.expiry_date < CURRENT_DATE) AS is_expired,
             l.created_at

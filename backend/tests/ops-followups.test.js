@@ -19,6 +19,7 @@ jest.mock("../src/services/email", () => ({
 const app = require("../src/app");
 const { adminPool } = require("./helpers/db");
 const pool = adminPool; // fixture queries use the owner role; the app uses rman_app
+const { riyadhDay } = require("./helpers/riyadh-day");
 const { sendEmail } = require("../src/services/email");
 const {
   notifyOverdueOrders,
@@ -273,9 +274,7 @@ describe("daily summary", () => {
       [RESTAURANT]
     );
     expect(logged.rowCount).toBe(1);
-    expect(new Date(logged.rows[0].day).toISOString().slice(0, 10)).toBe(
-      at.toISOString().slice(0, 10)
-    );
+    expect(riyadhDay(new Date(logged.rows[0].day))).toBe(riyadhDay(at));
   });
 
   it("leaves the day open when the send fails, so a retry is allowed", async () => {
