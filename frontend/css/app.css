@@ -1798,3 +1798,9 @@ html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
 .shifts-page .card, .reservations-page .card, .tables-qr-page .card, .driver-page .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
 .shifts-page .toolbar, .reservations-page .toolbar, .tables-qr-page .toolbar, .driver-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .shifts-page .table-scroll, .reservations-page .table-scroll, .tables-qr-page .table-scroll, .driver-page .table-scroll { overflow-x: auto; }
+
+/* ── Phase 8 — Settings & Admin ───────────────────────────────────── */
+.settings-operations-page .max, .smtp-setup-page .max, .audit-page .max, .zatca-page .max, .demo-page .max, .self-order-page .max { max-width: 1200px; padding: 0 12px 24px; }
+.settings-operations-page .card, .smtp-setup-page .card, .audit-page .card, .zatca-page .card, .demo-page .card, .self-order-page .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+.settings-operations-page .toolbar, .smtp-setup-page .toolbar, .audit-page .toolbar, .zatca-page .toolbar, .demo-page .toolbar, .self-order-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.settings-operations-page .table-scroll, .smtp-setup-page .table-scroll, .audit-page .table-scroll, .zatca-page .table-scroll, .demo-page .table-scroll, .self-order-page .table-scroll { overflow-x: auto; }
