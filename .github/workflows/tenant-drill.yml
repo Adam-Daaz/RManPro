@@ -1,11 +1,16 @@
 name: Tenant backup drill
 
 # Weekly proof that one tenant's rows can be backed up, removed and restored
-# byte-for-byte. Also runs on demand from the Actions tab.
+# byte-for-byte, with no row or marker from a second tenant, and that the same
+# backup restores into a clean scratch database. Also runs on demand.
 on:
   schedule:
     - cron: "0 3 * * 0"
   workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
 
 jobs:
   drill:
@@ -30,12 +35,15 @@ jobs:
       DATABASE_URL: postgres://rman_app:local_dev_password@localhost:5432/restaurant_test
       DATABASE_URL_SYSTEM: postgres://rman_system:local_dev_password@localhost:5432/restaurant_test
       DATABASE_URL_MIGRATE: postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test
+      SCRATCH_DATABASE_URL: postgres://restaurant_user:local_dev_password@localhost:5432/tenant_drill_scratch
       JWT_SECRET: rman-dev-jwt-secret-change-in-production
       RMAN_APP_PASSWORD: local_dev_password
       RMAN_SYSTEM_PASSWORD: local_dev_password
       TZ: Asia/Riyadh
       PGTZ: Asia/Riyadh
       TENANT_ID: a0000000-0000-0000-0000-000000000001
+      OTHER_TENANT_ID: b0000000-0000-0000-0000-00000000d111
+      OTHER_TENANT_MARKERS: TENANT_B_MARKER_DRILL
 
     steps:
       - name: Checkout
@@ -48,12 +56,27 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
       - name: Install dependencies
         working-directory: backend
         run: npm ci
 
       - name: Apply migrations and seed
         run: bash database/migrate.sh --with-seed
+
+      - name: Prepare second tenant and empty scratch database
+        run: |
+          set -e
+          psql "$DATABASE_URL_MIGRATE" -v ON_ERROR_STOP=1 <<SQL
+          INSERT INTO restaurants (id, name, phone)
+          VALUES ('${OTHER_TENANT_ID}', '${OTHER_TENANT_MARKERS}', '0500000999')
+          ON CONFLICT (id) DO NOTHING;
+          SQL
+          psql "$DATABASE_URL_MIGRATE" -c "DROP DATABASE IF EXISTS tenant_drill_scratch"
+          psql "$DATABASE_URL_MIGRATE" -c "CREATE DATABASE tenant_drill_scratch"
+          DATABASE_URL_MIGRATE="$SCRATCH_DATABASE_URL" bash database/migrate.sh
 
       - name: Tenant backup drill
         id: drill
@@ -67,3 +90,18 @@ jobs:
         if: failure()
         run: |
           echo "Tenant backup drill failed. Check the Tenant backup drill step log." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update GitHub issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="Tenant backup drill failed"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          body="Tenant backup drill failed on ${GITHUB_REF_NAME}. Run: ${run_url}"
+          existing=$(gh issue list --state open --limit 50 --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

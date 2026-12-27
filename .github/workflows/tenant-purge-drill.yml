@@ -1,0 +1,176 @@
+name: Tenant purge drill
+
+# Monthly proof that an archived tenant older than the retention period can be
+# purged: dry run, approved execute, purge log row, backup file, and a restore
+# of that backup into a clean scratch database. Runs on demand too.
+on:
+  schedule:
+    - cron: "0 4 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: restaurant_user
+          POSTGRES_PASSWORD: local_dev_password
+          POSTGRES_DB: restaurant_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restaurant_user -d restaurant"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://rman_app:local_dev_password@localhost:5432/restaurant_test
+      DATABASE_URL_SYSTEM: postgres://rman_system:local_dev_password@localhost:5432/restaurant_test
+      DATABASE_URL_MIGRATE: postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_test
+      SCRATCH_DATABASE_URL: postgres://restaurant_user:local_dev_password@localhost:5432/tenant_purge_scratch
+      JWT_SECRET: rman-dev-jwt-secret-change-in-production
+      RMAN_APP_PASSWORD: local_dev_password
+      RMAN_SYSTEM_PASSWORD: local_dev_password
+      TZ: Asia/Riyadh
+      PGTZ: Asia/Riyadh
+      PURGE_TENANT_ID: c3000000-0000-0000-0000-00000000c301
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Apply migrations and seed
+        run: bash database/migrate.sh --with-seed
+
+      - name: Create archived tenant older than retention (120 days)
+        run: |
+          psql "$DATABASE_URL_MIGRATE" -v ON_ERROR_STOP=1 <<SQL
+          INSERT INTO restaurants (id, name, phone, archived_at)
+          VALUES ('${PURGE_TENANT_ID}', 'Purge Drill Tenant', '0500000777', now() - interval '120 days')
+          ON CONFLICT (id) DO UPDATE SET archived_at = EXCLUDED.archived_at;
+          SQL
+
+      - name: Dry run must list the tenant and change nothing
+        working-directory: backend
+        run: |
+          set -o pipefail
+          node scripts/purge-archived-tenants.js --days 90 | tee /tmp/purge-dry.json
+          node -e '
+            const r = require("/tmp/purge-dry.json");
+            const id = process.env.PURGE_TENANT_ID;
+            if (!r.dry_run || !r.candidates.some((c) => c.id === id)) {
+              console.error("dry run did not list the archived tenant");
+              process.exit(1);
+            }
+          '
+
+      - name: Execute purge with approval
+        working-directory: backend
+        env:
+          TENANT_BACKUP_DIR: /tmp/tenant-purge-backups
+        run: |
+          set -o pipefail
+          node scripts/purge-archived-tenants.js --execute --approved-by "Drill" --days 90 | tee /tmp/purge-run.json
+
+      - name: Create empty scratch database for backup restore
+        run: |
+          set -e
+          psql "$DATABASE_URL_MIGRATE" -c "DROP DATABASE IF EXISTS tenant_purge_scratch"
+          psql "$DATABASE_URL_MIGRATE" -c "CREATE DATABASE tenant_purge_scratch"
+          DATABASE_URL_MIGRATE="$SCRATCH_DATABASE_URL" bash database/migrate.sh
+
+      - name: Verify purge log, zero rows, backup restore
+        working-directory: backend
+        run: |
+          node - <<'NODE'
+          const fs = require("fs");
+          const { Client } = require("pg");
+          (async () => {
+            const id = process.env.PURGE_TENANT_ID;
+            const run = JSON.parse(fs.readFileSync("/tmp/purge-run.json", "utf8"));
+            if (run.dry_run !== false) throw new Error("purge run was not execute mode");
+            const purged = (run.purged || []).find((p) => p.restaurant_id === id);
+            if (!purged) throw new Error("tenant was not purged");
+            if (!fs.existsSync(purged.backup_file)) throw new Error("backup file missing");
+            const backup = JSON.parse(fs.readFileSync(purged.backup_file, "utf8"));
+            if (!backup.tables || !Array.isArray(backup.tables.restaurants) || backup.tables.restaurants.length !== 1) {
+              throw new Error("backup has no restaurant row");
+            }
+
+            const main = new Client({ connectionString: process.env.DATABASE_URL_MIGRATE });
+            await main.connect();
+            try {
+              const remain = await main.query("SELECT count(*)::int AS c FROM restaurants WHERE id = $1", [id]);
+              if (remain.rows[0].c !== 0) throw new Error("tenant row still exists after purge");
+              const logged = await main.query(
+                "SELECT count(*)::int AS c FROM tenant_purge_log WHERE purged_restaurant_id = $1 AND approved_by = $2",
+                [id, "Drill"]
+              );
+              if (logged.rows[0].c !== 1) throw new Error("tenant_purge_log row missing");
+            } finally {
+              await main.end();
+            }
+
+            const { restoreRowsOnClient } = require("./scripts/tenant-backup-drill");
+            const scratch = new Client({ connectionString: process.env.SCRATCH_DATABASE_URL });
+            await scratch.connect();
+            try {
+              await restoreRowsOnClient(scratch, backup.tables);
+              const restored = await scratch.query("SELECT count(*)::int AS c FROM restaurants WHERE id = $1", [id]);
+              if (restored.rows[0].c !== 1) throw new Error("backup did not restore the restaurant row");
+              for (const [table, rows] of Object.entries(backup.tables)) {
+                if (!rows || rows.length === 0) continue;
+                const q = `SELECT count(*)::int AS c FROM "${table}" WHERE ${table === "restaurants" ? "id" : "restaurant_id"} = $1`;
+                const c = await scratch.query(q, [id]);
+                if (c.rows[0].c !== rows.length) throw new Error(`restored count mismatch for ${table}`);
+              }
+            } finally {
+              await scratch.end();
+            }
+            console.log("purge drill verified: dry-run, execute, log, backup and restore OK");
+          })().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          NODE
+
+      - name: Record failure
+        if: failure()
+        run: echo "Tenant purge drill failed. Check the Tenant purge drill step log." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update GitHub issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="Tenant purge drill failed"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          body="Tenant purge drill failed on ${GITHUB_REF_NAME}. Run: ${run_url}"
+          existing=$(gh issue list --state open --limit 50 --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

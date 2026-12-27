@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.858.0",
+      ar: "المرحلة 6 من متابعات عزل المستأجرين: تمرين النسخ بقى يتحقق إن نسخة المستأجر مفيهاش أي صف أو علامة من مستأجر تاني، ويستعيدها في قاعدة scratch نظيفة ويتأكد إن المستأجر الأول بس موجود. أي فشل في تمرين النسخ يفتح GitHub issue تلقائيًا (أو يضيف تعليق لو issue مفتوح). أضفنا تمرين حذف شهري للمستأجر المؤرشف مع تحقق من السجل والنسخة الاحتياطية والاستعادة. وفحص الموبايل بقى إلزامي في CI. لا تغيير في الشاشات.",
+      en: "Phase 5 item 7: the backup drill now checks that the tenant backup holds no row or marker from another tenant, restores it into a clean scratch database, and proves only the first tenant is there. A drill failure opens a GitHub issue automatically (or comments on an open one). Added a monthly purge drill for archived tenants that checks the purge log, backup file and a scratch restore. The phone layout check is now a required CI gate. No screen changes.",
+    },
+    {
       version: "0.857.0",
       ar: "المرحلة 5 من متابعات عزل المستأجرين: بوابة حوكمة systemPool الجديدة (audit:system-pool) بتفشل لو أي ملف جديد استخدم systemPool أو فتح اتصال LISTEN مش مسجل، والحد 12 مسار معتمد موجود في allowlist مع أسباب. قراءة مقاييس المنصة اندمجت في مسار observability الموجود، واتصال استماع WebSocket مسجل كبنية تحتية مش مسار مستأجر. لا تغيير في الشاشات.",
       en: "Phase 5 item 6: new systemPool governance gate (audit:system-pool) fails when a new file uses systemPool or opens an unlisted LISTEN client. The limit stays 12 approved paths, listed with reasons in an allowlist. The platform metrics read now goes through the existing observability path, and the WebSocket listener is documented as infrastructure, not a tenant path. No screen changes.",

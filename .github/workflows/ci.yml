@@ -97,10 +97,8 @@ jobs:
 
       # The phone review used to be manual. This repeats the same checks at
       # 390px and 360px: no sideways scroll, nothing outside the screen.
-      # Warning only for now: a broken browser download or a fussy check must
-      # not block a merge until the check has proven stable for a while.
-      - name: Phone layout (warning only)
-        continue-on-error: true
+      # Mandatory gate (phase 5 decision): a failure blocks the merge.
+      - name: Phone layout (required)
         working-directory: backend
         env:
           BASE_URL: http://localhost:3000
