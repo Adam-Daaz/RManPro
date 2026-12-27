@@ -23,9 +23,14 @@ const HOST = config.host;
 const app = require("./app");
 const { checkDatabase, closePool } = require("./db/pool");
 const wsServer = require("./ws/server");
+const { fanout } = require("./ws/fanout");
 
 const server = http.createServer(app);
 wsServer.attach(server);
+// Cross-instance WebSocket fanout (PostgreSQL LISTEN/NOTIFY). Off by default.
+if (process.env.WS_FANOUT === "pg") {
+  fanout.start().catch((err) => console.error(`ws fanout start: ${err.message}`));
+}
 
 server.listen(PORT, HOST, () => {
   console.log(`RMan API listening on http://${HOST}:${PORT}`);
@@ -152,6 +157,7 @@ function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`${signal} received — shutting down`);
+  fanout.stop();
 
   // سقف زمني حتى لا يتعلّق النشر على اتصال مفتوح.
   const forceExit = setTimeout(() => process.exit(1), 10_000);

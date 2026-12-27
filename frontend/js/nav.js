@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.856.0",
+      ar: "المرحلة 4 من متابعات عزل المستأجرين: توصيل رسائل WebSocket بين السيرفرات عبر PostgreSQL LISTEN/NOTIFY (WS_FANOUT=pg، والافتراضي local). حدث غرفة يوزع محليًا أولاً ثم ينتشر لباقي النسخ، وأمر إغلاق المستأجر المؤرشف يوصل لكل النسخ بكود 4403، مع تجاهل الرسائل غير الصالحة وعدم تكرار رسالة النسخة نفسها. لو الاستماع فشل، التوصيل المحلي يفضل شغال. لا تغيير في الشاشات.",
+      en: "Phase 5 item 5: WebSocket fanout across server instances over PostgreSQL LISTEN/NOTIFY (WS_FANOUT=pg, default local). Room events are delivered locally first, then sent to other instances; tenant archive closes sockets on every instance with 4403. Malformed rooms are ignored and an instance skips its own notification, so no duplicate delivery. A failed listener never blocks local delivery. No screen changes.",
+    },
+    {
       version: "0.855.0",
       ar: "المرحلة 3 من متابعات عزل المستأجرين: المقاييس بقت دائمة في جدول tenant_metrics_windows (نافذة دقيقة لكل مستأجر مع histogram للمدة)، الـ flusher بيكتب عبر runWithTenant كل 10 ثواني، والـ endpoint بيقرأ من قاعدة البيانات ويرجع نفس الشكل بعد أي restart. التنبيهات بتتبعت لإيميل صاحب المطعم وplatform ops مع cooldown في alert_log، والاحتفاظ 30 يوم مدموج مع تنظيف error_log. لا تغيير في الشاشات.",
       en: "Phase 5 item 4: per-tenant metrics are now durable in tenant_metrics_windows (one minute window per tenant with a duration histogram). The flusher writes through runWithTenant every 10s, and /api/internal/metrics reads the window from the database so totals survive restarts and add up across instances. Metric alerts go to the owner email and platform ops with an alert_log cooldown; 30-day retention is merged into the existing error_log prune. No screen changes.",

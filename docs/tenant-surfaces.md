@@ -108,3 +108,18 @@ No export builds its own SQL outside the controller that the audit scans.
   (`kind = metrics_<kind>`, `METRICS_ALERT_COOLDOWN_MINUTES`, default 60).
 - Retention: `METRICS_RETENTION_DAYS` (default 30). Old windows are deleted by
   the existing `error-log.prune()` sweep, so no new systemPool path is added.
+
+## WebSocket fanout across instances (phase 5)
+
+- `WS_FANOUT=local` (default) keeps single-process delivery.
+- `WS_FANOUT=pg` makes `ws/fanout.js` send PostgreSQL `NOTIFY` on channel
+  `rman_ws_fanout` after local delivery. Each instance listens with one
+  dedicated `pg` Client (`application_name = rman-ws-listener`, not from the
+  request pools) and reconnects on error/end (`WS_FANOUT_RECONNECT_MS`).
+- Allowed messages: `room_event` for `restaurant:<uuid>` only, and
+  `close_tenant` for a UUID (archive closes sockets on every instance with
+  4403). Each message carries an instance id, so an instance ignores its own
+  notification and does not deliver twice. Payloads over 7500 bytes are local
+  only (logged warning).
+- Listener failure never blocks local delivery. This listener counts as an
+  infrastructure connection, not a tenant query path.

@@ -5,6 +5,7 @@ const jwt = require("jsonwebtoken");
 
 const { jwtSecret } = require("../config");
 const { isTenantArchived } = require("../services/tenant-status");
+const { setLocalTransport } = require("./fanout");
 
 let wss = null;
 const rooms = new Map(); // room -> Set<WebSocket>
@@ -135,5 +136,8 @@ function broadcastToRoom(room, payload) {
     }
   }
 }
+
+// Route cross-instance fanout deliveries to this process's sockets.
+setLocalTransport({ publish: broadcastToRoom, closeTenant: closeTenantSockets });
 
 module.exports = { attach, broadcastToRoom, closeTenantSockets };

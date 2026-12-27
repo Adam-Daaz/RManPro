@@ -3,7 +3,7 @@
 const bcrypt = require("bcryptjs");
 const z = require("zod");
 const { systemPool } = require("../db/system-pool");
-const { closeTenantSockets } = require("../ws/server");
+const { fanout } = require("../ws/fanout");
 const { recordAudit } = require("../lib/audit");
 
 function operatorDetails(operator) {
@@ -80,8 +80,9 @@ async function archiveTenant(req, res) {
   if (result.rows.length === 0) {
     return res.status(404).json({ error: { code: "not_found", message: "tenant not found" } });
   }
-  // An archived restaurant loses its live sockets at once, not on reconnect.
-  closeTenantSockets(id);
+  // An archived restaurant loses its live sockets at once on every instance,
+  // not on reconnect.
+  fanout.closeTenant(id);
   await recordAudit(systemPool, {
     restaurant_id: id,
     user: { role: "platform_operator" },

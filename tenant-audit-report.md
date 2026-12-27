@@ -1,6 +1,6 @@
 # Tenant audit report (generated)
 
-Scanned 128 files in `backend/src`: **810 statements** touch a tenant table.
+Scanned 129 files in `backend/src`: **810 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|

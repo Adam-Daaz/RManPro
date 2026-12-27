@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-27T09:59:00.181Z",
-  "files": 128,
+  "generatedAt": "2026-12-27T10:11:09.086Z",
+  "files": 129,
   "statements": 810,
   "counts": {
     "SCOPED": 741,
@@ -11317,7 +11317,7 @@
     {
       "id": "backend/src/controllers/tenants.js:bd384664a8c3",
       "file": "backend/src/controllers/tenants.js",
-      "line": 100,
+      "line": 101,
       "function": "restoreTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11332,7 +11332,7 @@
     {
       "id": "backend/src/controllers/tenants.js:c62224f52b7c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 129,
+      "line": 130,
       "function": "exportTenant",
       "class": "SCOPED",
       "tables": [
