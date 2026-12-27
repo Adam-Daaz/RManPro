@@ -19,7 +19,7 @@
 - اختبارات: scheduling + labor cost reports + RLS.
 - إصدار مقترح: 0.906.0.
 
-### P22 — انتهاء الصلاحية FEFO + لوحة الهدر
+### P22 — انتهاء الصلاحية FEFO + لوحة الهدر ✅ (0.907.0)
 - الهدف: تقليل هدر food (ثاني أكبر تكلفة).
 - النطاق: `expiry_date` على `inventory_stock`/`lots`، FEFO при consumption، تنبيهات انتهاء صلاحية، لوحة هدر (قيمة + أسباب).
 - الملفات: `database/migrations/`, `backend/src/services/inventory*`, `frontend/js/inventory*.js`.

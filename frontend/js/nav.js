@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.907.0",
+      ar: "P22: انتهاء صلاحية FEFO + لوحة هدر — تم التحقق.",
+      en: "P22: FEFO expiry + waste dashboard — verified.",
+    },
+    {
       version: "0.906.0",
       ar: "P21: تحسين جدولة الموظفين + توقع تكلفة العمل.",
       en: "P21: staff scheduling optimization + labor forecasting.",
