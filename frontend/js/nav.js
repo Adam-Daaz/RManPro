@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.887.0",
+      ar: "P3: أوامر الشراء + الاستلام — تم التحقق.",
+      en: "P3: purchase orders + receiving — verified.",
+    },
+    {
       version: "0.886.0",
       ar: "P2: KDS في الوقت الفعلي (WebSocket) — تم التحقق.",
       en: "P2: real-time KDS (WebSocket) — verified.",
