@@ -186,8 +186,12 @@ async function insertOrderWithItems(
     // A menu item from another restaurant must never leak its name or be sold here.
     if (menu_item_id) {
       const menuCheck = await client.query(
-        "SELECT name, price, is_available FROM menu_items WHERE id = $1 AND restaurant_id = $2",
-        [menu_item_id, restaurantId]
+        `SELECT mi.name, COALESCE(bp.price, mi.price) AS price, mi.is_available
+           FROM menu_items mi
+           LEFT JOIN menu_item_branch_prices bp
+             ON bp.menu_item_id = mi.id AND bp.branch_id = $3 AND bp.restaurant_id = mi.restaurant_id
+          WHERE mi.id = $1 AND mi.restaurant_id = $2`,
+        [menu_item_id, restaurantId, resolvedBranchId]
       );
       if (menuCheck.rows.length === 0) {
         throw orderError(400, "validation_error", "invalid menu item for this restaurant");
@@ -195,18 +199,16 @@ async function insertOrderWithItems(
       if (menuCheck.rows[0].is_available === false && !allowUnavailable) {
         throw orderError(409, "item_unavailable", `${menuCheck.rows[0].name} is out of stock`);
       }
-      if (it.expected_unit_price !== undefined && it.expected_unit_price !== null) {
-        const livePrice = Number(menuCheck.rows[0].price);
-        if (Number(it.expected_unit_price) !== livePrice) {
-          warnings.push({
-            code: "price_mismatch",
-            menu_item_id,
-            client_price: Number(it.expected_unit_price),
-            server_price: livePrice,
-          });
-        }
-        chargedPrice = livePrice;
+      const livePrice = Number(menuCheck.rows[0].price);
+      if (it.expected_unit_price !== undefined && it.expected_unit_price !== null && Number(it.expected_unit_price) !== livePrice) {
+        warnings.push({
+          code: "price_mismatch",
+          menu_item_id,
+          client_price: Number(it.expected_unit_price),
+          server_price: livePrice,
+        });
       }
+      chargedPrice = livePrice;
     }
 
     // Menu prices are what the guest was told; for an inclusive restaurant VAT
@@ -1678,7 +1680,7 @@ async function addOrderItems(req, res) {
   try {
     await client.query("BEGIN");
     const found = await client.query(
-      `SELECT id, status, payment_status FROM orders
+      `SELECT id, status, payment_status, branch_id FROM orders
         WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
       [orderId, req.restaurant_id]
     );
@@ -1711,8 +1713,12 @@ async function addOrderItems(req, res) {
         });
       }
       const menuCheck = await client.query(
-        "SELECT name, price, is_available FROM menu_items WHERE id = $1 AND restaurant_id = $2",
-        [menuItemId, req.restaurant_id]
+        `SELECT mi.name, COALESCE(bp.price, mi.price) AS price, mi.is_available
+           FROM menu_items mi
+           LEFT JOIN menu_item_branch_prices bp
+             ON bp.menu_item_id = mi.id AND bp.branch_id = $3 AND bp.restaurant_id = mi.restaurant_id
+          WHERE mi.id = $1 AND mi.restaurant_id = $2`,
+        [menuItemId, req.restaurant_id, order.branch_id]
       );
       if (menuCheck.rows.length === 0) {
         await client.query("ROLLBACK");
@@ -1862,7 +1868,12 @@ async function createPublicOrderForRestaurant(req, res, data, restaurantId, orde
   const livePrice = new Map();
   for (const it of data.items) {
     const m = await pool.query(
-      "SELECT id, price, is_available, is_active FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+      `SELECT mi.id, COALESCE(bp.price, mi.price) AS price, mi.is_available, mi.is_active
+         FROM menu_items mi
+         LEFT JOIN menu_item_branch_prices bp
+           ON bp.menu_item_id = mi.id AND bp.restaurant_id = mi.restaurant_id
+          AND bp.branch_id = (SELECT id FROM branches WHERE restaurant_id = $2 AND is_default = TRUE LIMIT 1)
+        WHERE mi.id = $1 AND mi.restaurant_id = $2`,
       [it.menu_item_id, restaurantId]
     );
     if (m.rows.length === 0) {

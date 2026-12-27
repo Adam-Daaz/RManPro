@@ -12,6 +12,9 @@ const {
   updateMenuItem,
   deleteMenuItem,
   setItemAvailability,
+  listBranchPrices,
+  setBranchPrice,
+  deleteBranchPrice,
 } = require("../controllers/menu");
 
 const router = express.Router();
@@ -81,5 +84,16 @@ router.patch(
     await setItemAvailability(req, res);
   }
 );
+
+// Branch-specific price overrides (P9).
+router.get("/items/:id/branch-prices", authenticateToken, mgmt, async (req, res) => {
+  await listBranchPrices(req, res);
+});
+router.put("/items/:id/branch-prices/:branchId", authenticateToken, mgmt, async (req, res) => {
+  await setBranchPrice(req, res);
+});
+router.delete("/items/:id/branch-prices/:branchId", authenticateToken, mgmt, async (req, res) => {
+  await deleteBranchPrice(req, res);
+});
 
 module.exports = router;

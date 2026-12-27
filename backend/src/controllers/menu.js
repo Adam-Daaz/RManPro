@@ -699,6 +699,94 @@ async function publicMenuForRestaurant(res, restaurantId, tableId, tableNumber) 
   });
 }
 
+function isUuid(v) {
+  return typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+}
+
+async function listBranchPrices(req, res) {
+  const restaurantId = req.restaurant_id;
+  const itemId = String(req.params.id || "").trim();
+  if (!isUuid(itemId)) return res.status(400).json({ error: { code: "validation_error", message: "invalid item id" } });
+  try {
+    const result = await pool.query(
+      `SELECT b.id AS branch_id, b.name AS branch_name, p.price
+         FROM branches b
+         LEFT JOIN menu_item_branch_prices p
+           ON p.branch_id = b.id AND p.menu_item_id = $2 AND p.restaurant_id = $1
+        WHERE b.restaurant_id = $1
+        ORDER BY b.is_default DESC, b.name`,
+      [restaurantId, itemId]
+    );
+    res.json({ branch_prices: result.rows.map((r) => ({
+      branch_id: r.branch_id,
+      branch_name: r.branch_name,
+      price: r.price != null ? Number(r.price) : null,
+    })) });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function setBranchPrice(req, res) {
+  const restaurantId = req.restaurant_id;
+  const itemId = String(req.params.id || "").trim();
+  const branchId = String(req.params.branchId || "").trim();
+  if (!isUuid(itemId) || !isUuid(branchId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  }
+  const price = Number(req.body && req.body.price);
+  if (!Number.isFinite(price) || price < 0) {
+    return res.status(400).json({ error: { code: "validation_error", message: "price must be a non-negative number" } });
+  }
+  try {
+    const branchCheck = await pool.query(
+      "SELECT 1 FROM branches WHERE id = $1 AND restaurant_id = $2",
+      [branchId, restaurantId]
+    );
+    if (branchCheck.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "branch not found" } });
+    }
+    const itemCheck = await pool.query(
+      "SELECT 1 FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+      [itemId, restaurantId]
+    );
+    if (itemCheck.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "menu item not found" } });
+    }
+    await pool.query(
+      `INSERT INTO menu_item_branch_prices (restaurant_id, menu_item_id, branch_id, price, updated_at)
+       VALUES ($1, $2, $3, $4, now())
+       ON CONFLICT (restaurant_id, menu_item_id, branch_id)
+       DO UPDATE SET price = EXCLUDED.price, updated_at = now()`,
+      [restaurantId, itemId, branchId, price]
+    );
+    res.json({ ok: true, menu_item_id: itemId, branch_id: branchId, price });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function deleteBranchPrice(req, res) {
+  const restaurantId = req.restaurant_id;
+  const itemId = String(req.params.id || "").trim();
+  const branchId = String(req.params.branchId || "").trim();
+  if (!isUuid(itemId) || !isUuid(branchId)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid id" } });
+  }
+  try {
+    const r = await pool.query(
+      "DELETE FROM menu_item_branch_prices WHERE restaurant_id = $1 AND menu_item_id = $2 AND branch_id = $3",
+      [restaurantId, itemId, branchId]
+    );
+    if (r.rowCount === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "branch price not found" } });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 module.exports = {
   listMenu,
   publicMenu,
@@ -709,4 +797,7 @@ module.exports = {
   updateMenuItem,
   deleteMenuItem,
   setItemAvailability,
+  listBranchPrices,
+  setBranchPrice,
+  deleteBranchPrice,
 };
