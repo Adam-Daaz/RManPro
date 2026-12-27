@@ -36,7 +36,8 @@ const PASSWORD = "Password@1234";
 const PHONE_A = "0500000193";
 const PHONE_B = "0500000192";
 const OPERATOR_PHONE = "0500000189";
-const FIXED_NOW = Date.parse("2026-12-27T12:00:10Z");
+// Keep the fixture inside the 15-minute API window whenever the suite runs.
+const FIXED_NOW = Math.floor(Date.now() / 60000) * 60000 + 10000;
 
 let operatorId;
 let restaurantA;

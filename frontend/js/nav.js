@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.862.1",
+      ar: "إصلاح اختبار إحصاءات المستأجرين اللي كان مربوط بوقت ثابت 12:00 فبيرسب بعد 12:15. الاختبار بقى يحسب الوقت من الساعة الحالية. لا تغيير في الواجهة.",
+      en: "Fixed the durable tenant metrics test that was pinned to a fixed 12:00 time and failed after 12:15. The test now derives its time from the current clock. No UI change.",
+    },
+    {
       version: "0.862.0",
       ar: "المرحلة 1 من تحسين الواجهة: قائمة جانبية مجمعة على الديسكتوب (التشغيل، المنيو والمخزون، التقارير، العملاء والعروض، الإعدادات) بدل الشريط الطويل، وقائمة drawer على الموبايل. شاشتي الكاشير والمطبخ بقوا بشاشة كاملة مع زر قائمة عائم بدل شريط التنقل. أضفنا مكونات موحدة في app.css (تبويبات، شريط أدوات وبحث، جدول بتمرير أفقي، حالة خطأ، زر أيقونة) وصفحة معاينة ui-kit.html غير مربوطة في القائمة.",
       en: "UI refresh Phase 1: a grouped sidebar on desktop (Operations, Menu & Stock, Reports, Customers & Offers, Settings) replaces the long top bar, with a drawer menu on phones. POS and KDS are now full-screen with one floating menu button instead of a navigation bar. Added shared kit components in app.css (tabs, toolbar and search, horizontally scrolling table, error state, icon button) and an unlinked ui-kit.html preview page.",
