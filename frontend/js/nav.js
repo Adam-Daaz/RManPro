@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.895.0",
+      ar: "P11: تصدير/نسخ احتياطي per tenant — تم التحقق.",
+      en: "P11: tenant export/backup — verified.",
+    },
+    {
       version: "0.894.0",
       ar: "P10: توقعات الطلب — تم التحقق.",
       en: "P10: demand forecast — verified.",
