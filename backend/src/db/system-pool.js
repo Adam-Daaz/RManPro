@@ -7,20 +7,26 @@
  * only where the tenant is not known yet or the job is deliberately global,
  * and always with an explicit tenant predicate on the rows you read or write.
  *
- * Allowlist (12 paths; past 12 is stop trigger S1):
- *   1. health check            db/pool.js checkDatabase()
- *   2. authentication          controllers/auth.js login(), services/auth-session.js
- *   3. public tenant lookup    menu.publicMenu, orders.createPublicOrder,
- *                              orders.publicOrderStatus, aggregators.intakeOrder
- *   4. failed-print sweep      lib/print-alerts.js
- *   5. error-log retention     lib/error-log.js prune()
- *   6. no-show sweep           controllers/reservations.js markNoShows()
- *   7. ZATCA retry sweep       controllers/invoices.js processDueSubmissions()
- *   8. email schedule sweep    controllers/email-schedules.js processDueSchedules()
- *   9. ops mail sweeps         services/ops-mail.js
- *  10. manager alert sweep     services/manager-alerts.js runAlertSweep()
- *  11. aggregator push sweep   controllers/aggregators.js pushPending()
- *  12. expiry waste sweep      controllers/inventory.js runExpirySweep()
+ * Allowlist (12 paths max; gate S1 — enforced by scripts/system-pool-audit.js):
+ *   1. health check                        db/pool.js
+ *   2. authentication & platform operations controllers/auth.js,
+ *      services/auth-session.js, middleware/platform-auth.js,
+ *      controllers/platform.js, controllers/tenants.js
+ *   3. public tenant lookup                controllers/menu.js, controllers/orders.js,
+ *      services/tenant-status.js, services/feature-flags.js
+ *   4. failed-print sweep                  lib/print-alerts.js
+ *   5. observability retention/metrics read lib/error-log.js
+ *   6. no-show sweep                       controllers/reservations.js
+ *   7. ZATCA retry sweep                   controllers/invoices.js
+ *   8. email schedule sweep                controllers/email-schedules.js
+ *   9. ops mail sweeps                     services/ops-mail.js
+ *  10. manager alert sweep                 services/manager-alerts.js
+ *  11. aggregator webhook & push           controllers/aggregators.js,
+ *      services/integrations.js
+ *  12. expiry waste sweep                  controllers/inventory.js
+ *
+ * Infrastructure (not a tenant path): ws/fanout.js opens one dedicated
+ * pg Client for LISTEN/NOTIFY on rman_ws_fanout; it runs no tenant queries.
  *
  * Every per-tenant follow-up uses the normal pool inside
  * runWithTenant(tenantId, ...).

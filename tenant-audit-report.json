@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T10:11:09.086Z",
+  "generatedAt": "2026-12-27T10:22:44.215Z",
   "files": 129,
   "statements": 810,
   "counts": {
@@ -11466,9 +11466,24 @@
       "allowReason": ""
     },
     {
+      "id": "backend/src/lib/error-log.js:a26f805ac0a9",
+      "file": "backend/src/lib/error-log.js",
+      "line": 107,
+      "function": "sums",
+      "class": "REVIEW",
+      "tables": [
+        "tenant_metrics_windows"
+      ],
+      "sql": "SELECT restaurant_id, COALESCE(SUM(requests), 0) AS requests, COALESCE(SUM(errors_5xx), 0) AS errors_5xx, COALESCE(SUM(rate_limited), 0) AS rate_limited, ? FROM tenant_metrics_windows WHERE window_start >= $1::timestamptz GROUP BY restau...",
+      "hash": "a26f805ac0a9",
+      "reason": "filter built at run time in sums; confirm the added condition includes restaurant_id",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/lib/error-log.js:98538e5b780b",
       "file": "backend/src/lib/error-log.js",
-      "line": 101,
+      "line": 121,
       "function": "resolveAll",
       "class": "SCOPED",
       "tables": [
@@ -12108,7 +12123,7 @@
     {
       "id": "backend/src/services/metrics-flusher.js:a1d0b948cd5a",
       "file": "backend/src/services/metrics-flusher.js",
-      "line": 34,
+      "line": 35,
       "function": "BUCKET_COLUMNS",
       "class": "SCOPED",
       "tables": [
@@ -12117,21 +12132,6 @@
       "sql": "INSERT INTO tenant_metrics_windows (restaurant_id, window_start, requests, errors_5xx, rate_limited, ?) VALUES ($1, $2, $3, $4, $5, ${BUCKET_COLUMNS.map((_, i) =>",
       "hash": "a1d0b948cd5a",
       "reason": "",
-      "allowed": false,
-      "allowReason": ""
-    },
-    {
-      "id": "backend/src/services/metrics-flusher.js:a26f805ac0a9",
-      "file": "backend/src/services/metrics-flusher.js",
-      "line": 89,
-      "function": "sums",
-      "class": "REVIEW",
-      "tables": [
-        "tenant_metrics_windows"
-      ],
-      "sql": "SELECT restaurant_id, COALESCE(SUM(requests), 0) AS requests, COALESCE(SUM(errors_5xx), 0) AS errors_5xx, COALESCE(SUM(rate_limited), 0) AS rate_limited, ? FROM tenant_metrics_windows WHERE window_start >= $1::timestamptz GROUP BY restau...",
-      "hash": "a26f805ac0a9",
-      "reason": "filter built at run time in sums; confirm the added condition includes restaurant_id",
       "allowed": false,
       "allowReason": ""
     },

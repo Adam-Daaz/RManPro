@@ -71,6 +71,9 @@ jobs:
       - name: Tenant RLS gate
         working-directory: backend
         run: npm run audit:rls -- --pass
+      - name: systemPool governance gate (12 paths max)
+        working-directory: backend
+        run: npm run audit:system-pool -- --pass
 
       - name: Lint
         working-directory: backend

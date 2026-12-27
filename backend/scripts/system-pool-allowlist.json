@@ -1,0 +1,83 @@
+{
+  "max_paths": 12,
+  "paths": [
+    {
+      "id": "health",
+      "reason": "Database reachability check for /health; one SELECT 1.",
+      "files": ["db/pool.js"]
+    },
+    {
+      "id": "authentication_and_platform_operations",
+      "reason": "Login/refresh/logout before tenant context exists, platform operator login/MFA, tenant provision/archive/restore/export and their audit rows.",
+      "files": [
+        "controllers/auth.js",
+        "services/auth-session.js",
+        "middleware/platform-auth.js",
+        "controllers/platform.js",
+        "controllers/tenants.js"
+      ]
+    },
+    {
+      "id": "public_tenant_lookup",
+      "reason": "Public menu/order endpoints, public order status, archived-tenant check and global feature flags resolve the tenant before tenant context exists.",
+      "files": [
+        "controllers/menu.js",
+        "controllers/orders.js",
+        "services/tenant-status.js",
+        "services/feature-flags.js"
+      ]
+    },
+    {
+      "id": "failed_print_sweep",
+      "reason": "Global retry sweep for failed print jobs across restaurants.",
+      "files": ["lib/print-alerts.js"]
+    },
+    {
+      "id": "observability_retention_and_metrics_read",
+      "reason": "error_log/metrics retention sweep and the platform-only metrics window read; both have explicit global scope.",
+      "files": ["lib/error-log.js"]
+    },
+    {
+      "id": "no_show_sweep",
+      "reason": "Global booking sweep that marks no-shows after the grace time.",
+      "files": ["controllers/reservations.js"]
+    },
+    {
+      "id": "zatca_retry_sweep",
+      "reason": "Global retry sweep for pending ZATCA invoice submissions.",
+      "files": ["controllers/invoices.js"]
+    },
+    {
+      "id": "email_schedule_sweep",
+      "reason": "Global sweep that sends due scheduled report emails.",
+      "files": ["controllers/email-schedules.js"]
+    },
+    {
+      "id": "ops_mail_sweeps",
+      "reason": "Overdue kitchen order mail, daily summary mail and shift-close mail across restaurants.",
+      "files": ["services/ops-mail.js"]
+    },
+    {
+      "id": "manager_alert_sweep",
+      "reason": "Global manager alert sweep (late tickets, cash short, low stock, margin).",
+      "files": ["services/manager-alerts.js"]
+    },
+    {
+      "id": "aggregator_webhook_and_push",
+      "reason": "Partner webhook intake maps an external channel to a tenant; pending push sweep delivers outbox rows.",
+      "files": ["controllers/aggregators.js", "services/integrations.js"]
+    },
+    {
+      "id": "expiry_waste_sweep",
+      "reason": "Global FIFO expiry sweep writes waste for expired lots.",
+      "files": ["controllers/inventory.js"]
+    }
+  ],
+  "infrastructure": [
+    {
+      "id": "ws_fanout_listener",
+      "reason": "Single dedicated pg Client for LISTEN/NOTIFY on rman_ws_fanout (no tenant query, not from systemPool).",
+      "files": ["ws/fanout.js"]
+    }
+  ]
+}

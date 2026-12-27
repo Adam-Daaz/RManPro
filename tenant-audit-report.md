@@ -56,7 +56,7 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/tenants.js` | 5 | 2 | 1 | 2 | 0 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/lib/error-log.js` | 7 | 4 | 3 | 0 | 0 |
+| `backend/src/lib/error-log.js` | 8 | 4 | 4 | 0 | 0 |
 | `backend/src/lib/print-alerts.js` | 1 | 0 | 1 | 0 | 0 |
 | `backend/src/lib/print-health.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/middleware/platform-auth.js` | 1 | 0 | 1 | 0 | 0 |
@@ -70,7 +70,7 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/services/kitchen-tickets.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/services/manager-alerts.js` | 9 | 8 | 0 | 1 | 0 |
 | `backend/src/services/metrics-alerts.js` | 3 | 3 | 0 | 0 | 0 |
-| `backend/src/services/metrics-flusher.js` | 2 | 1 | 1 | 0 | 0 |
+| `backend/src/services/metrics-flusher.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/services/ops-mail.js` | 13 | 11 | 1 | 1 | 0 |
 | `backend/src/services/receipts.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/services/tax.js` | 3 | 3 | 0 | 0 | 0 |
@@ -136,9 +136,9 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/platform.js:45` | login | platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT id, name, phone, password_hash, is_active, failed_login_attempts, locked_until, mfa_secret, mfa_enabled FROM platform_operators WHERE phone = $1` |
 | High (read) | `backend/src/controllers/platform.js:120` | login | platform_mfa_recovery_codes, platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT rc.id FROM platform_mfa_recovery_codes rc JOIN platform_operators o ON o.id = rc.operator_id WHERE rc.operator_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND o.is_active = TRUE` |
 | High (read) | `backend/src/controllers/suppliers.js:154` | listSupplierPrices | inventory_items, supplier_prices, suppliers | filter built at run time in listSupplierPrices; confirm the added condition includes restaurant_id | `SELECT p.id, p.inventory_item_id, i.name AS item_name, i.unit, p.supplier_id, s.name AS supplier_name, p.unit_cost, p.source, p.purchase_order_id, p.recorded_at FROM supplier_prices p JOIN inventory_items i ON i.id = p.inventory_item_id ...` |
+| High (read) | `backend/src/lib/error-log.js:107` | sums | tenant_metrics_windows | filter built at run time in sums; confirm the added condition includes restaurant_id | `SELECT restaurant_id, COALESCE(SUM(requests), 0) AS requests, COALESCE(SUM(errors_5xx), 0) AS errors_5xx, COALESCE(SUM(rate_limited), 0) AS rate_limited, ? FROM tenant_metrics_windows WHERE window_start >= $1::timestamptz GROUP BY restau...` |
 | High (read) | `backend/src/services/auth-session.js:106` | parseRefreshToken | refresh_tokens | keyed by staff_id (staff) in parseRefreshToken; confirm the parent row was read scoped, nearest restaurant_id at line 96 | `SELECT id, revoked_at, expires_at, family_id FROM refresh_tokens WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3` |
 | High (read) | `backend/src/services/integrations.js:70` | verifyTenantApiKey | tenant_api_keys | no tenant filter in the literal, but restaurant_id appears at line 70 in verifyTenantApiKey; confirm the statement is covered | `SELECT id, restaurant_id, scopes, revoked_at, expires_at FROM tenant_api_keys WHERE key_hash = $1` |
-| High (read) | `backend/src/services/metrics-flusher.js:89` | sums | tenant_metrics_windows | filter built at run time in sums; confirm the added condition includes restaurant_id | `SELECT restaurant_id, COALESCE(SUM(requests), 0) AS requests, COALESCE(SUM(errors_5xx), 0) AS errors_5xx, COALESCE(SUM(rate_limited), 0) AS rate_limited, ? FROM tenant_metrics_windows WHERE window_start >= $1::timestamptz GROUP BY restau...` |
 | High (read) | `backend/src/services/ops-mail.js:38` | notifyOverdueOrders | order_items, orders, production_units, restaurants | no tenant filter in the literal, but restaurant_id appears at line 38 in notifyOverdueOrders; confirm the statement is covered | `SELECT o.id, o.restaurant_id, o.created_at, o.order_type, o.grand_total, w.unit_name, w.warning_minutes, r.name AS restaurant_name, r.settings FROM orders o JOIN restaurants r ON r.id = o.restaurant_id -- The strictest warning time among...` |
 
 ## The five files the brief named

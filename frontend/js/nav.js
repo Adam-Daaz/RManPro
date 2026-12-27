@@ -216,6 +216,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.857.0",
+      ar: "المرحلة 5 من متابعات عزل المستأجرين: بوابة حوكمة systemPool الجديدة (audit:system-pool) بتفشل لو أي ملف جديد استخدم systemPool أو فتح اتصال LISTEN مش مسجل، والحد 12 مسار معتمد موجود في allowlist مع أسباب. قراءة مقاييس المنصة اندمجت في مسار observability الموجود، واتصال استماع WebSocket مسجل كبنية تحتية مش مسار مستأجر. لا تغيير في الشاشات.",
+      en: "Phase 5 item 6: new systemPool governance gate (audit:system-pool) fails when a new file uses systemPool or opens an unlisted LISTEN client. The limit stays 12 approved paths, listed with reasons in an allowlist. The platform metrics read now goes through the existing observability path, and the WebSocket listener is documented as infrastructure, not a tenant path. No screen changes.",
+    },
+    {
       version: "0.856.0",
       ar: "المرحلة 4 من متابعات عزل المستأجرين: توصيل رسائل WebSocket بين السيرفرات عبر PostgreSQL LISTEN/NOTIFY (WS_FANOUT=pg، والافتراضي local). حدث غرفة يوزع محليًا أولاً ثم ينتشر لباقي النسخ، وأمر إغلاق المستأجر المؤرشف يوصل لكل النسخ بكود 4403، مع تجاهل الرسائل غير الصالحة وعدم تكرار رسالة النسخة نفسها. لو الاستماع فشل، التوصيل المحلي يفضل شغال. لا تغيير في الشاشات.",
       en: "Phase 5 item 5: WebSocket fanout across server instances over PostgreSQL LISTEN/NOTIFY (WS_FANOUT=pg, default local). Room events are delivered locally first, then sent to other instances; tenant archive closes sockets on every instance with 4403. Malformed rooms are ignored and an instance skips its own notification, so no duplicate delivery. A failed listener never blocks local delivery. No screen changes.",

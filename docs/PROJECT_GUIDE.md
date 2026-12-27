@@ -1542,3 +1542,14 @@ paid → توليد XML (UBL 2.1) → QR (TLV/base64) → توقيع بالشه�
 ### 17.5 التراجع (Rollback)
 - `database/rollback/disable_rls_batch1..4.sql` (غير مسجل في migrate.sh).
 - تطبيقها يُعطّل السياسات per batch؛ re-run migrations 95-98 يُعيد التفعيل.
+
+## systemPool governance (phase 5)
+
+`systemPool` is limited to 12 approved cross-tenant paths. The list and reasons
+live in `backend/scripts/system-pool-allowlist.json`; `npm run audit:system-pool`
+(CI gate) fails when a new file uses `systemPool`, when a new dedicated
+`pg.Client` LISTEN connection appears, or when an allowlisted path is unused.
+The WebSocket fanout listener (`ws/fanout.js`, `application_name =
+rman-ws-listener`) is an infrastructure connection (LISTEN only) and is not
+counted as a tenant path. Metrics flush/retention use `runWithTenant` and the
+existing observability path (`lib/error-log.js`); they add no new path.

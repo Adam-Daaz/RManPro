@@ -96,6 +96,26 @@ async function prune({
   };
 }
 
+/**
+ * Global read of durable metrics for the platform metrics endpoint. Kept in
+ * this module so the only cross-tenant read path stays the existing
+ * observability path (no new systemPool path). `since` is always explicit.
+ */
+async function readTenantMetricsSince(since, bucketColumns) {
+  const sums = bucketColumns.map((c) => `COALESCE(SUM(${c}), 0) AS ${c}`).join(",\n         ");
+  return systemPool.query(
+    `SELECT restaurant_id,
+            COALESCE(SUM(requests), 0) AS requests,
+            COALESCE(SUM(errors_5xx), 0) AS errors_5xx,
+            COALESCE(SUM(rate_limited), 0) AS rate_limited,
+            ${sums}
+       FROM tenant_metrics_windows
+      WHERE window_start >= $1::timestamptz
+      GROUP BY restaurant_id`,
+    [since instanceof Date ? since.toISOString() : since]
+  );
+}
+
 async function resolveAll(restaurantId, staffId) {
   const result = await pool.query(
     `UPDATE error_log
@@ -112,6 +132,7 @@ module.exports = {
   countUnresolved,
   resolveAll,
   prune,
+  readTenantMetricsSince,
   RESOLVED_RETENTION_DAYS,
   MAX_ROWS_PER_RESTAURANT,
 };

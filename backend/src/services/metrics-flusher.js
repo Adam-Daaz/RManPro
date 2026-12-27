@@ -10,12 +10,13 @@
  * swallowed: metrics must never break a request.
  *
  * The read is a global aggregate across tenants for the platform metrics
- * endpoint only; it uses systemPool with an explicit time predicate.
+ * endpoint only; it goes through lib/error-log readTenantMetricsSince, which
+ * owns the existing observability cross-tenant path.
  */
 
 const { pool } = require("../db/pool");
-const { systemPool } = require("../db/system-pool");
 const { runWithTenant } = require("../db/tenant-context");
+const { readTenantMetricsSince } = require("../lib/error-log");
 const {
   BUCKET_COUNT,
   drainTenantMetrics,
@@ -84,18 +85,7 @@ function parseWindow(value) {
 }
 
 async function readDurableTenants({ since }) {
-  const sums = BUCKET_COLUMNS.map((c) => `COALESCE(SUM(${c}), 0) AS ${c}`).join(",\n         ");
-  const result = await systemPool.query(
-    `SELECT restaurant_id,
-            COALESCE(SUM(requests), 0) AS requests,
-            COALESCE(SUM(errors_5xx), 0) AS errors_5xx,
-            COALESCE(SUM(rate_limited), 0) AS rate_limited,
-            ${sums}
-       FROM tenant_metrics_windows
-      WHERE window_start >= $1::timestamptz
-      GROUP BY restaurant_id`,
-    [since.toISOString()]
-  );
+  const result = await readTenantMetricsSince(since, BUCKET_COLUMNS);
   const out = {};
   for (const row of result.rows) {
     const buckets = BUCKET_COLUMNS.map((c) => Number(row[c]) || 0);

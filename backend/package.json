@@ -1,6 +1,6 @@
 {
   "name": "rman-backend",
-  "version": "0.856.0",
+  "version": "0.857.0",
   "private": true,
   "description": "RMan — Restaurant Management API (Express + PostgreSQL + WebSocket)",
   "main": "src/index.js",
@@ -20,7 +20,8 @@
     "audit:inventory": "node scripts/tenant-inventory.js",
     "audit:rls": "node scripts/tenant-rls-gate.js",
     "audit:tenant": "node scripts/tenant-audit.js",
-    "audit:routes": "node scripts/tenant-routes.js"
+    "audit:routes": "node scripts/tenant-routes.js",
+    "audit:system-pool": "node scripts/system-pool-audit.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.0",
