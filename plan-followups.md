@@ -11,7 +11,7 @@ Approved ideas from the review, ordered by value.
 | Phase F5 | Add global aria-live status regions | Done (0.874.0) |
 | Phase F6 | Add visual regression tests | Existing workflow only |
 | Phase F7 | Audit color contrast for dark/light themes | Not implemented |
-| Phase F8 | Lazy-load heavy report data | Not implemented |
+| Phase F8 | Lazy-load heavy report data | Done (0.880.0) |
 | Phase F9 | Add end-to-end browser tests for print and discount flows | Existing tests only |
 | Phase F10 | Standardize empty/loading states | Done (0.879.0) |
 
