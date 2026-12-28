@@ -26,7 +26,7 @@ const {
 async function fetchOrderWithItems(orderId, restaurantId, db = pool, { lock = false } = {}) {
   const orderRes = await db.query(
     `SELECT o.*, r.name AS restaurant_name, r.legal_name, r.vat_number AS seller_vat,
-            r.address AS seller_address,
+            r.address AS seller_address, r.currency AS currency,
             r.delivery_fee_taxable, r.service_charge_taxable
        FROM orders o
        JOIN restaurants r ON r.id = o.restaurant_id
@@ -329,6 +329,7 @@ async function buildInvoice(order) {
     invoice_uuid: order.invoice_uuid,
     invoice_hash: order.invoice_hash,
     invoice_type: order.invoice_type,
+    currency: order.currency || "SAR",
     document_type: order.document_type || "invoice",
     billing_reference: billingReference,
     invoice_counter: order.invoice_counter,

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.918.0",
+      ar: "العملة تأتي من إعدادات المطعم في كل الصفحات والإيصالات: صفحة الورديات وفقاتير A4 تستخدم دالة تنسيق واحدة، وواجهة الفاتورة ترجع عملة المطعم. تغيير العملة في تبويب آخر يُحدّث الصفحات المفتوحة تلقائيًا.",
+      en: "Currency comes from the restaurant settings on every page and receipt: the shifts page and A4 invoices use one shared format function, and the invoice API returns the restaurant currency. A currency change in another tab updates open pages.",
+    },
+    {
       version: "0.917.0",
       ar: "تطبيق نقاط البيع المثبت يحدّث نفسه: كاش الخدمة يحمل رقم الإصدار ويحذف الكاش القديم عند التحديث، والصفحات تُجلب من الشبكة أولًا مع بقاء العمل بدون اتصال. عند صدور إصدار جديد يظهر إشعار بزر «إعادة التحميل»، ولا تُحفظ ردود الـ API في الكاش.",
       en: "The installed POS app updates itself: the service worker cache carries the app version and deletes old caches on update, and pages load from the network first while offline selling still works. When a new version is ready a notice appears with a Reload button, and API answers are never cached.",

@@ -4322,6 +4322,13 @@ if (typeof window !== "undefined") {
   // instead of a copy per file. Every page loads this script first.
   window.t = t;
   window.escapeHtml = escapeHtml;
+  window.formatMoney = formatMoney;
+  // Another tab changed the currency: follow it and let pages redraw.
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("storage", (event) => {
+      if (event && event.key === CURRENCY_KEY && event.newValue) setCurrency(event.newValue);
+    });
+  }
 }
 if (typeof module !== "undefined" && module.exports) module.exports = RManI18n;
 

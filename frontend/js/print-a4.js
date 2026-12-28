@@ -9,24 +9,30 @@
 // kick, no CP1256 code page handling. Thermal printers must still go through
 // print-agent/.
 
-function money(value) {
+function money(value, currency) {
   const n = Number(value);
-  return Number.isFinite(n) ? n.toFixed(2) : "0.00";
+  const amount = Number.isFinite(n) ? n.toFixed(2) : "0.00";
+  let label = currency;
+  if (!label && window.RManI18n && typeof window.RManI18n.currencyLabel === "function") {
+    label = window.RManI18n.currencyLabel();
+  }
+  return label ? amount + " " + label : amount;
 }
 
 function buildA4Html(invoice, options) {
   const includePrintButton = !options || options.printButton !== false;
   const items = Array.isArray(invoice.items) ? invoice.items : [];
   const totals = invoice.totals || {};
+  const currency = invoice.currency || null;
   const rows = items
     .map(function (it) {
       return (
         "<tr>" +
         "<td>" + escapeHtml(it.name || "") + "</td>" +
         "<td class=\"num\">" + (it.qty || 0) + "</td>" +
-        "<td class=\"num\">" + money(it.unit_price) + "</td>" +
-        "<td class=\"num\">" + money(it.line_total) + "</td>" +
-        "<td class=\"num\">" + money(it.line_tax_amount) + "</td>" +
+        "<td class=\"num\">" + money(it.unit_price, currency) + "</td>" +
+        "<td class=\"num\">" + money(it.line_total, currency) + "</td>" +
+        "<td class=\"num\">" + money(it.line_tax_amount, currency) + "</td>" +
         "</tr>"
       );
     })
@@ -60,10 +66,10 @@ function buildA4Html(invoice, options) {
     "<table><thead><tr><th>الصنف</th><th class=\"num\">الكمية</th><th class=\"num\">السعر</th><th class=\"num\">الصافي</th><th class=\"num\">الضريبة</th></tr></thead>" +
     "<tbody>" + rows + "</tbody></table>" +
     "<div class=\"totals\">" +
-    "<div><span>المجموع الفرعي</span><span>" + money(totals.tax_exclusive) + "</span></div>" +
-    (Number(totals.discount_total) > 0 ? "<div><span>الخصم</span><span>-" + money(totals.discount_total) + "</span></div>" : "") +
-    "<div><span>الضريبة</span><span>" + money(totals.tax_amount) + "</span></div>" +
-    "<div class=\"grand\"><span>الإجمالي</span><span>" + money(totals.grand_total) + "</span></div>" +
+    "<div><span>المجموع الفرعي</span><span>" + money(totals.tax_exclusive, currency) + "</span></div>" +
+    (Number(totals.discount_total) > 0 ? "<div><span>الخصم</span><span>-" + money(totals.discount_total, currency) + "</span></div>" : "") +
+    "<div><span>الضريبة</span><span>" + money(totals.tax_amount, currency) + "</span></div>" +
+    "<div class=\"grand\"><span>الإجمالي</span><span>" + money(totals.grand_total, currency) + "</span></div>" +
     "</div>" +
     (invoice.qr_payload ? "<div class=\"note\">QR: " + escapeHtml(invoice.qr_payload) + "</div>" : "") +
     "<div class=\"note\">طُبعت من المتصفح (A4) — ليست تذكرة ESC/POS حرارية.</div>" +

@@ -41,7 +41,11 @@ function authHeaders(extra) {
 
 function money(value) {
   const n = Number(value);
-  return Number.isFinite(n) ? n.toFixed(2) : "0.00";
+  if (!Number.isFinite(n)) return "0.00";
+  if (window.RManI18n && typeof window.RManI18n.formatMoney === "function") {
+    return window.RManI18n.formatMoney(n);
+  }
+  return n.toFixed(2);
 }
 
 function when(value) {
