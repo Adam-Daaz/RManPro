@@ -92,6 +92,35 @@
     return path + (q.toString() ? "?" + q.toString() : "");
   }
 
+  function renderServiceButtons() {
+    const main = document.querySelector("main") || document.body;
+    const bar = document.createElement("div");
+    bar.style.cssText = "display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0;";
+    const kinds = ["waiter", "bill", "water", "help"];
+    const labels = { waiter: "طلب نادل", bill: "طلب حساب", water: "طلب ماء", help: "مساعدة" };
+    kinds.forEach((kind) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "add";
+      btn.textContent = labels[kind];
+      btn.addEventListener("click", async () => {
+        try {
+          await fetch("/api/service-requests/public", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ table_id: tableId, kind }),
+          });
+          btn.textContent = labels[kind] + " ✓";
+          setTimeout(() => (btn.textContent = labels[kind]), 1500);
+        } catch (e) {
+          /* ignore */
+        }
+      });
+      bar.appendChild(btn);
+    });
+    main.appendChild(bar);
+  }
+
   async function loadMenu() {
     statusEl.textContent = t("loading_menu");
     try {
@@ -100,6 +129,7 @@
       const data = await res.json();
       tableLabelId = data.table_number ? String(data.table_number) : "";
       renderTableLabel();
+      if (tableId) renderServiceButtons();
       displayedCategories = data.categories || [];
       renderMenu(displayedCategories);
       statusEl.textContent = "";

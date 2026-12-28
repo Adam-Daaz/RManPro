@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.946.0",
+      ar: "طلبات الخدمة من الضيف: أزرار طلب نادل/حساب/ماء/مساعدة في self-order (وضع الطاولة) تُرسل إلى /api/service-requests/public (بدون تسجيل دخول)، مع dedup في الخادم.",
+      en: "Guest service requests: waiter/bill/water/help buttons in self-order (table mode) post to /api/service-requests/public (no login), with server-side dedup.",
+    },
+    {
       version: "0.945.0",
       ar: "وقت التحضير لكل تذكرة: عرض وقت التحضير الفعلي (أقصى prep_seconds بين البنود) على بطاقة KDS، بجانب التقديرات. Backend يُرسل prep_seconds في عناصر الطلب.",
       en: "Per-ticket prep time: KDS card shows the actual preparation time (max prep_seconds across lines), alongside estimates. Backend now sends prep_seconds in order items.",

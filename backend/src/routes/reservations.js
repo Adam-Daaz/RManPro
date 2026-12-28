@@ -10,6 +10,7 @@ const {
   deleteReservation,
   listServiceRequests,
   createServiceRequest,
+  createPublicServiceRequest,
   closeServiceRequest,
 } = require("../controllers/reservations");
 
@@ -47,6 +48,11 @@ serviceRouter.post("/", authenticateToken, posRoles, async (req, res) => {
 });
 serviceRouter.patch("/:id", authenticateToken, posRoles, async (req, res) => {
   await closeServiceRequest(req, res);
+});
+
+// Guest self-order: a table calls for a waiter/bill/water/help without auth.
+serviceRouter.post("/public", async (req, res) => {
+  await createPublicServiceRequest(req, res);
 });
 
 module.exports = router;

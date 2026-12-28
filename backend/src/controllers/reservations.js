@@ -18,6 +18,7 @@ const { runWithTenant } = require("../db/tenant-context");
 const { handleError } = require("../lib/http-error");
 const config = require("../config");
 const { insertOrderWithItems } = require("./orders");
+const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
 
 const REPORT_TIME_ZONE = config.reportTimeZone;
 const RESERVATION_STATUSES = ["requested", "confirmed", "completed", "cancelled", "no_show"];
@@ -369,6 +370,38 @@ async function createServiceRequest(req, res) {
   }
 }
 
+/**
+ * POST /api/service-requests/public — guest self-order service call (no auth).
+ * Resolves the restaurant from the table (or body) like the public order path.
+ */
+async function createPublicServiceRequest(req, res) {
+  const { table_id, kind, note = null, restaurant_id } = req.body || {};
+  if (!SERVICE_KINDS.includes(kind)) {
+    return validationError(res, `kind must be one of: ${SERVICE_KINDS.join(", ")}`);
+  }
+  if (!table_id && !restaurant_id) {
+    return validationError(res, "table_id or restaurant_id is required");
+  }
+  let rid = restaurant_id;
+  if (table_id) {
+    const t = await systemPool.query("SELECT restaurant_id FROM tables WHERE id = $1", [table_id]);
+    if (t.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "table not found" } });
+    }
+    rid = t.rows[0].restaurant_id;
+  }
+  if (!rid) {
+    return validationError(res, "restaurant could not be resolved");
+  }
+  if (await isTenantArchived(rid)) {
+    return tenantArchived(res);
+  }
+  await runWithTenant(rid, async () => {
+    req.restaurant_id = rid;
+    await createServiceRequest(req, res);
+  });
+}
+
 /** PATCH /api/service-requests/:id — close it as done or cancelled. */
 async function closeServiceRequest(req, res) {
   const { status = "done" } = req.body || {};
@@ -403,6 +436,7 @@ module.exports = {
   deleteReservation,
   listServiceRequests,
   createServiceRequest,
+  createPublicServiceRequest,
   closeServiceRequest,
   RESERVATION_STATUSES,
   SERVICE_KINDS,

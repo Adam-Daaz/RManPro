@@ -25,7 +25,7 @@
 | 5 | 5. KOT فروق فقط | 0.942.0 | منفّذ جزئيًا (production units) |
 | 6 | 6. تلوين الطاولات المتأخرة | 0.943.0 | تم (12fc1c9+Phase6) |
 | 7 | 7. قياس وقت التحضير لكل تذكرة | 0.945.0 | تم (Phase 7 KDS) |
-| 8 | 8. طلبات الخدمة (table calls) | 0.945.0 | منفّذ جزئيًا (backend + صفحة) |
+| 8 | 8. طلبات الخدمة (table calls) | 0.946.0 | تم (Phase 8 public + UI) |
 | 9 | 9. تذكيرات الحجز / no-show | 0.946.0 | منفّذ جزئيًا (seating + sweep) |
 | 10 | 10. SaaS onboarding (بدون بوابة دفع) | 0.947.0 | selfServeSignup موجود (env-gated) |
 | 11 | 11. Backup restore drill في CI | 0.948.0 | drill مُؤتمت في CI |
