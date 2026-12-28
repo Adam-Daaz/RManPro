@@ -81,6 +81,18 @@ async function main() {
 
     cashierToken = await login(phone, CASHIER_PASSWORD);
     await closeAnyOpenShift(cashierToken);
+    // Tests earlier in the suite may leave shifts open for other staff, and only
+    // one open shift per restaurant is allowed. Close them as admin so this
+    // cashier can open its own shift.
+    const allShifts = await api(adminToken, "GET", "/api/shifts");
+    for (const s of (allShifts.data && allShifts.data.shifts) || []) {
+      if (s.status === "open") {
+        await api(adminToken, "POST", `/api/shifts/${s.id}/close`, {
+          counted_cash: 0,
+          difference_note: "cleanup",
+        });
+      }
+    }
 
     browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
