@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.937.0",
+      ar: "إخفاء طلبات KDS المدفوعة التي خُدمت بالكامل، تسجيل دخول متعدد المطاعم (التحقق من كلمة المرور أولاً ثم اختيار المطعم)، تبويبات ونوافذ منبثقة في صفحات المخزون ولوحة التحكم، وتبسيط كود تسجيل الدخول وتصدير الأسرار.",
+      en: "Hide fully served paid orders from KDS, password-first multi-restaurant login (verify password then choose restaurant), inventory and dashboard tabs with modal forms, and simplify login and secret-stripping code.",
+    },
+    {
       version: "0.936.0",
       ar: "إغلاق التسجيل الذاتي افتراضياً، إزالة الأسرار من تصدير المستأجر، التحقق من خلو recipes.html من أخطاء JavaScript (لا أخطاء)، التحقق من خلو التصدير من أعمدة الأسرار، وإصلاح الاختبارات الفاشلة.",
       en: "Gate self-serve signup (closed by default), strip secrets from tenant export, verify recipes.html has no JS errors, verify export has no secret columns, fix failing tests.",
