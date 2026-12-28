@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.935.0",
+      ar: "إغلاق التسجيل الذاتي افتراضياً، إزالة الأسرار من تصدير المستأجر، التحقق من خلو recipes.html من أخطاء JavaScript (لا أخطاء)، التحقق من خلو التصدير من أعمدة الأسرار، وإصلاح الاختبارات الفاشلة.",
+      en: "Gate self-serve signup (closed by default), strip secrets from tenant export, verify recipes.html has no JS errors, verify export has no secret columns, fix failing tests.",
+    },
+    {
       version: "0.934.0",
       ar: "مراجعة أداء صفحات الإدارة على الهاتف: فحص تخطيط 390/360px (mobile-check) — تعذر تشغيل Chromium في بيئة البناء (مكتبات نظام)، والصفحات المراجعة (materials, recipes) لا تمرير أفقي في CSS. لا تغييرات إضافية.",
       en: "Mobile admin-page review: 390/360px layout check (mobile-check) — Chromium could not launch in the build environment (missing system libraries); reviewed materials and recipes CSS for horizontal scroll. No further changes.",
