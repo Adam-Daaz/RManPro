@@ -1,10 +1,10 @@
 # Tenant audit report (generated)
 
-Scanned 130 files in `backend/src`: **835 statements** touch a tenant table.
+Scanned 130 files in `backend/src`: **836 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 759 | filters or inserts `restaurant_id` |
+| SCOPED | 760 | filters or inserts `restaurant_id` |
 | REVIEW | 61 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 15 | no tenant filter in the statement |
 
@@ -36,7 +36,7 @@ Allowlist: 64 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/mfa.js` | 17 | 17 | 0 | 0 | 0 |
 | `backend/src/controllers/modifiers.js` | 17 | 17 | 0 | 0 | 0 |
 | `backend/src/controllers/monitoring.js` | 7 | 7 | 0 | 0 | 0 |
-| `backend/src/controllers/orders.js` | 64 | 62 | 2 | 0 | 0 |
+| `backend/src/controllers/orders.js` | 65 | 63 | 2 | 0 | 0 |
 | `backend/src/controllers/payments.js` | 27 | 27 | 0 | 0 | 0 |
 | `backend/src/controllers/platform.js` | 14 | 4 | 4 | 6 | 0 |
 | `backend/src/controllers/prep-estimate.js` | 1 | 1 | 0 | 0 | 0 |
@@ -133,7 +133,7 @@ Allowlist: 64 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/invoices.js:546` | processDueSubmissions | invoice_submissions | no tenant filter in the literal, but restaurant_id appears at line 546 in processDueSubmissions; confirm the statement is covered | `SELECT id, restaurant_id FROM invoice_submissions WHERE status = 'rejected' AND attempts < 10 AND (next_retry_at IS NULL OR next_retry_at <= now()) ORDER BY next_retry_at NULLS FIRST, created_at LIMIT $1` |
 | High (read) | `backend/src/controllers/menu.js:625` | publicMenu | tables | primary-key lookup in publicMenu; nearest restaurant_id mention at line 625 | `SELECT restaurant_id, table_number FROM tables WHERE id = $1` |
 | High (read) | `backend/src/controllers/orders.js:1884` | createPublicOrder | tables | primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1884 | `SELECT restaurant_id FROM tables WHERE id = $1` |
-| High (read) | `backend/src/controllers/orders.js:2055` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2055 | `SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
+| High (read) | `backend/src/controllers/orders.js:2062` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2062 | `SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
 | High (read) | `backend/src/controllers/platform.js:45` | login | platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT id, name, phone, password_hash, is_active, failed_login_attempts, locked_until, mfa_secret, mfa_enabled FROM platform_operators WHERE phone = $1` |
 | High (read) | `backend/src/controllers/platform.js:120` | login | platform_mfa_recovery_codes, platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT rc.id FROM platform_mfa_recovery_codes rc JOIN platform_operators o ON o.id = rc.operator_id WHERE rc.operator_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND o.is_active = TRUE` |
 | High (read) | `backend/src/controllers/reservations.js:345` | noShowReport | table_reservations | filter built at run time in noShowReport; confirm the added condition includes restaurant_id | `SELECT count(*)::int AS total, count(*) FILTER (WHERE status = 'no_show')::int AS no_show FROM table_reservations ?` |
@@ -154,7 +154,7 @@ The brief said these files already showed tenant mismatches. What the scan finds
 | File | Statements | SCOPED | REVIEW | UNSCOPED | What it means |
 |---|---|---|---|---|---|
 | `backend/src/controllers/inventory.js` | 128 | 104 | 23 | 1 | Stock and lot queries are keyed by `inventory_item_id` and `branch_id`, not by `restaurant_id`. Each REVIEW entry must be checked against the item or branch lookup that precedes it (Phase 6). The one UNSCOPED entry is `runExpirySweep`, a scheduler, and is on the allowlist. |
-| `backend/src/controllers/orders.js` | 64 | 62 | 2 | 0 | No UNSCOPED statement. The REVIEW entries are primary-key lookups (`id`, `order_id`) and locks; each must resolve through a scoped order first (Phase 5). |
+| `backend/src/controllers/orders.js` | 65 | 63 | 2 | 0 | No UNSCOPED statement. The REVIEW entries are primary-key lookups (`id`, `order_id`) and locks; each must resolve through a scoped order first (Phase 5). |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | Every statement carries `restaurant_id`; nothing to fix here. |
 | `backend/src/controllers/print.js` | 12 | 12 | 0 | 0 | `listPrintJobs` builds its WHERE at run time and starts with `restaurant_id = $1` at line 103. `createPrintJob` looks up by primary key; check it in Phase 5. |
 | `backend/src/controllers/mfa.js` | 17 | 17 | 0 | 0 | Every lookup is keyed by `staff_id`, taken from the verified token (`req.user.id`), so no statement needs a tenant filter. Phase 5 still adds a cross-tenant test: a staff id from another tenant must not pass. |

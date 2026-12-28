@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.949.0",
+      ar: "طلب ذاتي kiosk/pickup: وضع mode (table/pickup/kiosk) مع order_type takeaway، وتعطيل self-order per restaurant.",
+      en: "Self-order kiosk/pickup: mode param (table/pickup/kiosk) with takeaway orders and per-restaurant self-order toggle.",
+    },
+    {
       version: "0.948.0",
       ar: "KOT فروق فقط: إرسال المضاف + إشعار منفصل للإلغاء/الخفض، بلا إعادة طباعة كاملة.",
       en: "KOT diffs only: added lines plus a separate cancellation/qty-reduction notice, no full reprint.",

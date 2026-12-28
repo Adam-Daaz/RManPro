@@ -4,6 +4,7 @@
   const params = new URLSearchParams(window.location.search);
   const tableId = params.get("table") || params.get("table_id");
   const restaurantId = params.get("restaurant") || params.get("restaurant_id");
+  const mode = (params.get("mode") || (tableId ? "table" : "pickup")).toLowerCase();
 
   const menuEl = document.getElementById("menu");
   const statusEl = document.getElementById("status");
@@ -245,7 +246,12 @@
     statusEl.textContent = t("sending_order");
     try {
       const body = { items };
-      if (tableId) body.table_id = tableId;
+      if (mode === "table" && tableId) {
+        body.table_id = tableId;
+        body.order_type = "dine_in";
+      } else {
+        body.order_type = "takeaway";
+      }
       if (restaurantId) body.restaurant_id = restaurantId;
       const res = await fetch("/api/orders/public", {
         method: "POST",

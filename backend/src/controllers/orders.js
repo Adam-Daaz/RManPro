@@ -1895,6 +1895,13 @@ async function createPublicOrder(req, res) {
     return tenantArchived(res);
   }
 
+  // Self-order can be turned off per restaurant (kiosk/pickup mode gating).
+  const rSettings = await systemPool.query("SELECT settings FROM restaurants WHERE id = $1", [restaurantId]);
+  const restaurantSettings = (rSettings.rows[0] && rSettings.rows[0].settings) || {};
+  if (restaurantSettings.self_order_enabled === false) {
+    return res.status(403).json({ error: { code: "self_order_disabled", message: "self order is disabled" } });
+  }
+
   const orderType = data.order_type || (data.table_id ? "dine_in" : "takeaway");
   const table_id = data.table_id || null;
 
