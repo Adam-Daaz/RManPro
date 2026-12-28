@@ -246,6 +246,11 @@ async function selfServeSignup(req, res) {
       [restaurantId, adminName, adminPhone, passwordHash]
     );
     adminId = staff.rows[0].id;
+    // Default branch for the new restaurant.
+    await client.query(
+      "INSERT INTO branches (restaurant_id, name) VALUES ($1, $2)",
+      [restaurantId, "Main"]
+    );
     await client.query("COMMIT");
   } catch (err) {
     try { await client.query("ROLLBACK"); } catch (e) { /* ignore */ }

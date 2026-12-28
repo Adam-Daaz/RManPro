@@ -1,10 +1,10 @@
 # Tenant audit report (generated)
 
-Scanned 130 files in `backend/src`: **836 statements** touch a tenant table.
+Scanned 130 files in `backend/src`: **837 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 760 | filters or inserts `restaurant_id` |
+| SCOPED | 761 | filters or inserts `restaurant_id` |
 | REVIEW | 61 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 15 | no tenant filter in the statement |
 
@@ -53,7 +53,7 @@ Allowlist: 64 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/suppliers.js` | 9 | 8 | 1 | 0 | 0 |
 | `backend/src/controllers/sync.js` | 4 | 4 | 0 | 0 | 0 |
 | `backend/src/controllers/tables.js` | 3 | 3 | 0 | 0 | 0 |
-| `backend/src/controllers/tenants.js` | 8 | 3 | 3 | 2 | 0 |
+| `backend/src/controllers/tenants.js` | 9 | 4 | 3 | 2 | 0 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/error-log.js` | 8 | 4 | 4 | 0 | 0 |

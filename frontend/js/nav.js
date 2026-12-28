@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.951.0",
+      ar: "SaaS onboarding: صفحة تسجيل + إنشاء مطعم/admin + فرع افتراضي (بدون بوابة دفع).",
+      en: "SaaS onboarding: signup page plus restaurant/admin creation with a default branch (no payment gateway).",
+    },
+    {
       version: "0.950.0",
       ar: "تعزيز restore drill: فحص عزل المستأجرين + إنشاء issue عند الفشل في CI.",
       en: "Restore drill hardened: tenant-isolation check and GitHub issue on failure.",

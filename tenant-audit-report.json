@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-28T23:05:31.756Z",
+  "generatedAt": "2026-12-28T23:17:01.346Z",
   "files": 130,
-  "statements": 836,
+  "statements": 837,
   "counts": {
-    "SCOPED": 760,
+    "SCOPED": 761,
     "REVIEW": 61,
     "UNSCOPED": 15
   },
@@ -11723,6 +11723,21 @@
       ],
       "sql": "INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active) VALUES ($1, $2, $3, 'admin', $4, TRUE) RETURNING id",
       "hash": "b99020423649",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:8c193f5a5bcc",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 251,
+      "function": "selfServeSignup",
+      "class": "SCOPED",
+      "tables": [
+        "branches"
+      ],
+      "sql": "INSERT INTO branches (restaurant_id, name) VALUES ($1, $2)",
+      "hash": "8c193f5a5bcc",
       "reason": "",
       "allowed": false,
       "allowReason": ""
