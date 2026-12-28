@@ -130,6 +130,21 @@ jobs:
             done
           fi
           npm run check:e2e
+
+      # Required browser smoke for the blind-count shift flow.
+      - name: Shift blind smoke (required)
+        working-directory: backend
+        env:
+          BASE_URL: http://localhost:3000
+        run: |
+          if ! curl -fsS http://localhost:3000/health > /dev/null; then
+            nohup npm start > /tmp/rman-shift-blind.log 2>&1 &
+            for i in $(seq 1 30); do
+              if curl -fsS http://localhost:3000/health > /dev/null; then break; fi
+              sleep 2
+            done
+          fi
+          npm run check:shift-blind
   # A brand-new restaurant must install from an empty database: schema only
   # (no demo seed), first admin, sign-in, empty menu and tables.
   fresh-install:

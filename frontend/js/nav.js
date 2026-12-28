@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.929.0",
+      ar: "اختبار متصفح جديد لمسار الوردية والعد الأعمى: يسجل دخول كاشير تجريبي، يفتح وردية، يتأكد من اختفاء المتوقع والمكوّنات من الشاشة واستجابة API، يسجل مصروفًا، يغلق بلا ملاحظة، ويتأكد من عدم ظهور الفرق للكاشير وظهوره للمدير مع شارة المراجعة. يعيد إعداد العد الأعمى ويوقف الكاشير التجريبي في النهاية.",
+      en: "A new browser smoke for the blind-count shift flow: signs in a temporary cashier, opens a shift, checks that expected cash and the drawer components are absent from screen and API, records a paid-out, closes with no note, and checks the difference stays hidden from the cashier while the manager sees it with the review badge. It restores the blind setting and deactivates the temporary cashier at the end.",
+    },
+    {
       version: "0.928.0",
       ar: "رسائل أخطاء API الشائعة تظهر الآن بلغة الصفحة: أكواد مثل not_found وconflict وvalidation_error وinsufficient_drawer وpayout_requires_approval مترجمة بالعربية والإنجليزية والأردية. أي كود آخر يبقى برسالة الخادم.",
       en: "Common API error messages now show in the page language: codes such as not_found, conflict, validation_error, insufficient_drawer and payout_requires_approval are translated in Arabic, English and Urdu. Any other code keeps the server message.",
