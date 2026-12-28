@@ -114,3 +114,19 @@ jobs:
           UI_OUT_DIR=../ui-shots/baseline npm run ui:baseline || true
           mkdir -p ui-shots
           cp -r ../ui-shots/* ui-shots/ 2>/dev/null || true
+
+      # Required browser smoke: login, language menu, desktop and phone menu,
+      # then table -> order -> KDS -> pay -> receipt on a real browser.
+      - name: E2E smoke (required)
+        working-directory: backend
+        env:
+          BASE_URL: http://localhost:3000
+        run: |
+          if ! curl -fsS http://localhost:3000/health > /dev/null; then
+            nohup npm start > /tmp/rman-e2e.log 2>&1 &
+            for i in $(seq 1 30); do
+              if curl -fsS http://localhost:3000/health > /dev/null; then break; fi
+              sleep 2
+            done
+          fi
+          npm run check:e2e

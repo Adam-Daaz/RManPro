@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.919.0",
+      ar: "اختبار متصفح شامل في CI: تسجيل الدخول من الصفحة، قائمة اللغة (الفتح لا يغيّر اللغة والاختيار يغيّرها)، شكل القائمة على الكمبيوتر والهاتف في نقاط البيع ورموز الطاولات والمطبخ، ثم مسار البيع كاملًا: طاولة ← صنف ← إرسال للمطبخ ← ظهوره في KDS ← دفع ← إيصال.",
+      en: "Full browser smoke test in CI: signing in from the page, the language menu (opening it keeps the language and picking one changes it), the menu layout on desktop and phone for POS, table QR and KDS, then the whole cashier path: table -> item -> send to kitchen -> shows on KDS -> pay -> receipt.",
+    },
+    {
       version: "0.918.0",
       ar: "العملة تأتي من إعدادات المطعم في كل الصفحات والإيصالات: صفحة الورديات وفقاتير A4 تستخدم دالة تنسيق واحدة، وواجهة الفاتورة ترجع عملة المطعم. تغيير العملة في تبويب آخر يُحدّث الصفحات المفتوحة تلقائيًا.",
       en: "Currency comes from the restaurant settings on every page and receipt: the shifts page and A4 invoices use one shared format function, and the invoice API returns the restaurant currency. A currency change in another tab updates open pages.",
