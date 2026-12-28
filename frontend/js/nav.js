@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.927.0",
+      ar: "مراجعة المدير للفروقات: الوردية المغلقة بفرق وبلا ملاحظة تظهر عليها شارة «تحتاج مراجعة» في جدول الورديات. تدقيق الإغلاق يسجل العد الأعمى وغياب الملاحظة، والكاشير لا يرى الشارة.",
+      en: "Manager review for differences: a closed shift with a difference and no note shows a Needs review badge in the shift list. The close audit records blind mode and a missing note; the cashier does not see the badge.",
+    },
+    {
       version: "0.926.0",
       ar: "إيصال إغلاق الوردية في طابعة الكاشير لم يعد يحمل المبلغ المتوقع ولا الفرق ولا النقد المعدود ولا مكوّنات الصندوق عند العد الأعمى. يطبع الافتتاحي والمصروفات وإشعار أن العد أعمى، والمدير يرى كل الأرقام على الشاشة.",
       en: "The shift close receipt at the cashier printer no longer carries expected cash, difference, counted cash or drawer components on a blind count. It prints opening cash, paid-outs and a blind-count note; the manager still sees all figures on screen.",

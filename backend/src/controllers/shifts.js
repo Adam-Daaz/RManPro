@@ -355,6 +355,8 @@ async function closeShift(req, res) {
         details: {
           opening_cash: Number(result.rows[0].opening_cash),
           difference_note: note || null,
+          blind: blindClose,
+          note_missing: Number(result.rows[0].difference) !== 0 && !note,
           cash_sales: drawer ? drawer.cash_sales : 0,
           cash_refunds: drawer ? drawer.cash_refunds : 0,
           paid_out: drawer ? drawer.paid_out : 0,
@@ -452,7 +454,9 @@ async function listShifts(req, res) {
   let paramCount = 1;
   let query = `SELECT s.id, s.staff_id, st.name AS staff_name, st.role AS staff_role,
        s.opened_at, s.closed_at, s.opening_cash, s.counted_cash, s.difference,
-       s.difference_note, s.status
+       s.difference_note, s.status,
+       (s.status = 'closed' AND COALESCE(s.difference, 0) <> 0
+         AND (s.difference_note IS NULL OR TRIM(s.difference_note) = '')) AS needs_review
        FROM shifts s
        LEFT JOIN staff st ON s.staff_id = st.id
       WHERE s.restaurant_id = $1`;
@@ -477,7 +481,12 @@ async function listShifts(req, res) {
   const result = await pool.query(query, params);
   const hideExpected = await hideExpectedFor(req);
   const shifts = hideExpected
-    ? result.rows.map((row) => ({ ...row, difference: null, difference_note: null }))
+    ? result.rows.map((row) => ({
+        ...row,
+        difference: null,
+        difference_note: null,
+        needs_review: false,
+      }))
     : result.rows;
   res.json({ shifts });
 }

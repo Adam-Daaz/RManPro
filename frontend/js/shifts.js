@@ -341,6 +341,12 @@ async function loadHistory() {
         const bdi = document.createElement("bdi");
         bdi.textContent = text;
         td.appendChild(bdi);
+        if (labelKey === "shift_difference" && s.needs_review) {
+          const badge = document.createElement("span");
+          badge.className = "badge-review";
+          badge.textContent = t("shift_needs_review");
+          td.appendChild(badge);
+        }
         if (note) td.title = note;
         tr.appendChild(td);
       });

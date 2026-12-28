@@ -193,11 +193,13 @@ describe("shift summary and blind count", () => {
     expect(row).toBeTruthy();
     expect(row.difference).toBeNull();
     expect(row.difference_note).toBeNull();
+    expect(row.needs_review).toBe(false);
 
     // The manager list keeps the real difference.
     const adminList = await request(app).get("/api/shifts").set(auth(adminToken));
     const adminRow = adminList.body.shifts.find((item) => item.id === shiftId);
     expect(Number(adminRow.difference)).toBe(-10);
+    expect(adminRow.needs_review).toBe(true);
 
     // The cashier print job carries no expected cash, difference or components.
     const job = await pool.query(
