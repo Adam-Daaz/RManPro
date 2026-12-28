@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.941.0",
+      ar: "التحقق من قوائم التحقق (checklist) في الخادم: بوابة opening checklist قبل تأكيد الطلب، عرض البنود الناقصة (missing_items) عند 409، وإضافة openingGate (مشابه لـ closingGate).",
+      en: "Server-side checklist enforcement: opening checklist gate before order confirmation, missing_items shown on 409, and openingGate added (mirroring closingGate).",
+    },
+    {
       version: "0.938.0",
       ar: "تحميل تقارير ثقيل عند الطلب: صفحات المخزون والورديات والعملاء تُحمّل كل قسم (مخزون، حركات، جرد، أوامر شراء، رؤى، موردون، توقع، اقتراحات) فقط عند ظهوره، مع إعادة محاولة عند الفشل وإلغاء الطلبات القديمة.",
       en: "Lazy-load heavy reports: inventory, shifts and customers pages now load each section (stock, movements, counts, purchase orders, insights, suppliers, forecast, suggestions) only when it appears, with retry on failure and cancellation of stale requests.",

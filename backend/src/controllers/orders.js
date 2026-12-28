@@ -12,6 +12,7 @@ const { computeLineTax, roundMoney, taxSettings } = require("../services/tax");
 const { emailInvoice } = require("../services/invoice-mail");
 const { enqueueKitchenTickets } = require("../services/kitchen-tickets");
 const { CANCEL_DISPOSITIONS } = require("../schemas/order-item-status");
+const { openingGate } = require("./checklists");
 const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
 
 // Helper: recalculate order totals via the DB-side recalc_order_total() function,
@@ -576,7 +577,7 @@ async function changeOrderStatus(req, res) {
 
     // fetch current status for transition check + log
     const beforeResult = await client.query(
-      "SELECT status, restaurant_id, payment_status, version, locked_by, locked_at FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      "SELECT status, restaurant_id, payment_status, version, locked_by, locked_at, shift_id FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
       [id, req.restaurant_id]
     );
     if (beforeResult.rows.length === 0) {
@@ -588,6 +589,7 @@ async function changeOrderStatus(req, res) {
     const fromStatus = beforeResult.rows[0].status;
     const restaurantId = beforeResult.rows[0].restaurant_id;
     const paymentStatus = beforeResult.rows[0].payment_status;
+    const orderShiftId = beforeResult.rows[0].shift_id;
     const currentVersion = Number(beforeResult.rows[0].version || 1);
     const lockedBy = beforeResult.rows[0].locked_by;
     const lockedAt = beforeResult.rows[0].locked_at;
@@ -673,6 +675,22 @@ async function changeOrderStatus(req, res) {
       return res.status(400).json({
         error: { code: "validation_error", message: `cannot transition from "${fromStatus}" to "${status}"` },
       });
+    }
+
+    // Opening checklist gate: an order cannot be confirmed until the cashier
+    // has completed the opening checklist for the shift it belongs to.
+    if (status === "confirmed" && fromStatus !== "confirmed" && orderShiftId) {
+      const gate = await openingGate(client, req.restaurant_id, orderShiftId);
+      if (!gate.ok) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          error: {
+            code: "checklist_incomplete",
+            message: "complete the opening checklist first",
+            missing_items: gate.missing,
+          },
+        });
+      }
     }
 
     // What happens to the stock of the lines this cancel closes. It is decided

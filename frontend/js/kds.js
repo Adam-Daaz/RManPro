@@ -189,16 +189,23 @@ async function setOrderStatus(orderId, status, source, options = {}) {
       return true;
     }
     let code = null;
+    let missingItems = [];
     try {
       const body = await res.json();
       code = body && body.error ? body.error.code : null;
+      missingItems = (body && body.error && body.error.missing_items) || [];
     } catch (_) {
       /* body is not JSON */
     }
-    const key = source === "kds_recall" && RECALL_ERROR_KEYS[code]
+    let key = source === "kds_recall" && RECALL_ERROR_KEYS[code]
       ? RECALL_ERROR_KEYS[code]
       : "kds_update_failed";
-    showKdsMessage(t(key));
+    if (code === "checklist_incomplete") {
+      const missing = missingItems.join(" / ");
+      showKdsMessage(t("shift_checklist_required") + (missing ? " " + missing : ""));
+    } else {
+      showKdsMessage(t(key));
+    }
     // The card on screen may be stale; reload it to show its real state.
     if (source === "kds_recall") loadOrders();
     return false;

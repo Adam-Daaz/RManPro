@@ -385,6 +385,24 @@ async function closingGate(db, restaurantId, shiftId) {
   return missing.length > 0 ? { ok: false, missing } : { ok: true };
 }
 
+/**
+ * The opening list is a condition of taking the first order: the cashier must
+ * have completed the opening checklist before an order can be confirmed. The
+ * run (not today's template) is what is checked, so a line added later does
+ * not block a shift already in progress.
+ */
+async function openingGate(db, restaurantId, shiftId) {
+  if (!shiftId) return { ok: true };
+  await ensureRun(db, restaurantId, shiftId, "opening", null);
+  const run = await db.query(
+    "SELECT id FROM checklist_runs WHERE shift_id = $1 AND kind = 'opening' AND restaurant_id = $2",
+    [shiftId, restaurantId]
+  );
+  if (run.rows.length === 0) return { ok: true };
+  const missing = await mandatoryLeft(db, run.rows[0].id, restaurantId);
+  return missing.length > 0 ? { ok: false, missing } : { ok: true };
+}
+
 module.exports = {
   KINDS,
   listChecklists,
@@ -396,5 +414,6 @@ module.exports = {
   completeRun,
   ensureRun,
   closingGate,
+  openingGate,
   ensureTemplates,
 };
