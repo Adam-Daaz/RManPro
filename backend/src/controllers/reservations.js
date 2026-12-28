@@ -481,7 +481,7 @@ async function createServiceRequest(req, res) {
  * Resolves the restaurant from the table (or body) like the public order path.
  */
 async function createPublicServiceRequest(req, res) {
-  const { table_id, kind, note = null, restaurant_id } = req.body || {};
+  const { table_id, kind, restaurant_id } = req.body || {};
   if (!SERVICE_KINDS.includes(kind)) {
     return validationError(res, `kind must be one of: ${SERVICE_KINDS.join(", ")}`);
   }
