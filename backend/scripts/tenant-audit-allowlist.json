@@ -189,6 +189,10 @@
       "reason": "Public self-order: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client."
     },
     {
+      "id": "backend/src/controllers/reservations.js:81b63b489bae",
+      "reason": "Public service request: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client."
+    },
+    {
       "id": "backend/src/controllers/orders.js:318448d87967",
       "reason": "Public guest status page: the guest holds the unguessable order id and no tenant is accepted. This is the existing public contract (Phase 13 systemPool)."
     },
