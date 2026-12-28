@@ -1397,6 +1397,13 @@ td.empty,
   gap: 6px;
   padding: 0 14px;
 }
+.rman-nav .rman-lang-toggle-mobile {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+}
 
 /* POS and KDS: no permanent bar. One menu button opens the drawer. */
 html.rman-fullscreen body {
@@ -1424,6 +1431,16 @@ html.rman-fullscreen .rman-nav .rman-nav-head {
 html.rman-fullscreen .rman-nav .rman-menu-toggle {
   display: inline-flex;
   background: var(--surface);
+}
+html.rman-fullscreen .rman-nav .rman-lang-toggle-mobile {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
+  min-height: 44px;
+  padding: 0 12px;
+}
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-sm);
@@ -1520,6 +1537,12 @@ html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
   .rman-nav.is-open .rman-nav-links,
   .rman-nav.is-open .rman-nav-footer {
     display: flex;
+  }
+  .rman-nav .rman-lang-toggle-mobile {
+    display: inline-flex;
+  }
+  .rman-nav.is-open .rman-lang-toggle-mobile {
+    display: none;
   }
 }
 

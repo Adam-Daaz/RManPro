@@ -16,7 +16,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const I18N = require(path.join(ROOT, "frontend", "js", "i18n.js"));
 
 const { DICT, has } = I18N;
-const LANGS = ["ar", "en"];
+const LANGS = ["ar", "en", "ur"];
 
 function htmlFiles() {
   return fs
@@ -61,8 +61,11 @@ describe("i18n dictionary", () => {
   it("uses the same keys in every language", () => {
     const ar = Object.keys(DICT.ar).sort();
     const en = Object.keys(DICT.en).sort();
+    const ur = Object.keys(DICT.ur).sort();
     expect({ missingFromEn: ar.filter((k) => !(k in DICT.en)) }).toEqual({ missingFromEn: [] });
     expect({ missingFromAr: en.filter((k) => !(k in DICT.ar)) }).toEqual({ missingFromAr: [] });
+    expect({ missingFromUr: ar.filter((k) => !(k in DICT.ur)) }).toEqual({ missingFromUr: [] });
+    expect({ missingFromAr2: ur.filter((k) => !(k in DICT.ar)) }).toEqual({ missingFromAr2: [] });
   });
 
   it("has a non-empty string for every key", () => {

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.912.0",
+      ar: "P26: إكمال ترجمة Urdu (1310 مفتاح) + إمكانية الوصول على 24 صفحة + زر تغيير اللغة على mobile.",
+      en: "P26: complete Urdu localization (1310 keys) + accessibility across 24 pages + language toggle on mobile.",
+    },
+    {
       version: "0.911.0",
       ar: "P26: ترجمة Urdu (بداية + fallback).",
       en: "P26: Urdu localization (starter + fallback).",
@@ -1501,6 +1506,21 @@
     changelogBtn.setAttribute("data-i18n", "whats_new");
     changelogBtn.addEventListener("click", openChangelog);
     head.appendChild(changelogBtn);
+
+    // Language switcher that stays visible on small screens, where the full
+    // nav (and its footer button) is collapsed into the menu drawer.
+    const langMobileBtn = document.createElement("button");
+    langMobileBtn.type = "button";
+    langMobileBtn.className = "rman-logout rman-lang-toggle-mobile";
+    langMobileBtn.textContent = t("lang_toggle");
+    langMobileBtn.setAttribute("data-lang-toggle", "");
+    langMobileBtn.setAttribute("data-i18n", "lang_toggle");
+    langMobileBtn.setAttribute("aria-label", t("lang_toggle"));
+    langMobileBtn.addEventListener("click", () => {
+      if (window.RManI18n && window.RManI18n.toggleLanguage) window.RManI18n.toggleLanguage();
+      render(root, user);
+    });
+    head.appendChild(langMobileBtn);
 
     const toggle = document.createElement("button");
     toggle.type = "button";
