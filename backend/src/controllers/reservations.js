@@ -19,6 +19,7 @@ const { handleError } = require("../lib/http-error");
 const config = require("../config");
 const { insertOrderWithItems } = require("./orders");
 const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
+const { sendEmail } = require("../services/email");
 
 const REPORT_TIME_ZONE = config.reportTimeZone;
 const RESERVATION_STATUSES = ["requested", "confirmed", "completed", "cancelled", "no_show"];
@@ -277,6 +278,111 @@ async function markNoShows() {
   return changed;
 }
 
+/**
+ * Send email reminders for upcoming reservations. Returns the number sent.
+ * Reminders are sent once per booking (reminder_sent flag).
+ */
+async function sendReservationReminders(now = new Date()) {
+  const restaurants = await systemPool.query("SELECT id, settings FROM restaurants");
+  let sentCount = 0;
+  for (const ro of restaurants.rows) {
+    const settings = ro.settings || {};
+    const alerts = (settings.alerts || {});
+    const reminderHours = Number(
+      settings.reservation_reminder_hours ?? alerts.reservation_reminder_hours ?? 24
+    );
+    if (!Number.isFinite(reminderHours) || reminderHours <= 0) continue;
+    const smtp = settings.smtp || {};
+    const to = alerts.email || settings.email || null;
+    if (!to || !smtp.host) continue;
+
+    await runWithTenant(ro.id, async () => {
+      const rows = await pool.query(
+        `SELECT id, guest_name, guest_phone, party_size, reserved_at, table_id
+           FROM table_reservations
+          WHERE restaurant_id = $1
+            AND status IN ('requested', 'confirmed')
+            AND reminder_sent = FALSE
+            AND reserved_at > $2
+            AND reserved_at <= $2::timestamptz + make_interval(hours => $3)`,
+        [ro.id, now.toISOString(), reminderHours]
+      );
+      for (const r of rows.rows) {
+        const mail = await sendEmail(smtp, {
+          to,
+          subject: `تذكير: حجز ${r.guest_name}`,
+          text: `تذكير بحجز: ${r.guest_name}, ${r.party_size} أشخاص, ${new Date(r.reserved_at).toISOString()}`,
+        });
+        if (mail && mail.ok) {
+          await pool.query(
+            "UPDATE table_reservations SET reminder_sent = TRUE, reminder_sent_at = now() WHERE id = $1 AND restaurant_id = $2",
+            [r.id, ro.id]
+          );
+          sentCount += 1;
+        }
+      }
+    });
+  }
+  return sentCount;
+}
+
+/**
+ * No-show report for the current tenant. Counts bookings and no-shows.
+ */
+async function noShowReport(req, res) {
+  try {
+    const from = req.query.from || req.query.date || null;
+    const to = req.query.to || null;
+    const branchId = await branchIdFor(req);
+    if (branchId === undefined) return validationError(res, "invalid branch for this restaurant");
+    const params = [req.restaurant_id];
+    let where = "WHERE restaurant_id = $1";
+    if (from) { params.push(from); where += ` AND reserved_at >= $${params.length}::timestamptz`; }
+    if (to) { params.push(to); where += ` AND reserved_at <= $${params.length}::timestamptz`; }
+    if (branchId) { params.push(branchId); where += ` AND branch_id = $${params.length}::uuid`; }
+
+    const totals = await pool.query(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE status = 'no_show')::int AS no_show
+         FROM table_reservations ${where}`,
+      params
+    );
+    const total = totals.rows[0].total;
+    const noShow = totals.rows[0].no_show;
+    const rate = total > 0 ? noShow / total : 0;
+
+    const byDay = await pool.query(
+      `SELECT (reserved_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date AS day,
+              count(*)::int AS total,
+              count(*) FILTER (WHERE status = 'no_show')::int AS no_show
+         FROM table_reservations ${where}
+        GROUP BY day ORDER BY day`,
+      params
+    );
+    const byBranch = await pool.query(
+      `SELECT branch_id,
+              count(*)::int AS total,
+              count(*) FILTER (WHERE status = 'no_show')::int AS no_show
+         FROM table_reservations ${where}
+        GROUP BY branch_id ORDER BY branch_id`,
+      params
+    );
+
+    res.json({
+      total,
+      count: total,
+      no_show: noShow,
+      no_show_count: noShow,
+      rate,
+      no_show_rate: rate,
+      by_day: byDay.rows,
+      by_branch: byBranch.rows,
+    });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 /** DELETE /api/reservations/:id */
 async function deleteReservation(req, res) {
   try {
@@ -436,6 +542,11 @@ module.exports = {
   deleteReservation,
   listServiceRequests,
   createServiceRequest,
+  sendReservationReminders,
+  runReservationReminders: sendReservationReminders,
+  remindReservations: sendReservationReminders,
+  noShowReport,
+  noShowReportHandler: noShowReport,
   createPublicServiceRequest,
   closeServiceRequest,
   RESERVATION_STATUSES,

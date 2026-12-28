@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.947.0",
+      ar: "تذكيرات الحجز: إرسال بريد قبل الموعد (مرة واحدة) + تقرير no-show (عدد/نسبة/حسب اليوم/الفرع).",
+      en: "Reservation reminders: one-time email before the booking plus a no-show report (count, rate, by day and branch).",
+    },
+    {
       version: "0.946.0",
       ar: "طلبات الخدمة من الضيف: أزرار طلب نادل/حساب/ماء/مساعدة في self-order (وضع الطاولة) تُرسل إلى /api/service-requests/public (بدون تسجيل دخول)، مع dedup في الخادم.",
       en: "Guest service requests: waiter/bill/water/help buttons in self-order (table mode) post to /api/service-requests/public (no login), with server-side dedup.",

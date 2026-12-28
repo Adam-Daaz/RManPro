@@ -123,9 +123,13 @@ server.listen(PORT, HOST, () => {
   // Seated-or-no-show sweep (Atlas 6). A booking that passed its grace time
   // without a seat becomes no_show. Disable with RESERVATION_WORKER=false.
   if (process.env.RESERVATION_WORKER !== "false") {
-    const { markNoShows } = require("./controllers/reservations");
-    const run = () =>
+    const { markNoShows, sendReservationReminders } = require("./controllers/reservations");
+    const run = () => {
       markNoShows().catch((err) => console.error(`reservation no-show sweep: ${err.message}`));
+      if (typeof sendReservationReminders === "function") {
+        sendReservationReminders().catch((err) => console.error(`reservation reminders: ${err.message}`));
+      }
+    };
     run();
     const interval = setInterval(run, Number(process.env.RESERVATION_SWEEP_INTERVAL_MS) || 300000);
     interval.unref();

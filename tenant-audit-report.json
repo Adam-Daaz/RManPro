@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-28T22:36:02.889Z",
+  "generatedAt": "2026-12-28T22:47:08.312Z",
   "files": 130,
-  "statements": 829,
+  "statements": 835,
   "counts": {
-    "SCOPED": 757,
-    "REVIEW": 58,
-    "UNSCOPED": 14
+    "SCOPED": 759,
+    "REVIEW": 61,
+    "UNSCOPED": 15
   },
-  "allowlistEntries": 63,
+  "allowlistEntries": 64,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -9965,7 +9965,7 @@
     {
       "id": "backend/src/controllers/reservations.js:622fd99069eb",
       "file": "backend/src/controllers/reservations.js",
-      "line": 53,
+      "line": 54,
       "function": "branchIdFor",
       "class": "SCOPED",
       "tables": [
@@ -9980,7 +9980,7 @@
     {
       "id": "backend/src/controllers/reservations.js:ecb98b672527",
       "file": "backend/src/controllers/reservations.js",
-      "line": 61,
+      "line": 62,
       "function": "tableBelongsTo",
       "class": "SCOPED",
       "tables": [
@@ -9995,7 +9995,7 @@
     {
       "id": "backend/src/controllers/reservations.js:be111147d0b1",
       "file": "backend/src/controllers/reservations.js",
-      "line": 84,
+      "line": 85,
       "function": "listReservations",
       "class": "SCOPED",
       "tables": [
@@ -10011,7 +10011,7 @@
     {
       "id": "backend/src/controllers/reservations.js:13f31b08583c",
       "file": "backend/src/controllers/reservations.js",
-      "line": 97,
+      "line": 98,
       "function": "listReservations",
       "class": "SCOPED",
       "tables": [
@@ -10026,7 +10026,7 @@
     {
       "id": "backend/src/controllers/reservations.js:59299594d7a5",
       "file": "backend/src/controllers/reservations.js",
-      "line": 139,
+      "line": 140,
       "function": "createReservation",
       "class": "SCOPED",
       "tables": [
@@ -10041,7 +10041,7 @@
     {
       "id": "backend/src/controllers/reservations.js:b29388e48a16",
       "file": "backend/src/controllers/reservations.js",
-      "line": 171,
+      "line": 172,
       "function": "updateReservation",
       "class": "SCOPED",
       "tables": [
@@ -10056,7 +10056,7 @@
     {
       "id": "backend/src/controllers/reservations.js:101099faeb3b",
       "file": "backend/src/controllers/reservations.js",
-      "line": 198,
+      "line": 199,
       "function": "seatReservation",
       "class": "SCOPED",
       "tables": [
@@ -10071,7 +10071,7 @@
     {
       "id": "backend/src/controllers/reservations.js:fcb525c294e9",
       "file": "backend/src/controllers/reservations.js",
-      "line": 235,
+      "line": 236,
       "function": "seatReservation",
       "class": "SCOPED",
       "tables": [
@@ -10086,7 +10086,7 @@
     {
       "id": "backend/src/controllers/reservations.js:d5efc040653f",
       "file": "backend/src/controllers/reservations.js",
-      "line": 259,
+      "line": 260,
       "function": "markNoShows",
       "class": "UNSCOPED",
       "tables": [
@@ -10101,7 +10101,7 @@
     {
       "id": "backend/src/controllers/reservations.js:cb5dd9d5dd96",
       "file": "backend/src/controllers/reservations.js",
-      "line": 266,
+      "line": 267,
       "function": "markNoShows",
       "class": "SCOPED",
       "tables": [
@@ -10114,9 +10114,99 @@
       "allowReason": ""
     },
     {
+      "id": "backend/src/controllers/reservations.js:d5efc040653f",
+      "file": "backend/src/controllers/reservations.js",
+      "line": 286,
+      "function": "sendReservationReminders",
+      "class": "UNSCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT id, settings FROM restaurants",
+      "hash": "d5efc040653f",
+      "reason": "tenant table(s) restaurants read without restaurant_id in sendReservationReminders",
+      "allowed": true,
+      "allowReason": "Scheduler: markNoShows lists restaurants with systemPool, then marks each restaurant's late bookings on the normal pool inside its tenant context."
+    },
+    {
+      "id": "backend/src/controllers/reservations.js:abe779be4e0e",
+      "file": "backend/src/controllers/reservations.js",
+      "line": 301,
+      "function": "sendReservationReminders",
+      "class": "SCOPED",
+      "tables": [
+        "table_reservations"
+      ],
+      "sql": "SELECT id, guest_name, guest_phone, party_size, reserved_at, table_id FROM table_reservations WHERE restaurant_id = $1 AND status IN ('requested', 'confirmed') AND reminder_sent = FALSE AND reserved_at > $2 AND reserved_at <= $2::timesta...",
+      "hash": "abe779be4e0e",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/reservations.js:430e3bfcf0f6",
+      "file": "backend/src/controllers/reservations.js",
+      "line": 318,
+      "function": "sendReservationReminders",
+      "class": "SCOPED",
+      "tables": [
+        "table_reservations"
+      ],
+      "sql": "UPDATE table_reservations SET reminder_sent = TRUE, reminder_sent_at = now() WHERE id = $1 AND restaurant_id = $2",
+      "hash": "430e3bfcf0f6",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/reservations.js:bc658e94699b",
+      "file": "backend/src/controllers/reservations.js",
+      "line": 345,
+      "function": "noShowReport",
+      "class": "REVIEW",
+      "tables": [
+        "table_reservations"
+      ],
+      "sql": "SELECT count(*)::int AS total, count(*) FILTER (WHERE status = 'no_show')::int AS no_show FROM table_reservations ?",
+      "hash": "bc658e94699b",
+      "reason": "filter built at run time in noShowReport; confirm the added condition includes restaurant_id",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/reservations.js:6669a5a15bc3",
+      "file": "backend/src/controllers/reservations.js",
+      "line": 355,
+      "function": "noShowReport",
+      "class": "REVIEW",
+      "tables": [
+        "table_reservations"
+      ],
+      "sql": "SELECT (reserved_at AT TIME ZONE '?')::date AS day, count(*)::int AS total, count(*) FILTER (WHERE status = 'no_show')::int AS no_show FROM table_reservations ? GROUP BY day ORDER BY day",
+      "hash": "6669a5a15bc3",
+      "reason": "filter built at run time in noShowReport; confirm the added condition includes restaurant_id",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/reservations.js:b40f5a56218a",
+      "file": "backend/src/controllers/reservations.js",
+      "line": 363,
+      "function": "noShowReport",
+      "class": "REVIEW",
+      "tables": [
+        "table_reservations"
+      ],
+      "sql": "SELECT branch_id, count(*)::int AS total, count(*) FILTER (WHERE status = 'no_show')::int AS no_show FROM table_reservations ? GROUP BY branch_id ORDER BY branch_id",
+      "hash": "b40f5a56218a",
+      "reason": "filter built at run time in noShowReport; confirm the added condition includes restaurant_id",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/controllers/reservations.js:8280a524b187",
       "file": "backend/src/controllers/reservations.js",
-      "line": 284,
+      "line": 390,
       "function": "deleteReservation",
       "class": "SCOPED",
       "tables": [
@@ -10131,7 +10221,7 @@
     {
       "id": "backend/src/controllers/reservations.js:847af12bc1f0",
       "file": "backend/src/controllers/reservations.js",
-      "line": 307,
+      "line": 413,
       "function": "listServiceRequests",
       "class": "SCOPED",
       "tables": [
@@ -10147,7 +10237,7 @@
     {
       "id": "backend/src/controllers/reservations.js:eb1f64a9573a",
       "file": "backend/src/controllers/reservations.js",
-      "line": 343,
+      "line": 449,
       "function": "createServiceRequest",
       "class": "SCOPED",
       "tables": [
@@ -10162,7 +10252,7 @@
     {
       "id": "backend/src/controllers/reservations.js:784a753a9079",
       "file": "backend/src/controllers/reservations.js",
-      "line": 362,
+      "line": 468,
       "function": "createServiceRequest",
       "class": "SCOPED",
       "tables": [
@@ -10177,7 +10267,7 @@
     {
       "id": "backend/src/controllers/reservations.js:81b63b489bae",
       "file": "backend/src/controllers/reservations.js",
-      "line": 387,
+      "line": 493,
       "function": "createPublicServiceRequest",
       "class": "REVIEW",
       "tables": [
@@ -10185,14 +10275,14 @@
       ],
       "sql": "SELECT restaurant_id FROM tables WHERE id = $1",
       "hash": "81b63b489bae",
-      "reason": "primary-key lookup in createPublicServiceRequest; nearest restaurant_id mention at line 387",
-      "allowed": false,
-      "allowReason": ""
+      "reason": "primary-key lookup in createPublicServiceRequest; nearest restaurant_id mention at line 493",
+      "allowed": true,
+      "allowReason": "Public service request: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client."
     },
     {
       "id": "backend/src/controllers/reservations.js:2fa89e80c296",
       "file": "backend/src/controllers/reservations.js",
-      "line": 413,
+      "line": 519,
       "function": "closeServiceRequest",
       "class": "SCOPED",
       "tables": [

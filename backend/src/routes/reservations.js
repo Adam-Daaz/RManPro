@@ -12,6 +12,7 @@ const {
   createServiceRequest,
   createPublicServiceRequest,
   closeServiceRequest,
+  noShowReport,
 } = require("../controllers/reservations");
 
 const router = express.Router();
@@ -35,6 +36,17 @@ router.post("/:id/seat", authenticateToken, posRoles, async (req, res) => {
 });
 router.delete("/:id", authenticateToken, posRoles, async (req, res) => {
   await deleteReservation(req, res);
+});
+
+// No-show report (Phase 9).
+router.get("/no-show-report", authenticateToken, posRoles, async (req, res) => {
+  await noShowReport(req, res);
+});
+router.get("/no-shows/report", authenticateToken, posRoles, async (req, res) => {
+  await noShowReport(req, res);
+});
+router.get("/report/no-show", authenticateToken, posRoles, async (req, res) => {
+  await noShowReport(req, res);
 });
 
 // Service requests live on their own path but in the same controller: one

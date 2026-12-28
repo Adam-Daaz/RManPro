@@ -1,14 +1,14 @@
 # Tenant audit report (generated)
 
-Scanned 130 files in `backend/src`: **829 statements** touch a tenant table.
+Scanned 130 files in `backend/src`: **835 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 757 | filters or inserts `restaurant_id` |
-| REVIEW | 58 | primary-key lookup or run-time WHERE; needs the named guard |
-| UNSCOPED | 14 | no tenant filter in the statement |
+| SCOPED | 759 | filters or inserts `restaurant_id` |
+| REVIEW | 61 | primary-key lookup or run-time WHERE; needs the named guard |
+| UNSCOPED | 15 | no tenant filter in the statement |
 
-Allowlist: 63 entries. Unallowed UNSCOPED: **0**.
+Allowlist: 64 entries. Unallowed UNSCOPED: **0**.
 
 ## Findings by file
 
@@ -44,7 +44,7 @@ Allowlist: 63 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/production-units.js` | 16 | 15 | 0 | 1 | 0 |
 | `backend/src/controllers/recipes.js` | 53 | 51 | 2 | 0 | 0 |
 | `backend/src/controllers/reports.js` | 32 | 32 | 0 | 0 | 0 |
-| `backend/src/controllers/reservations.js` | 16 | 14 | 1 | 1 | 0 |
+| `backend/src/controllers/reservations.js` | 22 | 16 | 4 | 2 | 0 |
 | `backend/src/controllers/settings.js` | 11 | 10 | 0 | 1 | 0 |
 | `backend/src/controllers/shifts.js` | 20 | 20 | 0 | 0 | 0 |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | 0 |
@@ -136,7 +136,10 @@ Allowlist: 63 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/orders.js:2041` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2041 | `SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
 | High (read) | `backend/src/controllers/platform.js:45` | login | platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT id, name, phone, password_hash, is_active, failed_login_attempts, locked_until, mfa_secret, mfa_enabled FROM platform_operators WHERE phone = $1` |
 | High (read) | `backend/src/controllers/platform.js:120` | login | platform_mfa_recovery_codes, platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT rc.id FROM platform_mfa_recovery_codes rc JOIN platform_operators o ON o.id = rc.operator_id WHERE rc.operator_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND o.is_active = TRUE` |
-| High (read) | `backend/src/controllers/reservations.js:387` | createPublicServiceRequest | tables | primary-key lookup in createPublicServiceRequest; nearest restaurant_id mention at line 387 | `SELECT restaurant_id FROM tables WHERE id = $1` |
+| High (read) | `backend/src/controllers/reservations.js:345` | noShowReport | table_reservations | filter built at run time in noShowReport; confirm the added condition includes restaurant_id | `SELECT count(*)::int AS total, count(*) FILTER (WHERE status = 'no_show')::int AS no_show FROM table_reservations ?` |
+| High (read) | `backend/src/controllers/reservations.js:355` | noShowReport | table_reservations | filter built at run time in noShowReport; confirm the added condition includes restaurant_id | `SELECT (reserved_at AT TIME ZONE '?')::date AS day, count(*)::int AS total, count(*) FILTER (WHERE status = 'no_show')::int AS no_show FROM table_reservations ? GROUP BY day ORDER BY day` |
+| High (read) | `backend/src/controllers/reservations.js:363` | noShowReport | table_reservations | filter built at run time in noShowReport; confirm the added condition includes restaurant_id | `SELECT branch_id, count(*)::int AS total, count(*) FILTER (WHERE status = 'no_show')::int AS no_show FROM table_reservations ? GROUP BY branch_id ORDER BY branch_id` |
+| High (read) | `backend/src/controllers/reservations.js:493` | createPublicServiceRequest | tables | primary-key lookup in createPublicServiceRequest; nearest restaurant_id mention at line 493 | `SELECT restaurant_id FROM tables WHERE id = $1` |
 | High (read) | `backend/src/controllers/suppliers.js:154` | listSupplierPrices | inventory_items, supplier_prices, suppliers | filter built at run time in listSupplierPrices; confirm the added condition includes restaurant_id | `SELECT p.id, p.inventory_item_id, i.name AS item_name, i.unit, p.supplier_id, s.name AS supplier_name, p.unit_cost, p.source, p.purchase_order_id, p.recorded_at FROM supplier_prices p JOIN inventory_items i ON i.id = p.inventory_item_id ...` |
 | High (read) | `backend/src/controllers/tenants.js:227` | selfServeSignup | staff | statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT 1 FROM staff WHERE phone = $1 LIMIT 1` |
 | High (read) | `backend/src/lib/error-log.js:107` | sums | tenant_metrics_windows | filter built at run time in sums; confirm the added condition includes restaurant_id | `SELECT restaurant_id, COALESCE(SUM(requests), 0) AS requests, COALESCE(SUM(errors_5xx), 0) AS errors_5xx, COALESCE(SUM(rate_limited), 0) AS rate_limited, ? FROM tenant_metrics_windows WHERE window_start >= $1::timestamptz GROUP BY restau...` |
@@ -209,6 +212,7 @@ The scan is static: it proves a filter is in the statement, not that every route
 | `backend/src/controllers/inventory.js:a2d40b69e821` | TRANSFER_SELECT constant: it has no WHERE of its own, and every call site appends WHERE t.restaurant_id = $1 (line 1722). The checker reads the constant alone. |
 | `backend/src/controllers/invoices.js:c9942138b3c1` | Scheduler: processDueSubmissions lists rejected invoice submissions for every tenant and calls processSubmission per row scoped, which checks restaurant_id. Uses systemPool (Phase 13 allowlist). |
 | `backend/src/controllers/orders.js:81b63b489bae` | Public self-order: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client. |
+| `backend/src/controllers/reservations.js:81b63b489bae` | Public service request: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client. |
 | `backend/src/controllers/orders.js:318448d87967` | Public guest status page: the guest holds the unguessable order id and no tenant is accepted. This is the existing public contract (Phase 13 systemPool). |
 | `backend/src/services/auth-session.js:abf672f1cfe0` | Refresh-token lookup: the caller presents the signed token, so token_hash + staff_id + family_id prove the session. Login path is cross-tenant by design. |
 | `backend/src/services/ops-mail.js:b23648de4f5f` | Scheduler: notifyOverdueOrders lists overdue orders for every restaurant, then sends mail per restaurant group. Uses systemPool (Phase 13 allowlist). |
