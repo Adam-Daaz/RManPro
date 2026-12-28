@@ -219,7 +219,7 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
-      version: "0.935.0",
+      version: "0.936.0",
       ar: "إغلاق التسجيل الذاتي افتراضياً، إزالة الأسرار من تصدير المستأجر، التحقق من خلو recipes.html من أخطاء JavaScript (لا أخطاء)، التحقق من خلو التصدير من أعمدة الأسرار، وإصلاح الاختبارات الفاشلة.",
       en: "Gate self-serve signup (closed by default), strip secrets from tenant export, verify recipes.html has no JS errors, verify export has no secret columns, fix failing tests.",
     },
