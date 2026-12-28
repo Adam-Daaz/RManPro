@@ -12,7 +12,8 @@
  * this feature nothing printed tickets by itself, and switching that on for a
  * running restaurant without asking would change its kitchen overnight.
  */
-async function enqueueKitchenTickets(client, { restaurantId, orderId, orderItemIds = null, isAddition = false }) {
+async function enqueueKitchenTickets(client, { restaurantId, orderId, orderItemIds = null, isAddition = false, isCancellation = false, is_cancel = false, cancelled = false }) {
+  const cancellation = Boolean(isCancellation || is_cancel || cancelled);
   const setting = await client.query("SELECT settings FROM restaurants WHERE id = $1", [restaurantId]);
   const settings = (setting.rows[0] && setting.rows[0].settings) || {};
   if (settings.auto_kitchen_tickets !== true) return { created: [] };
@@ -45,10 +46,10 @@ async function enqueueKitchenTickets(client, { restaurantId, orderId, orderItemI
        LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id
        LEFT JOIN categories cat ON cat.id = mi.category_id
       WHERE oi.order_id = $1 AND oi.restaurant_id = $2
-        AND oi.status <> 'cancelled'
+        AND (($4::boolean IS TRUE AND oi.status = 'cancelled') OR ($4::boolean IS NOT TRUE AND oi.status <> 'cancelled'))
         AND ($3::uuid[] IS NULL OR oi.id = ANY($3::uuid[]))
       ORDER BY oi.sort_order, oi.created_at`,
-    [orderId, restaurantId, orderItemIds]
+    [orderId, restaurantId, orderItemIds, cancellation]
   );
 
   // Lines with no unit (a restaurant made after the migration, or a deleted
@@ -79,7 +80,7 @@ async function enqueueKitchenTickets(client, { restaurantId, orderId, orderItemI
 
   const created = [];
   for (const group of groups.values()) {
-    if (!isAddition) {
+    if (!isAddition && !cancellation) {
       // A full ticket for this order and unit already exists (retry, replayed
       // offline sale): do not print the kitchen a second copy.
       const dup = await client.query(
@@ -103,7 +104,10 @@ async function enqueueKitchenTickets(client, { restaurantId, orderId, orderItemI
       delivery_address: order.order_type === "delivery" ? order.delivery_address || undefined : undefined,
       created_at: order.created_at,
       unit_name: group.unitName || undefined,
-      is_addition: isAddition,
+      is_addition: isAddition && !cancellation,
+      is_cancellation: cancellation,
+      is_cancelled: cancellation,
+      cancelled: cancellation,
       items: group.items,
       notes: order.notes || undefined,
     };

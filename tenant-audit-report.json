@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T22:47:08.312Z",
+  "generatedAt": "2026-12-28T22:57:46.865Z",
   "files": 130,
   "statements": 835,
   "counts": {
@@ -7004,7 +7004,7 @@
     {
       "id": "backend/src/controllers/orders.js:bb2ef7784292",
       "file": "backend/src/controllers/orders.js",
-      "line": 878,
+      "line": 886,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -7019,7 +7019,7 @@
     {
       "id": "backend/src/controllers/orders.js:b9b9f001b119",
       "file": "backend/src/controllers/orders.js",
-      "line": 903,
+      "line": 911,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -7035,7 +7035,7 @@
     {
       "id": "backend/src/controllers/orders.js:5b4d274aa0dd",
       "file": "backend/src/controllers/orders.js",
-      "line": 937,
+      "line": 945,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -7050,7 +7050,7 @@
     {
       "id": "backend/src/controllers/orders.js:2900f21d3853",
       "file": "backend/src/controllers/orders.js",
-      "line": 945,
+      "line": 953,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -7065,7 +7065,7 @@
     {
       "id": "backend/src/controllers/orders.js:e887b815fddc",
       "file": "backend/src/controllers/orders.js",
-      "line": 971,
+      "line": 979,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -7080,7 +7080,7 @@
     {
       "id": "backend/src/controllers/orders.js:0b95286f106b",
       "file": "backend/src/controllers/orders.js",
-      "line": 1090,
+      "line": 1098,
       "function": "lockedOrderRow",
       "class": "SCOPED",
       "tables": [
@@ -7095,7 +7095,7 @@
     {
       "id": "backend/src/controllers/orders.js:f50d32525547",
       "file": "backend/src/controllers/orders.js",
-      "line": 1098,
+      "line": 1106,
       "function": "lockedItemRow",
       "class": "SCOPED",
       "tables": [
@@ -7110,7 +7110,7 @@
     {
       "id": "backend/src/controllers/orders.js:f7b8487d1496",
       "file": "backend/src/controllers/orders.js",
-      "line": 1122,
+      "line": 1130,
       "function": "lineStatusUpdate",
       "class": "SCOPED",
       "tables": [
@@ -7125,7 +7125,7 @@
     {
       "id": "backend/src/controllers/orders.js:140e488b5014",
       "file": "backend/src/controllers/orders.js",
-      "line": 1146,
+      "line": 1154,
       "function": "insertItemStatusLog",
       "class": "SCOPED",
       "tables": [
@@ -7140,7 +7140,7 @@
     {
       "id": "backend/src/controllers/orders.js:b17e6df3713c",
       "file": "backend/src/controllers/orders.js",
-      "line": 1278,
+      "line": 1286,
       "function": "changeItemsStatus",
       "class": "SCOPED",
       "tables": [
@@ -7155,7 +7155,7 @@
     {
       "id": "backend/src/controllers/orders.js:e4e415a3f15b",
       "file": "backend/src/controllers/orders.js",
-      "line": 1374,
+      "line": 1382,
       "function": "cancelOrderItem",
       "class": "SCOPED",
       "tables": [
@@ -7170,7 +7170,7 @@
     {
       "id": "backend/src/controllers/orders.js:cfeb8dde02ec",
       "file": "backend/src/controllers/orders.js",
-      "line": 1414,
+      "line": 1422,
       "function": "cancelOrderItem",
       "class": "SCOPED",
       "tables": [
@@ -7185,7 +7185,7 @@
     {
       "id": "backend/src/controllers/orders.js:db7f75004d4f",
       "file": "backend/src/controllers/orders.js",
-      "line": 1448,
+      "line": 1462,
       "function": "cancelOrderItem",
       "class": "SCOPED",
       "tables": [
@@ -7200,7 +7200,7 @@
     {
       "id": "backend/src/controllers/orders.js:3ec864ad3be2",
       "file": "backend/src/controllers/orders.js",
-      "line": 1477,
+      "line": 1491,
       "function": "getOrderStatusHistory",
       "class": "SCOPED",
       "tables": [
@@ -7216,7 +7216,7 @@
     {
       "id": "backend/src/controllers/orders.js:8d6b68fb9981",
       "file": "backend/src/controllers/orders.js",
-      "line": 1581,
+      "line": 1595,
       "function": "filterSql",
       "class": "SCOPED",
       "tables": [
@@ -7231,7 +7231,7 @@
     {
       "id": "backend/src/controllers/orders.js:45cc96d21f52",
       "file": "backend/src/controllers/orders.js",
-      "line": 1587,
+      "line": 1601,
       "function": "filterSql",
       "class": "SCOPED",
       "tables": [
@@ -7248,7 +7248,7 @@
     {
       "id": "backend/src/controllers/orders.js:30e48f7dd3dc",
       "file": "backend/src/controllers/orders.js",
-      "line": 1606,
+      "line": 1620,
       "function": "ids",
       "class": "SCOPED",
       "tables": [
@@ -7267,7 +7267,7 @@
     {
       "id": "backend/src/controllers/orders.js:b10519023748",
       "file": "backend/src/controllers/orders.js",
-      "line": 1716,
+      "line": 1730,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
@@ -7282,7 +7282,7 @@
     {
       "id": "backend/src/controllers/orders.js:9669d5c5eb63",
       "file": "backend/src/controllers/orders.js",
-      "line": 1749,
+      "line": 1763,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
@@ -7298,7 +7298,7 @@
     {
       "id": "backend/src/controllers/orders.js:9c6540ddf632",
       "file": "backend/src/controllers/orders.js",
-      "line": 1781,
+      "line": 1795,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
@@ -7313,7 +7313,7 @@
     {
       "id": "backend/src/controllers/orders.js:db7f75004d4f",
       "file": "backend/src/controllers/orders.js",
-      "line": 1809,
+      "line": 1823,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
@@ -7328,7 +7328,7 @@
     {
       "id": "backend/src/controllers/orders.js:81b63b489bae",
       "file": "backend/src/controllers/orders.js",
-      "line": 1870,
+      "line": 1884,
       "function": "createPublicOrder",
       "class": "REVIEW",
       "tables": [
@@ -7336,14 +7336,14 @@
       ],
       "sql": "SELECT restaurant_id FROM tables WHERE id = $1",
       "hash": "81b63b489bae",
-      "reason": "primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1870",
+      "reason": "primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1884",
       "allowed": true,
       "allowReason": "Public self-order: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client."
     },
     {
       "id": "backend/src/controllers/orders.js:14af5888e0bc",
       "file": "backend/src/controllers/orders.js",
-      "line": 1904,
+      "line": 1918,
       "function": "createPublicOrderForRestaurant",
       "class": "SCOPED",
       "tables": [
@@ -7360,7 +7360,7 @@
     {
       "id": "backend/src/controllers/orders.js:d88700353ede",
       "file": "backend/src/controllers/orders.js",
-      "line": 1929,
+      "line": 1943,
       "function": "pricedItems",
       "class": "SCOPED",
       "tables": [
@@ -7375,7 +7375,7 @@
     {
       "id": "backend/src/controllers/orders.js:61b265411847",
       "file": "backend/src/controllers/orders.js",
-      "line": 1936,
+      "line": 1950,
       "function": "pricedItems",
       "class": "SCOPED",
       "tables": [
@@ -7390,7 +7390,7 @@
     {
       "id": "backend/src/controllers/orders.js:6f9d135009f0",
       "file": "backend/src/controllers/orders.js",
-      "line": 1990,
+      "line": 2004,
       "function": "pricedItems",
       "class": "SCOPED",
       "tables": [
@@ -7405,7 +7405,7 @@
     {
       "id": "backend/src/controllers/orders.js:02d363195ca2",
       "file": "backend/src/controllers/orders.js",
-      "line": 2041,
+      "line": 2055,
       "function": "publicOrderStatus",
       "class": "REVIEW",
       "tables": [
@@ -7413,14 +7413,14 @@
       ],
       "sql": "SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1",
       "hash": "02d363195ca2",
-      "reason": "primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2041",
+      "reason": "primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2055",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/orders.js:d11c506c3b85",
       "file": "backend/src/controllers/orders.js",
-      "line": 2093,
+      "line": 2107,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7435,7 +7435,7 @@
     {
       "id": "backend/src/controllers/orders.js:eff6812e1d5d",
       "file": "backend/src/controllers/orders.js",
-      "line": 2107,
+      "line": 2121,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7450,7 +7450,7 @@
     {
       "id": "backend/src/controllers/orders.js:3114c64f06ac",
       "file": "backend/src/controllers/orders.js",
-      "line": 2114,
+      "line": 2128,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7465,7 +7465,7 @@
     {
       "id": "backend/src/controllers/orders.js:5c9a45e0e6bd",
       "file": "backend/src/controllers/orders.js",
-      "line": 2121,
+      "line": 2135,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7480,7 +7480,7 @@
     {
       "id": "backend/src/controllers/orders.js:aa8b214e06c1",
       "file": "backend/src/controllers/orders.js",
-      "line": 2143,
+      "line": 2157,
       "function": "lockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7495,7 +7495,7 @@
     {
       "id": "backend/src/controllers/orders.js:1fdb852769c8",
       "file": "backend/src/controllers/orders.js",
-      "line": 2160,
+      "line": 2174,
       "function": "lockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7510,7 +7510,7 @@
     {
       "id": "backend/src/controllers/orders.js:95c2fd6380d6",
       "file": "backend/src/controllers/orders.js",
-      "line": 2164,
+      "line": 2178,
       "function": "lockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7525,7 +7525,7 @@
     {
       "id": "backend/src/controllers/orders.js:e9513727c202",
       "file": "backend/src/controllers/orders.js",
-      "line": 2196,
+      "line": 2210,
       "function": "unlockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7540,7 +7540,7 @@
     {
       "id": "backend/src/controllers/orders.js:e887b815fddc",
       "file": "backend/src/controllers/orders.js",
-      "line": 2208,
+      "line": 2222,
       "function": "unlockOrder",
       "class": "SCOPED",
       "tables": [
@@ -12226,7 +12226,7 @@
     {
       "id": "backend/src/services/kitchen-tickets.js:b6aa5226acf4",
       "file": "backend/src/services/kitchen-tickets.js",
-      "line": 16,
+      "line": 17,
       "function": "enqueueKitchenTickets",
       "class": "SCOPED",
       "tables": [
@@ -12241,7 +12241,7 @@
     {
       "id": "backend/src/services/kitchen-tickets.js:a53e28f411e8",
       "file": "backend/src/services/kitchen-tickets.js",
-      "line": 21,
+      "line": 22,
       "function": "enqueueKitchenTickets",
       "class": "SCOPED",
       "tables": [
@@ -12257,9 +12257,9 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/services/kitchen-tickets.js:29be6cb962f7",
+      "id": "backend/src/services/kitchen-tickets.js:426f6f6d9ab4",
       "file": "backend/src/services/kitchen-tickets.js",
-      "line": 34,
+      "line": 35,
       "function": "enqueueKitchenTickets",
       "class": "SCOPED",
       "tables": [
@@ -12270,7 +12270,7 @@
         "production_units"
       ],
       "sql": "SELECT oi.id, oi.name_snapshot, oi.qty, oi.notes, oi.sort_order, oi.created_at, oi.production_unit_id, pu.name AS unit_name, pu.station_kind, pu.printer_key, pu.print_enabled, cat.station AS legacy_station, COALESCE(( SELECT json_agg(oim...",
-      "hash": "29be6cb962f7",
+      "hash": "426f6f6d9ab4",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -12278,7 +12278,7 @@
     {
       "id": "backend/src/services/kitchen-tickets.js:294422539530",
       "file": "backend/src/services/kitchen-tickets.js",
-      "line": 86,
+      "line": 87,
       "function": "enqueueKitchenTickets",
       "class": "SCOPED",
       "tables": [
@@ -12293,7 +12293,7 @@
     {
       "id": "backend/src/services/kitchen-tickets.js:e602643a7f3c",
       "file": "backend/src/services/kitchen-tickets.js",
-      "line": 111,
+      "line": 115,
       "function": "enqueueKitchenTickets",
       "class": "SCOPED",
       "tables": [

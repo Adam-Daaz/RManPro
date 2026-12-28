@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.948.0",
+      ar: "KOT فروق فقط: إرسال المضاف + إشعار منفصل للإلغاء/الخفض، بلا إعادة طباعة كاملة.",
+      en: "KOT diffs only: added lines plus a separate cancellation/qty-reduction notice, no full reprint.",
+    },
+    {
       version: "0.947.0",
       ar: "تذكيرات الحجز: إرسال بريد قبل الموعد (مرة واحدة) + تقرير no-show (عدد/نسبة/حسب اليوم/الفرع).",
       en: "Reservation reminders: one-time email before the booking plus a no-show report (count, rate, by day and branch).",

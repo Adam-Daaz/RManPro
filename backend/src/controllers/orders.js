@@ -859,6 +859,14 @@ async function changeOrderStatus(req, res) {
           entity_id: id,
           details: { lines: openLines.rows.length, disposition },
         });
+        if (openLines.rows.length > 0) {
+          await enqueueKitchenTickets(client, {
+            restaurantId,
+            orderId: id,
+            orderItemIds: openLines.rows.map((l) => l.id),
+            isCancellation: true,
+          });
+        }
       }
     }
 
@@ -1442,6 +1450,12 @@ async function cancelOrderItem(req, res) {
       entity_type: "order_item",
       entity_id: line.id,
       details: { order_id: orderId, disposition: mode, returned_qty: returnedQty, reason: note },
+    });
+    await enqueueKitchenTickets(client, {
+      restaurantId: req.restaurant_id,
+      orderId,
+      orderItemIds: [line.id],
+      isCancellation: true,
     });
 
     const totals = await client.query(

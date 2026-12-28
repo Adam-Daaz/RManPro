@@ -22,7 +22,7 @@
 | 2 | 2. قناة Telegram للتنبيهات | 0.944.0 | تم (Phase 2 backend) |
 | 3 | 3. طلب ذاتي kiosk/pickup | 0.940.0 | منفّذ جزئيًا (self-order QR) |
 | 4 | 4. تحقق إلزامي للـ checklist في السيرفر | 0.941.0 | تم (openingGate + order confirm) |
-| 5 | 5. KOT فروق فقط | 0.942.0 | منفّذ جزئيًا (production units) |
+| 5 | 5. KOT فروق فقط | 0.948.0 | تم (Phase 5 KOT diffs) |
 | 6 | 6. تلوين الطاولات المتأخرة | 0.943.0 | تم (12fc1c9+Phase6) |
 | 7 | 7. قياس وقت التحضير لكل تذكرة | 0.945.0 | تم (Phase 7 KDS) |
 | 8 | 8. طلبات الخدمة (table calls) | 0.946.0 | تم (Phase 8 public + UI) |
