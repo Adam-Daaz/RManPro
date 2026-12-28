@@ -1629,6 +1629,10 @@ td.empty,
   font-weight: 800;
 }
 
+/* Shared modal dialog */
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 60; }
+.modal.hidden { display: none !important; }
+.modal-card { background: var(--surface); border-radius: 8px; padding: 1rem; max-width: 900px; width: 100%; max-height: 90vh; overflow: auto; }
 /* Shared kit: tabs, toolbars, search, table scroll, error and icon buttons. */
 .ui-tabs {
   display: flex;

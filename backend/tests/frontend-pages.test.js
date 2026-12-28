@@ -671,6 +671,8 @@ describe("page controls are wired", () => {
         // The i18n script toggles language through one delegated document
         // listener instead of a listener per button.
         if (control.hasAttribute("data-lang-toggle")) return false;
+        // Modal open/close buttons are handled by one delegated document listener.
+        if (control.hasAttribute("data-open-modal") || control.hasAttribute("data-close-modal")) return false;
         // Submit buttons are handled by their form's submit listener.
         const form = control.closest("form");
         return !(form && wired.has(form));
