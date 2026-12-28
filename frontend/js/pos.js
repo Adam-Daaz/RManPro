@@ -160,8 +160,43 @@ function showConflictResolution(conflicts) {
   modal.hidden = false;
 }
 
+// Register the worker with the app version in its URL. Each deploy gets a new
+// cache; when a new worker is waiting, tell the cashier and reload on request.
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (reloading) return;
+    reloading = true;
+    location.reload();
+  });
+  const registerWorker = (version) =>
+    navigator.serviceWorker
+      .register("/sw.js?v=" + encodeURIComponent(version || "dev"))
+      .then((reg) => {
+        const offerUpdate = (worker) => {
+          const speak = () => {
+            if (!window.RManUI || !RManUI.toast) return;
+            RManUI.toast(t("update_available"), "info", {
+              label: t("update_reload"),
+              onClick: () => worker.postMessage({ type: "SKIP_WAITING" }),
+            });
+          };
+          if (worker.state === "installed" && navigator.serviceWorker.controller) speak();
+          else worker.addEventListener("statechange", () => {
+            if (worker.state === "installed" && navigator.serviceWorker.controller) speak();
+          });
+        };
+        if (reg.waiting) offerUpdate(reg.waiting);
+        reg.addEventListener("updatefound", () => {
+          if (reg.installing) offerUpdate(reg.installing);
+        });
+        return reg;
+      })
+      .catch(() => {});
+  fetch("/api/version")
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => registerWorker(data && data.version))
+    .catch(() => registerWorker("dev"));
 }
 
 document.addEventListener("DOMContentLoaded", () => {

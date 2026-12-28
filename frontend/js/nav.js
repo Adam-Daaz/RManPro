@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.917.0",
+      ar: "تطبيق نقاط البيع المثبت يحدّث نفسه: كاش الخدمة يحمل رقم الإصدار ويحذف الكاش القديم عند التحديث، والصفحات تُجلب من الشبكة أولًا مع بقاء العمل بدون اتصال. عند صدور إصدار جديد يظهر إشعار بزر «إعادة التحميل»، ولا تُحفظ ردود الـ API في الكاش.",
+      en: "The installed POS app updates itself: the service worker cache carries the app version and deletes old caches on update, and pages load from the network first while offline selling still works. When a new version is ready a notice appears with a Reload button, and API answers are never cached.",
+    },
+    {
       version: "0.916.0",
       ar: "رقم إصدار الملفات الثابتة يُضاف تلقائيًا: الخادم يملأ رقم إصدار التطبيق في روابط CSS وJS عند إرسال الصفحة، وملفات CSS تُطلب من الخادم دون كاش. لم يعد رفع الإصدار يحتاج تعديل ملفات HTML.",
       en: "Asset version is filled in automatically: the server writes the app version into CSS and JS links when it sends a page, and CSS files are revalidated instead of kept in cache. A version bump no longer needs HTML edits.",
