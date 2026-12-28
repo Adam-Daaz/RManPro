@@ -130,3 +130,85 @@ jobs:
             done
           fi
           npm run check:e2e
+  # A brand-new restaurant must install from an empty database: schema only
+  # (no demo seed), first admin, sign-in, empty menu and tables.
+  fresh-install:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: restaurant_user
+          POSTGRES_PASSWORD: local_dev_password
+          POSTGRES_DB: restaurant_fresh
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restaurant_user -d restaurant_fresh"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://rman_app:local_dev_password@localhost:5432/restaurant_fresh
+      DATABASE_URL_SYSTEM: postgres://rman_system:local_dev_password@localhost:5432/restaurant_fresh
+      DATABASE_URL_MIGRATE: postgres://restaurant_user:local_dev_password@localhost:5432/restaurant_fresh
+      JWT_SECRET: rman-dev-jwt-secret-change-in-production
+      RMAN_APP_PASSWORD: local_dev_password
+      RMAN_SYSTEM_PASSWORD: local_dev_password
+      TZ: Asia/Riyadh
+      PGTZ: Asia/Riyadh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Migrate an empty database (no demo seed)
+        run: bash database/migrate.sh
+
+      - name: Second migrate run leaves the schema fingerprint unchanged
+        run: |
+          BEFORE=$(PGPASSWORD=local_dev_password psql -h localhost -U restaurant_user -d restaurant_fresh -Atc "SELECT string_agg(filename || ':' || checksum, ',' ORDER BY filename) FROM schema_migrations")
+          bash database/migrate.sh
+          AFTER=$(PGPASSWORD=local_dev_password psql -h localhost -U restaurant_user -d restaurant_fresh -Atc "SELECT string_agg(filename || ':' || checksum, ',' ORDER BY filename) FROM schema_migrations")
+          if [ -z "$BEFORE" ] || [ "$BEFORE" != "$AFTER" ]; then
+            echo "schema_migrations changed on the second run"; exit 1
+          fi
+
+      - name: Start the server and check an empty install
+        working-directory: backend
+        env:
+          BASE_URL: http://localhost:3000
+        run: |
+          nohup npm start > /tmp/rman-fresh.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/health > /dev/null; then break; fi
+            sleep 2
+          done
+          node scripts/fresh-install-check.js empty
+
+      - name: Create the first admin and sign in
+        working-directory: backend
+        env:
+          BASE_URL: http://localhost:3000
+          ADMIN_PHONE: 0509999999
+          ADMIN_PASSWORD: FreshAdmin@1234
+          RESTAURANT_NAME: Fresh Test Restaurant
+        run: |
+          node scripts/create-admin.js
+          node scripts/fresh-install-check.js ready

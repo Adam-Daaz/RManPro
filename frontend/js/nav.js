@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.923.0",
+      ar: "وظيفة CI جديدة «تثبيت نظيف»: تنشئ قاعدة بيانات فارغة بلا بيانات تجريبية، تطبّق الهجرات مرة ثم مرة ثانية وتتأكد أن البصمات لم تتغير، تشغّل الخادم وتفحص أن الدخول مرفوض قبل إنشاء أول مدير، ثم تنشئ المدير وتتحقق من الدخول ومن أن القائمة والطاولات فارغتان.",
+      en: "New CI job fresh install: creates an empty database without demo data, applies the migrations once and again and confirms the fingerprints did not change, starts the server and checks that sign-in is refused before the first admin, then creates the admin and verifies sign-in and an empty menu and tables.",
+    },
+    {
       version: "0.922.0",
       ar: "التقارير الثقيلة في لوحة التحكم تُحمّل عند ظهورها فقط: أقسام أفضل الأصناف وتوزيع الدفع والمبيعات وهندسة القائمة وSLA وأداء المطبخ والساعات وأنواع الطلبات والاسترجاع والإلغاءات والدفتر تنتظر حتى تقترب من الشاشة. تغيير الفترة أو الفرع يلغي الطلبات القديمة ويعيد تحميل الأقسام المحمّلة فقط، والقسم الذي يفشل تحميله يعرض زر إعادة المحاولة.",
       en: "Heavy dashboard reports load only when they come near the screen: top items, payment breakdown, sales, menu engineering, SLA, kitchen performance, hourly, order types, recalls, cancellations and the ledger wait until visible. Changing the period or branch cancels old requests and reloads only the sections already loaded; a section that fails shows a Retry button.",
