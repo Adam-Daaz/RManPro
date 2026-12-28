@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.931.0",
+      ar: "تقرير وردية يومي للمالك بالبريد: خدمة مجدولة ترسل ملخصًا يوميًا (عدد الورديات، المبيعات حسب الدفع، الفروقات، الورديات التي تحتاج مراجعة، أعلى فرق). إعداد تشغيل/إيقاف وساعة الإرسال. reuse ops-mail.",
+      en: "Daily shift report to the owner by email: a scheduled service sends a daily summary (shift count, sales by payment method, differences, shifts needing review, top difference). Enable/disable and send hour settings. Reuses ops-mail.",
+    },
+    {
       version: "0.930.0",
       ar: "مراجعة تشغيل CI: إصلاح اختبار scheduling (متغيرات غير مستخدمة)، تنصيص ADMIN_PHONE في workflow، وإضافة قسم CI في README. توثيق الوظائف test و fresh-install و e2e-smoke.",
       en: "CI run review: fixed scheduling test (unused variables), quoted ADMIN_PHONE in workflow, added a CI section to README. Documented test, fresh-install and e2e-smoke jobs.",

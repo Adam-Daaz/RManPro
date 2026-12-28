@@ -126,7 +126,10 @@ async function sendDailySummary(restaurantId, settings) {
       [restaurantId]
     ),
     pool.query(
-      `SELECT count(*)::int AS shifts, COALESCE(SUM(difference), 0) AS difference
+      `SELECT count(*)::int AS shifts, COALESCE(SUM(difference), 0) AS difference,
+              count(*) FILTER (WHERE COALESCE(difference, 0) <> 0
+                AND (difference_note IS NULL OR TRIM(difference_note) = ''))::int AS needs_review,
+              COALESCE(MAX(ABS(difference)), 0) AS top_difference
          FROM shifts
         WHERE restaurant_id = $1 AND closed_at >= date_trunc('day', now())`,
       [restaurantId]
@@ -189,6 +192,8 @@ async function sendDailySummary(restaurantId, settings) {
     "\n\n" +
     `الورديات المغلقة: ${shiftRow.shifts}\n` +
     `مجموع فروقات الصندوق: ${money(shiftRow.difference)}\n` +
+    `ورديات تحتاج مراجعة: ${shiftRow.needs_review}\n` +
+    `أعلى فرق: ${money(shiftRow.top_difference)}\n` +
     `أصناف عند حد النقص: ${lowStock.rows[0].items}\n\n` +
     weekLines +
     "\n";
