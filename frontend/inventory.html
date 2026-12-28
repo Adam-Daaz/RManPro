@@ -53,8 +53,8 @@
         <label class="field"><span data-i18n="inv_purchase_unit">وحدة الشراء</span><select name="purchase_unit" style="width:100px"><option value="">—</option><option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option><option value="l">l</option><option value="ml">ml</option></select></label>
         <label class="field"><span data-i18n="inv_conversion_factor">معامل التحويل</span><input name="conversion_factor" type="number" min="0.000001" step="any" value="1" style="width:110px" title="عدد وحدات الاستخدام في وحدة شراء واحدة" data-i18n-attr="title:inv_conversion_factor_help"></label>
         <button class="btn" type="submit" data-i18n="save">حفظ</button>
-      </form><button class="btn btn-secondary" type="button" data-close-modal="itemModal" style="margin-top:0.5rem">إغلاق</button></div></div>
-<button class="btn btn-secondary" type="button" data-open-modal="itemModal" style="margin-bottom:0.5rem">إضافة/فتح</button>
+      </form><button class="btn btn-secondary" type="button" data-close-modal="itemModal" style="margin-top:0.5rem" data-i18n="close">إغلاق</button></div></div>
+<button class="btn btn-secondary" type="button" data-open-modal="itemModal" style="margin-bottom:0.5rem" data-i18n="add">إضافة</button>
     </div>
 
     <div class="section">
@@ -76,8 +76,8 @@
         <label class="field"><span data-i18n="inv_qty_change">التغيير (+/-)</span><input name="qty_change" type="number" step="0.01" required style="width:110px"></label>
         <label class="field"><span data-i18n="inv_note">ملاحظة</span><input name="note" maxlength="200"></label>
         <button class="btn" type="submit" data-i18n="save">حفظ</button>
-      </form><button class="btn btn-secondary" type="button" data-close-modal="adjustModal" style="margin-top:0.5rem">إغلاق</button></div></div>
-<button class="btn btn-secondary" type="button" data-open-modal="adjustModal" style="margin-bottom:0.5rem">إضافة/فتح</button>
+      </form><button class="btn btn-secondary" type="button" data-close-modal="adjustModal" style="margin-top:0.5rem" data-i18n="close">إغلاق</button></div></div>
+<button class="btn btn-secondary" type="button" data-open-modal="adjustModal" style="margin-bottom:0.5rem" data-i18n="add">إضافة</button>
     </div>
 
     <div class="section">
@@ -89,8 +89,8 @@
         <label class="field"><span data-i18n="inv_waste_qty">الكمية التالفة</span><input name="quantity" type="number" min="0.001" step="0.001" required style="width:120px"></label>
         <label class="field"><span data-i18n="inv_note">ملاحظة</span><input name="note" maxlength="200"></label>
         <button class="btn" type="submit" data-i18n="inv_record_waste">تسجيل هدر</button>
-      </form><button class="btn btn-secondary" type="button" data-close-modal="wasteModal" style="margin-top:0.5rem">إغلاق</button></div></div>
-<button class="btn btn-secondary" type="button" data-open-modal="wasteModal" style="margin-bottom:0.5rem">إضافة/فتح</button>
+      </form><button class="btn btn-secondary" type="button" data-close-modal="wasteModal" style="margin-top:0.5rem" data-i18n="close">إغلاق</button></div></div>
+<button class="btn btn-secondary" type="button" data-open-modal="wasteModal" style="margin-bottom:0.5rem" data-i18n="add">إضافة</button>
     </div>
 
     <div class="section">
@@ -101,8 +101,8 @@
         <label class="field"><span data-i18n="inv_count_date">تاريخ الجرد</span><input name="count_date" id="countDate" type="date" style="width:150px"></label>
         <label class="field"><span data-i18n="inv_note">ملاحظة</span><input name="notes" maxlength="200"></label>
         <button class="btn" type="submit" data-i18n="inv_count_new">ورقة جرد جديدة</button>
-      </form><button class="btn btn-secondary" type="button" data-close-modal="countCreateModal" style="margin-top:0.5rem">إغلاق</button></div></div>
-<button class="btn btn-secondary" type="button" data-open-modal="countCreateModal" style="margin-bottom:0.5rem">إضافة/فتح</button>
+      </form><button class="btn btn-secondary" type="button" data-close-modal="countCreateModal" style="margin-top:0.5rem" data-i18n="close">إغلاق</button></div></div>
+<button class="btn btn-secondary" type="button" data-open-modal="countCreateModal" style="margin-bottom:0.5rem" data-i18n="add">إضافة</button>
       <table>
         <thead><tr>
           <th data-i18n="inv_branch">الفرع</th>
@@ -265,8 +265,8 @@
         <label class="field"><span data-i18n="inv_qty">الكمية</span><input name="quantity" type="number" min="0.01" step="0.01" required style="width:100px"></label>
         <label class="field"><span data-i18n="inv_unit_cost">سعر الوحدة</span><input name="unit_cost" type="number" min="0" step="0.01" style="width:110px"></label>
         <button class="btn" type="submit" data-i18n="inv_create_po">إنشاء أمر شراء</button>
-      </form><button class="btn btn-secondary" type="button" data-close-modal="poModal" style="margin-top:0.5rem">إغلاق</button></div></div>
-<button class="btn btn-secondary" type="button" data-open-modal="poModal" style="margin-bottom:0.5rem">إضافة/فتح</button>
+      </form><button class="btn btn-secondary" type="button" data-close-modal="poModal" style="margin-top:0.5rem" data-i18n="close">إغلاق</button></div></div>
+<button class="btn btn-secondary" type="button" data-open-modal="poModal" style="margin-bottom:0.5rem" data-i18n="add">إضافة</button>
       <table>
         <thead><tr>
           <th data-i18n="inv_supplier">المورد</th><th data-i18n="status">الحالة</th>
@@ -286,8 +286,8 @@
         <label class="field"><span data-i18n="inv_supplier_phone">الهاتف</span><input name="phone" maxlength="30"></label>
         <label class="field"><span data-i18n="inv_supplier_email">البريد</span><input name="email" type="email" maxlength="320"></label>
         <button class="btn" type="submit" data-i18n="inv_supplier_add">إضافة مورد</button>
-      </form><button class="btn btn-secondary" type="button" data-close-modal="supplierModal" style="margin-top:0.5rem">إغلاق</button></div></div>
-<button class="btn btn-secondary" type="button" data-open-modal="supplierModal" style="margin-bottom:0.5rem">إضافة/فتح</button>
+      </form><button class="btn btn-secondary" type="button" data-close-modal="supplierModal" style="margin-top:0.5rem" data-i18n="close">إغلاق</button></div></div>
+<button class="btn btn-secondary" type="button" data-open-modal="supplierModal" style="margin-bottom:0.5rem" data-i18n="add">إضافة</button>
       <table>
         <thead><tr>
           <th data-i18n="inv_supplier_name">اسم المورد</th>
@@ -359,16 +359,7 @@
   <script src="/js/nav.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/admin-common.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/inventory.js?v=__ASSET_VERSION__" defer></script>
-<script>
-(function(){
-  document.addEventListener('click', function(e){
-    var o = e.target.closest && e.target.closest('[data-open-modal]');
-    if (o) { var m = document.getElementById(o.getAttribute('data-open-modal')); if (m) m.classList.remove('hidden'); }
-    var c = e.target.closest && e.target.closest('[data-close-modal]');
-    if (c) { var m2 = document.getElementById(c.getAttribute('data-close-modal')); if (m2) m2.classList.add('hidden'); }
-  });
-  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') document.querySelectorAll('.modal:not(.hidden)').forEach(function(m){ m.classList.add('hidden'); }); });
-})();
-</script>
+<script src="/js/modal-forms.js?v=__ASSET_VERSION__" defer></script>
+
 </body>
 </html>
