@@ -128,6 +128,24 @@ async function exportTenant(req, res) {
   const operator = req.platformOperator;
 
   const SECRET_COL = /hash|secret|token|password|pin/i;
+  const NESTED_SECRET_COL = /hash|secret|token|password|pin|api[_-]?key|access[_-]?key|private[_-]?key/i;
+  // Recursively remove secret-like keys from nested JSON values (e.g. settings.smtp.password_encrypted).
+  function stripNestedSecrets(value) {
+    if (Array.isArray(value)) {
+      value.forEach(stripNestedSecrets);
+      return value;
+    }
+    if (value && typeof value === "object") {
+      for (const key of Object.keys(value)) {
+        if (NESTED_SECRET_COL.test(key)) {
+          delete value[key];
+        } else {
+          stripNestedSecrets(value[key]);
+        }
+      }
+    }
+    return value;
+  }
   async function safeColumns(table) {
     const { rows } = await systemPool.query(
       `SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=$1`,
@@ -156,14 +174,9 @@ async function exportTenant(req, res) {
       ORDER BY c.table_name`
   );
   const tables = tableRows.map((r) => r.table_name).filter((t) => t !== "schema_migrations");
-  // Strip secrets nested inside the JSON settings (smtp.password_encrypted).
+  // Strip secrets nested inside JSON columns (smtp.password_encrypted, api keys, etc.).
   for (const row of restaurantResult.rows) {
-    if (row && row.settings && typeof row.settings === "object") {
-      const smtp = row.settings.smtp;
-      if (smtp && typeof smtp === "object") {
-        delete smtp.password_encrypted;
-      }
-    }
+    stripNestedSecrets(row);
   }
   const data = { restaurants: restaurantResult.rows };
   for (const table of tables) {
@@ -176,6 +189,7 @@ async function exportTenant(req, res) {
       `SELECT ${cols.map((c) => `"${c}"`).join(", ")} FROM "${table}" WHERE restaurant_id = $1`,
       [id]
     );
+    result.rows.forEach(stripNestedSecrets);
     data[table] = result.rows;
   }
 
@@ -203,19 +217,21 @@ async function selfServeSignup(req, res) {
   if (String(adminPassword).length < 8) {
     return res.status(400).json({ error: { code: "validation_error", message: "password must be at least 8 characters" } });
   }
-  // Reject a phone already used by staff in any restaurant.
-  const existing = await systemPool.query(
-    "SELECT 1 FROM staff WHERE phone = $1 LIMIT 1",
-    [adminPhone]
-  );
-  if (existing.rows.length > 0) {
-    return res.status(409).json({ error: { code: "phone_in_use", message: "phone already in use" } });
-  }
   const client = await systemPool.connect();
   let restaurantId;
   let adminId;
   try {
     await client.query("BEGIN");
+    // Serialize signups that use the same phone across tenants to avoid a race.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [adminPhone]);
+    const existing = await client.query(
+      "SELECT 1 FROM staff WHERE phone = $1 LIMIT 1",
+      [adminPhone]
+    );
+    if (existing.rows.length > 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: { code: "phone_in_use", message: "phone already in use" } });
+    }
     const restaurant = await client.query(
       `INSERT INTO restaurants (name, phone, timezone, currency)
        VALUES ($1, $2, $3, $4)

@@ -42,6 +42,10 @@ describe("tenant export strips secrets", () => {
   });
 
   it("contains no secret columns in any table", async () => {
+    await pool.query(
+      "UPDATE restaurants SET settings = $1::jsonb WHERE id = $2",
+      [JSON.stringify({ smtp: { host: "smtp.example.com", password_encrypted: "top-secret", username: "u" }, api_key: "nested-secret", token: "nested-token" }), restaurantId]
+    );
     const op = await createOperatorToken(app, { phone: "0500000089", name: "Export Op2" });
     const res = await request(app)
       .get(`/api/tenants/${restaurantId}/export`)
@@ -53,6 +57,11 @@ describe("tenant export strips secrets", () => {
         for (const key of Object.keys(row)) {
           expect(SECRET_RE.test(key)).toBe(false);
         }
+        // Nested secrets inside JSON columns must also be stripped.
+        const serialized = JSON.stringify(row);
+        expect(serialized).not.toContain("top-secret");
+        expect(serialized).not.toContain("nested-secret");
+        expect(serialized).not.toContain("nested-token");
       }
     }
     await deletePlatformOperator(op.operator.id);
