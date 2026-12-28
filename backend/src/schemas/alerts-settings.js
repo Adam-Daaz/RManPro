@@ -28,6 +28,8 @@ const alertsSettingsSchema = z.object({
   cash_short_amount: z.coerce.number().min(0).optional(),
   cash_short_pct: z.coerce.number().min(0).max(1000).optional(),
   margin: z.boolean().optional(),
+  telegram_chat_id: z.string().trim().max(128).optional(),
+  telegram_bot_token: z.string().trim().max(256).optional(),
 });
 
 module.exports = { alertsSettingsSchema };

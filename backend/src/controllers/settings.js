@@ -115,6 +115,8 @@ async function getAlertSettings(req, res) {
         cash_short_amount: Number(alerts.cash_short_amount) || 0,
         cash_short_pct: Number(alerts.cash_short_pct) || 0,
         margin: alerts.margin !== false,
+        telegram_chat_id: alerts.telegram_chat_id || alerts.telegramChatId || "",
+        telegram_bot_token: alerts.telegram_bot_token || alerts.telegramBotToken || "",
       },
     });
   } catch (err) {
@@ -176,6 +178,14 @@ async function updateAlertSettings(req, res) {
       cash_short_pct:
         body.cash_short_pct !== undefined ? body.cash_short_pct : Number(existing.cash_short_pct) || 0,
       margin: body.margin !== undefined ? body.margin : existing.margin !== false,
+      telegram_chat_id:
+        body.telegram_chat_id !== undefined
+          ? body.telegram_chat_id
+          : existing.telegram_chat_id || existing.telegramChatId || "",
+      telegram_bot_token:
+        body.telegram_bot_token !== undefined
+          ? body.telegram_bot_token
+          : existing.telegram_bot_token || existing.telegramBotToken || "",
     };
     await pool.query(
       "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",

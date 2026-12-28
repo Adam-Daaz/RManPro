@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.944.0",
+      ar: "قناة Telegram للتنبيهات: خدمة sendMessage (mockable) تعيد {ok, reason}، إرسال عبر Telegram عندما يكون chat_id محددًا، تسجيل channel='telegram' في alert_log، cooldown مشترك مع البريد، وحقول telegram_chat_id / telegram_bot_token في إعدادات التنبيهات.",
+      en: "Telegram channel for alerts: a mockable sendMessage returning {ok, reason}, Telegram delivery when a chat id is set, channel='telegram' rows in alert_log, cooldown shared with email, and telegram_chat_id / telegram_bot_token fields in alert settings.",
+    },
+    {
       version: "0.943.0",
       ar: "تلوين الطاولات المتأخرة: توحيد CSS class (late/is-late/table-late) عبر صفحات POS ورموز الطاولات، ألوان متدرجة (warning → danger) حسب وقت الانتظار، وشارة minutes. KDS وصفحة رموز الطاولات تعرضان مؤشر التأخر.",
       en: "Late-table coloring: unified CSS class (late/is-late/table-late) across POS and tables-QR pages, graduated colors (warning → danger) by wait time, with a minutes badge. KDS and the tables-QR page show the late indicator.",

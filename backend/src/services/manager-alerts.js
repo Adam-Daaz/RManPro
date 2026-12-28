@@ -19,6 +19,7 @@ const { pool } = require("../db/pool");
 const { systemPool } = require("../db/system-pool");
 const { runWithTenant } = require("../db/tenant-context");
 const { sendEmail } = require("./email");
+const { sendMessage: sendTelegram } = require("./telegram");
 
 const KINDS = ["late_ticket", "service_request", "cash_short", "low_stock", "margin"];
 const DEFAULT_COOLDOWN_MINUTES = 60;
@@ -38,6 +39,8 @@ function configFor(settings) {
     email: alerts.email || "",
     enabled: alerts.enabled !== false,
     smtp: s.smtp || {},
+    telegramChatId: alerts.telegram_chat_id || alerts.telegramChatId || "",
+    telegramBotToken: alerts.telegram_bot_token || alerts.telegramBotToken || "",
     triggers: {
       late_ticket: alerts.overdue !== false,
       service_request: alerts.service_request !== false,
@@ -230,7 +233,9 @@ async function runAlertSweep(restaurantId) {
 
 async function sweepRestaurant(restaurant, result) {
   const cfg = configFor(restaurant.settings);
-  if (!cfg.enabled || !cfg.email || !cfg.smtp.host) return;
+  const hasEmail = Boolean(cfg.email) && Boolean(cfg.smtp && cfg.smtp.host);
+  const hasTelegram = Boolean(cfg.telegramChatId) && Boolean(cfg.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN);
+  if (!cfg.enabled || (!hasEmail && !hasTelegram)) return;
   result.restaurants += 1;
 
   let candidates;
@@ -257,33 +262,58 @@ async function sweepRestaurant(restaurant, result) {
   }
 
   for (const [kind, items] of due) {
-    let mail;
-    try {
-      mail = await sendEmail(cfg.smtp, {
-        to: cfg.email,
-        subject: `${SUBJECTS[kind]} (${items.length}) — ${restaurant.name || "RMan"}`,
-        text:
-          `${SUBJECTS[kind]}:\n\n` +
-          items.map((item) => `- ${item.line}`).join("\n") +
-          "\n\nافتح لوحة التحكم للمتابعة.\n",
+    const text =
+      `${SUBJECTS[kind]}:\n\n` +
+      items.map((item) => `- ${item.line}`).join("\n") +
+      "\n\nافتح لوحة التحكم للمتابعة.\n";
+    const subject = `${SUBJECTS[kind]} (${items.length}) — ${restaurant.name || "RMan"}`;
+    let sentAny = false;
+
+    if (hasEmail) {
+      let mail;
+      try {
+        mail = await sendEmail(cfg.smtp, { to: cfg.email, subject, text });
+      } catch (err) {
+        result.error = err.message;
+        mail = null;
+      }
+      if (mail && mail.ok === true) {
+        sentAny = true;
+        await pool
+          .query(
+            `INSERT INTO alert_log (restaurant_id, kind, subject_key, channel, detail)
+             SELECT $1, $2, key, 'mail', NULL
+               FROM unnest($3::text[]) AS key`,
+            [restaurant.id, kind, items.map((item) => item.key)]
+          )
+          .catch(() => {});
+      } else if (!sentAny) {
+        result.error = (mail && mail.reason) || "smtp failed";
+      }
+    }
+
+    if (hasTelegram) {
+      const tg = await sendTelegram(cfg.telegramChatId, text, {
+        botToken: cfg.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN,
       });
-    } catch (err) {
-      result.error = err.message;
-      continue;
+      if (tg.ok) {
+        sentAny = true;
+        await pool
+          .query(
+            `INSERT INTO alert_log (restaurant_id, kind, subject_key, channel, detail)
+             SELECT $1, $2, key, 'telegram', NULL
+               FROM unnest($3::text[]) AS key`,
+            [restaurant.id, kind, items.map((item) => item.key)]
+          )
+          .catch(() => {});
+      } else if (!sentAny) {
+        result.error = tg.reason;
+      }
     }
-    if (!mail || mail.ok !== true) {
-      result.error = (mail && mail.reason) || "smtp failed";
-      continue;
+
+    if (sentAny) {
+      result.sent += items.length;
     }
-    result.sent += items.length;
-    await pool
-      .query(
-        `INSERT INTO alert_log (restaurant_id, kind, subject_key, channel, detail)
-         SELECT $1, $2, key, 'mail', NULL
-           FROM unnest($3::text[]) AS key`,
-        [restaurant.id, kind, items.map((item) => item.key)]
-      )
-      .catch(() => {});
   }
 }
 
