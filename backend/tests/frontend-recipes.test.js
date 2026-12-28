@@ -59,7 +59,7 @@ async function loadPage(file, fetchImpl, url = `http://localhost/${file}`) {
   const window = makeWindow(read(`frontend/${file}`), url);
   window.fetch = jest.fn(fetchImpl);
   const scripts = Array.from(window.document.querySelectorAll("script[src]"))
-    .map((script) => script.getAttribute("src"))
+    .map((script) => (script.getAttribute("src") || "").split("?")[0])
     .filter((src) => src.startsWith("/js/") && src !== "/js/i18n.js");
   for (const src of scripts) window.eval(read(`frontend${src}`));
   await flushAll(10);

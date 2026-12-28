@@ -643,7 +643,7 @@ async function loadPageForGuard(page) {
   window.open = jest.fn();
 
   const scripts = Array.from(window.document.querySelectorAll("script[src]"))
-    .map((script) => script.getAttribute("src"))
+    .map((script) => (script.getAttribute("src") || "").split("?")[0])
     .filter((src) => src.startsWith("/js/"));
   for (const src of scripts) {
     window.eval(read(`frontend${src}`));

@@ -4097,6 +4097,86 @@ function paymentLabel(method) {
   return has(key) ? t(key) : String(method);
 }
 
+const UI_LANGUAGES = [
+  { code: "ar", label: "العربية" },
+  { code: "en", label: "English" },
+  { code: "ur", label: "اردو" },
+];
+
+// A small custom menu instead of a native <select>: opening the menu never
+// changes the language. Only a click on an option applies it.
+function syncLangPicker(picker) {
+  if (!picker) return;
+  const current = getLang();
+  const item = UI_LANGUAGES.find((entry) => entry.code === current) || UI_LANGUAGES[0];
+  const btn = picker.querySelector(".lang-picker-btn");
+  if (btn && typeof document !== "undefined") {
+    const label = btn.querySelector(".lang-picker-label");
+    if (label) label.textContent = item.label;
+    else btn.textContent = item.label;
+  }
+  if (typeof picker.querySelectorAll !== "function") return;
+  picker.querySelectorAll("[data-lang-option]").forEach((option) => {
+    const selected = option.getAttribute("data-lang-option") === current;
+    option.setAttribute("aria-selected", selected ? "true" : "false");
+  });
+}
+
+function buildLangPicker(picker) {
+  if (!picker) return picker;
+  if (picker.querySelector(".lang-picker-btn")) {
+    syncLangPicker(picker);
+    return picker;
+  }
+  if (typeof document === "undefined") return picker;
+  picker.classList.add("lang-picker");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "lang-picker-btn";
+  btn.setAttribute("data-lang-picker-toggle", "");
+  btn.setAttribute("aria-haspopup", "listbox");
+  btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("aria-label", t("lang_select_label"));
+  btn.setAttribute("data-i18n-attr", "aria-label:lang_select_label");
+  const label = document.createElement("span");
+  label.className = "lang-picker-label";
+  btn.appendChild(label);
+  const menu = document.createElement("div");
+  menu.className = "lang-picker-menu";
+  menu.setAttribute("role", "listbox");
+  menu.setAttribute("aria-label", t("lang_select_label"));
+  menu.hidden = true;
+  UI_LANGUAGES.forEach((entry) => {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "lang-picker-option";
+    option.setAttribute("role", "option");
+    option.setAttribute("data-lang-option", entry.code);
+    option.setAttribute("lang", entry.code);
+    option.textContent = entry.label;
+    menu.appendChild(option);
+  });
+  picker.appendChild(btn);
+  picker.appendChild(menu);
+  syncLangPicker(picker);
+  return picker;
+}
+
+function closeLangPickers() {
+  if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+  document.querySelectorAll("[data-lang-picker]").forEach((picker) => {
+    const menu = picker.querySelector(".lang-picker-menu");
+    const btn = picker.querySelector(".lang-picker-btn");
+    if (menu) menu.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  });
+}
+
+function buildLangPickers() {
+  if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+  document.querySelectorAll("[data-lang-picker]").forEach((picker) => buildLangPicker(picker));
+}
+
 function applyLanguage(lang) {
   lang = lang === "en" || lang === "ur" ? lang : "ar";
   try {
@@ -4129,9 +4209,7 @@ function applyLanguage(lang) {
       if (parts.length === 2) el.setAttribute(parts[0], t(parts[1]));
     });
   });
-  document.querySelectorAll("[data-lang-select]").forEach((select) => {
-    if (select.value !== lang) select.value = lang;
-  });
+  document.querySelectorAll("[data-lang-picker]").forEach((picker) => syncLangPicker(picker));
   if (
     typeof document !== "undefined" &&
     typeof document.dispatchEvent === "function" &&
@@ -4169,12 +4247,33 @@ function onChange(handler) {
 // their own button in the markup.
 if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
   document.addEventListener("click", (event) => {
-    const trigger =
-      event.target && typeof event.target.closest === "function"
-        ? event.target.closest("[data-lang-toggle]")
-        : null;
+    const target = event.target;
+    if (!target || typeof target.closest !== "function") return;
+    const option = target.closest("[data-lang-option]");
+    if (option) {
+      applyLanguage(option.getAttribute("data-lang-option"));
+      closeLangPickers();
+      return;
+    }
+    const pickerToggle = target.closest("[data-lang-picker-toggle]");
+    if (pickerToggle) {
+      const picker = pickerToggle.closest("[data-lang-picker]");
+      const menu = picker ? picker.querySelector(".lang-picker-menu") : null;
+      const wasClosed = menu ? menu.hidden : false;
+      closeLangPickers();
+      if (menu && wasClosed) {
+        menu.hidden = false;
+        pickerToggle.setAttribute("aria-expanded", "true");
+      }
+      return;
+    }
+    if (!target.closest("[data-lang-picker]")) closeLangPickers();
+    const trigger = target.closest("[data-lang-toggle]");
     // A language <select> changes on `change`, not on click.
     if (trigger && trigger.tagName !== "SELECT") toggleLanguage();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeLangPickers();
   });
   document.addEventListener("change", (event) => {
     const select =
@@ -4204,6 +4303,11 @@ const RManI18n = {
   setLang,
   toggleLanguage,
   onChange,
+  UI_LANGUAGES,
+  buildLangPicker,
+  buildLangPickers,
+  syncLangPicker,
+  closeLangPickers,
 };
 
 if (typeof window !== "undefined") {
@@ -4218,8 +4322,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = RManI18n;
 // Set the saved language (and page direction) as soon as the DOM is parsed.
 if (typeof document !== "undefined") {
   if (document.readyState === "loading" && typeof document.addEventListener === "function") {
-    document.addEventListener("DOMContentLoaded", () => applyLanguage(getLang()));
+    document.addEventListener("DOMContentLoaded", () => {
+      buildLangPickers();
+      applyLanguage(getLang());
+    });
   } else {
+    buildLangPickers();
     applyLanguage(getLang());
   }
 }

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.915.0",
+      ar: "توحيد قائمة التنقل في كل الصفحات (نقاط البيع ورموز الطاولات والمطبخ والطباعة تستخدم نفس القائمة الجانبية والدرج)، ومحاذاة عناصر القائمة بعرض كامل بدون تمرير أفقي، واستبدال القائمة المنسدلة للغة بقائمة مخصصة لا تغيّر اللغة إلا بعد اختيار لغة.",
+      en: "One navigation menu on every page (POS, table QR, KDS and print use the same sidebar and drawer), full-width aligned menu rows with no horizontal scroll, and a custom language menu that changes the language only after you pick one.",
+    },
+    {
       version: "0.914.0",
       ar: "إصلاح قائمة التنقل (عمود واحد + تمرير رأسي) في KDS ونقاط البيع ورموز الطاولات، وإضافة منتقي لغة واضح (عربي/إنجليزي/أردو) وإصلاح تبديل اللغة المزدوج.",
       en: "Fix the navigation menu (single column + vertical scroll) in KDS, POS and table QR pages, add a clear language picker (Arabic/English/Urdu), and fix double language toggling.",
@@ -1230,27 +1235,15 @@
   }
 
   // Clear language picker. Native names stay readable in every language.
-  const UI_LANGUAGES = [
-    { code: "ar", label: "العربية" },
-    { code: "en", label: "English" },
-    { code: "ur", label: "اردو" },
-  ];
-
-  function langSelect(className) {
-    const select = document.createElement("select");
-    select.className = "rman-lang-select " + className;
-    select.setAttribute("aria-label", t("lang_select_label"));
-    select.setAttribute("data-i18n-attr", "aria-label:lang_select_label");
-    const current = uiLang();
-    UI_LANGUAGES.forEach((item) => {
-      const option = document.createElement("option");
-      option.value = item.code;
-      option.textContent = item.label;
-      if (item.code === current) option.selected = true;
-      select.appendChild(option);
-    });
-    select.value = current;
-    return select;
+  // Built by i18n.js so every page uses the same open-menu / pick-option flow.
+  function langPicker(className) {
+    const picker = document.createElement("div");
+    picker.className = "lang-picker " + className;
+    picker.setAttribute("data-lang-picker", "");
+    if (window.RManI18n && window.RManI18n.buildLangPicker) {
+      window.RManI18n.buildLangPicker(picker);
+    }
+    return picker;
   }
 
   // Built by hand: Intl adds right-to-left marks inside an Arabic sentence and
@@ -1478,13 +1471,10 @@
     root.setAttribute("aria-label", t("main_nav_aria"));
     root.setAttribute("data-i18n-attr", "aria-label:main_nav_aria");
 
-    // POS and KDS are full-screen work surfaces: the navigation stays behind
-    // one menu button instead of taking a row at the top.
-    const currentPage = currentKey.replace(/^\//, "");
-    const fullscreen = currentPage === "pos" || currentPage === "kds";
-    document.documentElement.classList.toggle("rman-fullscreen", fullscreen);
-    const noNav = currentPage === "print-a4" || currentPage === "tables-qr";
-    document.documentElement.classList.toggle("rman-has-sidebar", !fullscreen && !noNav);
+    // One navigation shell for every page: a sidebar on desktop and a drawer
+    // on smaller screens. POS, KDS, table QR and print follow the same menu.
+    document.documentElement.classList.remove("rman-fullscreen");
+    document.documentElement.classList.add("rman-has-sidebar");
 
     let backdrop = document.getElementById("rmanNavBackdrop");
     if (!backdrop) {
@@ -1547,11 +1537,7 @@
 
     // Language picker that stays visible on small screens, where the full
     // nav (and its footer picker) is collapsed into the menu drawer.
-    const langMobile = langSelect("rman-lang-toggle-mobile");
-    langMobile.addEventListener("change", () => {
-      if (window.RManI18n && window.RManI18n.setLang) window.RManI18n.setLang(langMobile.value);
-      render(root, user);
-    });
+    const langMobile = langPicker("rman-lang-toggle-mobile");
     head.appendChild(langMobile);
 
     const toggle = document.createElement("button");
@@ -1628,11 +1614,7 @@
     actions.appendChild(themeBtn);
     if (window.RManTheme) window.RManTheme.wire();
 
-    const langFooter = langSelect("rman-lang-footer");
-    langFooter.addEventListener("change", () => {
-      if (window.RManI18n && window.RManI18n.setLang) window.RManI18n.setLang(langFooter.value);
-      render(root, user);
-    });
+    const langFooter = langPicker("rman-lang-footer");
     actions.appendChild(langFooter);
 
     const logoutBtn = document.createElement("button");
@@ -1691,6 +1673,14 @@
       window.RManI18n.applyLanguage(
         window.RManI18n.getLang ? window.RManI18n.getLang() : undefined
       );
+    }
+    // Redraw the menu after a language change so the greeting and role chip
+    // are translated too, and the drawer stays open.
+    if (window.RManI18n && window.RManI18n.onChange) {
+      window.RManI18n.onChange(() => {
+        const navRoot = document.getElementById("appNav");
+        if (navRoot) render(navRoot, user);
+      });
     }
   }
 
