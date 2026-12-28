@@ -106,55 +106,17 @@ async function login(req, res) {
   // The tenant is known now. The rest of login runs on the normal pool with
   // app.restaurant_id set from the staff row.
   return runWithTenant(user.restaurant_id, () =>
-    completeLogin(req, res, user, phone, password)
+    completeLogin(req, res, user, phone)
   );
 }
 
-async function completeLogin(req, res, user, phone, password) {
+async function completeLogin(req, res, user, phone) {
   if (user.locked_until && new Date(user.locked_until) > new Date()) {
     return res.status(423).json({
       error: {
         code: "locked_out",
         message: "too many failed attempts; try again later",
         retry_at: user.locked_until,
-      },
-    });
-  }
-
-  // admin/manager log in with a password, the rest with a 6-digit PIN.
-  // A staff member may have either or both hashes stored.
-  let match = false;
-  for (const hash of [user.password_hash, user.pin_hash]) {
-    if (hash && (await bcrypt.compare(password, hash))) {
-      match = true;
-      break;
-    }
-  }
-  if (!match) {
-    const attempts = Number(user.failed_login_attempts || 0) + 1;
-    const shouldLock = attempts >= 5;
-    await pool.query(
-      `UPDATE staff
-          SET failed_login_attempts = $1,
-              locked_until = $2,
-              updated_at = now()
-        WHERE id = $3 AND restaurant_id = $4`,
-      [
-        shouldLock ? 0 : attempts,
-        shouldLock ? new Date(Date.now() + 15 * 60 * 1000) : null,
-        user.id,
-        user.restaurant_id,
-      ]
-    );
-    await pool.query(
-      `INSERT INTO login_attempts (restaurant_id, phone, successful)
-       VALUES ($1, $2, FALSE)`,
-      [user.restaurant_id, phone]
-    ).catch(() => {});
-    return res.status(401).json({
-      error: {
-        code: "unauthenticated",
-        message: "invalid credentials",
       },
     });
   }

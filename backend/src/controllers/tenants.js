@@ -127,9 +127,8 @@ async function exportTenant(req, res) {
   }
   const operator = req.platformOperator;
 
-  const SECRET_COL = /hash|secret|token|password|pin/i;
-  const NESTED_SECRET_COL = /hash|secret|token|password|pin|api[_-]?key|access[_-]?key|private[_-]?key/i;
-  // Recursively remove secret-like keys from nested JSON values (e.g. settings.smtp.password_encrypted).
+  // Secret-like keys are stripped from both top-level columns and nested JSON values.
+  const SECRET_RE = /hash|secret|token|password|pin|api[_-]?key|access[_-]?key|private[_-]?key/i;
   function stripNestedSecrets(value) {
     if (Array.isArray(value)) {
       value.forEach(stripNestedSecrets);
@@ -137,7 +136,7 @@ async function exportTenant(req, res) {
     }
     if (value && typeof value === "object") {
       for (const key of Object.keys(value)) {
-        if (NESTED_SECRET_COL.test(key)) {
+        if (SECRET_RE.test(key)) {
           delete value[key];
         } else {
           stripNestedSecrets(value[key]);
@@ -151,7 +150,7 @@ async function exportTenant(req, res) {
       `SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=$1`,
       [table]
     );
-    return rows.map((r) => r.column_name).filter((c) => !SECRET_COL.test(c) && c.toLowerCase() !== "csid");
+    return rows.map((r) => r.column_name).filter((c) => !SECRET_RE.test(c) && c.toLowerCase() !== "csid");
   }
 
   const restaurantCols = (await safeColumns("restaurants")).join(", ");
