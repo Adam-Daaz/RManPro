@@ -188,10 +188,23 @@ async function checkMobileMenu(browser, token, path) {
     await page.waitForSelector(".rman-nav .rman-menu-toggle", { timeout: 15000 });
     const closed = await menuMetrics(page);
     if (!closed.toggleVisible) fail(`${path}: menu button is not visible on a phone`);
-    await page.click(".rman-nav .rman-menu-toggle");
-    await page.waitForTimeout(300);
+    const jsErrors = [];
+    page.on("pageerror", (err) => jsErrors.push(String(err && err.message ? err.message : err)));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") jsErrors.push(msg.text());
+    });
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.click(".rman-nav .rman-menu-toggle", { force: true });
+    await page.waitForFunction(
+      () => document.querySelector(".rman-nav")?.classList.contains("is-open") === true,
+      null,
+      { timeout: 5000 }
+    ).catch(() => {});
     const open = await menuMetrics(page);
-    if (!open.navOpen) fail(`${path}: menu drawer did not open`);
+    if (!open.navOpen && jsErrors.length) {
+      console.error("pos mobile menu jsErrors:", jsErrors.slice(0, 5));
+    }
+    if (!open.navOpen) fail(`${path}: menu drawer did not open${jsErrors.length ? " (jsErrors: " + jsErrors.slice(0, 3).join("; ") + ")" : ""}`);
     if (open.linksWidth < 200) fail(`${path}: drawer links width ${open.linksWidth} too small`);
     if (open.linksAlign !== "stretch") fail(`${path}: drawer links align=${open.linksAlign}`);
     for (const w of open.groupWidths) {
