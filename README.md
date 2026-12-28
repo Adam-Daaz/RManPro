@@ -60,6 +60,13 @@ BASE_URL=http://localhost:3000 npm run check:mobile   # عرض الهاتف 390/
 ```
 يفحص أن كل صفحة لا تنزلق جانبياً وأن عناصرها تبقى داخل الشاشة. يعمل أيضاً في CI مع تمرين استعادة القاعدة (`deployment/restore-check.sh`).
 
+## CI (GitHub Actions)
+
+الملف `.github/workflows/ci.yml` يشغّل وظيفتين على كل push/PR:
+
+- `test`: migrations + seed + lint + tests + tenant/RLS/system-pool audits + restore drill + فحص الهاتف (390/360) + E2E smoke + shift blind smoke.
+- `fresh-install`: قاعدة فارغة + migration + إنشاء أول مدير + تسجيل الدخول + قائمة فارغة.
+
 ## ملاحظات
 - لا تُرفع `.env` أبدًا. الأسرار لا قيم افتراضية لها في الإنتاج.
 - الرجوع لإصدار سابق: Redeploy من Coolify، أو `git revert` — لا `push --force` على `main`.

@@ -221,7 +221,7 @@ jobs:
         working-directory: backend
         env:
           BASE_URL: http://localhost:3000
-          ADMIN_PHONE: 0509999999
+          ADMIN_PHONE: "0509999999"
           ADMIN_PASSWORD: FreshAdmin@1234
           RESTAURANT_NAME: Fresh Test Restaurant
         run: |

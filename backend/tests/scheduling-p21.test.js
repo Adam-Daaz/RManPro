@@ -1,11 +1,6 @@
 "use strict";
 const request = require("supertest");
 const app = require("../src/app");
-const { adminPool } = require("./helpers/db");
-const pool = adminPool;
-
-const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
-
 let adminToken;
 beforeAll(async () => {
   const login = await request(app).post("/api/auth/login").send({ phone: "0501111111", password: "Admin@1234" });

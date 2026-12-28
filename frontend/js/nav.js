@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.930.0",
+      ar: "مراجعة تشغيل CI: إصلاح اختبار scheduling (متغيرات غير مستخدمة)، تنصيص ADMIN_PHONE في workflow، وإضافة قسم CI في README. توثيق الوظائف test و fresh-install و e2e-smoke.",
+      en: "CI run review: fixed scheduling test (unused variables), quoted ADMIN_PHONE in workflow, added a CI section to README. Documented test, fresh-install and e2e-smoke jobs.",
+    },
+    {
       version: "0.929.0",
       ar: "اختبار متصفح جديد لمسار الوردية والعد الأعمى: يسجل دخول كاشير تجريبي، يفتح وردية، يتأكد من اختفاء المتوقع والمكوّنات من الشاشة واستجابة API، يسجل مصروفًا، يغلق بلا ملاحظة، ويتأكد من عدم ظهور الفرق للكاشير وظهوره للمدير مع شارة المراجعة. يعيد إعداد العد الأعمى ويوقف الكاشير التجريبي في النهاية.",
       en: "A new browser smoke for the blind-count shift flow: signs in a temporary cashier, opens a shift, checks that expected cash and the drawer components are absent from screen and API, records a paid-out, closes with no note, and checks the difference stays hidden from the cashier while the manager sees it with the review badge. It restores the blind setting and deactivates the temporary cashier at the end.",
