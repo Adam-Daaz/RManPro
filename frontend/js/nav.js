@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.928.0",
+      ar: "رسائل أخطاء API الشائعة تظهر الآن بلغة الصفحة: أكواد مثل not_found وconflict وvalidation_error وinsufficient_drawer وpayout_requires_approval مترجمة بالعربية والإنجليزية والأردية. أي كود آخر يبقى برسالة الخادم.",
+      en: "Common API error messages now show in the page language: codes such as not_found, conflict, validation_error, insufficient_drawer and payout_requires_approval are translated in Arabic, English and Urdu. Any other code keeps the server message.",
+    },
+    {
       version: "0.927.0",
       ar: "مراجعة المدير للفروقات: الوردية المغلقة بفرق وبلا ملاحظة تظهر عليها شارة «تحتاج مراجعة» في جدول الورديات. تدقيق الإغلاق يسجل العد الأعمى وغياب الملاحظة، والكاشير لا يرى الشارة.",
       en: "Manager review for differences: a closed shift with a difference and no note shows a Needs review badge in the shift list. The close audit records blind mode and a missing note; the cashier does not see the badge.",

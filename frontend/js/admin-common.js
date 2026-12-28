@@ -53,6 +53,17 @@
     return t("rate_limited_try_later");
   }
 
+  // Common API error codes get a message in the page language. A code with no
+  // translation keeps the server message, so nothing turns empty.
+  const ERROR_KEY_PREFIX = "api_err_";
+  function apiErrorMessage(code, serverMessage) {
+    if (code && window.RManI18n && typeof window.RManI18n.has === "function") {
+      const key = ERROR_KEY_PREFIX + code;
+      if (window.RManI18n.has(key)) return t(key);
+    }
+    return serverMessage || t("api_err_request_error");
+  }
+
   async function api(method, path, body) {
     let res;
     try {
@@ -71,10 +82,12 @@
     if (res.status === 204) return { ok: res.ok, data: {} };
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      const code = data.error && data.error.code;
+      const serverMessage = (data.error && data.error.message) || data.message || `HTTP ${res.status}`;
       return {
         ok: false,
-        error: (data.error && data.error.message) || data.message || `HTTP ${res.status}`,
-        code: data.error && data.error.code,
+        error: apiErrorMessage(code, serverMessage),
+        code,
       };
     }
     return { ok: true, data };
@@ -127,6 +140,7 @@
     currentUser,
     api,
     rateLimitError,
+    apiErrorMessage,
     showMsg,
     money,
     formatMoney,
