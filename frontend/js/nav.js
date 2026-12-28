@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.934.0",
+      ar: "مراجعة أداء صفحات الإدارة على الهاتف: فحص تخطيط 390/360px (mobile-check) — تعذر تشغيل Chromium في بيئة البناء (مكتبات نظام)، والصفحات المراجعة (materials, recipes) لا تمرير أفقي في CSS. لا تغييرات إضافية.",
+      en: "Mobile admin-page review: 390/360px layout check (mobile-check) — Chromium could not launch in the build environment (missing system libraries); reviewed materials and recipes CSS for horizontal scroll. No further changes.",
+    },
+    {
       version: "0.933.0",
       ar: "مؤشر حالة الحفظ في صفحات الإدارة: دالة موحدة في admin-common (جارٍ الحفظ/تم الحفظ/فشل الحفظ) مع aria-live، واستخدامها في نموذج الخامة والوصفات وإعدادات الوردية، وتعطيل زر الحفظ أثناء الطلب.",
       en: "Unified save-status indicator in admin pages: a shared admin-common helper (saving/saved/failed) with aria-live, used in material form, recipes and shift settings, with the save button disabled during the request.",
