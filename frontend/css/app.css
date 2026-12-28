@@ -839,16 +839,34 @@ td.empty,
   color: var(--warn);
 }
 /* An open bill that passed the attention limit: red, with its minutes. */
-.table-btn.late {
+.table-btn.late,
+.table-btn.is-late,
+.table-btn.table-late {
   background: var(--danger-soft);
   border-color: color-mix(in srgb, var(--danger) 45%, transparent);
   color: var(--danger);
+}
+.table-btn.late-danger {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 700;
 }
 .table-btn .table-late {
   display: block;
   margin-top: 0.2rem;
   font-size: 0.78rem;
   font-weight: 600;
+}
+.card.is-late,
+.card.table-late {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.card .table-late {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--danger);
 }
 
 .menu-item {

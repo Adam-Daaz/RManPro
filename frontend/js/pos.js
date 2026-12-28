@@ -344,7 +344,10 @@ async function loadTables(options = {}) {
     // The server marks a table late when its oldest open bill passed the
     // attention limit; the till only shows it.
     if (table.is_late) {
-      btn.classList.add("late");
+      btn.classList.add("late", "is-late", "table-late");
+      if (table.attention_minutes && table.open_minutes >= table.attention_minutes * 2) {
+        btn.classList.add("late-danger");
+      }
       const badge = document.createElement("span");
       badge.className = "table-late";
       badge.textContent = t("table_late_badge", { minutes: table.open_minutes });

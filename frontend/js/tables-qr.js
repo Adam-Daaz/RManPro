@@ -50,11 +50,18 @@ async function loadQrCodes() {
     grid.innerHTML = "";
     cards.filter(Boolean).forEach((entry) => {
       const card = document.createElement("div");
-      card.className = "card";
+      card.className = "card" + (entry.table && entry.table.is_late ? " is-late table-late" : "");
 
       const heading = document.createElement("h3");
       heading.textContent = t("tables_qr_table", { number: entry.table.table_number });
       card.appendChild(heading);
+
+      if (entry.table && entry.table.is_late) {
+        const lateBadge = document.createElement("div");
+        lateBadge.className = "table-late";
+        lateBadge.textContent = t("table_late_badge", { minutes: entry.table.open_minutes });
+        card.appendChild(lateBadge);
+      }
 
       const img = document.createElement("img");
       img.src = entry.qr_png;

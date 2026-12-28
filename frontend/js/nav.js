@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.943.0",
+      ar: "تلوين الطاولات المتأخرة: توحيد CSS class (late/is-late/table-late) عبر صفحات POS ورموز الطاولات، ألوان متدرجة (warning → danger) حسب وقت الانتظار، وشارة minutes. KDS وصفحة رموز الطاولات تعرضان مؤشر التأخر.",
+      en: "Late-table coloring: unified CSS class (late/is-late/table-late) across POS and tables-QR pages, graduated colors (warning → danger) by wait time, with a minutes badge. KDS and the tables-QR page show the late indicator.",
+    },
+    {
       version: "0.941.0",
       ar: "التحقق من قوائم التحقق (checklist) في الخادم: بوابة opening checklist قبل تأكيد الطلب، عرض البنود الناقصة (missing_items) عند 409، وإضافة openingGate (مشابه لـ closingGate).",
       en: "Server-side checklist enforcement: opening checklist gate before order confirmation, missing_items shown on 409, and openingGate added (mirroring closingGate).",
