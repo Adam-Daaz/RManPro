@@ -419,6 +419,7 @@ async function loadStock() {
   stockRows = (res.ok && res.data.stock) || [];
   renderItems();
   renderInventoryPager();
+  return res.ok;
 }
 
 async function loadCounts() {
@@ -431,6 +432,7 @@ async function loadCounts() {
       await openCountDetail(openCount.count.id);
     }
   }
+  return res.ok;
 }
 
 function fillStaticSelects() {
@@ -453,26 +455,12 @@ function fillStaticSelects() {
   UI.fillSelect(document.getElementById("svBranch"), branchOpts, { placeholder: t("inv_all_branches") });
 }
 
-async function loadAll() {
-  const [inventory, stock, transactions, countRes, purchaseOrders, branchList, alerts, reorder, expiring, suppliers, forecast, suggestions, supplierBook, supplierPrices] =
-    await Promise.all([
-      UI.api("GET", "/api/inventory?limit=1000"),
-      UI.api("GET", "/api/inventory/stock"),
-      UI.api("GET", `/api/inventory/transactions?limit=${TX_LIMIT}&offset=${txOffset}`),
-      UI.api("GET", "/api/inventory/counts"),
-      UI.api("GET", "/api/inventory/purchase-orders"),
-      UI.api("GET", "/api/branches"),
-      UI.api("GET", "/api/inventory/alerts"),
-      UI.api("GET", "/api/inventory/reorder"),
-      UI.api("GET", "/api/inventory/expiring?days=30"),
-      UI.api("GET", "/api/inventory/supplier-performance"),
-      UI.api("GET", "/api/inventory/forecast"),
-      UI.api("GET", "/api/inventory/suggestions"),
-      UI.api("GET", "/api/inventory/suppliers"),
-      UI.api("GET", "/api/inventory/supplier-prices?limit=50"),
-    ]);
+async function loadEssentials() {
+  const [inventory, branchList] = await Promise.all([
+    UI.api("GET", "/api/inventory?limit=1000"),
+    UI.api("GET", "/api/branches"),
+  ]);
   items = (inventory.ok && inventory.data.items) || [];
-  stockRows = (stock.ok && stock.data.stock) || [];
   branches = (branchList.ok && branchList.data.branches) || [];
 
   // Keep the branch filter selections when the selects are rebuilt.
@@ -485,25 +473,164 @@ async function loadAll() {
   if (keepTxItem) {
     UI.fillSelect(document.getElementById("txItemFilter"), itemChoices(), { placeholder: t("all"), selected: keepTxItem });
   }
-
-  counts = (countRes.ok && countRes.data.counts) || [];
   renderInventoryPager();
-  renderTransactions((transactions.ok && transactions.data.transactions) || []);
-  renderTransactionsPager(transactions.ok ? (transactions.data.total || 0) : 0);
+  await loadStock();
+}
+
+async function loadPurchaseOrdersSection() {
+  const res = await UI.api("GET", "/api/inventory/purchase-orders");
+  if (!res.ok) return false;
+  renderPurchaseOrders((res.data && res.data.purchase_orders) || []);
+  return true;
+}
+
+async function loadTransactionsSection() {
+  const res = await UI.api("GET", `/api/inventory/transactions?limit=${TX_LIMIT}&offset=${txOffset}`);
+  if (!res.ok) return false;
+  renderTransactions((res.data && res.data.transactions) || []);
+  renderTransactionsPager(res.data ? (res.data.total || 0) : 0);
+  const el = document.getElementById("wasteCost");
+  if (el) el.textContent = Number((res.data && res.data.waste_cost) || 0).toFixed(2);
+  return true;
+}
+
+async function loadCountsSection() {
+  const res = await UI.api("GET", "/api/inventory/counts");
+  if (!res.ok) return false;
+  counts = (res.data && res.data.counts) || [];
   renderCounts(counts);
-  renderPurchaseOrders((purchaseOrders.ok && purchaseOrders.data.purchase_orders) || []);
-  renderSuppliers((suppliers.ok && suppliers.data.suppliers) || []);
-  renderSupplierList((supplierBook.ok && supplierBook.data.suppliers) || []);
-  renderSupplierPrices((supplierPrices.ok && supplierPrices.data.prices) || []);
-  renderForecast((forecast.ok && forecast.data.items) || []);
-  renderSuggestions((suggestions.ok && suggestions.data.items) || []);
+  if (openCount) {
+    const fresh = counts.find((c) => c.id === openCount.count.id);
+    if (fresh && fresh.status !== openCount.count.status) {
+      await openCountDetail(openCount.count.id);
+    }
+  }
+  return true;
+}
+
+async function loadInsightsSection() {
+  const [alerts, reorder, expiring] = await Promise.all([
+    UI.api("GET", "/api/inventory/alerts"),
+    UI.api("GET", "/api/inventory/reorder"),
+    UI.api("GET", "/api/inventory/expiring?days=30"),
+  ]);
+  if (!alerts.ok && !reorder.ok && !expiring.ok) return false;
   renderInsights(
     (alerts.ok && alerts.data.alerts) || [],
     (reorder.ok && reorder.data.items) || [],
     (expiring.ok && expiring.data.items) || []
   );
-  await loadStock();
+  return true;
 }
+
+async function loadSuppliersSection() {
+  const [suppliers, book, prices] = await Promise.all([
+    UI.api("GET", "/api/inventory/suppliers"),
+    UI.api("GET", "/api/inventory/supplier-performance"),
+    UI.api("GET", "/api/inventory/supplier-prices?limit=50"),
+  ]);
+  if (!suppliers.ok && !book.ok && !prices.ok) return false;
+  renderSuppliers((suppliers.ok && suppliers.data.suppliers) || []);
+  renderSupplierList((book.ok && book.data.suppliers) || []);
+  renderSupplierPrices((prices.ok && prices.data.prices) || []);
+  return true;
+}
+
+async function loadForecastSection() {
+  const res = await UI.api("GET", "/api/inventory/forecast");
+  if (!res.ok) return false;
+  renderForecast((res.data && res.data.items) || []);
+  return true;
+}
+
+async function loadSuggestionsSection() {
+  const res = await UI.api("GET", "/api/inventory/suggestions");
+  if (!res.ok) return false;
+  renderSuggestions((res.data && res.data.items) || []);
+  return true;
+}
+
+const INVENTORY_SECTIONS = [
+  ["stock", "itemsBody", loadStock],
+  ["transactions", "txBody", loadTransactionsSection],
+  ["counts", "countsBody", loadCountsSection],
+  ["purchaseOrders", "poBody", loadPurchaseOrdersSection],
+  ["insights", "alertsBody", loadInsightsSection],
+  ["suppliers", "suppliersBody", loadSuppliersSection],
+  ["forecast", "forecastBody", loadForecastSection],
+  ["suggestions", "suggestionsBody", loadSuggestionsSection],
+];
+
+const loadedInventorySections = new Set();
+const inventorySectionObserver =
+  (typeof IntersectionObserver === "function")
+    ? new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const key = entry.target.getAttribute("data-report-section");
+          inventorySectionObserver.unobserve(entry.target);
+          if (key) {
+            loadedInventorySections.add(key);
+            loadInventorySection(key);
+          }
+        });
+      }, { rootMargin: "120px" })
+    : null;
+
+let inventoryGeneration = 0;
+let inventoryAbort = null;
+
+function renderInventoryRetry(elId, key) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.innerHTML =
+    `<div class="ui-error-state" role="alert"><span>${escapeHtml(t("load_failed"))}</span> ` +
+    `<button type="button" class="btn btn-sm" data-retry-section="${escapeHtml(key)}">${escapeHtml(t("retry"))}</button></div>`;
+}
+
+async function loadInventorySection(key) {
+  const entry = INVENTORY_SECTIONS.find(([k]) => k === key);
+  if (!entry) return;
+  const [, elId, loader] = entry;
+  const gen = inventoryGeneration;
+  const ok = await loader();
+  if (gen !== inventoryGeneration) return;
+  if (ok === false) renderInventoryRetry(elId, key);
+}
+
+function scheduleInventorySection(key, el) {
+  if (loadedInventorySections.has(key)) { loadInventorySection(key); return; }
+  if (!inventorySectionObserver) {
+    loadedInventorySections.add(key);
+    loadInventorySection(key);
+    return;
+  }
+  el.setAttribute("data-report-section", key);
+  inventorySectionObserver.observe(el);
+}
+
+async function loadInventory() {
+  inventoryGeneration += 1;
+  if (inventoryAbort) inventoryAbort.abort();
+  inventoryAbort = (typeof AbortController === "function") ? new AbortController() : null;
+  await loadEssentials();
+  INVENTORY_SECTIONS.forEach(([key, elId]) => {
+    const el = document.getElementById(elId);
+    if (el) scheduleInventorySection(key, el);
+    else if (loadedInventorySections.has(key)) loadInventorySection(key);
+  });
+}
+
+document.addEventListener("click", (event) => {
+  const btn = event.target && event.target.closest && event.target.closest("[data-retry-section]");
+  if (!btn) return;
+  const key = btn.getAttribute("data-retry-section");
+  if (!INVENTORY_SECTIONS.some(([k]) => k === key)) return;
+  loadedInventorySections.add(key);
+  loadInventorySection(key);
+});
+
+async function loadAll() { await loadInventory(); }
 
 const supplierForm = document.getElementById("supplierForm");
 if (supplierForm) {

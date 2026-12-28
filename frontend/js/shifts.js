@@ -352,8 +352,10 @@ async function loadHistory() {
       });
       body.appendChild(tr);
     });
+    return true;
   } catch (err) {
     if (err.message !== "unauthorized") showMsg(err.message, "error");
+    return false;
   }
 }
 
@@ -373,13 +375,68 @@ async function loadCurrent() {
 }
 
 async function refresh() {
+  shiftsGeneration += 1;
   try {
     await loadCurrent();
-    await loadHistory();
+    scheduleShiftsSection("history", document.getElementById("historyBody"));
   } catch (err) {
     if (err.message !== "unauthorized") showMsg(err.message, "error");
   }
 }
+
+const SHIFTS_SECTIONS = [["history", "historyBody", loadHistory]];
+const loadedShiftsSections = new Set();
+const shiftsSectionObserver =
+  (typeof IntersectionObserver === "function")
+    ? new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const key = entry.target.getAttribute("data-report-section");
+          shiftsSectionObserver.unobserve(entry.target);
+          if (key) { loadedShiftsSections.add(key); loadShiftsSection(key); }
+        });
+      }, { rootMargin: "120px" })
+    : null;
+
+let shiftsGeneration = 0;
+
+function renderShiftsRetry(elId, key) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.innerHTML = `<div class="ui-error-state" role="alert"><span>${escapeHtml(t("load_failed"))}</span> <button type="button" class="btn btn-sm" data-retry-section="${escapeHtml(key)}">${escapeHtml(t("retry"))}</button></div>`;
+}
+
+async function loadShiftsSection(key) {
+  const entry = SHIFTS_SECTIONS.find(([k]) => k === key);
+  if (!entry) return;
+  const [, elId, loader] = entry;
+  const gen = shiftsGeneration;
+  const ok = await loader();
+  if (gen !== shiftsGeneration) return;
+  if (ok === false) renderShiftsRetry(elId, key);
+}
+
+function scheduleShiftsSection(key, el) {
+  if (!el) return;
+  if (loadedShiftsSections.has(key)) { loadShiftsSection(key); return; }
+  if (!shiftsSectionObserver) {
+    loadedShiftsSections.add(key);
+    loadShiftsSection(key);
+    return;
+  }
+  el.setAttribute("data-report-section", key);
+  shiftsSectionObserver.observe(el);
+}
+
+shiftsGeneration = 0;
+document.addEventListener("click", (event) => {
+  const btn = event.target && event.target.closest && event.target.closest("[data-retry-section]");
+  if (!btn) return;
+  const key = btn.getAttribute("data-retry-section");
+  if (!SHIFTS_SECTIONS.some(([k]) => k === key)) return;
+  loadedShiftsSections.add(key);
+  loadShiftsSection(key);
+});
 
 function esc(value) {
   return String(value == null ? "" : value)
@@ -639,7 +696,7 @@ function wire() {
       renderShift();
       renderReasons();
       renderChecklists();
-      loadHistory();
+      scheduleShiftsSection("history", document.getElementById("historyBody"));
     });
   }
 

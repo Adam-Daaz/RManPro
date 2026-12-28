@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.938.0",
+      ar: "تحميل تقارير ثقيل عند الطلب: صفحات المخزون والورديات والعملاء تُحمّل كل قسم (مخزون، حركات، جرد، أوامر شراء، رؤى، موردون، توقع، اقتراحات) فقط عند ظهوره، مع إعادة محاولة عند الفشل وإلغاء الطلبات القديمة.",
+      en: "Lazy-load heavy reports: inventory, shifts and customers pages now load each section (stock, movements, counts, purchase orders, insights, suppliers, forecast, suggestions) only when it appears, with retry on failure and cancellation of stale requests.",
+    },
+    {
       version: "0.937.0",
       ar: "إخفاء طلبات KDS المدفوعة التي خُدمت بالكامل، تسجيل دخول متعدد المطاعم (التحقق من كلمة المرور أولاً ثم اختيار المطعم)، تبويبات ونوافذ منبثقة في صفحات المخزون ولوحة التحكم، وتبسيط كود تسجيل الدخول وتصدير الأسرار.",
       en: "Hide fully served paid orders from KDS, password-first multi-restaurant login (verify password then choose restaurant), inventory and dashboard tabs with modal forms, and simplify login and secret-stripping code.",

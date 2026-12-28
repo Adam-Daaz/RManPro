@@ -27,21 +27,88 @@ function renderCustomers() {
     : `<tr><td colspan="5" class="empty">${escapeHtml(t("no_data"))}</td></tr>`;
 }
 
-async function loadCustomers() {
+async function loadCustomersList() {
   const query = searchTerm ? `?search=${encodeURIComponent(searchTerm)}&limit=50` : "?limit=50";
-  const [list, insights] = await Promise.all([
-    UI.api("GET", `/api/customers${query}`),
-    UI.api("GET", "/api/customers/insights"),
-  ]);
+  const list = await UI.api("GET", `/api/customers${query}`);
   customers = (list.ok && list.data.customers) || [];
   renderCustomers();
+  return list.ok;
+}
 
-  const aggregate = (insights.ok && insights.data.aggregate) || {};
+async function loadCustomersInsights() {
+  const insights = await UI.api("GET", "/api/customers/insights");
+  if (!insights.ok) return false;
+  const aggregate = (insights.data && insights.data.aggregate) || {};
   UI.text("kpiCustomers", aggregate.total_customers || 0);
   UI.text("kpiRevenue", UI.money(aggregate.total_revenue));
   UI.text("kpiPoints", aggregate.total_loyalty_points || 0);
   UI.text("kpiAvg", UI.money(aggregate.avg_customer_spend));
+  return true;
 }
+
+const CUSTOMERS_SECTIONS = [
+  ["list", "customersBody", loadCustomersList],
+  ["insights", "customersKpis", loadCustomersInsights],
+];
+const loadedCustomersSections = new Set();
+const customersSectionObserver =
+  (typeof IntersectionObserver === "function")
+    ? new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const key = entry.target.getAttribute("data-report-section");
+          customersSectionObserver.unobserve(entry.target);
+          if (key) { loadedCustomersSections.add(key); loadCustomersSection(key); }
+        });
+      }, { rootMargin: "120px" })
+    : null;
+let customersGeneration = 0;
+
+function renderCustomersRetry(elId, key) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.innerHTML = `<div class="ui-error-state" role="alert"><span>${escapeHtml(t("load_failed"))}</span> <button type="button" class="btn btn-sm" data-retry-section="${escapeHtml(key)}">${escapeHtml(t("retry"))}</button></div>`;
+}
+
+async function loadCustomersSection(key) {
+  const entry = CUSTOMERS_SECTIONS.find(([k]) => k === key);
+  if (!entry) return;
+  const [, elId, loader] = entry;
+  const gen = customersGeneration;
+  const ok = await loader();
+  if (gen !== customersGeneration) return;
+  if (ok === false) renderCustomersRetry(elId, key);
+}
+
+function scheduleCustomersSection(key, el) {
+  if (!el) return;
+  if (loadedCustomersSections.has(key)) { loadCustomersSection(key); return; }
+  if (!customersSectionObserver) {
+    loadedCustomersSections.add(key);
+    loadCustomersSection(key);
+    return;
+  }
+  el.setAttribute("data-report-section", key);
+  customersSectionObserver.observe(el);
+}
+
+async function loadCustomers() {
+  customersGeneration += 1;
+  CUSTOMERS_SECTIONS.forEach(([key, elId]) => {
+    const el = document.getElementById(elId);
+    if (el) scheduleCustomersSection(key, el);
+    else if (loadedCustomersSections.has(key)) loadCustomersSection(key);
+  });
+}
+
+document.addEventListener("click", (event) => {
+  const btn = event.target && event.target.closest && event.target.closest("[data-retry-section]");
+  if (!btn) return;
+  const key = btn.getAttribute("data-retry-section");
+  if (!CUSTOMERS_SECTIONS.some(([k]) => k === key)) return;
+  loadedCustomersSections.add(key);
+  loadCustomersSection(key);
+});
 
 async function showDetail(id) {
   selectedId = id;
