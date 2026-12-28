@@ -202,7 +202,7 @@ async function setOrderStatus(orderId, status, source, options = {}) {
       : "kds_update_failed";
     if (code === "checklist_incomplete") {
       const missing = missingItems.join(" / ");
-      showKdsMessage(t("shift_checklist_required") + (missing ? " " + missing : ""));
+      showKdsMessage(t("opening_checklist_required") + (missing ? " " + missing : ""));
     } else {
       showKdsMessage(t(key));
     }
