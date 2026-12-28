@@ -1568,9 +1568,11 @@ async function listOrders(req, res) {
     const ordersResult = await pool.query(
       `SELECT o.id, o.order_number, o.order_type, o.status, o.payment_status, o.table_id,
               o.subtotal, o.discount_total, o.tax_amount, o.grand_total, o.created_at, o.updated_at, o.version,
-              o.locked_by, o.locked_at, ls.name AS locked_by_name
+              o.locked_by, o.locked_at, ls.name AS locked_by_name,
+              t.table_number AS table_number
          FROM orders o
          LEFT JOIN staff ls ON ls.id = o.locked_by
+         LEFT JOIN tables t ON t.id = o.table_id
         WHERE o.restaurant_id = $1${filterSql}
         ORDER BY created_at DESC
         LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2}`,
@@ -1645,6 +1647,7 @@ async function listOrders(req, res) {
         status: o.status,
         payment_status: o.payment_status,
         table_id: o.table_id,
+        table_number: o.table_number || null,
         subtotal: Number(o.subtotal),
         discount_total: Number(o.discount_total),
         tax_amount: Number(o.tax_amount),

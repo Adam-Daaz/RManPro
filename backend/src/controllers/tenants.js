@@ -133,7 +133,7 @@ async function exportTenant(req, res) {
       `SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=$1`,
       [table]
     );
-    return rows.map((r) => r.column_name).filter((c) => !SECRET_COL.test(c));
+    return rows.map((r) => r.column_name).filter((c) => !SECRET_COL.test(c) && c.toLowerCase() !== "csid");
   }
 
   const restaurantCols = (await safeColumns("restaurants")).join(", ");
@@ -156,6 +156,15 @@ async function exportTenant(req, res) {
       ORDER BY c.table_name`
   );
   const tables = tableRows.map((r) => r.table_name).filter((t) => t !== "schema_migrations");
+  // Strip secrets nested inside the JSON settings (smtp.password_encrypted).
+  for (const row of restaurantResult.rows) {
+    if (row && row.settings && typeof row.settings === "object") {
+      const smtp = row.settings.smtp;
+      if (smtp && typeof smtp === "object") {
+        delete smtp.password_encrypted;
+      }
+    }
+  }
   const data = { restaurants: restaurantResult.rows };
   for (const table of tables) {
     const cols = await safeColumns(table);
@@ -189,6 +198,18 @@ async function selfServeSignup(req, res) {
   const { name, adminName, adminPhone, adminPassword, timezone, currency } = req.body || {};
   if (!name || !adminName || !adminPhone || !adminPassword) {
     return res.status(400).json({ error: { code: "validation_error", message: "missing required fields" } });
+  }
+  // Enforce a minimum password strength (8 characters).
+  if (String(adminPassword).length < 8) {
+    return res.status(400).json({ error: { code: "validation_error", message: "password must be at least 8 characters" } });
+  }
+  // Reject a phone already used by staff in any restaurant.
+  const existing = await systemPool.query(
+    "SELECT 1 FROM staff WHERE phone = $1 LIMIT 1",
+    [adminPhone]
+  );
+  if (existing.rows.length > 0) {
+    return res.status(409).json({ error: { code: "phone_in_use", message: "phone already in use" } });
   }
   const client = await systemPool.connect();
   let restaurantId;

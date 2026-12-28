@@ -1848,7 +1848,7 @@ td.empty,
 @media (max-width: 900px) { .pos-page .mobile-cart-bar:not([hidden]) { display: flex; } }
 .pos-page .btn-small { min-height: 36px; }
 .pos-page .table-meta { display: block; font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
-.pos-page .menu-category { margin: 8px 0 4px; font-size: 0.9rem; }
+.pos-page .menu-category { margin: 8px 0 4px; font-size: 0.9rem; grid-column: 1 / -1; }
 .pos-page .menu-category-name { color: var(--muted); }
 
 /* ── Phase 3 — KDS redesign ────────────────────────────────────────── */
@@ -1868,6 +1868,11 @@ td.empty,
 .kds-page .order-item { padding: 6px 0; }
 .kds-page .item-btn { min-height: 44px; }
 .kds-page .no-orders { border-radius: var(--radius); }
+.kds-page .order-list { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 1024px) {
+  .kds-page .order-list { flex-direction: row; align-items: flex-start; gap: 12px; }
+  .kds-page .order-list .status-group { flex: 1 1 0; min-width: 0; margin-bottom: 0; }
+}
 @media (max-width: 900px) {
   .kds-page .header { flex-direction: column; align-items: stretch; }
   .kds-page #stationFilter, .kds-page #courseFilter { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }

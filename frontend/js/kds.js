@@ -1128,7 +1128,10 @@ function renderBoard(allOrders) {
       });
 
       const headerParts = [
-        el("span", { className: "order-id", text: t("order_no", { id: order.id }) }),
+        el("span", {
+          className: "order-id",
+          text: `${t("order_no", { id: order.order_number ? order.order_number : String(order.id).slice(-4) })}${order.table_number ? " · " + t("tables_qr_table", { number: order.table_number }) : ""}`,
+        }),
         el("span", { className: "order-status", text: statusLabel(status) }),
       ];
       if (isRecalled) {
