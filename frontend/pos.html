@@ -3,7 +3,7 @@
 <head>
   <!-- Stop the phone viewport from panning sideways. Wide tables scroll in their own box. -->
   <style id="rman-no-hscroll">html,body{max-width:100%;overflow-x:hidden}@supports (overflow-x:clip){html,body{overflow-x:clip}}</style>
-  <style id="rman-a11y">:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}a.skip-link{position:absolute;left:-9999px;top:0;z-index:9999;padding:.5rem 1rem;background:var(--accent,#2563eb);color:#fff;border-radius:4px}.skip-link:focus{left:1rem;top:1rem}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}</style>
+  <style id="rman-a11y">:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}a.skip-link{position:absolute;inset-inline-start:0;top:0;z-index:9999;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:.5rem 1rem;background:var(--accent,#2563eb);color:#fff;border-radius:4px}.skip-link:focus{width:auto;height:auto;overflow:visible;clip-path:none;inset-inline-start:1rem;top:1rem}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}</style>
   <meta charset="utf-8">
   <title data-i18n="pos_title">نظام نقاط البيع — RMan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -96,7 +96,7 @@
     }
   </style>
   <script src="/js/theme.js"></script>
-  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/app.css?v=0.914.0">
   <link rel="manifest" href="/manifest.json">
 </head>
 <body class="pos-page rman-page">

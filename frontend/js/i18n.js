@@ -589,6 +589,7 @@ const DICT = {
     alerts_test_fail: "تعذر إرسال رسالة التجربة.",
     nav_logout: "تسجيل الخروج",
     lang_toggle: "English",
+    lang_select_label: "اللغة",
     skip: "تخطي إلى المحتوى",
     main_nav_aria: "التنقل الرئيسي",
     greeting: "مرحباً، {name}",
@@ -1919,6 +1920,7 @@ const DICT = {
     alerts_test_fail: "Could not send the test email.",
     nav_logout: "Logout",
     lang_toggle: "العربية",
+    lang_select_label: "Language",
     skip: "Skip to content",
     main_nav_aria: "Main navigation",
     greeting: "Hello, {name}",
@@ -3687,6 +3689,7 @@ const DICT = {
     alerts_test_fail: "ٹیسٹ ای میل بھیجنا ناکام۔",
     nav_logout: "لاگ آؤٹ",
     lang_toggle: "English",
+    lang_select_label: "زبان",
     skip: "مواد پر جائیں",
     main_nav_aria: "مین نیویگیشن",
     greeting: "خوش آمدید، {name}",
@@ -4126,6 +4129,9 @@ function applyLanguage(lang) {
       if (parts.length === 2) el.setAttribute(parts[0], t(parts[1]));
     });
   });
+  document.querySelectorAll("[data-lang-select]").forEach((select) => {
+    if (select.value !== lang) select.value = lang;
+  });
   if (
     typeof document !== "undefined" &&
     typeof document.dispatchEvent === "function" &&
@@ -4167,7 +4173,15 @@ if (typeof document !== "undefined" && typeof document.addEventListener === "fun
       event.target && typeof event.target.closest === "function"
         ? event.target.closest("[data-lang-toggle]")
         : null;
-    if (trigger) toggleLanguage();
+    // A language <select> changes on `change`, not on click.
+    if (trigger && trigger.tagName !== "SELECT") toggleLanguage();
+  });
+  document.addEventListener("change", (event) => {
+    const select =
+      event.target && typeof event.target.closest === "function"
+        ? event.target.closest("[data-lang-select]")
+        : null;
+    if (select) applyLanguage(select.value);
   });
 }
 

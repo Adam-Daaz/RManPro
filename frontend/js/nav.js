@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.914.0",
+      ar: "إصلاح قائمة التنقل (عمود واحد + تمرير رأسي) في KDS ونقاط البيع ورموز الطاولات، وإضافة منتقي لغة واضح (عربي/إنجليزي/أردو) وإصلاح تبديل اللغة المزدوج.",
+      en: "Fix the navigation menu (single column + vertical scroll) in KDS, POS and table QR pages, add a clear language picker (Arabic/English/Urdu), and fix double language toggling.",
+    },
+    {
       version: "0.913.0",
       ar: "إصلاح قائمة التنقل في صفحة المطبخ (أيقونة hamburger + وضوح).",
       en: "Fix KDS navigation menu (hamburger icon + clarity).",
@@ -1220,7 +1225,32 @@
     } catch (err) {
       /* fall through to the document language */
     }
-    return document.documentElement.lang === "en" ? "en" : "ar";
+    const lang = document.documentElement.lang;
+    return lang === "en" || lang === "ur" ? lang : "ar";
+  }
+
+  // Clear language picker. Native names stay readable in every language.
+  const UI_LANGUAGES = [
+    { code: "ar", label: "العربية" },
+    { code: "en", label: "English" },
+    { code: "ur", label: "اردو" },
+  ];
+
+  function langSelect(className) {
+    const select = document.createElement("select");
+    select.className = "rman-lang-select " + className;
+    select.setAttribute("aria-label", t("lang_select_label"));
+    select.setAttribute("data-i18n-attr", "aria-label:lang_select_label");
+    const current = uiLang();
+    UI_LANGUAGES.forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.code;
+      option.textContent = item.label;
+      if (item.code === current) option.selected = true;
+      select.appendChild(option);
+    });
+    select.value = current;
+    return select;
   }
 
   // Built by hand: Intl adds right-to-left marks inside an Arabic sentence and
@@ -1264,7 +1294,8 @@
       ["second", 1],
     ];
     const step = steps.find((entry) => Math.abs(seconds) >= entry[1]) || steps[steps.length - 1];
-    const locale = uiLang() === "en" ? "en" : "ar-u-nu-latn";
+    const lang = uiLang();
+    const locale = lang === "en" ? "en" : lang === "ur" ? "ur" : "ar-u-nu-latn";
     try {
       return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
         Math.round(seconds / step[1]),
@@ -1352,9 +1383,10 @@
     const body = dialog.querySelector(".rman-modal-body");
     body.innerHTML = CHANGELOG.map((entry) => {
       const entryVersion = entry.version || APP_VERSION;
+      const text = entry[lang] || entry.ar || entry.en || "";
       return `<div class="changelog-item">
           <span class="changelog-version">${entryVersion ? `v${escapeHtml(entryVersion)}` : ""}</span>
-          <p>${escapeHtml(lang === "en" ? entry.en : entry.ar)}</p>
+          <p>${escapeHtml(text)}</p>
         </div>`;
     }).join("");
     backdrop.classList.add("open");
@@ -1484,8 +1516,9 @@
       });
     }
 
+    const keepOpen = root.classList.contains("is-open");
     root.innerHTML = "";
-    root.className = "rman-nav";
+    root.className = keepOpen ? "rman-nav is-open" : "rman-nav";
 
     const head = document.createElement("div");
     head.className = "rman-nav-head";
@@ -1512,20 +1545,14 @@
     changelogBtn.addEventListener("click", openChangelog);
     head.appendChild(changelogBtn);
 
-    // Language switcher that stays visible on small screens, where the full
-    // nav (and its footer button) is collapsed into the menu drawer.
-    const langMobileBtn = document.createElement("button");
-    langMobileBtn.type = "button";
-    langMobileBtn.className = "rman-logout rman-lang-toggle-mobile";
-    langMobileBtn.textContent = t("lang_toggle");
-    langMobileBtn.setAttribute("data-lang-toggle", "");
-    langMobileBtn.setAttribute("data-i18n", "lang_toggle");
-    langMobileBtn.setAttribute("aria-label", t("lang_toggle"));
-    langMobileBtn.addEventListener("click", () => {
-      if (window.RManI18n && window.RManI18n.toggleLanguage) window.RManI18n.toggleLanguage();
+    // Language picker that stays visible on small screens, where the full
+    // nav (and its footer picker) is collapsed into the menu drawer.
+    const langMobile = langSelect("rman-lang-toggle-mobile");
+    langMobile.addEventListener("change", () => {
+      if (window.RManI18n && window.RManI18n.setLang) window.RManI18n.setLang(langMobile.value);
       render(root, user);
     });
-    head.appendChild(langMobileBtn);
+    head.appendChild(langMobile);
 
     const toggle = document.createElement("button");
     toggle.type = "button";
@@ -1601,18 +1628,12 @@
     actions.appendChild(themeBtn);
     if (window.RManTheme) window.RManTheme.wire();
 
-    const langBtn = document.createElement("button");
-    langBtn.type = "button";
-    langBtn.className = "rman-logout";
-    langBtn.textContent = t("lang_toggle");
-    langBtn.setAttribute("data-i18n", "lang_toggle");
-    langBtn.setAttribute("aria-label", t("lang_toggle"));
-    langBtn.addEventListener("click", () => {
-      if (window.RManI18n && window.RManI18n.toggleLanguage) window.RManI18n.toggleLanguage();
-      // Re-render nav labels by re-running init labels.
+    const langFooter = langSelect("rman-lang-footer");
+    langFooter.addEventListener("change", () => {
+      if (window.RManI18n && window.RManI18n.setLang) window.RManI18n.setLang(langFooter.value);
       render(root, user);
     });
-    actions.appendChild(langBtn);
+    actions.appendChild(langFooter);
 
     const logoutBtn = document.createElement("button");
     logoutBtn.type = "button";

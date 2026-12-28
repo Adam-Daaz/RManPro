@@ -1323,19 +1323,41 @@ td.empty,
   min-height: 44px;
   padding: 0 4px;
 }
+/* Pages without a sidebar (table QR codes, print) keep a compact top bar. */
 .rman-nav .rman-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.rman-nav .rman-nav-group,
+.rman-nav .rman-nav-group-links {
+  display: contents;
+}
+.rman-nav .rman-nav-group-label {
+  display: none;
+}
+
+/* Sidebar on desktop and the open drawer on smaller screens: grouped column. */
+html.rman-has-sidebar .rman-nav .rman-nav-links,
+.rman-nav.is-open .rman-nav-links {
   display: flex;
   flex-direction: column;
   gap: 14px;
   flex: 1;
   min-width: 0;
 }
-.rman-nav .rman-nav-group {
+html.rman-has-sidebar .rman-nav .rman-nav-group,
+.rman-nav.is-open .rman-nav-group {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.rman-nav .rman-nav-group-label {
+html.rman-has-sidebar .rman-nav .rman-nav-group-label,
+.rman-nav.is-open .rman-nav-group-label {
+  display: block;
   padding: 0 8px;
   color: var(--muted);
   font-size: 0.7rem;
@@ -1343,12 +1365,14 @@ td.empty,
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.rman-nav .rman-nav-group-links {
+html.rman-has-sidebar .rman-nav .rman-nav-group-links,
+.rman-nav.is-open .rman-nav-group-links {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.rman-nav .rman-nav-group-links a {
+html.rman-has-sidebar .rman-nav .rman-nav-group-links a,
+.rman-nav.is-open .rman-nav-group-links a {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -1397,10 +1421,20 @@ td.empty,
   gap: 6px;
   padding: 0 14px;
 }
+.rman-nav .rman-lang-select {
+  min-height: 34px;
+  padding: 0 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
 .rman-nav .rman-lang-toggle-mobile {
   display: none;
-  align-items: center;
-  justify-content: center;
   min-height: 44px;
   padding: 0 12px;
 }
@@ -1438,6 +1472,9 @@ html.rman-fullscreen .rman-nav .rman-menu-toggle {
 html.rman-fullscreen .rman-nav .rman-lang-toggle-mobile {
   display: none;
 }
+html.rman-fullscreen .rman-nav .rman-lang-footer {
+  display: none;
+}
 html.rman-fullscreen .rman-nav:not(.is-open) .rman-brand,
 html.rman-fullscreen .rman-nav:not(.is-open) .rman-version,
 html.rman-fullscreen .rman-nav:not(.is-open) .rman-changelog,
@@ -1453,8 +1490,10 @@ html.rman-fullscreen .rman-nav.is-open {
   margin: 0;
   padding: 16px 12px;
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: 12px;
+  overflow-x: hidden;
   overflow-y: auto;
   background: var(--surface);
   border-inline-end: 1px solid var(--border);
@@ -1463,6 +1502,9 @@ html.rman-fullscreen .rman-nav.is-open {
 }
 html.rman-fullscreen .rman-nav.is-open .rman-nav-head {
   flex-wrap: wrap;
+}
+html.rman-fullscreen .rman-nav.is-open .rman-lang-toggle-mobile {
+  display: inline-block;
 }
 html.rman-fullscreen .rman-nav.is-open .rman-nav-links {
   display: flex;
@@ -1513,8 +1555,10 @@ html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
     margin: 0;
     padding: 16px 12px;
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     gap: 12px;
+    overflow-x: hidden;
     overflow-y: auto;
     border-inline-end: 1px solid var(--border);
     border-bottom: 0;
@@ -1532,11 +1576,24 @@ html.rman-fullscreen .rman-nav.is-open .rman-nav-footer {
     display: flex;
   }
   .rman-nav .rman-lang-toggle-mobile {
-    display: inline-flex;
+    display: inline-block;
   }
-  .rman-nav.is-open .rman-lang-toggle-mobile {
+  .rman-nav .rman-lang-footer {
     display: none;
   }
+}
+
+/* Standalone language picker (login, self-order, API docs). */
+.lang-select {
+  min-height: 36px;
+  padding: 0.25rem 0.7rem;
+  background: none;
+  border: 1px solid var(--border-strong, var(--border));
+  color: inherit;
+  border-radius: var(--radius-pill, 999px);
+  font-family: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
 }
 
 /* Shared kit: tabs, toolbars, search, table scroll, error and icon buttons. */
