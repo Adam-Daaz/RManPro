@@ -249,7 +249,7 @@ call a helper that scopes, or work only on the signed-in user.
 | 190 | GET | `/api/monitoring/errors` | token | admin, manager | query.limit, query.resolved | listErrors `src/controllers/monitoring.js:260` | yes |
 | 191 | POST | `/api/monitoring/errors/resolve` | token | admin, manager | — | resolveErrors `src/controllers/monitoring.js:273` | yes |
 | 192 | POST | `/api/orders/public` | **public** | any signed-in | — | createPublicOrder `src/controllers/orders.js:1851` | yes |
-| 193 | GET | `/api/orders/public/:id` | **public** | any signed-in | params.id | publicOrderStatus `src/controllers/orders.js:2046` | yes |
+| 193 | GET | `/api/orders/public/:id` | **public** | any signed-in | params.id | publicOrderStatus `src/controllers/orders.js:2053` | yes |
 | 194 | GET | `/api/orders` | token | admin, manager, cashier, waiter, chef | query.limit, query.offset, query.order_type, query.since, query.table_id, query.unit, query.unpaid | listOrders `src/controllers/orders.js:1514` | yes |
 | 195 | POST | `/api/orders` | token | admin, manager, cashier, waiter | — | createOrder `src/controllers/orders.js:290` | yes |
 | 196 | POST | `/api/orders/:id/items` | token | admin, manager, cashier, waiter | body.items, params.id | addOrderItems `src/controllers/orders.js:1714` | yes |
@@ -260,11 +260,11 @@ call a helper that scopes, or work only on the signed-in user.
 | 201 | GET | `/api/orders/:id/status-history` | token | admin, manager, cashier, waiter, chef | — | getOrderStatusHistory `src/controllers/orders.js:1487` | yes |
 | 202 | GET | `/api/orders/:id/invoice` | token | admin, manager, cashier | — | getInvoice `src/controllers/invoices.js:364` | yes |
 | 203 | POST | `/api/orders/:id/invoice/issue` | token | admin, manager, cashier | — | issueInvoice `src/controllers/invoices.js:93` | yes |
-| 204 | POST | `/api/orders/:id/invoice/email` | token | admin, manager, cashier | params.id | emailOrderInvoice `src/controllers/orders.js:2077` | yes |
+| 204 | POST | `/api/orders/:id/invoice/email` | token | admin, manager, cashier | params.id | emailOrderInvoice `src/controllers/orders.js:2084` | yes |
 | 205 | POST | `/api/orders/:id/credit-note` | token | admin, manager | params.id | createCreditNote `src/controllers/invoices.js:696` | yes |
 | 206 | POST | `/api/orders/:id/loyalty/redeem` | token | cashier, manager, admin | body.customer_id, params.id | (inline) `src/routes/orders.js:173` | yes |
-| 207 | POST | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | lockOrder `src/controllers/orders.js:2148` | yes |
-| 208 | DELETE | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | unlockOrder `src/controllers/orders.js:2201` | yes |
+| 207 | POST | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | lockOrder `src/controllers/orders.js:2155` | yes |
+| 208 | DELETE | `/api/orders/:id/lock` | token | admin, manager, cashier, waiter, chef | params.id | unlockOrder `src/controllers/orders.js:2208` | yes |
 | 209 | POST | `/api/orders/:id/payments` | token | admin, manager, cashier | — | addPayment `src/controllers/payments.js:14` | yes |
 | 210 | GET | `/api/orders/:id/payments` | token | admin, manager, cashier | — | getPayments `src/controllers/payments.js:294` | yes |
 | 211 | POST | `/api/orders/:id/refund` | token | admin, manager, cashier | — | createRefund `src/controllers/payments.js:319` | yes |
