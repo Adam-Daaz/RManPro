@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-28T08:47:21.934Z",
+  "generatedAt": "2026-12-28T15:18:34.612Z",
   "files": 129,
-  "statements": 826,
+  "statements": 827,
   "counts": {
     "SCOPED": 756,
-    "REVIEW": 56,
+    "REVIEW": 57,
     "UNSCOPED": 14
   },
-  "allowlistEntries": 62,
+  "allowlistEntries": 63,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -7228,17 +7228,18 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:ab9e4f33e514",
+      "id": "backend/src/controllers/orders.js:45cc96d21f52",
       "file": "backend/src/controllers/orders.js",
       "line": 1569,
       "function": "filterSql",
       "class": "SCOPED",
       "tables": [
         "orders",
-        "staff"
+        "staff",
+        "tables"
       ],
-      "sql": "SELECT o.id, o.order_number, o.order_type, o.status, o.payment_status, o.table_id, o.subtotal, o.discount_total, o.tax_amount, o.grand_total, o.created_at, o.updated_at, o.version, o.locked_by, o.locked_at, ls.name AS locked_by_name FROM...",
-      "hash": "ab9e4f33e514",
+      "sql": "SELECT o.id, o.order_number, o.order_type, o.status, o.payment_status, o.table_id, o.subtotal, o.discount_total, o.tax_amount, o.grand_total, o.created_at, o.updated_at, o.version, o.locked_by, o.locked_at, ls.name AS locked_by_name, t.t...",
+      "hash": "45cc96d21f52",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -7246,7 +7247,7 @@
     {
       "id": "backend/src/controllers/orders.js:72109918b537",
       "file": "backend/src/controllers/orders.js",
-      "line": 1586,
+      "line": 1588,
       "function": "ids",
       "class": "SCOPED",
       "tables": [
@@ -7265,7 +7266,7 @@
     {
       "id": "backend/src/controllers/orders.js:b10519023748",
       "file": "backend/src/controllers/orders.js",
-      "line": 1693,
+      "line": 1696,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
@@ -7280,7 +7281,7 @@
     {
       "id": "backend/src/controllers/orders.js:9669d5c5eb63",
       "file": "backend/src/controllers/orders.js",
-      "line": 1726,
+      "line": 1729,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
@@ -7296,7 +7297,7 @@
     {
       "id": "backend/src/controllers/orders.js:9c6540ddf632",
       "file": "backend/src/controllers/orders.js",
-      "line": 1758,
+      "line": 1761,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
@@ -7311,7 +7312,7 @@
     {
       "id": "backend/src/controllers/orders.js:db7f75004d4f",
       "file": "backend/src/controllers/orders.js",
-      "line": 1786,
+      "line": 1789,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
@@ -7326,7 +7327,7 @@
     {
       "id": "backend/src/controllers/orders.js:81b63b489bae",
       "file": "backend/src/controllers/orders.js",
-      "line": 1847,
+      "line": 1850,
       "function": "createPublicOrder",
       "class": "REVIEW",
       "tables": [
@@ -7334,14 +7335,14 @@
       ],
       "sql": "SELECT restaurant_id FROM tables WHERE id = $1",
       "hash": "81b63b489bae",
-      "reason": "primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1847",
+      "reason": "primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1850",
       "allowed": true,
       "allowReason": "Public self-order: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client."
     },
     {
       "id": "backend/src/controllers/orders.js:14af5888e0bc",
       "file": "backend/src/controllers/orders.js",
-      "line": 1881,
+      "line": 1884,
       "function": "createPublicOrderForRestaurant",
       "class": "SCOPED",
       "tables": [
@@ -7358,7 +7359,7 @@
     {
       "id": "backend/src/controllers/orders.js:d88700353ede",
       "file": "backend/src/controllers/orders.js",
-      "line": 1906,
+      "line": 1909,
       "function": "pricedItems",
       "class": "SCOPED",
       "tables": [
@@ -7373,7 +7374,7 @@
     {
       "id": "backend/src/controllers/orders.js:61b265411847",
       "file": "backend/src/controllers/orders.js",
-      "line": 1913,
+      "line": 1916,
       "function": "pricedItems",
       "class": "SCOPED",
       "tables": [
@@ -7388,7 +7389,7 @@
     {
       "id": "backend/src/controllers/orders.js:6f9d135009f0",
       "file": "backend/src/controllers/orders.js",
-      "line": 1967,
+      "line": 1970,
       "function": "pricedItems",
       "class": "SCOPED",
       "tables": [
@@ -7403,7 +7404,7 @@
     {
       "id": "backend/src/controllers/orders.js:02d363195ca2",
       "file": "backend/src/controllers/orders.js",
-      "line": 2018,
+      "line": 2021,
       "function": "publicOrderStatus",
       "class": "REVIEW",
       "tables": [
@@ -7411,14 +7412,14 @@
       ],
       "sql": "SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1",
       "hash": "02d363195ca2",
-      "reason": "primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2018",
+      "reason": "primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2021",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/orders.js:d11c506c3b85",
       "file": "backend/src/controllers/orders.js",
-      "line": 2070,
+      "line": 2073,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7433,7 +7434,7 @@
     {
       "id": "backend/src/controllers/orders.js:eff6812e1d5d",
       "file": "backend/src/controllers/orders.js",
-      "line": 2084,
+      "line": 2087,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7448,7 +7449,7 @@
     {
       "id": "backend/src/controllers/orders.js:3114c64f06ac",
       "file": "backend/src/controllers/orders.js",
-      "line": 2091,
+      "line": 2094,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7463,7 +7464,7 @@
     {
       "id": "backend/src/controllers/orders.js:5c9a45e0e6bd",
       "file": "backend/src/controllers/orders.js",
-      "line": 2098,
+      "line": 2101,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7478,7 +7479,7 @@
     {
       "id": "backend/src/controllers/orders.js:aa8b214e06c1",
       "file": "backend/src/controllers/orders.js",
-      "line": 2120,
+      "line": 2123,
       "function": "lockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7493,7 +7494,7 @@
     {
       "id": "backend/src/controllers/orders.js:1fdb852769c8",
       "file": "backend/src/controllers/orders.js",
-      "line": 2137,
+      "line": 2140,
       "function": "lockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7508,7 +7509,7 @@
     {
       "id": "backend/src/controllers/orders.js:95c2fd6380d6",
       "file": "backend/src/controllers/orders.js",
-      "line": 2141,
+      "line": 2144,
       "function": "lockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7523,7 +7524,7 @@
     {
       "id": "backend/src/controllers/orders.js:e9513727c202",
       "file": "backend/src/controllers/orders.js",
-      "line": 2173,
+      "line": 2176,
       "function": "unlockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7538,7 +7539,7 @@
     {
       "id": "backend/src/controllers/orders.js:e887b815fddc",
       "file": "backend/src/controllers/orders.js",
-      "line": 2185,
+      "line": 2188,
       "function": "unlockOrder",
       "class": "SCOPED",
       "tables": [
@@ -10250,7 +10251,7 @@
     {
       "id": "backend/src/controllers/settings.js:b6aa5226acf4",
       "file": "backend/src/controllers/settings.js",
-      "line": 132,
+      "line": 134,
       "function": "updateAlertSettings",
       "class": "SCOPED",
       "tables": [
@@ -10265,7 +10266,7 @@
     {
       "id": "backend/src/controllers/settings.js:642224fe8e41",
       "file": "backend/src/controllers/settings.js",
-      "line": 173,
+      "line": 181,
       "function": "updateAlertSettings",
       "class": "SCOPED",
       "tables": [
@@ -10273,14 +10274,14 @@
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
-      "reason": "read or write of the tenant row (restaurants) by its own id in updateAlertSettings; the parent row was read scoped at line 133",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateAlertSettings; the parent row was read scoped at line 135",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/settings.js:6168c338a26a",
       "file": "backend/src/controllers/settings.js",
-      "line": 205,
+      "line": 213,
       "function": "getCurrencySettings",
       "class": "SCOPED",
       "tables": [
@@ -10295,7 +10296,7 @@
     {
       "id": "backend/src/controllers/settings.js:faa70ad36b18",
       "file": "backend/src/controllers/settings.js",
-      "line": 226,
+      "line": 234,
       "function": "updateCurrencySettings",
       "class": "UNSCOPED",
       "tables": [
@@ -10310,7 +10311,7 @@
     {
       "id": "backend/src/controllers/settings.js:b6aa5226acf4",
       "file": "backend/src/controllers/settings.js",
-      "line": 240,
+      "line": 248,
       "function": "getShiftSettings",
       "class": "SCOPED",
       "tables": [
@@ -10325,7 +10326,7 @@
     {
       "id": "backend/src/controllers/settings.js:b6aa5226acf4",
       "file": "backend/src/controllers/settings.js",
-      "line": 261,
+      "line": 269,
       "function": "updateShiftSettings",
       "class": "SCOPED",
       "tables": [
@@ -10340,7 +10341,7 @@
     {
       "id": "backend/src/controllers/settings.js:642224fe8e41",
       "file": "backend/src/controllers/settings.js",
-      "line": 270,
+      "line": 278,
       "function": "updateShiftSettings",
       "class": "SCOPED",
       "tables": [
@@ -10348,7 +10349,7 @@
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
-      "reason": "read or write of the tenant row (restaurants) by its own id in updateShiftSettings; the parent row was read scoped at line 262",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateShiftSettings; the parent row was read scoped at line 270",
       "allowed": false,
       "allowReason": ""
     },
@@ -10388,7 +10389,7 @@
     {
       "id": "backend/src/controllers/shifts.js:74d16d51644c",
       "file": "backend/src/controllers/shifts.js",
-      "line": 82,
+      "line": 88,
       "function": "shiftSummary",
       "class": "SCOPED",
       "tables": [
@@ -10404,7 +10405,7 @@
     {
       "id": "backend/src/controllers/shifts.js:a16b3db069be",
       "file": "backend/src/controllers/shifts.js",
-      "line": 103,
+      "line": 109,
       "function": "shiftSummary",
       "class": "SCOPED",
       "tables": [
@@ -10419,7 +10420,7 @@
     {
       "id": "backend/src/controllers/shifts.js:2439f6a50615",
       "file": "backend/src/controllers/shifts.js",
-      "line": 111,
+      "line": 117,
       "function": "shiftSummary",
       "class": "SCOPED",
       "tables": [
@@ -10434,7 +10435,7 @@
     {
       "id": "backend/src/controllers/shifts.js:088cf070d035",
       "file": "backend/src/controllers/shifts.js",
-      "line": 146,
+      "line": 154,
       "function": "currentShift",
       "class": "SCOPED",
       "tables": [
@@ -10450,7 +10451,7 @@
     {
       "id": "backend/src/controllers/shifts.js:47941375ace1",
       "file": "backend/src/controllers/shifts.js",
-      "line": 196,
+      "line": 204,
       "function": "openShift",
       "class": "SCOPED",
       "tables": [
@@ -10465,7 +10466,7 @@
     {
       "id": "backend/src/controllers/shifts.js:f0f12bdb1edf",
       "file": "backend/src/controllers/shifts.js",
-      "line": 204,
+      "line": 212,
       "function": "openShift",
       "class": "SCOPED",
       "tables": [
@@ -10480,7 +10481,7 @@
     {
       "id": "backend/src/controllers/shifts.js:8333907a7ad8",
       "file": "backend/src/controllers/shifts.js",
-      "line": 218,
+      "line": 226,
       "function": "openShift",
       "class": "SCOPED",
       "tables": [
@@ -10495,7 +10496,7 @@
     {
       "id": "backend/src/controllers/shifts.js:e2415a6a0b92",
       "file": "backend/src/controllers/shifts.js",
-      "line": 270,
+      "line": 278,
       "function": "closeShift",
       "class": "SCOPED",
       "tables": [
@@ -10510,7 +10511,7 @@
     {
       "id": "backend/src/controllers/shifts.js:a16d42a6377c",
       "file": "backend/src/controllers/shifts.js",
-      "line": 305,
+      "line": 318,
       "function": "closeShift",
       "class": "SCOPED",
       "tables": [
@@ -10528,7 +10529,7 @@
     {
       "id": "backend/src/controllers/shifts.js:95c2fd6380d6",
       "file": "backend/src/controllers/shifts.js",
-      "line": 374,
+      "line": 389,
       "function": "closeShift",
       "class": "SCOPED",
       "tables": [
@@ -10543,7 +10544,7 @@
     {
       "id": "backend/src/controllers/shifts.js:b1651910c110",
       "file": "backend/src/controllers/shifts.js",
-      "line": 376,
+      "line": 419,
       "function": "closeShift",
       "class": "SCOPED",
       "tables": [
@@ -10556,17 +10557,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/shifts.js:cbe39ef228aa",
+      "id": "backend/src/controllers/shifts.js:d5cb71daebd3",
       "file": "backend/src/controllers/shifts.js",
-      "line": 435,
+      "line": 455,
       "function": "listShifts",
       "class": "SCOPED",
       "tables": [
         "shifts",
         "staff"
       ],
-      "sql": "SELECT s.id, s.staff_id, st.name AS staff_name, st.role AS staff_role, s.opened_at, s.closed_at, s.opening_cash, s.counted_cash, s.difference, s.difference_note, s.status FROM shifts s LEFT JOIN staff st ON s.staff_id = st.id WHERE s.res...",
-      "hash": "cbe39ef228aa",
+      "sql": "SELECT s.id, s.staff_id, st.name AS staff_name, st.role AS staff_role, s.opened_at, s.closed_at, s.opening_cash, s.counted_cash, s.difference, s.difference_note, s.status, (s.status = 'closed' AND COALESCE(s.difference, 0) <> 0 AND (s.di...",
+      "hash": "d5cb71daebd3",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -10574,7 +10575,7 @@
     {
       "id": "backend/src/controllers/shifts.js:3bc85142a4a9",
       "file": "backend/src/controllers/shifts.js",
-      "line": 469,
+      "line": 500,
       "function": "shiftOrders",
       "class": "SCOPED",
       "tables": [
@@ -10590,7 +10591,7 @@
     {
       "id": "backend/src/controllers/shifts.js:1d496f17a3fa",
       "file": "backend/src/controllers/shifts.js",
-      "line": 502,
+      "line": 533,
       "function": "differenceReport",
       "class": "SCOPED",
       "tables": [
@@ -10605,7 +10606,7 @@
     {
       "id": "backend/src/controllers/shifts.js:91e75b15ded0",
       "file": "backend/src/controllers/shifts.js",
-      "line": 517,
+      "line": 548,
       "function": "listMovementsFor",
       "class": "SCOPED",
       "tables": [
@@ -10621,7 +10622,7 @@
     {
       "id": "backend/src/controllers/shifts.js:c65aab43a87e",
       "file": "backend/src/controllers/shifts.js",
-      "line": 547,
+      "line": 579,
       "function": "createCashMovement",
       "class": "SCOPED",
       "tables": [
@@ -10636,7 +10637,7 @@
     {
       "id": "backend/src/controllers/shifts.js:46e83d2d203e",
       "file": "backend/src/controllers/shifts.js",
-      "line": 600,
+      "line": 640,
       "function": "createCashMovement",
       "class": "SCOPED",
       "tables": [
@@ -10651,7 +10652,7 @@
     {
       "id": "backend/src/controllers/shifts.js:81fab2a13dd5",
       "file": "backend/src/controllers/shifts.js",
-      "line": 651,
+      "line": 690,
       "function": "listCashMovements",
       "class": "SCOPED",
       "tables": [
@@ -11546,24 +11547,39 @@
       "allowReason": "Platform operator only: restores a tenant by primary key. Guarded by authenticatePlatformOperator and writes a tenant.restored audit row."
     },
     {
-      "id": "backend/src/controllers/tenants.js:c62224f52b7c",
+      "id": "backend/src/controllers/tenants.js:a9b58895279c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 130,
-      "function": "exportTenant",
+      "line": 141,
+      "function": "safeColumns",
       "class": "SCOPED",
       "tables": [
         "restaurants"
       ],
-      "sql": "SELECT * FROM restaurants WHERE id = $1",
-      "hash": "c62224f52b7c",
-      "reason": "read or write of the tenant row (restaurants) by its own id in exportTenant; the row *is* the tenant",
+      "sql": "SELECT ? FROM restaurants WHERE id = $1",
+      "hash": "a9b58895279c",
+      "reason": "read or write of the tenant row (restaurants) by its own id in safeColumns; the row *is* the tenant",
       "allowed": false,
       "allowReason": ""
     },
     {
+      "id": "backend/src/controllers/tenants.js:a5321cdf0e0c",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 208,
+      "function": "selfServeSignup",
+      "class": "REVIEW",
+      "tables": [
+        "staff"
+      ],
+      "sql": "SELECT 1 FROM staff WHERE phone = $1 LIMIT 1",
+      "hash": "a5321cdf0e0c",
+      "reason": "statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
+      "allowed": true,
+      "allowReason": "Self-serve signup: checks whether the admin phone is already used by staff in any restaurant (global by design)."
+    },
+    {
       "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
       "file": "backend/src/controllers/tenants.js",
-      "line": 175,
+      "line": 220,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
@@ -11578,7 +11594,7 @@
     {
       "id": "backend/src/controllers/tenants.js:b99020423649",
       "file": "backend/src/controllers/tenants.js",
-      "line": 183,
+      "line": 228,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -12186,7 +12202,7 @@
     {
       "id": "backend/src/services/manager-alerts.js:d8d5ebc7fd5e",
       "file": "backend/src/services/manager-alerts.js",
-      "line": 73,
+      "line": 79,
       "function": "collectCandidates",
       "class": "SCOPED",
       "tables": [
@@ -12201,7 +12217,7 @@
     {
       "id": "backend/src/services/manager-alerts.js:226e52df48c7",
       "file": "backend/src/services/manager-alerts.js",
-      "line": 95,
+      "line": 101,
       "function": "collectCandidates",
       "class": "SCOPED",
       "tables": [
@@ -12215,16 +12231,16 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/services/manager-alerts.js:04e88efee31d",
+      "id": "backend/src/services/manager-alerts.js:4b2e4b23d765",
       "file": "backend/src/services/manager-alerts.js",
-      "line": 117,
+      "line": 123,
       "function": "collectCandidates",
       "class": "SCOPED",
       "tables": [
         "shifts"
       ],
-      "sql": "SELECT id, COALESCE(difference, counted_cash - expected_cash) AS difference, closed_at FROM shifts WHERE restaurant_id = $1 AND status = 'closed' AND closed_at > now() - interval '2 days' AND ABS(COALESCE(difference, counted_cash - expec...",
-      "hash": "04e88efee31d",
+      "sql": "SELECT id, COALESCE(difference, counted_cash - expected_cash) AS difference, expected_cash, closed_at FROM shifts WHERE restaurant_id = $1 AND status = 'closed' AND closed_at > now() - interval '2 days' AND ABS(COALESCE(difference, count...",
+      "hash": "4b2e4b23d765",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -12232,7 +12248,7 @@
     {
       "id": "backend/src/services/manager-alerts.js:73b524b11f72",
       "file": "backend/src/services/manager-alerts.js",
-      "line": 138,
+      "line": 154,
       "function": "collectCandidates",
       "class": "SCOPED",
       "tables": [
@@ -12248,7 +12264,7 @@
     {
       "id": "backend/src/services/manager-alerts.js:385f3f2a6f70",
       "file": "backend/src/services/manager-alerts.js",
-      "line": 159,
+      "line": 175,
       "function": "collectCandidates",
       "class": "SCOPED",
       "tables": [
@@ -12264,7 +12280,7 @@
     {
       "id": "backend/src/services/manager-alerts.js:cf82efb3c5b5",
       "file": "backend/src/services/manager-alerts.js",
-      "line": 182,
+      "line": 198,
       "function": "coolingDown",
       "class": "SCOPED",
       "tables": [
@@ -12279,7 +12295,7 @@
     {
       "id": "backend/src/services/manager-alerts.js:d629d667ecf4",
       "file": "backend/src/services/manager-alerts.js",
-      "line": 202,
+      "line": 218,
       "function": "runAlertSweep",
       "class": "SCOPED",
       "tables": [
@@ -12294,7 +12310,7 @@
     {
       "id": "backend/src/services/manager-alerts.js:035a5e0e769b",
       "file": "backend/src/services/manager-alerts.js",
-      "line": 203,
+      "line": 219,
       "function": "runAlertSweep",
       "class": "UNSCOPED",
       "tables": [
@@ -12309,7 +12325,7 @@
     {
       "id": "backend/src/services/manager-alerts.js:3f287f2e500a",
       "file": "backend/src/services/manager-alerts.js",
-      "line": 265,
+      "line": 281,
       "function": "sweepRestaurant",
       "class": "SCOPED",
       "tables": [
@@ -12445,7 +12461,7 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/services/ops-mail.js:76a5184d10e1",
+      "id": "backend/src/services/ops-mail.js:d1c91f5015d8",
       "file": "backend/src/services/ops-mail.js",
       "line": 129,
       "function": "sendDailySummary",
@@ -12453,8 +12469,8 @@
       "tables": [
         "shifts"
       ],
-      "sql": "SELECT count(*)::int AS shifts, COALESCE(SUM(difference), 0) AS difference FROM shifts WHERE restaurant_id = $1 AND closed_at >= date_trunc('day', now())",
-      "hash": "76a5184d10e1",
+      "sql": "SELECT count(*)::int AS shifts, COALESCE(SUM(difference), 0) AS difference, count(*) FILTER (WHERE COALESCE(difference, 0) <> 0 AND (difference_note IS NULL OR TRIM(difference_note) = ''))::int AS needs_review, COALESCE(MAX(ABS(differenc...",
+      "hash": "d1c91f5015d8",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -12462,7 +12478,7 @@
     {
       "id": "backend/src/services/ops-mail.js:dd29412f5e10",
       "file": "backend/src/services/ops-mail.js",
-      "line": 135,
+      "line": 138,
       "function": "sendDailySummary",
       "class": "SCOPED",
       "tables": [
@@ -12477,7 +12493,7 @@
     {
       "id": "backend/src/services/ops-mail.js:59a9160421dd",
       "file": "backend/src/services/ops-mail.js",
-      "line": 143,
+      "line": 146,
       "function": "sendDailySummary",
       "class": "SCOPED",
       "tables": [
@@ -12492,7 +12508,7 @@
     {
       "id": "backend/src/services/ops-mail.js:9d5739b6542d",
       "file": "backend/src/services/ops-mail.js",
-      "line": 152,
+      "line": 155,
       "function": "sendDailySummary",
       "class": "SCOPED",
       "tables": [
@@ -12509,7 +12525,7 @@
     {
       "id": "backend/src/services/ops-mail.js:035a5e0e769b",
       "file": "backend/src/services/ops-mail.js",
-      "line": 213,
+      "line": 218,
       "function": "sendDailySummaries",
       "class": "UNSCOPED",
       "tables": [
@@ -12524,7 +12540,7 @@
     {
       "id": "backend/src/services/ops-mail.js:e6ec559bf921",
       "file": "backend/src/services/ops-mail.js",
-      "line": 225,
+      "line": 230,
       "function": "sendDailySummaries",
       "class": "SCOPED",
       "tables": [
@@ -12539,7 +12555,7 @@
     {
       "id": "backend/src/services/ops-mail.js:fc01b471ed43",
       "file": "backend/src/services/ops-mail.js",
-      "line": 243,
+      "line": 248,
       "function": "sendDailySummaries",
       "class": "SCOPED",
       "tables": [
@@ -12554,7 +12570,7 @@
     {
       "id": "backend/src/services/ops-mail.js:ca9955e6d04f",
       "file": "backend/src/services/ops-mail.js",
-      "line": 263,
+      "line": 268,
       "function": "notifyShiftClosedForRestaurant",
       "class": "SCOPED",
       "tables": [
@@ -12569,7 +12585,7 @@
     {
       "id": "backend/src/services/ops-mail.js:95c2fd6380d6",
       "file": "backend/src/services/ops-mail.js",
-      "line": 275,
+      "line": 280,
       "function": "notifyShiftClosedForRestaurant",
       "class": "SCOPED",
       "tables": [
