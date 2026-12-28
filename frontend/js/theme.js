@@ -20,7 +20,8 @@
 
   function paint() {
     const dark = isDark();
-    const label = dark ? "الوضع النهاري" : "الوضع الليلي";
+    const t = window.RManI18n && typeof window.RManI18n.t === "function" ? window.RManI18n.t : null;
+    const label = t ? t(dark ? "theme_day" : "theme_night") : dark ? "الوضع النهاري" : "الوضع الليلي";
     document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
       button.textContent = dark ? "☀" : "☾";
       button.setAttribute("aria-pressed", String(dark));

@@ -51,7 +51,7 @@
         <label class="field"><span data-i18n="inv_unit">الوحدة</span><select name="unit" style="width:90px"><option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option><option value="l">l</option><option value="ml">ml</option></select></label>
         <label class="field"><span data-i18n="inv_yield">المردود %</span><input name="yield_pct" type="number" min="1" max="100" step="1" value="100" style="width:90px"></label>
         <label class="field"><span data-i18n="inv_purchase_unit">وحدة الشراء</span><select name="purchase_unit" style="width:100px"><option value="">—</option><option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option><option value="l">l</option><option value="ml">ml</option></select></label>
-        <label class="field"><span data-i18n="inv_conversion_factor">معامل التحويل</span><input name="conversion_factor" type="number" min="0.000001" step="any" value="1" style="width:110px" title="عدد وحدات الاستخدام في وحدة شراء واحدة"></label>
+        <label class="field"><span data-i18n="inv_conversion_factor">معامل التحويل</span><input name="conversion_factor" type="number" min="0.000001" step="any" value="1" style="width:110px" title="عدد وحدات الاستخدام في وحدة شراء واحدة" data-i18n-attr="title:inv_conversion_factor_help"></label>
         <button class="btn" type="submit" data-i18n="save">حفظ</button>
       </form>
     </div>
@@ -307,10 +307,10 @@
     </div>
 
     <div class="section">
-      <h2>أداء الموردين</h2>
+      <h2 data-i18n="inv_supplier_perf_heading">أداء الموردين</h2>
       <table>
         <thead><tr>
-          <th>المورد</th><th>أوامر</th><th>مستلمة</th><th>نسبة</th><th>التكلفة</th><th>آخر الأسعار</th>
+          <th data-i18n="inv_supplier">المورد</th><th data-i18n="inv_orders">أوامر</th><th data-i18n="inv_received">مستلمة</th><th data-i18n="inv_rate">نسبة</th><th data-i18n="inv_cost">التكلفة</th><th data-i18n="inv_last_prices">آخر الأسعار</th>
         </tr></thead>
         <tbody id="suppliersBody"></tbody>
       </table>
@@ -339,10 +339,10 @@
     </div>
 
     <div class="section">
-      <h2>توقع نفاد المخزون</h2>
+      <h2 data-i18n="inv_stockout_heading">توقع نفاد المخزون</h2>
       <table>
         <thead><tr>
-          <th>الصنف</th><th>الرصيد</th><th>متوسط يومي</th><th>أيام متبقية</th>
+          <th data-i18n="inv_item">الصنف</th><th data-i18n="inv_balance">الرصيد</th><th data-i18n="inv_avg_daily">متوسط يومي</th><th data-i18n="inv_days_left">أيام متبقية</th>
         </tr></thead>
         <tbody id="forecastBody"></tbody>
       </table>
