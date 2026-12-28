@@ -37,8 +37,8 @@ call a helper that scopes, or work only on the signed-in user.
 
 | Method | Path | Auth | Roles | Handler | Input ids |
 |---|---|---|---|---|---|
-| POST | `/api/auth/refresh` | public | any signed-in | refresh `src/controllers/auth.js:285` | none |
-| POST | `/api/auth/logout` | token | any signed-in | logout `src/controllers/auth.js:318` | none |
+| POST | `/api/auth/refresh` | public | any signed-in | refresh `src/controllers/auth.js:247` | none |
+| POST | `/api/auth/logout` | token | any signed-in | logout `src/controllers/auth.js:280` | none |
 | GET | `/api/demo/status` | public | any signed-in | publicStatus `src/controllers/demo.js:18` | none |
 | GET | `/api/settings/email-schedules` | token | admin, manager | (inline) `src/routes/email-schedules.js:10` | none |
 | POST | `/api/settings/email-schedules` | token | admin, manager | (inline) `src/routes/email-schedules.js:11` | none |
@@ -75,10 +75,10 @@ call a helper that scopes, or work only on the signed-in user.
 | 16 | DELETE | `/api/budgets/:id` | token | admin, manager | — | deleteBudget `src/controllers/budgets.js:57` | yes |
 | 17 | GET | `/api/budgets/variance` | token | admin, manager | query.branch_id, query.period | budgetVariance `src/controllers/budgets.js:66` | yes |
 | 18 | POST | `/api/auth/login` | **public** | any signed-in | — | login `src/controllers/auth.js:19` | yes |
-| 19 | GET | `/api/auth/me` | token | any signed-in | — | me `src/controllers/auth.js:255` | yes |
-| 20 | PATCH | `/api/auth/theme` | token | any signed-in | body.theme | updateTheme `src/controllers/auth.js:335` | yes |
-| 21 | POST | `/api/auth/refresh` | **public** | any signed-in | — | refresh `src/controllers/auth.js:285` | **no** |
-| 22 | POST | `/api/auth/logout` | token | any signed-in | — | logout `src/controllers/auth.js:318` | **no** |
+| 19 | GET | `/api/auth/me` | token | any signed-in | — | me `src/controllers/auth.js:217` | yes |
+| 20 | PATCH | `/api/auth/theme` | token | any signed-in | body.theme | updateTheme `src/controllers/auth.js:297` | yes |
+| 21 | POST | `/api/auth/refresh` | **public** | any signed-in | — | refresh `src/controllers/auth.js:247` | **no** |
+| 22 | POST | `/api/auth/logout` | token | any signed-in | — | logout `src/controllers/auth.js:280` | **no** |
 | 23 | POST | `/api/auth/mfa/enroll` | token | any signed-in | — | enroll `src/controllers/mfa.js:17` | yes |
 | 24 | POST | `/api/auth/mfa/verify` | token | any signed-in | — | verifyEnrollment `src/controllers/mfa.js:36` | yes |
 | 25 | POST | `/api/auth/mfa/disable` | token | any signed-in | — | disable `src/controllers/mfa.js:83` | yes |
@@ -356,7 +356,7 @@ call a helper that scopes, or work only on the signed-in user.
 | 297 | GET | `/api/tables` | token | admin, manager, cashier, waiter | — | listTables `src/controllers/tables.js:15` | yes |
 | 298 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr `src/controllers/tables.js:95` | yes |
 | 299 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable `src/controllers/tables.js:61` | yes |
-| 300 | POST | `/api/tenants/signup` | **public** | any signed-in | — | selfServeSignup `src/controllers/tenants.js:208` | yes |
+| 300 | POST | `/api/tenants/signup` | **public** | any signed-in | — | selfServeSignup `src/controllers/tenants.js:207` | yes |
 | 301 | POST | `/api/tenants` | platform_operator | any signed-in | — | provisionTenant `src/controllers/tenants.js:16` | yes |
 | 302 | POST | `/api/tenants/:id/archive` | platform_operator | any signed-in | — | archiveTenant `src/controllers/tenants.js:73` | yes |
 | 303 | POST | `/api/tenants/:id/restore` | platform_operator | any signed-in | — | restoreTenant `src/controllers/tenants.js:97` | yes |
