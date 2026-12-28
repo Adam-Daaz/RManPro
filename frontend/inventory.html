@@ -42,8 +42,13 @@
   <div class="max" id="main-content" role="main" tabindex="-1">
     <div id="appNav"></div>
     <div id="msg" class="alert" role="status" aria-live="polite"></div>
+    <div class="ui-tabs page-tabs" role="tablist" aria-label="Inventory tabs">
+      <button class="ui-tab" role="tab" aria-selected="true" data-tab-index="0" data-i18n="inv_tab_stock">المخزون الحالي</button>
+      <button class="ui-tab" role="tab" aria-selected="false" data-tab-index="1" data-i18n="inv_tab_moves">الحركات</button>
+      <button class="ui-tab" role="tab" aria-selected="false" data-tab-index="2" data-i18n="inv_tab_reports">التقارير</button>
+    </div>
 
-    <div class="section">
+    <div class="section" data-tab="0">
       <h2 data-i18n="inv_add_item">إضافة خامة</h2>
       <p class="muted" data-i18n="inv_shared_hint">الخامة واحدة لكل الفروع. سجّل الرصيد لكل فرع من حركة مخزون.</p>
       <div class="modal hidden" id="itemModal"><div class="modal-card"><form id="itemForm" class="form-row">
@@ -57,7 +62,7 @@
 <button class="btn btn-secondary" type="button" data-open-modal="itemModal" style="margin-bottom:0.5rem" data-i18n="add">إضافة</button>
     </div>
 
-    <div class="section">
+    <div class="section" data-tab="0">
       <h2 data-i18n="inv_adjust">حركة مخزون</h2>
       <div class="modal hidden" id="adjustModal"><div class="modal-card"><form id="adjustForm" class="form-row">
         <label class="field"><span data-i18n="inv_item">الخامة</span><select name="inventory_item_id" id="adjustItem" required></select></label>
@@ -80,7 +85,7 @@
 <button class="btn btn-secondary" type="button" data-open-modal="adjustModal" style="margin-bottom:0.5rem" data-i18n="add">إضافة</button>
     </div>
 
-    <div class="section">
+    <div class="section" data-tab="0">
       <h2 data-i18n="inv_waste">الهدر</h2>
       <p class="muted" data-i18n="inv_waste_count_help">سجّل الهدر ليخصم من رصيد الفرع.</p>
       <div class="modal hidden" id="wasteModal"><div class="modal-card"><form id="wasteForm" class="form-row">
@@ -93,7 +98,7 @@
 <button class="btn btn-secondary" type="button" data-open-modal="wasteModal" style="margin-bottom:0.5rem" data-i18n="add">إضافة</button>
     </div>
 
-    <div class="section">
+    <div class="section" data-tab="0">
       <h2 data-i18n="inv_count_sheets">أوراق الجرد</h2>
       <p class="muted" data-i18n="inv_count_sheets_help">أنشئ ورقة لكل فرع، أدخل الكميات الفعلية، ثم رحّل الفروق إلى رصيد الفرع.</p>
       <div class="modal hidden" id="countCreateModal"><div class="modal-card"><form id="countCreateForm" class="form-row">
@@ -135,7 +140,7 @@
       </div>
     </div>
 
-    <div class="section">
+    <div class="section" data-tab="0">
       <h2 data-i18n="sv_heading">فارق المخزون</h2>
       <p class="muted" data-i18n="sv_help">
         الكمية التي كان يجب أن تخرج من الوصفات مقابل الكمية التي خرجت فعلًا من ورقتَي جرد (بداية ونهاية). الفرق الموجب يعني مخزونًا ناقصًا.
@@ -163,7 +168,7 @@
       </table>
     </div>
 
-    <div class="section">
+    <div class="section" data-tab="0">
       <h2 data-i18n="inv_stock">أرصدة الفروع</h2>
       <div class="form-row" style="margin-bottom:0.6rem">
         <label class="field"><span data-i18n="inv_branch">الفرع</span><select id="stockBranchFilter" style="width:180px"></select></label>
@@ -183,7 +188,7 @@
       <div id="itemsPager" class="form-row" style="margin-top:0.5rem"></div>
     </div>
 
-    <div class="section">
+    <div class="section" data-tab="1">
       <h2 data-i18n="inv_transactions">سجل الحركات</h2>
       <div class="form-row" style="margin-bottom:0.6rem">
         <label class="field"><span data-i18n="inv_branch">الفرع</span><select id="txBranchFilter" style="width:160px"></select></label>
@@ -220,7 +225,7 @@
       <div id="txPager" class="form-row" style="margin-top:0.5rem"></div>
     </div>
 
-    <div class="section">
+    <div class="section" data-tab="0">
       <h2 data-i18n="inv_insights">تنبيهات المخزون</h2>
       <h3 data-i18n="inv_alerts">نقص المخزون</h3>
       <table>
@@ -256,7 +261,7 @@
       </table>
     </div>
 
-    <div class="section" id="purchases">
+    <div class="section" id="purchases" data-tab="2">
       <h2 data-i18n="inv_purchases">أوامر الشراء</h2>
       <div class="modal hidden" id="poModal"><div class="modal-card"><form id="poForm" class="form-row">
         <label class="field"><span data-i18n="inv_branch">الفرع</span><select name="branch_id" id="poBranch" required></select></label>
@@ -276,7 +281,7 @@
       </table>
     </div>
 
-    <div class="section" id="suppliersCard">
+    <div class="section" id="suppliersCard" data-tab="2">
       <h2 data-i18n="inv_suppliers_heading">الموردون</h2>
       <p class="muted" style="font-size:0.82rem;margin:0 0 0.6rem" data-i18n="inv_suppliers_help">
         المورد صف واحد باسمه وهاتفه. كل استلام أمر شراء يسجل سعر ذلك المورد للخامة، فتظهر الزيادة في السعر.
@@ -299,7 +304,7 @@
       </table>
     </div>
 
-    <div class="section" id="supplierPricesCard">
+    <div class="section" id="supplierPricesCard" data-tab="2">
       <h2 data-i18n="inv_price_history">سجل أسعار الموردين</h2>
       <table>
         <thead><tr>
@@ -312,7 +317,7 @@
       </table>
     </div>
 
-    <div class="section">
+    <div class="section" data-tab="2">
       <h2 data-i18n="inv_supplier_perf_heading">أداء الموردين</h2>
       <table>
         <thead><tr>
@@ -322,7 +327,7 @@
       </table>
     </div>
 
-    <div class="section">
+    <div class="section" data-tab="2">
       <h2 data-i18n="inv_sug_heading">اقتراحات الشراء</h2>
       <p class="muted" style="font-size:0.82rem;margin:0 0 0.6rem" data-i18n="inv_sug_help">
         الكمية المقترحة تغطي الاستهلاك اليومي وتخصم الكميات الموجودة في أوامر الشراء المفتوحة.
@@ -344,7 +349,7 @@
       </table>
     </div>
 
-    <div class="section">
+    <div class="section" data-tab="2">
       <h2 data-i18n="inv_stockout_heading">توقع نفاد المخزون</h2>
       <table>
         <thead><tr>
@@ -360,6 +365,7 @@
   <script src="/js/admin-common.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/inventory.js?v=__ASSET_VERSION__" defer></script>
 <script src="/js/modal-forms.js?v=__ASSET_VERSION__" defer></script>
+<script src="/js/page-tabs.js?v=__ASSET_VERSION__" defer></script>
 
 </body>
 </html>

@@ -54,6 +54,11 @@
 <body class="dashboard-page rman-page">
   <div class="max" id="main-content" role="main" tabindex="-1">
     <div id="appNav"></div>
+    <div class="ui-tabs page-tabs" role="tablist" aria-label="Dashboard tabs">
+      <button class="ui-tab" role="tab" aria-selected="true" data-tab-index="0" data-i18n="dash_tab_summary">ملخص</button>
+      <button class="ui-tab" role="tab" aria-selected="false" data-tab-index="1" data-i18n="dash_tab_sales">مبيعات</button>
+      <button class="ui-tab" role="tab" aria-selected="false" data-tab-index="2" data-i18n="dash_tab_staff">موظفون</button>
+    </div>
     <div class="refresh" style="font-size:0.8rem;margin-bottom:1rem">
       <span data-i18n="last_update">آخر تحديث:</span> <span id="lastUpdate" data-i18n="loading">جارٍ التحميل...</span>
     </div>
@@ -79,7 +84,7 @@
     </div>
 
     <!-- reports -->
-    <div class="card">
+    <div class="card" data-tab="0">
       <h2 data-i18n="reports_heading">التقارير</h2>
       <div class="toolbar">
         <label><span data-i18n="period_label">الفترة</span>
@@ -206,7 +211,7 @@
     </div>
 
     <!-- daily P&L -->
-    <div class="card" id="dailyPlCard">
+    <div class="card" id="dailyPlCard" data-tab="0">
       <h2 data-i18n="pl_heading">تقرير الأرباح اليومي</h2>
       <p class="muted" style="font-size:0.8rem;margin:0 0 0.8rem" data-i18n="pl_help">
         إيراد اليوم ناقص تكلفة المواد من الوصفات ومصروفات اليوم. تكلفة المواد تُقرأ من الوصفات وكمية المبيع وسعر الشراء في دفعات المخزون.
@@ -291,7 +296,7 @@
     </div>
 
     <!-- all branches on one screen -->
-    <div class="card" id="branchesCard">
+    <div class="card" id="branchesCard" data-tab="1">
       <h2 data-i18n="bc_heading">كل الفروع في شاشة واحدة</h2>
       <p class="muted" style="font-size:0.8rem;margin:0 0 0.8rem" data-i18n="bc_help">
         نفس حساب الأرباح لكل فرع جنبًا إلى جنب، مع عدد الطاولات المتأخرة. اختر فرعًا لعرضه وحده.
@@ -330,7 +335,7 @@
     </div>
 
     <!-- budgets -->
-    <div class="card" id="budgetsCard" style="display:none">
+    <div class="card" id="budgetsCard" style="display:none" data-tab="1">
       <h2 data-i18n="budgets_heading">الميزانية والانحراف</h2>
       <div class="modal hidden" id="budgetModal"><div class="modal-card"><form id="budgetForm" class="form-row">
         <label class="field"><span data-i18n="budget_period">الشهر</span>
@@ -358,7 +363,7 @@
     </div>
 
     <!-- staff -->
-    <div class="card" id="staffCard" style="display:none">
+    <div class="card" id="staffCard" style="display:none" data-tab="2">
       <h2 data-i18n="staff_heading">الموظفون</h2>
       <div class="modal hidden" id="staffModal"><div class="modal-card"><form id="staffForm" class="form-row">
         <label class="field"><span data-i18n="staff_name">الاسم</span>
@@ -424,7 +429,7 @@
     </div>
 
     <!-- branches -->
-    <div class="card" id="branchesCard" style="display:none">
+    <div class="card" id="branchesCard" style="display:none" data-tab="2">
       <h2 data-i18n="branches_heading">الفروع</h2>
       <div class="modal hidden" id="branchModal"><div class="modal-card"><form id="branchForm" class="form-row">
         <label class="field"><span data-i18n="branch_name">اسم الفرع</span>
@@ -454,7 +459,7 @@
     </div>
 
     <!-- operations health: what failed and needs a person -->
-    <div class="card" id="opsHealthCard">
+    <div class="card" id="opsHealthCard" data-tab="0">
       <h2 data-i18n="ops_health_heading">صحة التشغيل</h2>
       <div id="opsHealthList">
         <div class="muted" style="font-size:0.85rem" data-i18n="loading">جارٍ التحميل...</div>
@@ -462,7 +467,7 @@
     </div>
 
     <!-- low stock alerts -->
-    <div class="card">
+    <div class="card" data-tab="0">
       <h2 data-i18n="low_stock_heading">تنبيهات نقص المخزون</h2>
       <div id="lowStockList" style="max-height:300px;overflow-y:auto;">
         <div class="alert alert-error" style="padding:1rem;font-size:0.9rem;" data-i18n="no_alerts">
@@ -472,7 +477,7 @@
     </div>
 
     <!-- shifts overview -->
-    <div class="card">
+    <div class="card" data-tab="0">
       <h2 data-i18n="active_shifts_heading">الورديات النشطة</h2>
       <div id="shiftsList" style="max-height:400px;overflow-y:auto;">
         <div style="padding:1rem;color:var(--muted)" data-i18n="no_shifts">لا توجد وردات</div>
@@ -480,7 +485,7 @@
     </div>
 
     <!-- orders table -->
-    <div class="card">
+    <div class="card" data-tab="0">
       <h2 data-i18n="recent_orders_heading">أخر الطلبات</h2>
       <div id="recentOrdersList" style="max-height:400px;overflow-y:auto;">
         <div style="padding:1rem;color:var(--muted)" data-i18n="no_orders">لا توجد طلبات</div>
@@ -492,6 +497,7 @@
   <script src="/js/nav.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/dashboard.js?v=__ASSET_VERSION__" defer></script>
 <script src="/js/modal-forms.js?v=__ASSET_VERSION__" defer></script>
+<script src="/js/page-tabs.js?v=__ASSET_VERSION__" defer></script>
 
 </body>
 </html>
