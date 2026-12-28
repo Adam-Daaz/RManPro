@@ -4,6 +4,7 @@
  * Express app (§13): helmet + compression + pino-http + express.static.
  * ترتيب التسجيل مهم: /health و /api قبل express.static وإلا التقطتهما ملفات ثابتة (§5).
  */
+const fs = require("node:fs");
 const path = require("node:path");
 const express = require("express");
 const helmet = require("helmet");
@@ -224,6 +225,35 @@ app.use("/api", (req, res) => {
 });
 
 // ── الواجهات الثابتة على نفس الأصل (بلا CORS — §3) ─────────────────────────
+// HTML files carry __ASSET_VERSION__ in their CSS/JS links. Fill it from
+// backend/package.json when the page is sent, so a version bump needs no HTML
+// edits and a deploy never points at old asset URLs.
+const ASSET_VERSION_TOKEN = "__ASSET_VERSION__";
+
+function sendHtmlWithVersion(req, res, next) {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  let urlPath = req.path || "/";
+  try {
+    urlPath = decodeURIComponent(urlPath);
+  } catch (err) {
+    return next();
+  }
+  if (urlPath.includes("\0")) return next();
+  let rel = urlPath === "/" ? "/login.html" : urlPath;
+  if (!path.extname(rel)) rel += ".html";
+  if (!rel.endsWith(".html")) return next();
+  const filePath = path.join(frontendDir, rel);
+  if (!filePath.startsWith(frontendDir + path.sep)) return next();
+  fs.readFile(filePath, "utf8", (err, html) => {
+    if (err) return next();
+    if (!html.includes(ASSET_VERSION_TOKEN)) return next();
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache");
+    res.send(html.split(ASSET_VERSION_TOKEN).join(config.version));
+  });
+}
+
+app.use(sendHtmlWithVersion);
 app.use(
   express.static(frontendDir, {
     index: "login.html",
@@ -233,7 +263,7 @@ app.use(
     // let the browser revalidate these files instead of keeping the 1h cache.
     // CSS and images keep it.
     setHeaders: (res, filePath) => {
-      if (/\.(html|js)$/.test(filePath)) res.setHeader("Cache-Control", "no-cache");
+      if (/\.(html|js|css)$/.test(filePath)) res.setHeader("Cache-Control", "no-cache");
     },
   })
 );

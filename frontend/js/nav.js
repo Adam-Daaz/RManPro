@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.916.0",
+      ar: "رقم إصدار الملفات الثابتة يُضاف تلقائيًا: الخادم يملأ رقم إصدار التطبيق في روابط CSS وJS عند إرسال الصفحة، وملفات CSS تُطلب من الخادم دون كاش. لم يعد رفع الإصدار يحتاج تعديل ملفات HTML.",
+      en: "Asset version is filled in automatically: the server writes the app version into CSS and JS links when it sends a page, and CSS files are revalidated instead of kept in cache. A version bump no longer needs HTML edits.",
+    },
+    {
       version: "0.915.0",
       ar: "توحيد قائمة التنقل في كل الصفحات (نقاط البيع ورموز الطاولات والمطبخ والطباعة تستخدم نفس القائمة الجانبية والدرج)، ومحاذاة عناصر القائمة بعرض كامل بدون تمرير أفقي، واستبدال القائمة المنسدلة للغة بقائمة مخصصة لا تغيّر اللغة إلا بعد اختيار لغة.",
       en: "One navigation menu on every page (POS, table QR, KDS and print use the same sidebar and drawer), full-width aligned menu rows with no horizontal scroll, and a custom language menu that changes the language only after you pick one.",
