@@ -94,6 +94,12 @@ jobs:
             --dump /tmp/rman-dump.sql \
             --source-url "$DATABASE_URL_MIGRATE" \
             --workdir /tmp
+      - name: Open issue on restore drill failure
+        if: failure()
+        run: |
+          gh issue create --title "Restore drill failed on ${GITHUB_REF_NAME}" \
+            --body "Automated restore drill failed. See workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            || true
 
       # The phone review used to be manual. This repeats the same checks at
       # 390px and 360px: no sideways scroll, nothing outside the screen.

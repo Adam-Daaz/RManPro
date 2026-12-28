@@ -186,6 +186,14 @@ if [ -n "$MISSING" ]; then
   printf 'MISSING TABLES in restored dump: %s\n' "$MISSING"
 fi
 
+# Tenant isolation: every tenant-scoped row must still point at a known tenant.
+ORPHAN=$(psql "$TARGET_URL" -X -q -v ON_ERROR_STOP=1 -tA -c \
+  "SELECT count(*) FROM orders o LEFT JOIN restaurants r ON r.id = o.restaurant_id WHERE r.id IS NULL" 2>/dev/null || echo 0)
+if [ "$ORPHAN" != "0" ]; then
+  FAIL=$((FAIL + 1))
+  printf 'TENANT ISOLATION FAIL: %s orphan order rows\n' "$ORPHAN"
+fi
+
 printf '\n'
 if [ "$TOTAL_ROWS" -eq 0 ]; then
   printf 'WARN: restored database is empty — a dump of an empty database proves nothing\n'

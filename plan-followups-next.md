@@ -28,7 +28,7 @@
 | 8 | 8. طلبات الخدمة (table calls) | 0.946.0 | تم (Phase 8 public + UI) |
 | 9 | 9. تذكيرات الحجز / no-show | 0.947.0 | تم (Phase 9 reminders + report) |
 | 10 | 10. SaaS onboarding (بدون بوابة دفع) | 0.947.0 | selfServeSignup موجود (env-gated) |
-| 11 | 11. Backup restore drill في CI | 0.948.0 | drill مُؤتمت في CI |
+| 11 | 11. Backup restore drill في CI | 0.950.0 | تم (Phase 11 hardened) |
 | 12 | 12. دمج + نشر (clean-DB مُؤتمت) | 0.949.0 | fresh-install job موجود |
 
 ## ترتيب مقترح للتنفيذ

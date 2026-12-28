@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.950.0",
+      ar: "تعزيز restore drill: فحص عزل المستأجرين + إنشاء issue عند الفشل في CI.",
+      en: "Restore drill hardened: tenant-isolation check and GitHub issue on failure.",
+    },
+    {
       version: "0.949.0",
       ar: "طلب ذاتي kiosk/pickup: وضع mode (table/pickup/kiosk) مع order_type takeaway، وتعطيل self-order per restaurant.",
       en: "Self-order kiosk/pickup: mode param (table/pickup/kiosk) with takeaway orders and per-restaurant self-order toggle.",
