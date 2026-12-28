@@ -1431,19 +1431,12 @@ html.rman-fullscreen .rman-nav .rman-nav-head {
 html.rman-fullscreen .rman-nav .rman-menu-toggle {
   display: inline-flex;
   background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
 }
 html.rman-fullscreen .rman-nav .rman-lang-toggle-mobile {
-  display: inline-flex;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-sm);
-  min-height: 44px;
-  padding: 0 12px;
-}
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-sm);
+  display: none;
 }
 html.rman-fullscreen .rman-nav:not(.is-open) .rman-brand,
 html.rman-fullscreen .rman-nav:not(.is-open) .rman-version,

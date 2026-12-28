@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.913.0",
+      ar: "إصلاح قائمة التنقل في صفحة المطبخ (أيقونة hamburger + وضوح).",
+      en: "Fix KDS navigation menu (hamburger icon + clarity).",
+    },
+    {
       version: "0.912.0",
       ar: "P26: إكمال ترجمة Urdu (1310 مفتاح) + إمكانية الوصول على 24 صفحة + زر تغيير اللغة على mobile.",
       en: "P26: complete Urdu localization (1310 keys) + accessibility across 24 pages + language toggle on mobile.",
@@ -1530,7 +1535,8 @@
     toggle.setAttribute("data-i18n-attr", "aria-label:main_nav_toggle");
     const toggleIcon = document.createElement("span");
     toggleIcon.setAttribute("aria-hidden", "true");
-    toggleIcon.textContent = "☰";
+    toggleIcon.innerHTML =
+      '<svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><rect width="18" height="2" rx="1"/><rect y="5" width="18" height="2" rx="1"/><rect y="10" width="18" height="2" rx="1"/></svg>';
     const toggleText = document.createElement("span");
     toggleText.setAttribute("data-i18n", "main_nav_toggle");
     toggleText.textContent = t("main_nav_toggle");
