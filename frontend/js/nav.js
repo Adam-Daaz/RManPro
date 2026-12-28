@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.933.0",
+      ar: "مؤشر حالة الحفظ في صفحات الإدارة: دالة موحدة في admin-common (جارٍ الحفظ/تم الحفظ/فشل الحفظ) مع aria-live، واستخدامها في نموذج الخامة والوصفات وإعدادات الوردية، وتعطيل زر الحفظ أثناء الطلب.",
+      en: "Unified save-status indicator in admin pages: a shared admin-common helper (saving/saved/failed) with aria-live, used in material form, recipes and shift settings, with the save button disabled during the request.",
+    },
+    {
       version: "0.932.0",
       ar: "تنبيه المدير عند فرق غير معتاد: إعدادات حد المبلغ ونسبة من المتوقع، إرسال بريد عند تجاوز أحد الحدود، وتجنب التكرار لنفس الوردية. مفاتيح الإعداد في settings-operations.",
       en: "Manager alert on unusual difference: amount and percentage-of-expected thresholds, email when either is exceeded, duplicate prevention per shift. Settings keys in settings-operations.",

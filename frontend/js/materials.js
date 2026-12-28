@@ -469,16 +469,19 @@ $("materialForm").addEventListener("submit", async (e) => {
     estimated_monthly_usage: Number(f("estimated_monthly_usage").value) || 0,
     supplier: f("supplier").value.trim() || null,
   };
+  const submitBtn = form.querySelector('button[type="submit"]');
+  AdminUI.setBusy(submitBtn, true);
+  AdminUI.saveStatus("msg", "saving");
   try {
     let r;
     if (f("id").value) {
       r = await AdminUI.api("PATCH", `/api/inventory/${f("id").value}`, payload);
       if (!r.ok) throw new Error(r.error);
-      showMsg(t("js_updated_ok"), "success");
+      AdminUI.saveStatus("msg", "saved", t("js_updated_ok"));
     } else {
       r = await AdminUI.api("POST", "/api/inventory", payload);
       if (!r.ok) throw new Error(r.error);
-      showMsg(t("js_added_ok"), "success");
+      AdminUI.saveStatus("msg", "saved", t("js_added_ok"));
     }
     form.reset();
     f("id").value = "";
@@ -489,7 +492,9 @@ $("materialForm").addEventListener("submit", async (e) => {
     await loadMaterials();
     await loadKpi();
   } catch (err) {
-    showMsg(err.message || t("js_fail"), "error");
+    AdminUI.saveStatus("msg", "error", err.message || t("js_fail"));
+  } finally {
+    AdminUI.setBusy(submitBtn, false);
   }
 });
 

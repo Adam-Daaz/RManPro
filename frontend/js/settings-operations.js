@@ -520,12 +520,13 @@ function wireShiftSettings() {
   if (!box) return;
   box.addEventListener("change", async () => {
     try {
+      OpUI.saveStatus("msg", "saving");
       const result = await OpUI.api("PATCH", "/api/settings/shifts", { blind_count: box.checked });
       if (!result.ok) throw new Error(result.error || t("operation_failed"));
-      OpUI.showMsg("msg", t("shift_blind_saved"));
+      OpUI.saveStatus("msg", "saved", t("shift_blind_saved"));
       await loadShiftSettings();
     } catch (err) {
-      OpUI.showMsg("msg", err.message || t("operation_failed"), true);
+      OpUI.saveStatus("msg", "error", err.message || t("operation_failed"));
       await loadShiftSettings();
     }
   });

@@ -134,6 +134,68 @@
     if (el) el.textContent = value == null ? "" : String(value);
   }
 
+  function t(key, params) {
+    if (typeof window.t === "function") return window.t(key, params);
+    if (window.RManI18n && typeof window.RManI18n.t === "function") return window.RManI18n.t(key, params);
+    return key;
+  }
+
+  // Unified save-status indicator: "saving" -> "saved"/"error".
+  function saveStatus(target, state, message) {
+    const el = typeof target === "string" ? document.getElementById(target) : target;
+    if (!el) return null;
+    const keyMap = {
+      saving: "save_status_saving",
+      saved: "save_status_saved",
+      success: "save_status_saved",
+      error: "save_status_failed",
+      failed: "save_status_failed",
+      idle: "",
+    };
+    const textValue =
+      message != null
+        ? message
+        : keyMap[state]
+          ? t(keyMap[state])
+          : String(state || "");
+    el.textContent = textValue;
+    el.setAttribute("aria-live", "polite");
+    const base = "alert show";
+    if (state === "saving") el.className = base;
+    else if (state === "saved" || state === "success") el.className = base + " alert-success";
+    else if (state === "error" || state === "failed") el.className = base + " alert-error";
+    else el.className = "alert";
+    if (saveStatus.timers && saveStatus.timers.has(el)) {
+      clearTimeout(saveStatus.timers.get(el));
+    }
+    if (state === "saved" || state === "success") {
+      if (!saveStatus.timers) saveStatus.timers = new WeakMap();
+      const timer = setTimeout(() => {
+        el.className = "alert";
+        el.textContent = "";
+      }, 3000);
+      saveStatus.timers.set(el, timer);
+    }
+    return el;
+  }
+
+  function setBusy(target, busy) {
+    const el = typeof target === "string" ? document.getElementById(target) : target;
+    if (!el) return null;
+    if (busy) {
+      if (el.dataset.saveBusyPrev === undefined) el.dataset.saveBusyPrev = el.disabled ? "1" : "0";
+      el.disabled = true;
+      el.classList.add("is-busy");
+      el.setAttribute("aria-busy", "true");
+    } else {
+      el.disabled = el.dataset.saveBusyPrev === "1";
+      delete el.dataset.saveBusyPrev;
+      el.classList.remove("is-busy");
+      el.removeAttribute("aria-busy");
+    }
+    return el;
+  }
+
   window.AdminUI = {
     authHeaders,
     handleUnauthorized,
@@ -142,6 +204,8 @@
     rateLimitError,
     apiErrorMessage,
     showMsg,
+    saveStatus,
+    setBusy,
     money,
     formatMoney,
     fillSelect,

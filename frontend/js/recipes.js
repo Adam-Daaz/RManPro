@@ -597,18 +597,20 @@ async function applySuggestedPrice(id) {
 
 async function changeStatus(id, status) {
   if (status === "paused" && !window.confirm(t("js_confirm_pause"))) return;
+  AdminUI.saveStatus("msg", "saving");
   const res = await AdminUI.api("PATCH", `/api/recipes/${id}`, { status });
-  if (!res.ok) return showMsg(res.error || t("js_status_failed"), "error");
-  showMsg(t(status === "paused" ? "js_paused_ok" : "js_active_ok"), "success");
+  if (!res.ok) return AdminUI.saveStatus("msg", "error", res.error || t("js_status_failed"));
+  AdminUI.saveStatus("msg", "saved", t(status === "paused" ? "js_paused_ok" : "js_active_ok"));
   await loadOptions();
   await loadRecipes();
 }
 
 async function archiveRecipe(id) {
   if (!window.confirm(t("js_confirm_archive_recipe"))) return;
+  AdminUI.saveStatus("msg", "saving");
   const res = await AdminUI.api("PATCH", `/api/recipes/${id}`, { status: "archived" });
-  if (!res.ok) return showMsg(res.error || t("js_fail"), "error");
-  showMsg(t("js_archived_ok"), "success");
+  if (!res.ok) return AdminUI.saveStatus("msg", "error", res.error || t("js_fail"));
+  AdminUI.saveStatus("msg", "saved", t("js_archived_ok"));
   expanded.delete(id);
   await loadOptions();
   await loadRecipes();
