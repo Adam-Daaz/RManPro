@@ -39,7 +39,7 @@ const ALERT_KEYS = {
   unused: "rp_alert_unused",
 };
 const kindLabel = (kind) => (KIND_LABEL_KEYS[kind] ? t(KIND_LABEL_KEYS[kind]) : kind);
-const statusLabel = (status) => (STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status);
+const recipeStatusLabel = (status) => (STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status);
 const menuClassLabel = (cls) => (MENU_CLASS_LABEL_KEYS[cls] ? t(MENU_CLASS_LABEL_KEYS[cls]) : cls);
 const menuRecLabel = (rec) => (MENU_REC_LABEL_KEYS[rec] ? t(MENU_REC_LABEL_KEYS[rec]) : rec || "—");
 
@@ -363,7 +363,7 @@ function renderKpis() {
 
 function statusBadge(r) {
   if (r.status === "active") return "";
-  return `<span class="badge badge-${r.status === "paused" ? "paused" : "archived"}">${escapeHtml(statusLabel(r.status))}</span>`;
+  return `<span class="badge badge-${r.status === "paused" ? "paused" : "archived"}">${escapeHtml(recipeStatusLabel(r.status))}</span>`;
 }
 
 function kindBadge(r) {
