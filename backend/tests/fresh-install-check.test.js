@@ -46,7 +46,10 @@ function handlerFor(state) {
       if (!state.adminExists) return json(res, 401, { error: { code: "unauthorized" } });
       return json(res, 200, { access_token: "tok", user: { role: "admin" } });
     }
-    if (req.url === "/api/menu") return json(res, 200, { categories: state.menuItems });
+    if (req.url === "/api/menu") {
+      const categories = state.menuItems.length ? [{ id: "cat", items: state.menuItems }] : [];
+      return json(res, 200, { categories });
+    }
     if (req.url === "/api/tables") return json(res, 200, { tables: state.tables });
     return json(res, 404, {});
   };
@@ -97,7 +100,7 @@ describe("fresh install check script", () => {
     try {
       const res = await run(url, "ready");
       expect(res.code).toBe(1);
-      expect(res.stderr).toContain("no menu items");
+      expect(res.stderr).toContain("empty menu");
     } finally {
       server.close();
     }

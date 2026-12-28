@@ -64,8 +64,8 @@ router.get("/:id/orders", authenticateToken, authorizeRoles("admin", "manager", 
   await shiftOrders(req, res);
 });
 
-// GET /api/shifts/report/differences - difference report
-router.get("/report/differences", authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
+// GET /api/shifts/report/differences - difference report (managers only)
+router.get("/report/differences", authenticateToken, authorizeRoles("admin", "manager"), async (req, res) => {
   await differenceReport(req, res);
 });
 

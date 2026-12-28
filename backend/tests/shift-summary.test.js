@@ -141,17 +141,18 @@ describe("shift summary and blind count", () => {
     expect(res.status).toBe(403);
   });
 
-  it("hides the difference from the cashier after closing on a blind count", async () => {
+  it("closes without a note from a blind cashier and hides the difference everywhere", async () => {
+    // The cashier cannot see the difference, so a missing note must not stop
+    // the close. The manager still sees the difference on the summary.
     const closed = await request(app)
       .post(`/api/shifts/${shiftId}/close`)
       .set(auth(cashierToken))
-      .send({ counted_cash: 470, difference_note: "small miscount" });
+      .send({ counted_cash: 470 });
     expect(closed.status).toBe(200);
     expect(closed.body.shift.status).toBe("closed");
     expect(closed.body.shift.expected_cash).toBeNull();
     expect(closed.body.shift.difference).toBeNull();
 
-    // The manager still reads the real numbers after the close.
     const summary = await request(app)
       .get(`/api/shifts/${shiftId}/summary`)
       .set(auth(managerToken));
@@ -159,5 +160,68 @@ describe("shift summary and blind count", () => {
     expect(summary.body.blind).toBe(false);
     expect(Number(summary.body.shift.expected_cash)).toBe(480);
     expect(Number(summary.body.shift.difference)).toBe(-10);
+
+    // The closed shift summary stays blind for its cashier.
+    const ownSummary = await request(app)
+      .get(`/api/shifts/${shiftId}/summary`)
+      .set(auth(cashierToken));
+    expect(ownSummary.status).toBe(200);
+    expect(ownSummary.body.blind).toBe(true);
+    expect(ownSummary.body.shift.difference).toBeNull();
+    expect(ownSummary.body.shift.expected_cash).toBeNull();
+
+    // The history list must not hand the difference back either.
+    const list = await request(app).get("/api/shifts").set(auth(cashierToken));
+    expect(list.status).toBe(200);
+    const row = list.body.shifts.find((item) => item.id === shiftId);
+    expect(row).toBeTruthy();
+    expect(row.difference).toBeNull();
+    expect(row.difference_note).toBeNull();
+
+    // The manager list keeps the real difference.
+    const adminList = await request(app).get("/api/shifts").set(auth(adminToken));
+    const adminRow = adminList.body.shifts.find((item) => item.id === shiftId);
+    expect(Number(adminRow.difference)).toBe(-10);
+  });
+
+  it("denies the difference report to a cashier and keeps it for a manager", async () => {
+    const forbidden = await request(app)
+      .get("/api/shifts/report/differences?period=today")
+      .set(auth(cashierToken));
+    expect(forbidden.status).toBe(403);
+    const allowed = await request(app)
+      .get("/api/shifts/report/differences?period=today")
+      .set(auth(managerToken));
+    expect(allowed.status).toBe(200);
+    expect(Array.isArray(allowed.body.report)).toBe(true);
+  });
+
+  it("does not reveal the expected cash when a blind cashier overdraws the drawer", async () => {
+    const opened = await request(app)
+      .post("/api/shifts/open")
+      .set(auth(cashierToken))
+      .send({ opening_cash: 100 });
+    expect(opened.status).toBe(201);
+    const secondId = opened.body.shift.id;
+    try {
+      // 120 <= cashier payout limit (200) so the drawer check runs first.
+      const refused = await request(app)
+        .post(`/api/shifts/${secondId}/cash-movements`)
+        .set(auth(cashierToken))
+        .send({ kind: "paid_out", amount: 120, reason_code: "supplies" });
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.code).toBe("insufficient_drawer");
+      expect(refused.body.error.available_drawer).toBeUndefined();
+      expect(refused.body.error.message).not.toContain("100");
+
+      const current = await request(app).get("/api/shifts/current").set(auth(cashierToken));
+      expect(current.status).toBe(200);
+      expect(current.body.drawer.expected_cash).toBeUndefined();
+    } finally {
+      await request(app)
+        .post(`/api/shifts/${secondId}/close`)
+        .set(auth(cashierToken))
+        .send({ counted_cash: 100 });
+    }
   });
 });

@@ -152,112 +152,112 @@
     <section class="panel">
       <div class="page-head">
         <div>
-          <h2>الريسبي وتكلفة الأطباق</h2>
-          <p>احسب تكلفة الحصة وFood Cost وTotal Cost لكل طبق وتحضير من أسعار الخامات الحالية.</p>
+          <h2 data-i18n="rp_heading">الريسبي وتكلفة الأطباق</h2>
+          <p data-i18n="rp_subtitle">احسب تكلفة الحصة وFood Cost وTotal Cost لكل طبق وتحضير من أسعار الخامات الحالية.</p>
         </div>
         <div class="actions">
-          <span role="group" aria-label="طريقة العرض">
-            <button class="btn btn-sm btn-secondary" id="viewTable" type="button" aria-pressed="true">جدول</button>
-            <button class="btn btn-sm btn-secondary" id="viewCards" type="button" aria-pressed="false">بطاقات</button>
+          <span role="group" aria-label="طريقة العرض" data-i18n-attr="aria-label:rp_view_mode_aria">
+            <button class="btn btn-sm btn-secondary" id="viewTable" type="button" aria-pressed="true" data-i18n="rp_view_table">جدول</button>
+            <button class="btn btn-sm btn-secondary" id="viewCards" type="button" aria-pressed="false" data-i18n="rp_view_cards">بطاقات</button>
           </span>
-          <button class="btn btn-sm btn-secondary" id="btnMenuEng" type="button">هندسة القائمة</button>
-          <button class="btn btn-sm btn-secondary" id="btnPurchasePlan" type="button">خطة الشراء</button>
-          <button class="btn btn-sm btn-secondary" id="btnWasteReport" type="button">تقرير الهدر</button>
-          <button class="btn btn-sm btn-secondary" id="btnImport" type="button">استيراد Excel/CSV</button>
-          <button class="btn btn-sm btn-secondary" id="btnCategories" type="button">تصنيفات الريسبي</button>
-          <button class="btn" id="btnAddRecipe" type="button">+ إضافة وصفة</button>
+          <button class="btn btn-sm btn-secondary" id="btnMenuEng" type="button" data-i18n="menu_engineering">هندسة القائمة</button>
+          <button class="btn btn-sm btn-secondary" id="btnPurchasePlan" type="button" data-i18n="rp_purchase_plan">خطة الشراء</button>
+          <button class="btn btn-sm btn-secondary" id="btnWasteReport" type="button" data-i18n="rp_waste_report">تقرير الهدر</button>
+          <button class="btn btn-sm btn-secondary" id="btnImport" type="button" data-i18n="rp_import_excel">استيراد Excel/CSV</button>
+          <button class="btn btn-sm btn-secondary" id="btnCategories" type="button" data-i18n="rp_categories">تصنيفات الريسبي</button>
+          <button class="btn" id="btnAddRecipe" type="button" data-i18n="rp_add_recipe">+ إضافة وصفة</button>
         </div>
       </div>
     </section>
 
-    <section class="kpis" id="kpiCards" aria-label="ملخص التكلفة"></section>
+    <section class="kpis" id="kpiCards" aria-label="ملخص التكلفة" data-i18n-attr="aria-label:rp_cost_summary_aria"></section>
 
-    <section class="panel hidden" id="recipeFormWrap" aria-label="نموذج الوصفة">
+    <section class="panel hidden" id="recipeFormWrap" aria-label="نموذج الوصفة" data-i18n-attr="aria-label:rp_recipe_form_aria">
       <div class="page-head">
-        <h2 id="recipeFormTitle">إضافة وصفة</h2>
-        <button class="btn btn-sm btn-secondary" id="closeRecipeForm" type="button" aria-label="إغلاق النموذج">✕ إغلاق</button>
+        <h2 id="recipeFormTitle" data-i18n="rp_add_recipe_title">إضافة وصفة</h2>
+        <button class="btn btn-sm btn-secondary" id="closeRecipeForm" type="button" aria-label="إغلاق النموذج" data-i18n="rp_close_btn" data-i18n-attr="aria-label:rp_close_form">✕ إغلاق</button>
       </div>
       <form id="recipeForm" novalidate>
         <div class="form-grid" style="margin-top:.7rem">
-          <label class="field"><span>اسم الوصفة</span><input name="name" required maxlength="140" autocomplete="off"></label>
-          <label class="field"><span>التصنيف (يحدد النوع)</span><select name="recipe_category_id" id="formCategory"></select></label>
-          <label class="field"><span>النوع</span><input id="formKindDisplay" readonly value="طبق"></label>
-          <label class="field"><span>سعر البيع (<span class="cur-code">EGP</span>)</span><input name="price" type="number" min="0" step="0.01" value="0"></label>
-          <label class="field"><span>صنف البيع المرتبط (POS)</span><select name="menu_item_id" id="formMenuItem"><option value="">— بدون ربط —</option></select></label>
-          <label class="field"><span>وضع الحصة</span>
+          <label class="field"><span data-i18n="rp_recipe_name">اسم الوصفة</span><input name="name" required maxlength="140" autocomplete="off"></label>
+          <label class="field"><span data-i18n="rp_category_kind">التصنيف (يحدد النوع)</span><select name="recipe_category_id" id="formCategory"></select></label>
+          <label class="field"><span data-i18n="materials_type">النوع</span><input id="formKindDisplay" readonly value="طبق"></label>
+          <label class="field"><span><span data-i18n="rp_sale_price">سعر البيع</span> (<span class="cur-code">EGP</span>)</span><input name="price" type="number" min="0" step="0.01" value="0"></label>
+          <label class="field"><span data-i18n="rp_pos_item">صنف البيع المرتبط (POS)</span><select name="menu_item_id" id="formMenuItem"><option value="" data-i18n="rp_no_link">— بدون ربط —</option></select></label>
+          <label class="field"><span data-i18n="rp_portion_mode">وضع الحصة</span>
             <select name="portion_mode" id="formPortionMode">
-              <option value="count">بالعدد (حصص)</option>
-              <option value="weight">بالوزن (g)</option>
-              <option value="volume">بالحجم (ml)</option>
+              <option value="count" data-i18n="rp_portion_count">بالعدد (حصص)</option>
+              <option value="weight" data-i18n="rp_portion_weight">بالوزن (g)</option>
+              <option value="volume" data-i18n="rp_portion_volume">بالحجم (ml)</option>
             </select>
           </label>
-          <label class="field" id="fieldServings"><span>عدد الحصص في الدفعة</span><input name="servings_per_batch" type="number" min="0" step="0.001" value="1"></label>
-          <label class="field hidden" id="fieldOutputQty"><span>ناتج الدفعة</span><input name="output_qty" type="number" min="0" step="0.001"></label>
-          <label class="field hidden" id="fieldOutputUnit"><span>وحدة الناتج</span>
+          <label class="field" id="fieldServings"><span data-i18n="rp_servings_batch">عدد الحصص في الدفعة</span><input name="servings_per_batch" type="number" min="0" step="0.001" value="1"></label>
+          <label class="field hidden" id="fieldOutputQty"><span data-i18n="rp_batch_output">ناتج الدفعة</span><input name="output_qty" type="number" min="0" step="0.001"></label>
+          <label class="field hidden" id="fieldOutputUnit"><span data-i18n="rp_output_unit">وحدة الناتج</span>
             <select name="output_unit"><option value="">—</option><option value="g">g</option><option value="ml">ml</option></select>
           </label>
-          <label class="field hidden" id="fieldPortionSize"><span>حجم الحصة</span><input name="portion_size" type="number" min="0" step="0.001"></label>
-          <label class="field"><span>هدر %</span><input name="waste_rate_pct" type="number" min="0" max="100" step="0.1" value="0"></label>
-          <label class="field"><span>وزن المزيج %</span><input name="mix_weight_pct" type="number" min="0" max="100" step="0.1" value="0"></label>
-          <label class="field"><span>هدف Food Cost % (اختياري)</span><input name="fc_target" type="number" min="1" max="100" step="0.1" placeholder="افتراضي"></label>
-          <label class="field"><span>هدف Total Cost % (اختياري)</span><input name="tc_target" type="number" min="1" max="100" step="0.1" placeholder="افتراضي"></label>
+          <label class="field hidden" id="fieldPortionSize"><span data-i18n="rp_portion_size">حجم الحصة</span><input name="portion_size" type="number" min="0" step="0.001"></label>
+          <label class="field"><span data-i18n="rp_waste_pct">هدر %</span><input name="waste_rate_pct" type="number" min="0" max="100" step="0.1" value="0"></label>
+          <label class="field"><span data-i18n="rp_mix_pct">وزن المزيج %</span><input name="mix_weight_pct" type="number" min="0" max="100" step="0.1" value="0"></label>
+          <label class="field"><span data-i18n="rp_fc_target_opt">هدف Food Cost % (اختياري)</span><input name="fc_target" type="number" min="1" max="100" step="0.1" placeholder="افتراضي" data-i18n-attr="placeholder:rp_default_placeholder"></label>
+          <label class="field"><span data-i18n="rp_tc_target_opt">هدف Total Cost % (اختياري)</span><input name="tc_target" type="number" min="1" max="100" step="0.1" placeholder="افتراضي" data-i18n-attr="placeholder:rp_default_placeholder"></label>
         </div>
         <div class="actions" style="margin-top:.5rem">
-          <button class="btn btn-sm btn-secondary hidden" id="btnSuggestOutput" type="button">↺ اقتراح الناتج من مجموع المكوّنات</button>
+          <button class="btn btn-sm btn-secondary hidden" id="btnSuggestOutput" type="button" data-i18n="rp_suggest_output">↺ اقتراح الناتج من مجموع المكوّنات</button>
           <span class="help" id="formTypeHelp"></span>
         </div>
 
         <details class="form-section" open>
-          <summary><span>المكوّنات (خامات)</span><span class="help" id="ingCount">0 سطر</span></summary>
+          <summary><span data-i18n="rp_ingredients">المكوّنات (خامات)</span><span class="help" id="ingCount" data-i18n="rp_lines_count">0 سطر</span></summary>
           <div class="section-body">
             <div class="table-wrap">
               <table class="lines-table">
-                <thead><tr><th>الخامة</th><th>الكمية (EP)</th><th>الوحدة</th><th>سعر AP</th><th>Yield %</th><th>سعر EP</th><th>التكلفة</th><th></th></tr></thead>
+                <thead><tr><th data-i18n="inv_item">الخامة</th><th data-i18n="rp_qty_ep">الكمية (EP)</th><th data-i18n="inv_unit">الوحدة</th><th data-i18n="rp_ap_price">سعر AP</th><th>Yield %</th><th data-i18n="rp_ep_price">سعر EP</th><th data-i18n="rp_cost">التكلفة</th><th></th></tr></thead>
                 <tbody id="formIngredientsBody"></tbody>
               </table>
             </div>
-            <button class="btn btn-sm btn-secondary" id="addIngredientLine" type="button">+ إضافة مكوّن</button>
+            <button class="btn btn-sm btn-secondary" id="addIngredientLine" type="button" data-i18n="rp_add_ingredient">+ إضافة مكوّن</button>
           </div>
         </details>
 
         <details class="form-section" open>
-          <summary><span>وصفات فرعية وإضافات</span><span class="help" id="subCount">0 سطر</span></summary>
+          <summary><span data-i18n="rp_subs">وصفات فرعية وإضافات</span><span class="help" id="subCount" data-i18n="rp_lines_count">0 سطر</span></summary>
           <div class="section-body">
             <div class="table-wrap">
               <table class="lines-table">
-                <thead><tr><th>الوصفة الفرعية</th><th>الكمية (حصة/جرام)</th><th>تكلفة الوحدة</th><th>التكلفة</th><th></th></tr></thead>
+                <thead><tr><th data-i18n="rp_sub_recipe">الوصفة الفرعية</th><th data-i18n="rp_qty_portion_gram">الكمية (حصة/جرام)</th><th data-i18n="rp_unit_cost">تكلفة الوحدة</th><th data-i18n="rp_cost">التكلفة</th><th></th></tr></thead>
                 <tbody id="formSubsBody"></tbody>
               </table>
             </div>
-            <button class="btn btn-sm btn-secondary" id="addSubLine" type="button">+ إضافة وصفة فرعية</button>
+            <button class="btn btn-sm btn-secondary" id="addSubLine" type="button" data-i18n="rp_add_sub">+ إضافة وصفة فرعية</button>
           </div>
         </details>
 
         <details class="form-section" open>
-          <summary><span>التغليف</span><span class="help" id="packCount">0 سطر</span></summary>
+          <summary><span data-i18n="rp_packaging">التغليف</span><span class="help" id="packCount" data-i18n="rp_lines_count">0 سطر</span></summary>
           <div class="section-body">
             <div class="table-wrap">
               <table class="lines-table">
-                <thead><tr><th>خامة التغليف</th><th>الكمية</th><th>الوحدة</th><th>سعر الوحدة</th><th>التكلفة</th><th></th></tr></thead>
+                <thead><tr><th data-i18n="rp_pack_material">خامة التغليف</th><th data-i18n="inv_qty">الكمية</th><th data-i18n="inv_unit">الوحدة</th><th data-i18n="rp_unit_price">سعر الوحدة</th><th data-i18n="rp_cost">التكلفة</th><th></th></tr></thead>
                 <tbody id="formPacksBody"></tbody>
               </table>
             </div>
-            <button class="btn btn-sm btn-secondary" id="addPackLine" type="button">+ إضافة تغليف</button>
+            <button class="btn btn-sm btn-secondary" id="addPackLine" type="button" data-i18n="rp_add_pack">+ إضافة تغليف</button>
           </div>
         </details>
 
         <details class="form-section" open>
-          <summary><span>تكاليف إضافية</span></summary>
+          <summary><span data-i18n="rp_extra_costs">تكاليف إضافية</span></summary>
           <div class="section-body">
             <div class="form-grid">
-              <label class="field"><span>عمالة (<span class="cur-code">EGP</span>)</span><input name="extra_labor" type="number" min="0" step="0.01" value="0"></label>
-              <label class="field"><span>تغليف إضافي (<span class="cur-code">EGP</span>)</span><input name="extra_packaging" type="number" min="0" step="0.01" value="0"></label>
-              <label class="field"><span>مصاريف إضافية (<span class="cur-code">EGP</span>)</span><input name="extra_overhead" type="number" min="0" step="0.01" value="0"></label>
-              <label class="field"><span>الحالة</span>
+              <label class="field"><span><span data-i18n="rp_labor">عمالة</span> (<span class="cur-code">EGP</span>)</span><input name="extra_labor" type="number" min="0" step="0.01" value="0"></label>
+              <label class="field"><span><span data-i18n="rp_extra_packaging">تغليف إضافي</span> (<span class="cur-code">EGP</span>)</span><input name="extra_packaging" type="number" min="0" step="0.01" value="0"></label>
+              <label class="field"><span><span data-i18n="rp_extra_overhead">مصاريف إضافية</span> (<span class="cur-code">EGP</span>)</span><input name="extra_overhead" type="number" min="0" step="0.01" value="0"></label>
+              <label class="field"><span data-i18n="status">الحالة</span>
                 <select name="status">
-                  <option value="active">نشط</option>
-                  <option value="paused">متوقف</option>
-                  <option value="archived">مؤرشف</option>
+                  <option value="active" data-i18n="active">نشط</option>
+                  <option value="paused" data-i18n="st_paused">متوقف</option>
+                  <option value="archived" data-i18n="st_archived_m">مؤرشف</option>
                 </select>
               </label>
             </div>
@@ -267,69 +267,69 @@
         <div class="cost-panel" id="formCostPanel"></div>
 
         <div class="actions" style="margin-top:.8rem">
-          <button class="btn" type="submit" id="btnSaveRecipe">حفظ الوصفة</button>
-          <button class="btn btn-secondary" type="button" id="btnCancelRecipe">إلغاء</button>
+          <button class="btn" type="submit" id="btnSaveRecipe" data-i18n="rp_save_recipe">حفظ الوصفة</button>
+          <button class="btn btn-secondary" type="button" id="btnCancelRecipe" data-i18n="cancel">إلغاء</button>
           <span class="help" id="recipeFormError" role="alert"></span>
         </div>
       </form>
     </section>
 
     <section class="panel">
-      <form id="filtersForm" class="toolbar" aria-label="بحث وفلترة">
-        <label class="field search"><span>بحث (اسم / تصنيف / مكوّن)</span><input id="fSearch" type="search" placeholder="ابحث..."></label>
-        <label class="field"><span>التصنيف</span><select id="fCategory"><option value="">الكل</option></select></label>
-        <label class="field"><span>النوع</span>
+      <form id="filtersForm" class="toolbar" aria-label="بحث وفلترة" data-i18n-attr="aria-label:rp_filter_aria">
+        <label class="field search"><span data-i18n="rp_search_label">بحث (اسم / تصنيف / مكوّن)</span><input id="fSearch" type="search" placeholder="ابحث..." data-i18n-attr="placeholder:rp_search_placeholder"></label>
+        <label class="field"><span data-i18n="materials_category">التصنيف</span><select id="fCategory"><option value="" data-i18n="all">الكل</option></select></label>
+        <label class="field"><span data-i18n="materials_type">النوع</span>
           <select id="fKind">
-            <option value="">الكل</option>
-            <option value="dish">طبق</option>
-            <option value="prep">تحضير</option>
-            <option value="basic_prep">تحضير أساسي</option>
+            <option value="" data-i18n="all">الكل</option>
+            <option value="dish" data-i18n="rp_kind_dish">طبق</option>
+            <option value="prep" data-i18n="rp_kind_prep">تحضير</option>
+            <option value="basic_prep" data-i18n="rp_kind_basic">تحضير أساسي</option>
           </select>
         </label>
-        <label class="field"><span>الحالة</span>
+        <label class="field"><span data-i18n="status">الحالة</span>
           <select id="fStatus">
-            <option value="">النشطة</option>
-            <option value="all">الكل</option>
-            <option value="active">نشط</option>
-            <option value="paused">متوقف</option>
-            <option value="archived">مؤرشف</option>
+            <option value="" data-i18n="mp_active_f">النشطة</option>
+            <option value="all" data-i18n="all">الكل</option>
+            <option value="active" data-i18n="active">نشط</option>
+            <option value="paused" data-i18n="st_paused">متوقف</option>
+            <option value="archived" data-i18n="st_archived_m">مؤرشف</option>
           </select>
         </label>
-        <label class="field"><span>تنبيه</span>
+        <label class="field"><span data-i18n="materials_alert">تنبيه</span>
           <select id="fAlert">
-            <option value="">الكل</option>
-            <option value="high_fc">Food Cost أعلى من الهدف</option>
-            <option value="high_tc">Total Cost أعلى من الهدف</option>
-            <option value="cost_error">خطأ في التكلفة</option>
-            <option value="no_price">بدون سعر</option>
-            <option value="estimated_output">ناتج/حصة غير مكتمل</option>
-            <option value="unused">غير مستخدمة</option>
+            <option value="" data-i18n="all">الكل</option>
+            <option value="high_fc" data-i18n="rp_alert_fc">Food Cost أعلى من الهدف</option>
+            <option value="high_tc" data-i18n="rp_alert_tc">Total Cost أعلى من الهدف</option>
+            <option value="cost_error" data-i18n="rp_alert_cost_error">خطأ في التكلفة</option>
+            <option value="no_price" data-i18n="rp_alert_no_price">بدون سعر</option>
+            <option value="estimated_output" data-i18n="rp_alert_estimated">ناتج/حصة غير مكتمل</option>
+            <option value="unused" data-i18n="rp_alert_unused">غير مستخدمة</option>
           </select>
         </label>
-        <label class="field"><span>المكوّن</span><select id="fIngredient"><option value="">الكل</option></select></label>
-        <label class="field"><span>الترتيب</span>
+        <label class="field"><span data-i18n="recipes_ingredient">المكوّن</span><select id="fIngredient"><option value="" data-i18n="all">الكل</option></select></label>
+        <label class="field"><span data-i18n="mp_order">الترتيب</span>
           <select id="fSort">
-            <option value="name_asc">الاسم (أ ← ي)</option>
-            <option value="name_desc">الاسم (ي ← أ)</option>
-            <option value="cost_desc">تكلفة الحصة (الأعلى)</option>
-            <option value="cost_asc">تكلفة الحصة (الأقل)</option>
-            <option value="fc_desc">Food Cost % (الأعلى)</option>
-            <option value="fc_asc">Food Cost % (الأقل)</option>
-            <option value="tc_desc">Total Cost % (الأعلى)</option>
-            <option value="tc_asc">Total Cost % (الأقل)</option>
-            <option value="margin_desc">الربح (الأعلى)</option>
-            <option value="margin_asc">الربح (الأقل)</option>
-            <option value="price_desc">السعر (الأعلى)</option>
-            <option value="price_asc">السعر (الأقل)</option>
-            <option value="newest">الأحدث إضافة</option>
+            <option value="name_asc" data-i18n="rp_sort_name_asc">الاسم (أ ← ي)</option>
+            <option value="name_desc" data-i18n="rp_sort_name_desc">الاسم (ي ← أ)</option>
+            <option value="cost_desc" data-i18n="rp_sort_cost_desc">تكلفة الحصة (الأعلى)</option>
+            <option value="cost_asc" data-i18n="rp_sort_cost_asc">تكلفة الحصة (الأقل)</option>
+            <option value="fc_desc" data-i18n="rp_sort_fc_desc">Food Cost % (الأعلى)</option>
+            <option value="fc_asc" data-i18n="rp_sort_fc_asc">Food Cost % (الأقل)</option>
+            <option value="tc_desc" data-i18n="rp_sort_tc_desc">Total Cost % (الأعلى)</option>
+            <option value="tc_asc" data-i18n="rp_sort_tc_asc">Total Cost % (الأقل)</option>
+            <option value="margin_desc" data-i18n="rp_sort_margin_desc">الربح (الأعلى)</option>
+            <option value="margin_asc" data-i18n="rp_sort_margin_asc">الربح (الأقل)</option>
+            <option value="price_desc" data-i18n="rp_sort_price_desc">السعر (الأعلى)</option>
+            <option value="price_asc" data-i18n="rp_sort_price_asc">السعر (الأقل)</option>
+            <option value="newest" data-i18n="rp_sort_newest">الأحدث إضافة</option>
           </select>
         </label>
-        <button class="btn btn-sm btn-secondary" id="clearFilters" type="button">مسح الفلاتر <span class="filter-badge" id="recipeFilterBadge">0</span></button>
-        <span class="counter" id="countLabel">0 من 0</span>
+        <button class="btn btn-sm btn-secondary" id="clearFilters" type="button"><span data-i18n="audit_clear">مسح الفلاتر</span> <span class="filter-badge" id="recipeFilterBadge">0</span></button>
+        <span class="counter" id="countLabel" data-i18n="rp_count_label">0 من 0</span>
       </form>
-      <div class="legend" aria-label="أسطورة التنبيهات">
-        <span><span class="dot dot-red"></span>أحمر: فوق الهدف أو خطأ تكلفة</span>
-        <span><span class="dot dot-amber"></span>كهرماني: يحتاج مراجعة</span>
+      <div class="legend" aria-label="أسطورة التنبيهات" data-i18n-attr="aria-label:rp_legend_aria">
+        <span><span class="dot dot-red"></span><span data-i18n="rp_legend_red">أحمر: فوق الهدف أو خطأ تكلفة</span></span>
+        <span><span class="dot dot-amber"></span><span data-i18n="rp_legend_amber">كهرماني: يحتاج مراجعة</span></span>
       </div>
     </section>
 
@@ -337,13 +337,13 @@
       <div id="recipesTableWrap" class="table-wrap">
         <table>
           <thead><tr>
-            <th>الاسم</th>
-            <th>التكلفة / الحصة</th>
-            <th>Food Cost %<small id="thFcTarget">الهدف 30%</small></th>
-            <th>Total Cost %<small id="thTcTarget">الهدف 35%</small></th>
-            <th>السعر</th>
-            <th>الربح</th>
-            <th>إجراءات</th>
+            <th data-i18n="name">الاسم</th>
+            <th data-i18n="rp_cost_per_portion">التكلفة / الحصة</th>
+            <th>Food Cost %<small id="thFcTarget" data-i18n="rp_fc_target_small">الهدف 30%</small></th>
+            <th>Total Cost %<small id="thTcTarget" data-i18n="rp_tc_target_small">الهدف 35%</small></th>
+            <th data-i18n="price">السعر</th>
+            <th data-i18n="rp_profit">الربح</th>
+            <th data-i18n="rp_actions">إجراءات</th>
           </tr></thead>
           <tbody id="recipesBody"></tbody>
         </table>
@@ -353,53 +353,53 @@
 
     <section class="panel hidden" id="targetsPanel">
       <details>
-        <summary style="cursor:pointer;font-weight:600;font-size:.88rem">أهداف التكلفة والعرض الافتراضية</summary>
+        <summary style="cursor:pointer;font-weight:600;font-size:.88rem" data-i18n="rp_targets_summary">أهداف التكلفة والعرض الافتراضية</summary>
         <form id="targetsForm" class="toolbar" style="margin-top:.7rem">
-          <label class="field"><span>هدف Food Cost %</span><input name="fc_pct" type="number" min="1" max="100" step="0.1" style="width:120px"></label>
-          <label class="field"><span>هدف Total Cost %</span><input name="tc_pct" type="number" min="1" max="100" step="0.1" style="width:120px"></label>
-          <label class="field"><span>ثابت السعر المقترح (0.40)</span><input name="pricing_constant" type="number" min="0.01" max="10" step="0.01" style="width:140px"></label>
-          <button class="btn" type="submit">حفظ الأهداف</button>
+          <label class="field"><span data-i18n="recipes_fc_target">هدف Food Cost %</span><input name="fc_pct" type="number" min="1" max="100" step="0.1" style="width:120px"></label>
+          <label class="field"><span data-i18n="recipes_tc_target">هدف Total Cost %</span><input name="tc_pct" type="number" min="1" max="100" step="0.1" style="width:120px"></label>
+          <label class="field"><span data-i18n="rp_pricing_constant">ثابت السعر المقترح (0.40)</span><input name="pricing_constant" type="number" min="0.01" max="10" step="0.01" style="width:140px"></label>
+          <button class="btn" type="submit" data-i18n="rp_save_targets">حفظ الأهداف</button>
         </form>
-        <p class="help" style="margin:.5rem 0 0">السعر المقترح المحفوظ = round5(max(تكلفة الحصة ÷ الثابت، السعر الحالي)). السعر المثالي داخل النموذج = (تكلفة الطعام للحصة) ÷ هدف Food Cost.</p>
+        <p class="help" style="margin:.5rem 0 0" data-i18n="rp_targets_help">السعر المقترح المحفوظ = round5(max(تكلفة الحصة ÷ الثابت، السعر الحالي)). السعر المثالي داخل النموذج = (تكلفة الطعام للحصة) ÷ هدف Food Cost.</p>
       </details>
     </section>
 
     <div class="modal hidden" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
       <div class="modal-card">
-        <div class="modal-head"><h2 id="importTitle">استيراد الريسبي من Excel/CSV</h2><button class="btn btn-sm btn-secondary" id="closeImport" type="button">✕</button></div>
-        <p class="help">نزّل القالب، املأه (كل سطر = مكوّن واحد؛ كرّر اسم الوصفة لسطورها)، ثم ارفع الملف لمعاينة النتائج قبل التأكيد.</p>
+        <div class="modal-head"><h2 id="importTitle" data-i18n="rp_import_title">استيراد الريسبي من Excel/CSV</h2><button class="btn btn-sm btn-secondary" id="closeImport" type="button">✕</button></div>
+        <p class="help" data-i18n="rp_import_help">نزّل القالب، املأه (كل سطر = مكوّن واحد؛ كرّر اسم الوصفة لسطورها)، ثم ارفع الملف لمعاينة النتائج قبل التأكيد.</p>
         <div class="actions" style="margin-top:.5rem">
-          <button class="btn btn-sm btn-secondary" id="btnDownloadTemplate" type="button">تنزيل القالب</button>
-          <input type="file" id="importFile" accept=".csv,text/csv,.xlsx,.xls" aria-label="ملف الاستيراد">
+          <button class="btn btn-sm btn-secondary" id="btnDownloadTemplate" type="button" data-i18n="rp_template_download">تنزيل القالب</button>
+          <input type="file" id="importFile" accept=".csv,text/csv,.xlsx,.xls" aria-label="ملف الاستيراد" data-i18n-attr="aria-label:rp_import_file_aria">
         </div>
         <div id="importSummary" class="help" style="margin-top:.5rem"></div>
         <div class="import-preview hidden" id="importPreviewWrap">
           <table>
-            <thead><tr><th>#</th><th>الوصفة</th><th>التصنيف</th><th>عدد السطور</th><th>الحالة</th></tr></thead>
+            <thead><tr><th>#</th><th data-i18n="rp_col_recipe">الوصفة</th><th data-i18n="materials_category">التصنيف</th><th data-i18n="rp_col_lines">عدد السطور</th><th data-i18n="status">الحالة</th></tr></thead>
             <tbody id="importPreviewBody"></tbody>
           </table>
         </div>
         <div class="actions" style="margin-top:.7rem">
-          <button class="btn hidden" id="btnImportCommit" type="button">تأكيد الاستيراد</button>
-          <button class="btn btn-secondary" id="btnImportCancel" type="button">إلغاء</button>
+          <button class="btn hidden" id="btnImportCommit" type="button" data-i18n="rp_confirm_import">تأكيد الاستيراد</button>
+          <button class="btn btn-secondary" id="btnImportCancel" type="button" data-i18n="cancel">إلغاء</button>
         </div>
       </div>
     </div>
 
     <div class="modal hidden" id="menuEngModal" role="dialog" aria-modal="true" aria-labelledby="menuEngTitle">
       <div class="modal-card wide">
-        <div class="modal-head"><h2 id="menuEngTitle">هندسة القائمة من المبيعات</h2><button class="btn btn-sm btn-secondary" id="closeMenuEng" type="button">✕</button></div>
-        <p class="help">يصنّف الأطباق حسب الكمية المباعة والربح مقارنة بالوسيط في الفترة. تحتاج الوصفة إلى صنف بيع مرتب.</p>
+        <div class="modal-head"><h2 id="menuEngTitle" data-i18n="rp_menu_eng_title">هندسة القائمة من المبيعات</h2><button class="btn btn-sm btn-secondary" id="closeMenuEng" type="button">✕</button></div>
+        <p class="help" data-i18n="rp_menu_eng_help">يصنّف الأطباق حسب الكمية المباعة والربح مقارنة بالوسيط في الفترة. تحتاج الوصفة إلى صنف بيع مرتب.</p>
         <div class="modal-range">
-          <label class="field"><span>من</span><input id="menuEngFrom" type="date"></label>
-          <label class="field"><span>إلى</span><input id="menuEngTo" type="date"></label>
-          <button class="btn btn-sm" id="menuEngReload" type="button">عرض</button>
+          <label class="field"><span data-i18n="from">من</span><input id="menuEngFrom" type="date"></label>
+          <label class="field"><span data-i18n="to">إلى</span><input id="menuEngTo" type="date"></label>
+          <button class="btn btn-sm" id="menuEngReload" type="button" data-i18n="rp_view">عرض</button>
         </div>
         <div id="menuEngSummary" class="report-summary"></div>
         <div class="report-scroll">
           <div class="table-wrap">
             <table class="report-table">
-              <thead><tr><th>الطبق</th><th>الكمية</th><th>الإيراد</th><th>متوسط السعر</th><th>تكلفة الحصة</th><th>FC %</th><th>الربح/حصة</th><th>إجمالي الربح</th><th>التصنيف</th><th>التوصية</th></tr></thead>
+              <thead><tr><th data-i18n="rp_col_dish">الطبق</th><th data-i18n="inv_qty">الكمية</th><th data-i18n="rp_col_revenue">الإيراد</th><th data-i18n="rp_col_avg_price">متوسط السعر</th><th data-i18n="rp_col_portion_cost">تكلفة الحصة</th><th>FC %</th><th data-i18n="rp_col_profit_portion">الربح/حصة</th><th data-i18n="rp_col_total_profit">إجمالي الربح</th><th data-i18n="materials_category">التصنيف</th><th data-i18n="rp_col_recommendation">التوصية</th></tr></thead>
               <tbody id="menuEngBody"></tbody>
             </table>
           </div>
@@ -409,18 +409,18 @@
 
     <div class="modal hidden" id="purchasePlanModal" role="dialog" aria-modal="true" aria-labelledby="purchasePlanTitle">
       <div class="modal-card wide">
-        <div class="modal-head"><h2 id="purchasePlanTitle">خطة الشراء من الوصفات والمبيعات</h2><button class="btn btn-sm btn-secondary" id="closePurchasePlan" type="button">✕</button></div>
-        <p class="help">الكمية المطلوبة = المبيعات الفعلية للأطباق المرتبطة في الفترة × مكوّنات وصفاتها (مع الوصفات الفرعية)، مقارنة بالمخزون الحالي في كل الفروع.</p>
+        <div class="modal-head"><h2 id="purchasePlanTitle" data-i18n="rp_purchase_plan_title">خطة الشراء من الوصفات والمبيعات</h2><button class="btn btn-sm btn-secondary" id="closePurchasePlan" type="button">✕</button></div>
+        <p class="help" data-i18n="rp_purchase_plan_help">الكمية المطلوبة = المبيعات الفعلية للأطباق المرتبطة في الفترة × مكوّنات وصفاتها (مع الوصفات الفرعية)، مقارنة بالمخزون الحالي في كل الفروع.</p>
         <div class="modal-range">
-          <label class="field"><span>من</span><input id="purchaseFrom" type="date"></label>
-          <label class="field"><span>إلى</span><input id="purchaseTo" type="date"></label>
-          <button class="btn btn-sm" id="purchaseReload" type="button">عرض</button>
+          <label class="field"><span data-i18n="from">من</span><input id="purchaseFrom" type="date"></label>
+          <label class="field"><span data-i18n="to">إلى</span><input id="purchaseTo" type="date"></label>
+          <button class="btn btn-sm" id="purchaseReload" type="button" data-i18n="rp_view">عرض</button>
         </div>
         <div id="purchaseSummary" class="report-summary"></div>
         <div class="report-scroll">
           <div class="table-wrap">
             <table class="report-table">
-              <thead><tr><th>الخامة</th><th>الوحدة</th><th>المطلوب</th><th>المخزون</th><th>النقص</th><th>سعر الوحدة</th><th>تكلفة النقص</th></tr></thead>
+              <thead><tr><th data-i18n="inv_item">الخامة</th><th data-i18n="inv_unit">الوحدة</th><th data-i18n="rp_col_required">المطلوب</th><th data-i18n="rp_col_stock">المخزون</th><th data-i18n="rp_col_shortage">النقص</th><th data-i18n="rp_unit_price">سعر الوحدة</th><th data-i18n="rp_col_shortage_cost">تكلفة النقص</th></tr></thead>
               <tbody id="purchaseBody"></tbody>
             </table>
           </div>
@@ -430,28 +430,28 @@
 
     <div class="modal hidden" id="wasteReportModal" role="dialog" aria-modal="true" aria-labelledby="wasteReportTitle">
       <div class="modal-card wide">
-        <div class="modal-head"><h2 id="wasteReportTitle">الهدر الفعلي مقابل المتوقع</h2><button class="btn btn-sm btn-secondary" id="closeWasteReport" type="button">✕</button></div>
-        <p class="help">المتوقع = المبيعات × نسبة الهدر في الوصفة. الفعلي = حركات الهدر المسجّلة في المخزون خلال الفترة.</p>
+        <div class="modal-head"><h2 id="wasteReportTitle" data-i18n="rp_waste_title">الهدر الفعلي مقابل المتوقع</h2><button class="btn btn-sm btn-secondary" id="closeWasteReport" type="button">✕</button></div>
+        <p class="help" data-i18n="rp_waste_help">المتوقع = المبيعات × نسبة الهدر في الوصفة. الفعلي = حركات الهدر المسجّلة في المخزون خلال الفترة.</p>
         <div class="modal-range">
-          <label class="field"><span>من</span><input id="wasteFrom" type="date"></label>
-          <label class="field"><span>إلى</span><input id="wasteTo" type="date"></label>
-          <button class="btn btn-sm" id="wasteReload" type="button">عرض</button>
+          <label class="field"><span data-i18n="from">من</span><input id="wasteFrom" type="date"></label>
+          <label class="field"><span data-i18n="to">إلى</span><input id="wasteTo" type="date"></label>
+          <button class="btn btn-sm" id="wasteReload" type="button" data-i18n="rp_view">عرض</button>
         </div>
         <div id="wasteSummary" class="report-summary"></div>
-        <h3 class="help" style="margin:.2rem 0">الهدر المتوقع حسب الطبق</h3>
+        <h3 class="help" style="margin:.2rem 0" data-i18n="rp_waste_expected_by_dish">الهدر المتوقع حسب الطبق</h3>
         <div class="report-scroll">
           <div class="table-wrap">
             <table class="report-table">
-              <thead><tr><th>الطبق</th><th>الكمية المباعة</th><th>هدر %</th><th>الهدر المتوقع</th></tr></thead>
+              <thead><tr><th data-i18n="rp_col_dish">الطبق</th><th data-i18n="rp_qty_sold">الكمية المباعة</th><th data-i18n="rp_waste_pct">هدر %</th><th data-i18n="rp_waste_expected">الهدر المتوقع</th></tr></thead>
               <tbody id="wasteByRecipeBody"></tbody>
             </table>
           </div>
         </div>
-        <h3 class="help" style="margin:.2rem 0">الهدر الفعلي حسب الخامة</h3>
+        <h3 class="help" style="margin:.2rem 0" data-i18n="rp_waste_actual_by_material">الهدر الفعلي حسب الخامة</h3>
         <div class="report-scroll">
           <div class="table-wrap">
             <table class="report-table">
-              <thead><tr><th>الخامة</th><th>الكمية المهدرة</th><th>التكلفة</th></tr></thead>
+              <thead><tr><th data-i18n="inv_item">الخامة</th><th data-i18n="rp_waste_qty">الكمية المهدرة</th><th data-i18n="rp_cost">التكلفة</th></tr></thead>
               <tbody id="wasteByMaterialBody"></tbody>
             </table>
           </div>
@@ -461,22 +461,22 @@
 
     <div class="modal hidden" id="categoriesModal" role="dialog" aria-modal="true" aria-labelledby="categoriesTitle">
       <div class="modal-card">
-        <div class="modal-head"><h2 id="categoriesTitle">تصنيفات الريسبي</h2><button class="btn btn-sm btn-secondary" id="closeCategories" type="button">✕</button></div>
-        <p class="help">نوع التصنيف يحدد نوع الريسبي: طبق / تحضير / تحضير أساسي. «غير قابل للبيع» مثل الإضافات يظهر كطبق بدون بيع.</p>
+        <div class="modal-head"><h2 id="categoriesTitle" data-i18n="rp_categories">تصنيفات الريسبي</h2><button class="btn btn-sm btn-secondary" id="closeCategories" type="button">✕</button></div>
+        <p class="help" data-i18n="rp_categories_help">نوع التصنيف يحدد نوع الريسبي: طبق / تحضير / تحضير أساسي. «غير قابل للبيع» مثل الإضافات يظهر كطبق بدون بيع.</p>
         <div id="categoriesList"></div>
         <form id="categoryForm" class="toolbar" style="margin-top:.8rem">
-          <label class="field"><span>اسم التصنيف</span><input name="name" required maxlength="80"></label>
-          <label class="field"><span>النوع</span>
+          <label class="field"><span data-i18n="rp_category_name">اسم التصنيف</span><input name="name" required maxlength="80"></label>
+          <label class="field"><span data-i18n="materials_type">النوع</span>
             <select name="kind">
-              <option value="dish">طبق</option>
-              <option value="prep">تحضير</option>
-              <option value="basic_prep">تحضير أساسي</option>
+              <option value="dish" data-i18n="rp_kind_dish">طبق</option>
+              <option value="prep" data-i18n="rp_kind_prep">تحضير</option>
+              <option value="basic_prep" data-i18n="rp_kind_basic">تحضير أساسي</option>
             </select>
           </label>
-          <label class="field"><span>قابل للبيع</span>
-            <select name="is_sellable"><option value="true">نعم</option><option value="false">لا</option></select>
+          <label class="field"><span data-i18n="rp_sellable">قابل للبيع</span>
+            <select name="is_sellable"><option value="true" data-i18n="zatca_yes">نعم</option><option value="false" data-i18n="zatca_no">لا</option></select>
           </label>
-          <button class="btn" type="submit">إضافة تصنيف</button>
+          <button class="btn" type="submit" data-i18n="rp_add_category">إضافة تصنيف</button>
         </form>
       </div>
     </div>

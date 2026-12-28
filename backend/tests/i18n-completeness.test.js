@@ -25,8 +25,6 @@ const TRANSLATED_ATTRS = ["placeholder", "title", "aria-label", "alt"];
 // Pages that still contain hard-coded Arabic strings. Keep this list short:
 // each entry is debt, not an excuse for a new page.
 const KNOWN_DEBT = {
-  "materials.html": "87 hard-coded Arabic labels in the materials page",
-  "recipes.html": "180 hard-coded Arabic labels in the recipes page",
   "ui-kit.html": "demo preview page with sample Arabic dish names",
 };
 

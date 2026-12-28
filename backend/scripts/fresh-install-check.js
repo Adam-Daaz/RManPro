@@ -70,11 +70,19 @@ async function main() {
   if (menu.status !== 200) fail(`GET /api/menu returned HTTP ${menu.status}`);
   const tables = await request("GET", "/api/tables", null, token);
   if (tables.status !== 200) fail(`GET /api/tables returned HTTP ${tables.status}`);
-  const items = Array.isArray(menu.data)
+  const categories = Array.isArray(menu.data)
     ? menu.data
-    : (menu.data && (menu.data.categories || menu.data.menu)) || [];
-  if (items.length !== 0) fail("a fresh database should start with no menu items");
-  const tableList = (tables.data && (tables.data.tables || tables.data)) || [];
+    : (menu.data && menu.data.categories) || [];
+  const items = categories.reduce(
+    (list, cat) => list.concat(Array.isArray(cat.items) ? cat.items : []),
+    []
+  );
+  if (categories.length !== 0 || items.length !== 0) {
+    fail("a fresh database should start with an empty menu");
+  }
+  const tableList = Array.isArray(tables.data)
+    ? tables.data
+    : (tables.data && tables.data.tables) || [];
   if (tableList.length !== 0) fail("a fresh database should start with no tables");
 
   console.log("fresh-install ready check passed");

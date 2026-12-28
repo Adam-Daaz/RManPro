@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.924.0",
+      ar: "مراجعة إصدارات 0.916–0.923: العد الأعمى لم يعد يكشف المبلغ المتوقع أو الفرق في قائمة الورديات ولا في تقرير الفروق ولا في رسالة نقص الصندوق، والكاشير يغلق ورديته بلا ملاحظة والفرق يبقى للمدير. طباعة ملخص الوردية صارت أنظف بلا تكرار ومع النقد المعدود والفرق. اختبارات التثبيت النظيف والمتصفح صارت أدق. اكتملت ترجمة صفحتي الخامات والوصفات وملفاتهما.",
+      en: "Review of releases 0.916–0.923: blind count no longer leaks expected cash or difference in the shift list, the difference report or the drawer-shortage message. A cashier closes without a note and the manager still sees the difference. The printed shift summary is cleaner, with no duplicates and with counted cash and difference. Fresh-install and browser smoke checks are more accurate. Materials and recipes pages and their scripts are fully translated.",
+    },
+    {
       version: "0.923.0",
       ar: "وظيفة CI جديدة «تثبيت نظيف»: تنشئ قاعدة بيانات فارغة بلا بيانات تجريبية، تطبّق الهجرات مرة ثم مرة ثانية وتتأكد أن البصمات لم تتغير، تشغّل الخادم وتفحص أن الدخول مرفوض قبل إنشاء أول مدير، ثم تنشئ المدير وتتحقق من الدخول ومن أن القائمة والطاولات فارغتان.",
       en: "New CI job fresh install: creates an empty database without demo data, applies the migrations once and again and confirms the fingerprints did not change, starts the server and checks that sign-in is refused before the first admin, then creates the admin and verifies sign-in and an empty menu and tables.",

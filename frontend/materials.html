@@ -62,10 +62,10 @@
     <div id="msg" class="alert" role="status" aria-live="polite"></div>
 
     <div style="display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap">
-      <button class="btn btn-secondary" id="btnImport" type="button">استيراد CSV/Excel</button>
-      <button class="btn btn-secondary" id="btnTemplate" type="button">تحميل القالب</button>
-      <a class="btn btn-secondary" id="btnPurchases" href="/inventory.html#purchases">المشتريات</a>
-      <button class="btn" id="btnAdd" type="button">إضافة خامة</button>
+      <button class="btn btn-secondary" id="btnImport" type="button" data-i18n="mp_import_csv">استيراد CSV/Excel</button>
+      <button class="btn btn-secondary" id="btnTemplate" type="button" data-i18n="mp_download_template">تحميل القالب</button>
+      <a class="btn btn-secondary" id="btnPurchases" href="/inventory.html#purchases" data-i18n="mp_purchases">المشتريات</a>
+      <button class="btn" id="btnAdd" type="button" data-i18n="inv_add_item">إضافة خامة</button>
     </div>
     <input type="file" id="importFile" accept=".csv,text/csv" style="display:none">
     <div id="importPreview" class="section hidden"></div>
@@ -99,55 +99,55 @@
     </div>
 
     <div class="legend">
-      <span><span class="dot dot-red" role="img" title="رصيد صفر" aria-label="رصيد صفر"></span>رصيد صفر</span>
-      <span><span class="dot dot-amber" role="img" title="أقل من الحد" aria-label="أقل من الحد"></span>أقل من الحد</span>
+      <span><span class="dot dot-red" role="img" title="رصيد صفر" aria-label="رصيد صفر" data-i18n-attr="title:mp_zero_balance,aria-label:mp_zero_balance"></span><span data-i18n="mp_zero_balance">رصيد صفر</span></span>
+      <span><span class="dot dot-amber" role="img" title="أقل من الحد" aria-label="أقل من الحد" data-i18n-attr="title:mp_below_min,aria-label:mp_below_min"></span><span data-i18n="mp_below_min">أقل من الحد</span></span>
     </div>
 
     <div class="section">
       <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
-        <input id="fSearch" placeholder="بحث" aria-label="بحث" style="width:180px;padding:0.4rem;border:1px solid var(--border);border-radius:4px">
-        <button class="btn btn-secondary btn-sm" id="filtersToggle" type="button" aria-controls="filtersPanel" aria-expanded="false">فلاتر <span class="filter-badge" id="filterBadge">0</span></button>
+        <input id="fSearch" placeholder="بحث" aria-label="بحث" style="width:180px;padding:0.4rem;border:1px solid var(--border);border-radius:4px" data-i18n-attr="placeholder:search,aria-label:search">
+        <button class="btn btn-secondary btn-sm" id="filtersToggle" type="button" aria-controls="filtersPanel" aria-expanded="false"><span data-i18n="materials_filters">فلاتر</span> <span class="filter-badge" id="filterBadge">0</span></button>
       </div>
       <details id="filtersPanel" class="filters" style="margin-top:0.5rem">
-        <summary>فلاتر متقدمة</summary>
+        <summary data-i18n="mp_advanced_filters">فلاتر متقدمة</summary>
         <div class="form-row" style="margin-top:0.5rem">
-          <label class="field"><span>النوع</span>
-            <select id="fType"><option value="">الكل</option><option value="food">طعام</option><option value="packaging">تغليف</option></select>
+          <label class="field"><span data-i18n="materials_type">النوع</span>
+            <select id="fType"><option value="" data-i18n="all">الكل</option><option value="food" data-i18n="mp_type_food">طعام</option><option value="packaging" data-i18n="mp_type_packaging">تغليف</option></select>
           </label>
-          <label class="field"><span>الحالة</span>
-            <select id="fStatus"><option value="">النشطة</option><option value="all">الكل</option><option value="active">نشطة</option><option value="archived">مؤرشفة</option><option value="suspended">موقوفة</option></select>
+          <label class="field"><span data-i18n="status">الحالة</span>
+            <select id="fStatus"><option value="" data-i18n="mp_active_f">النشطة</option><option value="all" data-i18n="all">الكل</option><option value="active" data-i18n="st_active">نشطة</option><option value="archived" data-i18n="st_archived">مؤرشفة</option><option value="suspended" data-i18n="st_suspended">موقوفة</option></select>
           </label>
-          <label class="field"><span>التصنيف</span><select id="fCategory"></select></label>
-          <label class="field"><span>تنبيه</span>
-            <select id="fAlert"><option value="">الكل</option><option value="low">أقل من الحد</option><option value="zero">رصيد صفر</option></select>
+          <label class="field"><span data-i18n="materials_category">التصنيف</span><select id="fCategory"></select></label>
+          <label class="field"><span data-i18n="materials_alert">تنبيه</span>
+            <select id="fAlert"><option value="" data-i18n="all">الكل</option><option value="low" data-i18n="mp_below_min">أقل من الحد</option><option value="zero" data-i18n="mp_zero_balance">رصيد صفر</option></select>
           </label>
-          <label class="field"><span>ترتيب</span>
-            <select id="fSort"><option value="name">الاسم</option><option value="stock">الرصيد</option><option value="unit_cost">سعر الشراء</option><option value="usage_cost">تكلفة الاستخدام</option><option value="status">الحالة</option></select>
+          <label class="field"><span data-i18n="mp_sort_by">ترتيب</span>
+            <select id="fSort"><option value="name" data-i18n="name">الاسم</option><option value="stock" data-i18n="mp_stock">الرصيد</option><option value="unit_cost" data-i18n="mp_purchase_price">سعر الشراء</option><option value="usage_cost" data-i18n="materials_usage_cost">تكلفة الاستخدام</option><option value="status" data-i18n="status">الحالة</option></select>
           </label>
-          <label class="field"><span>الترتيب</span>
-            <select id="fOrder"><option value="asc">تصاعدي</option><option value="desc">تنازلي</option></select>
+          <label class="field"><span data-i18n="mp_order">الترتيب</span>
+            <select id="fOrder"><option value="asc" data-i18n="mp_asc">تصاعدي</option><option value="desc" data-i18n="mp_desc">تنازلي</option></select>
           </label>
-          <button class="btn btn-sm" id="applyFilters" type="button">تطبيق</button>
+          <button class="btn btn-sm" id="applyFilters" type="button" data-i18n="apply">تطبيق</button>
         </div>
       </details>
     </div>
 
     <div class="section">
-      <h2>الخامات</h2>
-      <div id="emptyState" class="empty hidden">لا توجد خامات. أضف خامة جديدة.</div>
-      <div id="emptyFilter" class="empty hidden">لا توجد نتائج للتصفية.</div>
+      <h2 data-i18n="materials_list">الخامات</h2>
+      <div id="emptyState" class="empty hidden" data-i18n="mp_empty">لا توجد خامات. أضف خامة جديدة.</div>
+      <div id="emptyFilter" class="empty hidden" data-i18n="mp_no_results">لا توجد نتائج للتصفية.</div>
       <table>
         <thead><tr>
-          <th data-sort="name" tabindex="0" aria-sort="none">الاسم <span class="sort-arrow" aria-hidden="true"></span></th>
-          <th>التصنيف</th>
-          <th>وحدة الشراء</th>
-          <th data-sort="unit_cost" tabindex="0" aria-sort="none">سعر الشراء <span class="sort-arrow" aria-hidden="true"></span></th>
-          <th>وحدة الاستخدام</th>
-          <th data-sort="usage_cost" tabindex="0" aria-sort="none">تكلفة الاستخدام <span class="sort-arrow" aria-hidden="true"></span></th>
-          <th>المردود %</th>
-          <th>الحالة</th>
-          <th data-sort="stock" tabindex="0" aria-sort="none">الرصيد <span class="sort-arrow" aria-hidden="true"></span></th>
-          <th>الاستهلاك الشهري</th>
+          <th data-sort="name" tabindex="0" aria-sort="none"><span data-i18n="name">الاسم</span> <span class="sort-arrow" aria-hidden="true"></span></th>
+          <th data-i18n="materials_category">التصنيف</th>
+          <th data-i18n="inv_purchase_unit">وحدة الشراء</th>
+          <th data-sort="unit_cost" tabindex="0" aria-sort="none"><span data-i18n="mp_purchase_price">سعر الشراء</span> <span class="sort-arrow" aria-hidden="true"></span></th>
+          <th data-i18n="mp_usage_unit">وحدة الاستخدام</th>
+          <th data-sort="usage_cost" tabindex="0" aria-sort="none"><span data-i18n="materials_usage_cost">تكلفة الاستخدام</span> <span class="sort-arrow" aria-hidden="true"></span></th>
+          <th data-i18n="inv_yield">المردود %</th>
+          <th data-i18n="status">الحالة</th>
+          <th data-sort="stock" tabindex="0" aria-sort="none"><span data-i18n="mp_stock">الرصيد</span> <span class="sort-arrow" aria-hidden="true"></span></th>
+          <th data-i18n="materials_monthly">الاستهلاك الشهري</th>
           <th></th>
         </tr></thead>
         <tbody id="materialsBody"></tbody>
@@ -157,36 +157,36 @@
     <div class="modal hidden" id="materialModal" role="dialog" aria-modal="true" aria-labelledby="materialModalTitle">
       <div class="modal-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
-          <h2 id="materialModalTitle" style="margin:0 0 0.8rem;font-size:1.05rem">إضافة/تعديل خامة</h2>
-          <button class="btn btn-sm btn-secondary" id="closeMaterialModal" type="button" aria-label="إغلاق">✕</button>
+          <h2 id="materialModalTitle" style="margin:0 0 0.8rem;font-size:1.05rem" data-i18n="materials_add">إضافة/تعديل خامة</h2>
+          <button class="btn btn-sm btn-secondary" id="closeMaterialModal" type="button" aria-label="إغلاق" data-i18n-attr="aria-label:close">✕</button>
         </div>
       <form id="materialForm" class="form-row">
         <input type="hidden" name="id">
-        <label class="field"><span>الاسم</span><input name="name" required maxlength="100"></label>
-        <label class="field"><span>الكود</span><input name="sku" maxlength="60"></label>
-        <label class="field"><span>النوع</span>
-          <select name="material_type"><option value="food">طعام</option><option value="packaging">تغليف</option></select>
+        <label class="field"><span data-i18n="name">الاسم</span><input name="name" required maxlength="100"></label>
+        <label class="field"><span data-i18n="cancel_reason_code">الكود</span><input name="sku" maxlength="60"></label>
+        <label class="field"><span data-i18n="materials_type">النوع</span>
+          <select name="material_type"><option value="food" data-i18n="mp_type_food">طعام</option><option value="packaging" data-i18n="mp_type_packaging">تغليف</option></select>
         </label>
-        <label class="field"><span>التصنيف</span><select name="category_id" id="formCategory"></select></label>
-        <label class="field"><span>وحدة الاستخدام</span>
+        <label class="field"><span data-i18n="materials_category">التصنيف</span><select name="category_id" id="formCategory"></select></label>
+        <label class="field"><span data-i18n="mp_usage_unit">وحدة الاستخدام</span>
           <select name="unit"><option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option><option value="l">l</option><option value="ml">ml</option><option value="can">can</option><option value="carton">carton</option></select>
         </label>
-        <label class="field"><span>وحدة الشراء</span>
+        <label class="field"><span data-i18n="inv_purchase_unit">وحدة الشراء</span>
           <select name="purchase_unit"><option value="">—</option><option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option><option value="l">l</option><option value="ml">ml</option><option value="can">can</option><option value="carton">carton</option></select>
         </label>
-        <label class="field"><span>حجم العبوة</span><input name="pack_size" type="number" min="1" step="0.001" style="width:100px">
+        <label class="field"><span data-i18n="mp_pack_size">حجم العبوة</span><input name="pack_size" type="number" min="1" step="0.001" style="width:100px">
         </label>
-        <label class="field"><span>سعر الشراء</span><input name="unit_cost" type="number" min="0" step="0.01" style="width:110px"></label>
-        <label class="field"><span>معامل التحويل</span><input name="conversion_factor" type="number" min="0.000001" step="any" value="1" style="width:110px"></label>
-        <label class="field"><span>المردود %</span><input name="yield_pct" type="number" min="1" max="100" step="1" value="100" style="width:90px"></label>
-        <label class="field"><span>الحالة</span>
-          <select name="status"><option value="active">نشطة</option><option value="suspended">موقوفة</option><option value="archived">مؤرشفة</option></select>
+        <label class="field"><span data-i18n="mp_purchase_price">سعر الشراء</span><input name="unit_cost" type="number" min="0" step="0.01" style="width:110px"></label>
+        <label class="field"><span data-i18n="inv_conversion_factor">معامل التحويل</span><input name="conversion_factor" type="number" min="0.000001" step="any" value="1" style="width:110px"></label>
+        <label class="field"><span data-i18n="inv_yield">المردود %</span><input name="yield_pct" type="number" min="1" max="100" step="1" value="100" style="width:90px"></label>
+        <label class="field"><span data-i18n="status">الحالة</span>
+          <select name="status"><option value="active" data-i18n="st_active">نشطة</option><option value="suspended" data-i18n="st_suspended">موقوفة</option><option value="archived" data-i18n="st_archived">مؤرشفة</option></select>
         </label>
-        <label class="field"><span>الاستهلاك الشهري</span><input name="estimated_monthly_usage" type="number" min="0" step="0.01" style="width:120px"></label>
-        <label class="field"><span>المورد</span><input name="supplier" maxlength="120"></label>
+        <label class="field"><span data-i18n="materials_monthly">الاستهلاك الشهري</span><input name="estimated_monthly_usage" type="number" min="0" step="0.01" style="width:120px"></label>
+        <label class="field"><span data-i18n="inv_supplier">المورد</span><input name="supplier" maxlength="120"></label>
         <div id="preview" style="font-size:0.8rem;color:var(--muted);width:100%"></div>
-        <button class="btn" type="submit">حفظ</button>
-        <button class="btn btn-secondary" type="button" id="resetForm">إلغاء</button>
+        <button class="btn" type="submit" data-i18n="save">حفظ</button>
+        <button class="btn btn-secondary" type="button" id="resetForm" data-i18n="cancel">إلغاء</button>
       </form>
       </div>
     </div>
@@ -194,29 +194,29 @@
     <div class="modal hidden" id="movementsModal" role="dialog" aria-modal="true" aria-labelledby="movementsTitle">
       <div class="modal-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
-          <h2 id="movementsTitle" style="margin:0 0 0.8rem;font-size:1.05rem">حركات الخامة</h2>
-          <button class="btn btn-sm btn-secondary" id="closeMovements" type="button" aria-label="إغلاق">✕</button>
+          <h2 id="movementsTitle" style="margin:0 0 0.8rem;font-size:1.05rem" data-i18n="mp_movements">حركات الخامة</h2>
+          <button class="btn btn-sm btn-secondary" id="closeMovements" type="button" aria-label="إغلاق" data-i18n-attr="aria-label:close">✕</button>
         </div>
         <div class="form-row">
-          <label class="field"><span>النوع</span>
+          <label class="field"><span data-i18n="materials_type">النوع</span>
             <select id="mvType">
-              <option value="">الكل</option>
-              <option value="purchase">شراء</option>
-              <option value="usage">استخدام</option>
-              <option value="waste">هدر</option>
-              <option value="adjustment">تسوية</option>
-              <option value="refund_in">استرجاع</option>
-              <option value="count">جرد</option>
-              <option value="transfer">تحويل</option>
-              <option value="opening">رصيد افتتاحي</option>
+              <option value="" data-i18n="all">الكل</option>
+              <option value="purchase" data-i18n="inv_type_purchase">شراء</option>
+              <option value="usage" data-i18n="inv_type_usage">استخدام</option>
+              <option value="waste" data-i18n="inv_type_waste">هدر</option>
+              <option value="adjustment" data-i18n="inv_type_adjustment">تسوية</option>
+              <option value="refund_in" data-i18n="orders_refund">استرجاع</option>
+              <option value="count" data-i18n="inv_type_count">جرد</option>
+              <option value="transfer" data-i18n="inv_type_transfer">تحويل</option>
+              <option value="opening" data-i18n="inv_type_opening">رصيد افتتاحي</option>
             </select>
           </label>
-          <label class="field"><span>من</span><input id="mvFrom" type="date"></label>
-          <label class="field"><span>إلى</span><input id="mvTo" type="date"></label>
-          <button class="btn btn-sm" id="mvRefresh" type="button">تحديث</button>
+          <label class="field"><span data-i18n="from">من</span><input id="mvFrom" type="date"></label>
+          <label class="field"><span data-i18n="to">إلى</span><input id="mvTo" type="date"></label>
+          <button class="btn btn-sm" id="mvRefresh" type="button" data-i18n="refresh">تحديث</button>
         </div>
         <table>
-          <thead><tr><th>التاريخ</th><th>النوع</th><th>الكمية</th><th>بعد الحركة</th><th>الفرع</th><th>ملاحظة</th></tr></thead>
+          <thead><tr><th data-i18n="date">التاريخ</th><th data-i18n="materials_type">النوع</th><th data-i18n="inv_qty">الكمية</th><th data-i18n="inv_qty_after">بعد الحركة</th><th data-i18n="inv_branch">الفرع</th><th data-i18n="inv_note">ملاحظة</th></tr></thead>
           <tbody id="movementsBody"></tbody>
         </table>
       </div>

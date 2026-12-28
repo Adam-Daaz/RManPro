@@ -214,13 +214,17 @@ function renderShift() {
   const grid = document.getElementById("drawerGrid");
   grid.innerHTML = "";
   const d = drawer || {};
-  grid.append(
+  const tiles = [
     stat("shift_cash_sales", money(d.cash_sales)),
     stat("shift_cash_refunds", money(d.cash_refunds)),
     stat("shift_paid_out", money(d.paid_out)),
     stat("shift_cash_drops", money(d.cash_drops)),
-    stat("shift_expected_cash", blindMode ? "—" : money(d.expected_cash))
-  );
+  ];
+  // Blind count: the expected cash tile is not shown at all, not an empty dash.
+  if (!blindMode) tiles.push(stat("shift_expected_cash", money(d.expected_cash)));
+  grid.append(...tiles);
+  const blindNote = document.getElementById("blindNote");
+  if (blindNote) blindNote.style.display = blindMode ? "block" : "none";
 
   renderDifference();
 }
@@ -344,11 +348,16 @@ async function loadHistory() {
   }
 }
 
+// A blind drawer arrives without expected_cash: the server removed it.
+function drawerIsBlind(d) {
+  return Boolean(d) && !Object.prototype.hasOwnProperty.call(d, "expected_cash");
+}
+
 async function loadCurrent() {
   const data = await api("GET", "/api/shifts/current");
   currentShift = data.shift || null;
   drawer = data.drawer || null;
-  blindMode = Boolean(drawer && !Object.prototype.hasOwnProperty.call(drawer, "expected_cash"));
+  blindMode = drawerIsBlind(drawer);
   renderShift();
   renderMovements(data.cash_movements);
   await loadChecklists(currentShift && currentShift.id);
@@ -372,49 +381,69 @@ function esc(value) {
     .replace(/'/g, "&#39;");
 }
 
-// The printed summary shows exactly the figures the server returns. On a blind
-// count there is no expected cash line, and the note says so.
+// The printed summary shows exactly the figures the server returns: no
+// duplicates, no empty rows, and on a blind count no expected cash, difference
+// or counted cash that would give the difference away.
 function buildShiftSummaryHtml(data) {
   const shift = (data && data.shift) || {};
   const d = (data && data.drawer) || {};
+  const blind = Boolean(data && data.blind);
   const payLabel = (method) =>
     window.RManI18n && typeof window.RManI18n.paymentLabel === "function"
       ? window.RManI18n.paymentLabel(method)
       : method;
+  const has = (v) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
   const line = (label, value) =>
     `<div><span>${esc(label)}</span><span>${esc(value)}</span></div>`;
+  const block = (title, lines) =>
+    lines.length
+      ? `<h2>${esc(title)}</h2><div class="totals">${lines.join("")}</div>`
+      : "";
+
   const drawerLines = [
-    line(t("shift_opening_cash"), money(d.opening_cash)),
+    line(t("shift_opening_cash"), money(has(d.opening_cash) ? d.opening_cash : shift.opening_cash)),
     line(t("shift_cash_sales"), money(d.cash_sales)),
     line(t("shift_cash_refunds"), money(d.cash_refunds)),
     line(t("shift_paid_out"), money(d.paid_out)),
     line(t("shift_cash_drops"), money(d.cash_drops)),
   ];
-  if (!data || !data.blind) drawerLines.push(line(t("shift_expected_cash"), money(d.expected_cash)));
+  if (!blind && has(d.expected_cash)) {
+    drawerLines.push(line(t("shift_expected_cash"), money(d.expected_cash)));
+  }
 
-  const methods = ((data && data.by_method) || [])
-    .map((m) => line(payLabel(m.method), money(m.amount)))
-    .join("");
+  const closeLines = [];
+  if (!blind && has(shift.counted_cash)) {
+    closeLines.push(line(t("shift_counted_cash"), money(shift.counted_cash)));
+  }
+  if (!blind && has(shift.difference)) {
+    closeLines.push(line(t("shift_difference"), money(shift.difference)));
+  }
+  const closeNote =
+    !blind && shift.difference_note
+      ? `<p class="note">${esc(t("shift_difference_note"))}: ${esc(shift.difference_note)}</p>`
+      : "";
+
+  const methodLines = ((data && data.by_method) || [])
+    .filter((m) => has(m.amount))
+    .map((m) => line(payLabel(m.method), money(m.amount)));
+
   const lang = getLang();
   return (
     `<!doctype html><html lang="${esc(lang)}" dir="${lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><title>${esc(t("shift_summary_title"))}</title>` +
     `<style>body{font-family:'Cairo',Tahoma,Arial,sans-serif;margin:0;padding:2rem;color:#111}` +
-    `.sheet{max-width:180mm;margin:auto}h1{font-size:1.3rem;margin:0 0 .3rem}h2{font-size:1rem;margin:1rem 0 .3rem}` +
-    `.meta{display:grid;grid-template-columns:1fr 1fr;gap:.2rem .6rem;font-size:.9rem;margin-bottom:1rem}` +
-    `.totals{display:flex;flex-direction:column;font-size:.95rem}.totals div{display:flex;justify-content:space-between;padding:.2rem 0;border-bottom:1px solid #ddd}` +
-    `.note{font-size:.8rem;color:#555;margin-top:1rem}@media print{body{padding:0}}</style></head><body><div class="sheet">` +
+    `.sheet{max-width:180mm;margin:auto}h1{font-size:1.3rem;margin:0 0 .6rem}h2{font-size:1rem;margin:1rem 0 .3rem}` +
+    `.meta{display:grid;grid-template-columns:1fr 1fr;gap:.2rem .6rem;font-size:.9rem;margin-bottom:.8rem}` +
+    `.totals{display:flex;flex-direction:column;font-size:.95rem}.totals div{display:flex;justify-content:space-between;gap:1rem;padding:.2rem 0;border-bottom:1px solid #ddd}` +
+    `.note{font-size:.8rem;color:#555;margin:.3rem 0 0}p.note{margin-top:1rem}@media print{body{padding:0}}</style></head><body><div class="sheet">` +
     `<h1>${esc(t("shift_summary_title"))}</h1>` +
     `<div class="meta"><span>${esc(t("shift_staff"))}: ${esc(shift.staff_name || "—")}</span><span>${esc(t("shift_opened_at"))}: ${esc(when(shift.opened_at))}</span>` +
     `<span>${esc(t("shift_status"))}: ${esc(t(shift.status === "open" ? "shift_status_open" : "shift_status_closed"))}</span><span>${esc(t("shift_closed_at"))}: ${esc(when(shift.closed_at))}</span></div>` +
-    `<div class="totals">${drawerLines.join("")}</div>` +
-    (methods
-      ? `<h2>${esc(t("shift_by_method"))}</h2><div class="totals">${methods}</div>`
-      : "") +
-    `<h2>${esc(t("shift_refunds_total"))}</h2><div class="totals">${line(
-      t("shift_refunds_total"),
-      money(data && data.refunds_total)
-    )}</div>` +
-    (data && data.blind ? `<p class="note">${esc(t("shift_blind_hidden"))}</p>` : "") +
+    block(t("shift_drawer"), drawerLines) +
+    block(t("shift_close_heading"), closeLines) +
+    closeNote +
+    block(t("shift_by_method"), methodLines) +
+    `<div class="totals">${line(t("shift_refunds_total"), money(data && data.refunds_total))}</div>` +
+    (blind ? `<p class="note">${esc(t("shift_blind_hidden"))}</p>` : "") +
     `</div></body></html>`
   );
 }
@@ -425,13 +454,25 @@ function printShiftSummary(data) {
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
   document.body.appendChild(frame);
+  let started = false;
+  const startPrint = () => {
+    if (started) return;
+    started = true;
+    try {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    } catch (err) {
+      /* the browser blocked printing; the button can be pressed again */
+    }
+    window.setTimeout(() => frame.remove(), 60000);
+  };
+  frame.addEventListener("load", startPrint, { once: true });
   const doc = frame.contentWindow.document;
   doc.open();
   doc.write(html);
   doc.close();
-  frame.contentWindow.focus();
-  frame.contentWindow.print();
-  window.setTimeout(() => frame.remove(), 1000);
+  // Some browsers do not fire load for a written iframe.
+  window.setTimeout(startPrint, 300);
 }
 
 function wire() {
@@ -486,7 +527,10 @@ function wire() {
           reason_code: reason,
           notes: notes || undefined,
         });
-        drawer = data.drawer || drawer;
+        if (data.drawer) {
+          drawer = data.drawer;
+          blindMode = drawerIsBlind(drawer);
+        }
         document.getElementById("moveAmount").value = "";
         document.getElementById("moveNotes").value = "";
         showMsg(t("shift_move_added"), "ok");

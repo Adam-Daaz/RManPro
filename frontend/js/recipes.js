@@ -19,17 +19,29 @@ let allCategories = [];
 let menuItems = [];
 const historyCache = {};
 
-const KIND_LABELS = { dish: "طبق", prep: "تحضير", basic_prep: "تحضير أساسي" };
-const STATUS_LABELS = { active: "نشط", paused: "متوقف", archived: "مؤرشف" };
-const MENU_CLASS_LABELS = { star: "نجم", plowhorse: "حصان عمل", puzzle: "لغز", dog: "ضعيف", none: "بدون مبيعات" };
-const MENU_REC_LABELS = {
-  keep: "أبقِ عليه",
-  raise_price_or_cut_cost: "ارفع السعر أو اخفض التكلفة",
-  promote: "روّج له",
-  remove_or_rework: "احذف أو أعد تصميمه",
-  no_sales: "لا مبيعات في الفترة",
-  unlinked: "غير مرتبط بصنف بيع",
+const KIND_LABEL_KEYS = { dish: "js_profile_dish", prep: "js_profile_prep", basic_prep: "js_profile_basic" };
+const STATUS_LABEL_KEYS = { active: "js_profile_active", paused: "js_profile_paused", archived: "js_profile_archived" };
+const MENU_CLASS_LABEL_KEYS = { star: "js_star", plowhorse: "js_plowhorse", puzzle: "js_puzzle", dog: "js_dog", none: "js_none" };
+const MENU_REC_LABEL_KEYS = {
+  keep: "js_rec_keep",
+  raise_price_or_cut_cost: "js_rec_raise",
+  promote: "js_rec_promote",
+  remove_or_rework: "js_rec_remove",
+  no_sales: "js_rec_no_sales",
+  unlinked: "js_rec_unlinked",
 };
+const ALERT_KEYS = {
+  cost_error: "rp_alert_cost_error",
+  high_fc: "rp_alert_fc",
+  high_tc: "rp_alert_tc",
+  no_price: "rp_alert_no_price",
+  estimated_output: "rp_alert_estimated",
+  unused: "rp_alert_unused",
+};
+const kindLabel = (kind) => (KIND_LABEL_KEYS[kind] ? t(KIND_LABEL_KEYS[kind]) : kind);
+const statusLabel = (status) => (STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status);
+const menuClassLabel = (cls) => (MENU_CLASS_LABEL_KEYS[cls] ? t(MENU_CLASS_LABEL_KEYS[cls]) : cls);
+const menuRecLabel = (rec) => (MENU_REC_LABEL_KEYS[rec] ? t(MENU_REC_LABEL_KEYS[rec]) : rec || "—");
 
 function escapeHtml(value) {
   return String(value == null ? "" : value)
@@ -109,25 +121,32 @@ function lineCostFor(line) {
 
 function outputSummary(r) {
   if (r.kind === "basic_prep") {
-    return "الناتج " + num(r.output_qty) + " " + (r.output_unit || "g");
+    return t("js_output", { qty: num(r.output_qty), unit: r.output_unit || "g" });
   }
   if (r.portion_mode === "weight" || r.portion_mode === "volume") {
-    return "الناتج " + num(r.output_qty) + " " + (r.output_unit || "g") + " · الحصة " + num(r.portion_size);
+    return t("js_output_portion", {
+      qty: num(r.output_qty),
+      unit: r.output_unit || "g",
+      portion: num(r.portion_size),
+    });
   }
-  return "الحصص " + num(r.servings_per_batch);
+  return t("js_portions", { count: num(r.servings_per_batch) });
 }
 
 function alertsHtml(r) {
   if (!r.alerts || !r.alerts.length) return "";
   return r.alerts
-    .map((a) => `<span class="chip ${a.severity === "red" ? "chip-red" : "chip-amber"}">${escapeHtml(a.label)}</span>`)
+    .map((a) => {
+      const label = ALERT_KEYS[a.code] ? t(ALERT_KEYS[a.code]) : a.label;
+      return `<span class="chip ${a.severity === "red" ? "chip-red" : "chip-amber"}">${escapeHtml(label)}</span>`;
+    })
     .join(" ");
 }
 
 function alertDot(r) {
   const list = r.alerts || [];
-  if (list.some((a) => a.severity === "red")) return '<span class="dot dot-red" title="تنبيه أحمر" aria-label="تنبيه أحمر"></span>';
-  if (list.some((a) => a.severity === "amber")) return '<span class="dot dot-amber" title="يحتاج مراجعة" aria-label="يحتاج مراجعة"></span>';
+  if (list.some((a) => a.severity === "red")) return `<span class="dot dot-red" title="${escapeHtml(t("js_red_alert"))}" aria-label="${escapeHtml(t("js_red_alert"))}"></span>`;
+  if (list.some((a) => a.severity === "amber")) return `<span class="dot dot-amber" title="${escapeHtml(t("js_needs_review"))}" aria-label="${escapeHtml(t("js_needs_review"))}"></span>`;
   return "";
 }
 
@@ -153,8 +172,8 @@ async function loadTargets() {
 }
 
 function updateTargetHeaders() {
-  if ($("thFcTarget")) $("thFcTarget").textContent = "الهدف " + num(targets.fc_pct) + "%";
-  if ($("thTcTarget")) $("thTcTarget").textContent = "الهدف " + num(targets.tc_pct) + "%";
+  if ($("thFcTarget")) $("thFcTarget").textContent = t("js_target", { value: num(targets.fc_pct) });
+  if ($("thTcTarget")) $("thTcTarget").textContent = t("js_target", { value: num(targets.tc_pct) });
 }
 
 async function loadOptions() {
@@ -183,11 +202,11 @@ function renderFormMenuItemOptions() {
   if (!sel) return;
   const current = sel.value;
   sel.innerHTML =
-    '<option value="">— بدون ربط —</option>' +
+    `<option value="">${escapeHtml(t("rp_no_link"))}</option>` +
     menuItems
       .map((mi) => {
         const taken = mi.linked_recipe_id && mi.linked_recipe_id !== editingId;
-        const suffix = taken ? " (مرتبط بـ " + escapeHtml(mi.linked_recipe_name || "") + ")" : "";
+        const suffix = taken ? escapeHtml(t("js_linked_to", { name: mi.linked_recipe_name || "" })) : "";
         return `<option value="${escapeHtml(mi.id)}">${escapeHtml(mi.name)} — ${fmt2(mi.price)}${suffix}</option>`;
       })
       .join("");
@@ -199,7 +218,7 @@ function renderCategoryOptions() {
   const counts = (facets && facets.categories) || {};
   const current = $("fCategory").value;
   $("fCategory").innerHTML =
-    '<option value="">الكل</option>' +
+    `<option value="">${escapeHtml(t("all"))}</option>` +
     categories
       .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${counts[c.id] || 0})</option>`)
       .join("");
@@ -210,7 +229,7 @@ function renderIngredientOptions() {
   const current = $("fIngredient").value;
   const counts = (facets && facets.materials) || {};
   $("fIngredient").innerHTML =
-    '<option value="">الكل</option>' +
+    `<option value="">${escapeHtml(t("all"))}</option>` +
     (options.materials || [])
       .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${counts[m.id] || 0})</option>`)
       .join("");
@@ -222,7 +241,7 @@ function renderFormCategoryOptions() {
   if (!sel) return;
   const current = sel.value;
   sel.innerHTML = categories
-    .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} — ${escapeHtml(KIND_LABELS[c.kind] || c.kind)}</option>`)
+    .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} — ${escapeHtml(kindLabel(c.kind))}</option>`)
     .join("");
   if (current && categories.some((c) => c.id === current)) sel.value = current;
   syncFormKind();
@@ -278,27 +297,27 @@ function applyFacetLabels() {
   const k = f.kind || {};
   const s = f.status || {};
   setSelectLabels($("fKind"), {
-    "": "الكل",
-    dish: `طبق (${k.dish || 0})`,
-    prep: `تحضير (${k.prep || 0})`,
-    basic_prep: `تحضير أساسي (${k.basic_prep || 0})`,
+    "": t("all"),
+    dish: `${t("rp_kind_dish")} (${k.dish || 0})`,
+    prep: `${t("rp_kind_prep")} (${k.prep || 0})`,
+    basic_prep: `${t("rp_kind_basic")} (${k.basic_prep || 0})`,
   });
   setSelectLabels($("fStatus"), {
-    "": "النشطة",
-    all: `الكل (${(s.active || 0) + (s.paused || 0) + (s.archived || 0)})`,
-    active: `نشط (${s.active || 0})`,
-    paused: `متوقف (${s.paused || 0})`,
-    archived: `مؤرشف (${s.archived || 0})`,
+    "": t("mp_active_f"),
+    all: `${t("all")} (${(s.active || 0) + (s.paused || 0) + (s.archived || 0)})`,
+    active: `${t("active")} (${s.active || 0})`,
+    paused: `${t("st_paused")} (${s.paused || 0})`,
+    archived: `${t("st_archived_m")} (${s.archived || 0})`,
   });
   const a = f.alerts || {};
   setSelectLabels($("fAlert"), {
-    "": "الكل",
-    high_fc: `Food Cost أعلى من الهدف (${a.high_fc || 0})`,
-    high_tc: `Total Cost أعلى من الهدف (${a.high_tc || 0})`,
-    cost_error: `خطأ في التكلفة (${a.cost_error || 0})`,
-    no_price: `بدون سعر (${a.no_price || 0})`,
-    estimated_output: `ناتج/حصة غير مكتمل (${a.estimated_output || 0})`,
-    unused: `غير مستخدمة (${a.unused || 0})`,
+    "": t("all"),
+    high_fc: `${t("rp_alert_fc")} (${a.high_fc || 0})`,
+    high_tc: `${t("rp_alert_tc")} (${a.high_tc || 0})`,
+    cost_error: `${t("rp_alert_cost_error")} (${a.cost_error || 0})`,
+    no_price: `${t("rp_alert_no_price")} (${a.no_price || 0})`,
+    estimated_output: `${t("rp_alert_estimated")} (${a.estimated_output || 0})`,
+    unused: `${t("rp_alert_unused")} (${a.unused || 0})`,
   });
 }
 
@@ -330,12 +349,12 @@ function renderKpis() {
   const avgBatch = avg(preps, "batch_cost");
   const totalBatch = preps.reduce((s, r) => s + Number(r.batch_cost || 0), 0);
   $("kpiCards").innerHTML = `
-    <div class="kpi"><div class="label">أطباق</div><div class="value">${dishes.length}</div><div class="sub">من إجمالي ${recipes.length} وصفة</div></div>
-    <div class="kpi"><div class="label">متوسط Food Cost % (أطباق)</div><div class="value">${pct(avg(dishes, "fc_pct"))}</div><div class="sub">الهدف ${num(targets.fc_pct)}%</div></div>
-    <div class="kpi"><div class="label">متوسط Total Cost % (أطباق)</div><div class="value">${pct(avg(dishes, "tc_pct"))}</div><div class="sub">الهدف ${num(targets.tc_pct)}%</div></div>
-    <div class="kpi"><div class="label">أطباق فوق الهدف</div><div class="value">${overAny}</div><div class="sub">${overFc} في FC · ${overTc} في TC</div></div>
-    <div class="kpi"><div class="label">تحضيرات (تحضير + أساسي)</div><div class="value">${preps.length}</div><div class="sub">${preps.filter((r) => r.kind === "basic_prep").length} تحضير أساسي</div></div>
-    <div class="kpi"><div class="label">متوسط تكلفة دفعة التحضير</div><div class="value">${money(avgBatch)}</div><div class="sub">الإجمالي ${money(totalBatch)}</div></div>
+    <div class="kpi"><div class="label">${escapeHtml(t("js_dish"))}</div><div class="value">${dishes.length}</div><div class="sub">${escapeHtml(t("js_of_total", { total: recipes.length }))}</div></div>
+    <div class="kpi"><div class="label">${escapeHtml(t("js_avg_fc"))}</div><div class="value">${pct(avg(dishes, "fc_pct"))}</div><div class="sub">${escapeHtml(t("js_target", { value: num(targets.fc_pct) }))}</div></div>
+    <div class="kpi"><div class="label">${escapeHtml(t("js_avg_tc"))}</div><div class="value">${pct(avg(dishes, "tc_pct"))}</div><div class="sub">${escapeHtml(t("js_target", { value: num(targets.tc_pct) }))}</div></div>
+    <div class="kpi"><div class="label">${escapeHtml(t("js_over_target"))}</div><div class="value">${overAny}</div><div class="sub">${escapeHtml(t("js_fc_tc_count", { fc: overFc, tc: overTc }))}</div></div>
+    <div class="kpi"><div class="label">${escapeHtml(t("js_preps"))}</div><div class="value">${preps.length}</div><div class="sub">${escapeHtml(t("js_basic_prep_count", { count: preps.filter((r) => r.kind === "basic_prep").length }))}</div></div>
+    <div class="kpi"><div class="label">${escapeHtml(t("js_avg_batch"))}</div><div class="value">${money(avgBatch)}</div><div class="sub">${escapeHtml(t("js_total_value", { value: money(totalBatch) }))}</div></div>
   `;
 }
 
@@ -344,23 +363,23 @@ function renderKpis() {
 
 function statusBadge(r) {
   if (r.status === "active") return "";
-  return `<span class="badge badge-${r.status === "paused" ? "paused" : "archived"}">${escapeHtml(STATUS_LABELS[r.status] || r.status)}</span>`;
+  return `<span class="badge badge-${r.status === "paused" ? "paused" : "archived"}">${escapeHtml(statusLabel(r.status))}</span>`;
 }
 
 function kindBadge(r) {
   const cls = r.kind === "dish" ? "badge-dish" : r.kind === "prep" ? "badge-prep" : "badge-basic";
-  return `<span class="badge ${cls}">${escapeHtml(KIND_LABELS[r.kind] || r.kind)}</span>`;
+  return `<span class="badge ${cls}">${escapeHtml(kindLabel(r.kind))}</span>`;
 }
 
 function rowActions(r) {
   const isPaused = r.status === "paused";
   const isArchived = r.status === "archived";
   return `
-    <button class="btn btn-sm btn-secondary" type="button" data-expand="${escapeHtml(r.id)}" aria-expanded="${expanded.has(r.id) ? "true" : "false"}">${expanded.has(r.id) ? "إخفاء" : "تفاصيل"}</button>
-    <button class="btn btn-sm btn-secondary" type="button" data-edit="${escapeHtml(r.id)}">تعديل</button>
+    <button class="btn btn-sm btn-secondary" type="button" data-expand="${escapeHtml(r.id)}" aria-expanded="${expanded.has(r.id) ? "true" : "false"}">${escapeHtml(t(expanded.has(r.id) ? "js_hide" : "js_details"))}</button>
+    <button class="btn btn-sm btn-secondary" type="button" data-edit="${escapeHtml(r.id)}">${escapeHtml(t("js_edit"))}</button>
     <button class="btn btn-sm btn-secondary" type="button" data-pdf="${escapeHtml(r.id)}">PDF</button>
-    ${!isArchived ? `<button class="btn btn-sm btn-secondary" type="button" data-status="${isPaused ? "active" : "paused"}" data-id="${escapeHtml(r.id)}">${isPaused ? "تنشيط" : "إيقاف"}</button>` : ""}
-    ${!isArchived ? `<button class="btn btn-sm btn-secondary" type="button" data-archive="${escapeHtml(r.id)}">أرشفة</button>` : `<button class="btn btn-sm btn-secondary" type="button" data-status="active" data-id="${escapeHtml(r.id)}">استرجاع</button>`}
+    ${!isArchived ? `<button class="btn btn-sm btn-secondary" type="button" data-status="${isPaused ? "active" : "paused"}" data-id="${escapeHtml(r.id)}">${escapeHtml(t(isPaused ? "js_activate" : "js_pause"))}</button>` : ""}
+    ${!isArchived ? `<button class="btn btn-sm btn-secondary" type="button" data-archive="${escapeHtml(r.id)}">${escapeHtml(t("js_archive"))}</button>` : `<button class="btn btn-sm btn-secondary" type="button" data-status="active" data-id="${escapeHtml(r.id)}">${escapeHtml(t("js_restore"))}</button>`}
   `;
 }
 
@@ -368,36 +387,36 @@ function detailHtml(r) {
   const batch = Number(r.batch_cost || 0);
   const seg = (v) => (batch > 0 ? Math.max(0, Math.round((Number(v || 0) / batch) * 1000) / 10) : 0);
   const segs = [
-    { cls: "seg-food", label: "طعام", v: r.food_cost },
-    { cls: "seg-pack", label: "تغليف", v: r.packaging_cost },
-    { cls: "seg-waste", label: "هدر", v: r.waste_cost },
-    { cls: "seg-extra", label: "إضافي", v: r.extras_cost },
+    { cls: "seg-food", label: t("js_food"), v: r.food_cost },
+    { cls: "seg-pack", label: t("js_packaging"), v: r.packaging_cost },
+    { cls: "seg-waste", label: t("js_waste"), v: r.waste_cost },
+    { cls: "seg-extra", label: t("js_extra"), v: r.extras_cost },
   ];
   const usedIn = (r.used_in || [])
     .slice(0, 8)
     .map((u) => escapeHtml(u.name))
-    .join("، ");
+    .join(", ");
   const usedMore = (r.used_in || []).length > 8 ? ` +${r.used_in.length - 8}` : "";
-  const usedText = (r.used_in || []).length ? `${usedIn}${usedMore}` : "غير مستخدمة في وصفات أخرى";
+  const usedText = (r.used_in || []).length ? `${usedIn}${usedMore}` : t("js_not_used");
   const errors = r.errors && r.errors.length
     ? `<div class="chips"><span class="chip chip-red">${escapeHtml(r.errors.join(", "))}</span></div>`
     : "";
   const linkChip = r.menu_item_name
-    ? `<span class="chip">صنف البيع: ${escapeHtml(r.menu_item_name)}${r.menu_item_price != null ? " (" + money(r.menu_item_price) + ")" : ""}</span>`
-    : `<span class="chip">غير مرتبط بصنف بيع</span>`;
+    ? `<span class="chip">${escapeHtml(t("js_menu_item_chip", { name: r.menu_item_name }))}${r.menu_item_price != null ? " (" + money(r.menu_item_price) + ")" : ""}</span>`
+    : `<span class="chip">${escapeHtml(t("js_rec_unlinked"))}</span>`;
   const canApply =
     r.kind === "dish" &&
     r.menu_item_id &&
     r.suggested_price != null &&
     Math.abs(Number(r.suggested_price) - Number(r.price || 0)) >= 0.005;
   const applyBtn = canApply
-    ? `<div class="chips"><button class="btn btn-sm" type="button" data-apply-price="${escapeHtml(r.id)}">تطبيق السعر المقترح (${money(r.suggested_price)})</button></div>`
+    ? `<div class="chips"><button class="btn btn-sm" type="button" data-apply-price="${escapeHtml(r.id)}">${escapeHtml(t("js_apply_suggested_btn", { price: money(r.suggested_price) }))}</button></div>`
     : "";
   const historyBlock = `<div class="history-block" data-history-block="${escapeHtml(r.id)}">${historyHtml(r.id)}</div>`;
   return `
     <div class="detail-grid">
       <div>
-        <div class="stack-bar" role="img" aria-label="توزيع التكلفة">
+        <div class="stack-bar" role="img" aria-label="${escapeHtml(t("js_cost_dist_aria"))}">
           ${segs.map((s) => `<span class="${s.cls}" style="width:${seg(s.v)}%" title="${s.label}: ${fmt2(s.v)}"></span>`).join("")}
         </div>
         <div class="legend">
@@ -407,16 +426,16 @@ function detailHtml(r) {
       </div>
       <div>
         <div class="chips">
-          <span class="chip">تكلفة الدفعة: ${money(r.batch_cost)}</span>
-          <span class="chip">عدد الحصص: ${r.portions == null ? "—" : num(r.portions)}</span>
-          <span class="chip">تكلفة الحصة: ${money(r.portion_cost)}</span>
-          ${r.kind === "basic_prep" ? `<span class="chip">تكلفة 100 ${escapeHtml(r.output_unit || "g")}: ${money(r.cost_per_100)}</span>` : ""}
-          <span class="chip">السعر: ${money(r.price)}</span>
-          <span class="chip">الربح: ${money(r.margin)}</span>
-          <span class="chip">السعر المثالي (هدف FC): ${money(r.ideal_price)}</span>
-          <span class="chip">السعر المقترح: ${money(r.suggested_price)}</span>
-          <span class="chip">السطور: ${r.line_count || 0}</span>
-          <span class="chip">مستخدمة في: ${escapeHtml(usedText)}</span>
+          <span class="chip">${escapeHtml(t("js_batch_cost", { value: money(r.batch_cost) }))}</span>
+          <span class="chip">${escapeHtml(t("js_portions_count", { value: r.portions == null ? "—" : num(r.portions) }))}</span>
+          <span class="chip">${escapeHtml(t("js_portion_cost_chip", { value: money(r.portion_cost) }))}</span>
+          ${r.kind === "basic_prep" ? `<span class="chip">${escapeHtml(t("js_cost_100_chip", { unit: r.output_unit || "g", value: money(r.cost_per_100) }))}</span>` : ""}
+          <span class="chip">${escapeHtml(t("js_price_chip", { value: money(r.price) }))}</span>
+          <span class="chip">${escapeHtml(t("js_profit_chip", { value: money(r.margin) }))}</span>
+          <span class="chip">${escapeHtml(t("js_ideal_price", { value: money(r.ideal_price) }))}</span>
+          <span class="chip">${escapeHtml(t("js_suggested_price", { value: money(r.suggested_price) }))}</span>
+          <span class="chip">${escapeHtml(t("js_lines_chip", { count: r.line_count || 0 }))}</span>
+          <span class="chip">${escapeHtml(t("js_used_in", { list: usedText }))}</span>
           ${linkChip}
         </div>
         <div class="chips">${alertsHtml(r)}</div>
@@ -429,8 +448,8 @@ function detailHtml(r) {
 
 function historyHtml(id) {
   const rows = historyCache[id];
-  if (!rows) return '<h3>سجل التكلفة</h3><div class="help">جارٍ تحميل سجل التكلفة…</div>';
-  if (!rows.length) return '<h3>سجل التكلفة</h3><div class="help">لا يوجد سجل بعد. يُحفظ سجل يومي عند فتح الصفحة أو حفظ الوصفة.</div>';
+  if (!rows) return `<h3>${escapeHtml(t("js_cost_history"))}</h3><div class="help">${escapeHtml(t("js_cost_history_loading"))}</div>`;
+  if (!rows.length) return `<h3>${escapeHtml(t("js_cost_history"))}</h3><div class="help">${escapeHtml(t("js_cost_history_empty"))}</div>`;
   const body = rows
     .map((h, i) => {
       const prev = i > 0 ? rows[i - 1] : null;
@@ -451,19 +470,19 @@ function historyHtml(id) {
       </tr>`;
     })
     .join("");
-  return `<h3>سجل التكلفة (آخر ${rows.length} لقطة)</h3>
+  return `<h3>${escapeHtml(t("js_history_title", { count: rows.length }))}</h3>
     <div class="table-wrap"><table class="report-table">
-      <thead><tr><th>التاريخ</th><th>السعر</th><th>تكلفة الحصة</th><th>Food Cost %</th><th>Total Cost %</th><th>الربح</th></tr></thead>
+      <thead><tr><th>${escapeHtml(t("date"))}</th><th>${escapeHtml(t("price"))}</th><th>${escapeHtml(t("rp_col_portion_cost"))}</th><th>Food Cost %</th><th>Total Cost %</th><th>${escapeHtml(t("rp_profit"))}</th></tr></thead>
       <tbody>${body}</tbody>
     </table></div>`;
 }
 
 function renderRecipes() {
   const label = $("countLabel");
-  if (label) label.textContent = `${recipes.length} من ${lastTotal || recipes.length}`;
+  if (label) label.textContent = t("js_count_from", { shown: recipes.length, total: lastTotal || recipes.length });
   if (!recipes.length) {
-    $("recipesBody").innerHTML = '<tr><td colspan="7" class="empty">لا توجد وصفات مطابقة</td></tr>';
-    $("recipesCards").innerHTML = '<div class="empty">لا توجد وصفات مطابقة</div>';
+    $("recipesBody").innerHTML = `<tr><td colspan="7" class="empty">${escapeHtml(t("js_recipes_empty"))}</td></tr>`;
+    $("recipesCards").innerHTML = `<div class="empty">${escapeHtml(t("js_recipes_empty"))}</div>`;
     return;
   }
   const fcTarget = Number(targets.fc_pct) || 30;
@@ -481,11 +500,11 @@ function renderRecipes() {
           ${kindBadge(r)} ${statusBadge(r)}
           <div class="meta-line">${escapeHtml(r.category_name || "")} · ${escapeHtml(outputSummary(r))}</div>
         </td>
-        <td class="num" data-label="التكلفة / الحصة">${money(r.portion_cost)}</td>
+        <td class="num" data-label="${escapeHtml(t("rp_cost_per_portion"))}">${money(r.portion_cost)}</td>
         <td class="num ${fcOver ? "over" : ""}" data-label="Food Cost %">${pct(r.fc_pct)}</td>
         <td class="num ${tcOver ? "over" : ""}" data-label="Total Cost %">${pct(r.tc_pct)}</td>
-        <td class="num" data-label="السعر">${money(r.price)}</td>
-        <td class="num" data-label="الربح">${money(r.margin)}</td>
+        <td class="num" data-label="${escapeHtml(t("price"))}">${money(r.price)}</td>
+        <td class="num" data-label="${escapeHtml(t("rp_profit"))}">${money(r.margin)}</td>
         <td><div class="row-actions">${rowActions(r)}</div></td>
       </tr>${detail}`;
     })
@@ -498,13 +517,13 @@ function renderRecipes() {
       const isDish = r.kind === "dish";
       const kpis = isDish
         ? `
-          <div class="card-kpi">تكلفة الحصة<b>${money(r.portion_cost)}</b></div>
+          <div class="card-kpi">${escapeHtml(t("rp_col_portion_cost"))}<b>${money(r.portion_cost)}</b></div>
           <div class="card-kpi">Food Cost %<b style="${fcOver ? "color:var(--danger)" : ""}">${pct(r.fc_pct)}</b></div>
           <div class="card-kpi">Total Cost %<b style="${tcOver ? "color:var(--danger)" : ""}">${pct(r.tc_pct)}</b></div>
-          <div class="card-kpi">الربح<b>${money(r.margin)}</b></div>`
+          <div class="card-kpi">${escapeHtml(t("rp_profit"))}<b>${money(r.margin)}</b></div>`
         : `
-          <div class="card-kpi">تكلفة الدفعة<b>${money(r.batch_cost)}</b></div>
-          <div class="card-kpi">${r.kind === "basic_prep" ? "تكلفة 100 " + escapeHtml(r.output_unit || "g") : "تكلفة الحصة"}<b>${r.kind === "basic_prep" ? money(r.cost_per_100) : money(r.portion_cost)}</b></div>`;
+          <div class="card-kpi">${escapeHtml(t("js_batch_cost_label"))}<b>${money(r.batch_cost)}</b></div>
+          <div class="card-kpi">${r.kind === "basic_prep" ? escapeHtml(t("js_cost_100_label", { unit: r.output_unit || "g" })) : escapeHtml(t("rp_col_portion_cost"))}<b>${r.kind === "basic_prep" ? money(r.cost_per_100) : money(r.portion_cost)}</b></div>`;
       return `<div class="card ${r.status !== "active" ? "inactive" : ""}" data-id="${escapeHtml(r.id)}">
         <div class="card-head">
           <button class="name-btn" type="button" data-edit="${escapeHtml(r.id)}">${escapeHtml(r.name)}</button>
@@ -513,11 +532,11 @@ function renderRecipes() {
         <div class="meta-line">${escapeHtml(r.category_name || "")} · ${escapeHtml(outputSummary(r))}</div>
         <div class="card-kpis">${kpis}</div>
         <div class="chips">
-          <span class="chip">طعام ${money(r.food_cost)}</span>
-          <span class="chip">تغليف ${money(r.packaging_cost)}</span>
-          <span class="chip">هدر ${money(r.waste_cost)}</span>
-          <span class="chip">إضافي ${money(r.extras_cost)}</span>
-          <span class="chip">مقترح ${money(r.suggested_price)}</span>
+          <span class="chip">${escapeHtml(t("js_food"))} ${money(r.food_cost)}</span>
+          <span class="chip">${escapeHtml(t("js_packaging"))} ${money(r.packaging_cost)}</span>
+          <span class="chip">${escapeHtml(t("js_waste"))} ${money(r.waste_cost)}</span>
+          <span class="chip">${escapeHtml(t("js_extra"))} ${money(r.extras_cost)}</span>
+          <span class="chip">${escapeHtml(t("js_suggested_short", { value: money(r.suggested_price) }))}</span>
         </div>
         <div class="chips">${alertsHtml(r)}</div>
         <div class="card-actions">${rowActions(r)}</div>
@@ -566,30 +585,30 @@ async function loadRecipeHistory(id) {
 async function applySuggestedPrice(id) {
   const r = recipes.find((x) => x.id === id);
   if (!r) return;
-  const target = r.menu_item_name ? ` وصنف البيع «${r.menu_item_name}»` : "";
-  if (!window.confirm(`تطبيق السعر المقترح (${money(r.suggested_price)}) على الوصفة${target}؟`)) return;
+  const target = r.menu_item_name ? t("js_apply_suggested_item", { name: r.menu_item_name }) : "";
+  if (!window.confirm(t("js_apply_suggested", { price: money(r.suggested_price), target }))) return;
   const res = await AdminUI.api("POST", `/api/recipes/${id}/apply-price`, {});
-  if (!res.ok) return showMsg(res.error || "فشل تطبيق السعر المقترح", "error");
-  showMsg("تم تطبيق السعر المقترح", "success");
+  if (!res.ok) return showMsg(res.error || t("js_apply_failed"), "error");
+  showMsg(t("js_apply_done"), "success");
   delete historyCache[id];
   await loadOptions();
   await loadRecipes();
 }
 
 async function changeStatus(id, status) {
-  if (status === "paused" && !window.confirm("إيقاف هذه الوصفة مؤقتًا؟")) return;
+  if (status === "paused" && !window.confirm(t("js_confirm_pause"))) return;
   const res = await AdminUI.api("PATCH", `/api/recipes/${id}`, { status });
-  if (!res.ok) return showMsg(res.error || "فشل تغيير الحالة", "error");
-  showMsg(status === "paused" ? "تم إيقاف الوصفة" : "تم تنشيط الوصفة", "success");
+  if (!res.ok) return showMsg(res.error || t("js_status_failed"), "error");
+  showMsg(t(status === "paused" ? "js_paused_ok" : "js_active_ok"), "success");
   await loadOptions();
   await loadRecipes();
 }
 
 async function archiveRecipe(id) {
-  if (!window.confirm("أرشفة هذه الوصفة؟ ستبقى محسوبة في الوصفات التابعة لكنها ستختفي من الاختيار.")) return;
+  if (!window.confirm(t("js_confirm_archive_recipe"))) return;
   const res = await AdminUI.api("PATCH", `/api/recipes/${id}`, { status: "archived" });
-  if (!res.ok) return showMsg(res.error || "فشل", "error");
-  showMsg("تمت الأرشفة", "success");
+  if (!res.ok) return showMsg(res.error || t("js_fail"), "error");
+  showMsg(t("js_archived_ok"), "success");
   expanded.delete(id);
   await loadOptions();
   await loadRecipes();
@@ -602,7 +621,7 @@ async function downloadRecipePdf(id) {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) {
-      showMsg("فشل تصدير PDF", "error");
+      showMsg(t("js_pdf_failed"), "error");
       return;
     }
     const blob = await res.blob();
@@ -614,9 +633,9 @@ async function downloadRecipePdf(id) {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showMsg("تم تصدير PDF", "success");
+    showMsg(t("js_pdf_done"), "success");
   } catch (err) {
-    showMsg("فشل تصدير PDF", "error");
+    showMsg(t("js_pdf_failed"), "error");
   }
 }
 
@@ -647,15 +666,13 @@ function selectedKind() {
 
 function syncFormKind() {
   const kind = selectedKind();
-  if ($("formKindDisplay")) $("formKindDisplay").value = KIND_LABELS[kind] || kind;
+  if ($("formKindDisplay")) $("formKindDisplay").value = kindLabel(kind);
   const isBasic = kind === "basic_prep";
   const help = $("formTypeHelp");
   if (help) {
-    help.textContent = isBasic
-      ? "التحضير الأساسي: أدخل الناتج والوحدة، والتكلفة تُعرض لكل 100 g/ml. لا يوجد هدر."
-      : kind === "prep"
-      ? "التحضير: يُستخدم كمكوّن في وصفات أخرى، وتكلفته تُحسب من تكلفة الدفعة ÷ عدد الحصص."
-      : "الطبق: يظهر في بطاقات الأطباق ويُقارن بهدف Food Cost وTotal Cost.";
+    help.textContent = t(
+      isBasic ? "js_kind_help_basic" : kind === "prep" ? "js_kind_help_prep" : "js_kind_help_dish"
+    );
   }
   if ($("btnSuggestOutput")) $("btnSuggestOutput").classList.toggle("hidden", !isBasic);
   updateModeFields();
@@ -715,7 +732,7 @@ function resetFormFields() {
 
 function startAdd() {
   editingId = null;
-  $("recipeFormTitle").textContent = "إضافة وصفة";
+  $("recipeFormTitle").textContent = t("rp_add_recipe_title");
   resetFormFields();
   formLines.push({ key: lineKey++, table: "ing", material_id: "", sub_recipe_id: "", qty: 1 });
   renderFormLines();
@@ -727,7 +744,7 @@ function startEdit(id) {
   const r = recipes.find((x) => x.id === id);
   if (!r) return;
   editingId = id;
-  $("recipeFormTitle").textContent = "تعديل: " + r.name;
+  $("recipeFormTitle").textContent = t("js_edit_title", { name: r.name });
   resetFormFields();
   if ($("formCategory")) $("formCategory").value = r.recipe_category_id || r.category_id || ($("formCategory").options[0] && $("formCategory").options[0].value) || "";
   setFormValue("name", r.name || "");
@@ -777,10 +794,10 @@ function materialOptionsHtml(selectedId, packagingOnly) {
     return String(a.name).localeCompare(String(b.name), "ar");
   });
   return (
-    '<option value="">— اختر —</option>' +
+    `<option value="">${escapeHtml(t("js_choose"))}</option>` +
     sorted
       .map((m) => {
-        const inactive = m.status !== "active" ? " (غير نشط)" : "";
+        const inactive = m.status !== "active" ? escapeHtml(t("js_unknown_tag")) : "";
         return `<option value="${escapeHtml(m.id)}"${m.id === selectedId ? " selected" : ""}>${escapeHtml(m.name)}${inactive} — ${escapeHtml(m.unit || "")}</option>`;
       })
       .join("")
@@ -792,11 +809,11 @@ function subRecipeOptionsHtml(selectedId) {
     (r) => r.id !== editingId && r.status !== "archived" && (r.kind !== "dish" || r.id === selectedId)
   );
   return (
-    '<option value="">— اختر —</option>' +
+    `<option value="">${escapeHtml(t("js_choose"))}</option>` +
     list
       .map(
         (r) =>
-          `<option value="${escapeHtml(r.id)}"${r.id === selectedId ? " selected" : ""}>${escapeHtml(r.name)} — ${escapeHtml(KIND_LABELS[r.kind] || r.kind)}${r.portion_cost != null ? " (" + fmt2(r.portion_cost) + ")" : ""}</option>`
+          `<option value="${escapeHtml(r.id)}"${r.id === selectedId ? " selected" : ""}>${escapeHtml(r.name)} — ${escapeHtml(kindLabel(r.kind))}${r.portion_cost != null ? " (" + fmt2(r.portion_cost) + ")" : ""}</option>`
       )
       .join("")
   );
@@ -804,7 +821,7 @@ function subRecipeOptionsHtml(selectedId) {
 
 function renderFormLines() {
   if (!formLines.length) {
-    $("formIngredientsBody").innerHTML = '<tr><td colspan="8" class="empty">لا توجد مكوّنات بعد</td></tr>';
+    $("formIngredientsBody").innerHTML = `<tr><td colspan="8" class="empty">${escapeHtml(t("js_no_ingredients"))}</td></tr>`;
   } else {
     $("formIngredientsBody").innerHTML = formLines
       .filter((l) => l.table === "ing")
@@ -816,19 +833,19 @@ function renderFormLines() {
         const ep = mat && ap != null ? ap / ((yieldPct || 100) / 100) : null;
         const cost = lineCostFor(l);
         return `<tr data-key="${l.key}">
-          <td class="line-main"><select data-field="material_id" data-key="${l.key}" aria-label="الخامة">${materialOptionsHtml(l.material_id, false)}</select></td>
-          <td data-label="الكمية (EP)"><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="الكمية"></td>
-          <td data-label="الوحدة">${escapeHtml(unit || "—")}</td>
-          <td class="num" data-label="سعر AP">${ap == null ? "—" : fmt2(ap)}</td>
+          <td class="line-main"><select data-field="material_id" data-key="${l.key}" aria-label="${escapeHtml(t("inv_item"))}">${materialOptionsHtml(l.material_id, false)}</select></td>
+          <td data-label="${escapeHtml(t("rp_qty_ep"))}"><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="${escapeHtml(t("inv_qty"))}"></td>
+          <td data-label="${escapeHtml(t("inv_unit"))}">${escapeHtml(unit || "—")}</td>
+          <td class="num" data-label="${escapeHtml(t("rp_ap_price"))}">${ap == null ? "—" : fmt2(ap)}</td>
           <td class="num" data-label="Yield %">${yieldPct == null ? "—" : num(yieldPct) + "%"}</td>
-          <td class="num" data-label="سعر EP">${ep == null ? "—" : fmt2(ep)}</td>
-          <td class="num" data-label="التكلفة" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
-          <td class="line-remove"><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}" aria-label="حذف المكوّن">✕</button></td>
+          <td class="num" data-label="${escapeHtml(t("rp_ep_price"))}">${ep == null ? "—" : fmt2(ep)}</td>
+          <td class="num" data-label="${escapeHtml(t("rp_cost"))}" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
+          <td class="line-remove"><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}" aria-label="${escapeHtml(t("js_remove_ingredient"))}">✕</button></td>
         </tr>`;
       })
       .join("");
     if (!formLines.some((l) => l.table === "ing")) {
-      $("formIngredientsBody").innerHTML = '<tr><td colspan="8" class="empty">لا توجد مكوّنات بعد</td></tr>';
+      $("formIngredientsBody").innerHTML = `<tr><td colspan="8" class="empty">${escapeHtml(t("js_no_ingredients"))}</td></tr>`;
     }
   }
 
@@ -840,15 +857,15 @@ function renderFormLines() {
           const unitCost = child && child.portion_cost != null ? Number(child.portion_cost) : null;
           const cost = lineCostFor(l);
           return `<tr data-key="${l.key}">
-            <td class="line-main"><select data-field="sub_recipe_id" data-key="${l.key}" aria-label="الوصفة الفرعية">${subRecipeOptionsHtml(l.sub_recipe_id)}</select></td>
-            <td data-label="الكمية (حصة/جرام)"><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="الكمية"></td>
-            <td class="num" data-label="تكلفة الوحدة">${unitCost == null ? "—" : fmt2(unitCost)} ${child ? (child.kind === "basic_prep" ? escapeHtml(child.output_unit || "g") : "حصة") : ""}</td>
-            <td class="num" data-label="التكلفة" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
-            <td class="line-remove"><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}" aria-label="حذف الوصفة الفرعية">✕</button></td>
+            <td class="line-main"><select data-field="sub_recipe_id" data-key="${l.key}" aria-label="${escapeHtml(t("rp_sub_recipe"))}">${subRecipeOptionsHtml(l.sub_recipe_id)}</select></td>
+            <td data-label="${escapeHtml(t("rp_qty_portion_gram"))}"><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="${escapeHtml(t("inv_qty"))}"></td>
+            <td class="num" data-label="${escapeHtml(t("rp_unit_cost"))}">${unitCost == null ? "—" : fmt2(unitCost)} ${child ? (child.kind === "basic_prep" ? escapeHtml(child.output_unit || "g") : escapeHtml(t("js_portion_unit"))) : ""}</td>
+            <td class="num" data-label="${escapeHtml(t("rp_cost"))}" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
+            <td class="line-remove"><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}" aria-label="${escapeHtml(t("js_remove_sub"))}">✕</button></td>
           </tr>`;
         })
         .join("")
-    : '<tr><td colspan="5" class="empty">لا توجد وصفات فرعية</td></tr>';
+    : `<tr><td colspan="5" class="empty">${escapeHtml(t("js_no_subs"))}</td></tr>`;
 
   const packs = formLines.filter((l) => l.table === "pack");
   $("formPacksBody").innerHTML = packs.length
@@ -859,20 +876,21 @@ function renderFormLines() {
           const ap = mat ? Number(mat.unit_cost || 0) / (Number(mat.conversion_factor) > 0 ? Number(mat.conversion_factor) : 1) : null;
           const cost = lineCostFor(l);
           return `<tr data-key="${l.key}">
-            <td class="line-main"><select data-field="material_id" data-key="${l.key}" aria-label="خامة التغليف">${materialOptionsHtml(l.material_id, true)}</select></td>
-            <td data-label="الكمية"><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="الكمية"></td>
-            <td data-label="الوحدة">${escapeHtml(unit || "—")}</td>
-            <td class="num" data-label="سعر الوحدة">${ap == null ? "—" : fmt2(ap)}</td>
-            <td class="num" data-label="التكلفة" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
-            <td class="line-remove"><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}" aria-label="حذف التغليف">✕</button></td>
+            <td class="line-main"><select data-field="material_id" data-key="${l.key}" aria-label="${escapeHtml(t("rp_pack_material"))}">${materialOptionsHtml(l.material_id, true)}</select></td>
+            <td data-label="${escapeHtml(t("inv_qty"))}"><input type="number" min="0" step="0.001" data-field="qty" data-key="${l.key}" value="${escapeHtml(l.qty)}" aria-label="${escapeHtml(t("inv_qty"))}"></td>
+            <td data-label="${escapeHtml(t("inv_unit"))}">${escapeHtml(unit || "—")}</td>
+            <td class="num" data-label="${escapeHtml(t("rp_unit_price"))}">${ap == null ? "—" : fmt2(ap)}</td>
+            <td class="num" data-label="${escapeHtml(t("rp_cost"))}" data-cost-key="${l.key}">${cost == null ? "—" : fmt2(cost)}</td>
+            <td class="line-remove"><button class="btn btn-sm btn-danger" type="button" data-remove-line="${l.key}" aria-label="${escapeHtml(t("js_remove_pack"))}">✕</button></td>
           </tr>`;
         })
         .join("")
-    : '<tr><td colspan="6" class="empty">لا يوجد تغليف</td></tr>';
+    : `<tr><td colspan="6" class="empty">${escapeHtml(t("js_no_pack"))}</td></tr>`;
 
-  if ($("ingCount")) $("ingCount").textContent = formLines.filter((l) => l.table === "ing").length + " سطر";
-  if ($("subCount")) $("subCount").textContent = subs.length + " سطر";
-  if ($("packCount")) $("packCount").textContent = packs.length + " سطر";
+  const linesText = (count) => `${count} ${t("js_lines_unit")}`;
+  if ($("ingCount")) $("ingCount").textContent = linesText(formLines.filter((l) => l.table === "ing").length);
+  if ($("subCount")) $("subCount").textContent = linesText(subs.length);
+  if ($("packCount")) $("packCount").textContent = linesText(packs.length);
 
   const form = $("recipeForm");
   form.querySelectorAll("[data-field]").forEach((el) => {
@@ -949,20 +967,20 @@ function recalcFormCost() {
   const cell = (label, value, over) =>
     `<div class="cost-cell">${label}<b style="${over ? "color:var(--danger)" : ""}">${value}</b></div>`;
   $("formCostPanel").innerHTML =
-    cell("طعام", money(food)) +
-    cell("تغليف", money(packaging)) +
-    cell("هدر", money(waste)) +
-    cell("إضافي", money(extras)) +
-    cell("تكلفة الدفعة", money(batch)) +
-    cell(kind === "basic_prep" ? "الناتج" : "الحصص", portions == null ? "—" : num(portions)) +
+    cell(escapeHtml(t("js_food")), money(food)) +
+    cell(escapeHtml(t("js_packaging")), money(packaging)) +
+    cell(escapeHtml(t("js_waste")), money(waste)) +
+    cell(escapeHtml(t("js_extra")), money(extras)) +
+    cell(escapeHtml(t("js_batch_cost_label")), money(batch)) +
+    cell(escapeHtml(t(kind === "basic_prep" ? "js_output_label" : "js_portions_label")), portions == null ? "—" : num(portions)) +
     (kind === "basic_prep"
-      ? cell("تكلفة 100 " + (formEl("output_unit").value || "g"), money(costPer100))
-      : cell("تكلفة الحصة", money(portionCost))) +
+      ? cell(escapeHtml(t("js_cost_100_label", { unit: formEl("output_unit").value || "g" })), money(costPer100))
+      : cell(escapeHtml(t("rp_col_portion_cost")), money(portionCost))) +
     cell("Food Cost %", pct(fc), fc != null && fc > fcTarget) +
     cell("Total Cost %", pct(tc), tc != null && tc > tcTarget) +
-    cell("الربح", money(margin)) +
-    cell("السعر المثالي (هدف FC)", money(ideal)) +
-    cell("السعر المقترح (محفوظ)", money(suggested));
+    cell(escapeHtml(t("rp_profit")), money(margin)) +
+    cell(escapeHtml(t("js_ideal_label")), money(ideal)) +
+    cell(escapeHtml(t("js_suggested_saved")), money(suggested));
 }
 
 function addLine(table) {
@@ -982,7 +1000,7 @@ function suggestOutput() {
     .filter((l) => l.table !== "pack")
     .reduce((sum, l) => sum + (Number(l.qty) || 0), 0);
   if (!(total > 0)) {
-    showMsg("أضف كميات المكوّنات أولًا", "error");
+    showMsg(t("js_add_ingredients_first"), "error");
     return;
   }
   setFormValue("output_qty", Math.round(total * 1000) / 1000);
@@ -996,12 +1014,12 @@ async function saveForm(e) {
   if (errorEl) errorEl.textContent = "";
   const name = String(formEl("name").value || "").trim();
   if (!name) {
-    if (errorEl) errorEl.textContent = "اسم الوصفة مطلوب";
+    if (errorEl) errorEl.textContent = t("js_name_required");
     return;
   }
   const categoryId = $("formCategory").value;
   if (!categoryId) {
-    if (errorEl) errorEl.textContent = "اختر تصنيفًا";
+    if (errorEl) errorEl.textContent = t("js_choose_category");
     return;
   }
   const kind = selectedKind();
@@ -1039,12 +1057,12 @@ async function saveForm(e) {
   };
   if (kind === "basic_prep" && !payload.output_unit) payload.output_unit = "g";
   if (kind === "basic_prep" && !(Number(payload.output_qty) > 0)) {
-    if (errorEl) errorEl.textContent = "أدخل ناتج التحضير الأساسي";
+    if (errorEl) errorEl.textContent = t("js_basic_output_required");
     return;
   }
   if ((mode === "weight" || mode === "volume") && kind !== "basic_prep") {
     if (!(Number(payload.output_qty) > 0) || !(Number(payload.portion_size) > 0)) {
-      if (errorEl) errorEl.textContent = "أدخل ناتج الدفعة وحجم الحصة";
+      if (errorEl) errorEl.textContent = t("js_batch_portion_required");
       return;
     }
   }
@@ -1052,12 +1070,12 @@ async function saveForm(e) {
     ? await AdminUI.api("PATCH", `/api/recipes/${editingId}`, payload)
     : await AdminUI.api("POST", "/api/recipes", payload);
   if (!res.ok) {
-    const message = res.error || "فشل الحفظ";
+    const message = res.error || t("js_save_failed");
     if (errorEl) errorEl.textContent = message;
     showMsg(message, "error");
     return;
   }
-  showMsg("تم حفظ الوصفة", "success");
+  showMsg(t("js_recipe_saved"), "success");
   closeForm();
   await loadOptions();
   await loadRecipes();
@@ -1081,21 +1099,21 @@ async function loadCategoriesList() {
 function renderCategoriesList() {
   const wrap = $("categoriesList");
   if (!allCategories.length) {
-    wrap.innerHTML = '<div class="empty">لا توجد تصنيفات</div>';
+    wrap.innerHTML = `<div class="empty">${escapeHtml(t("js_no_categories"))}</div>`;
     return;
   }
   wrap.innerHTML = allCategories
     .map(
       (c) => `<div class="cat-row" data-cat="${escapeHtml(c.id)}">
-        <input type="text" value="${escapeHtml(c.name)}" data-cat-name="${escapeHtml(c.id)}" aria-label="اسم التصنيف">
-        <select data-cat-kind="${escapeHtml(c.id)}" aria-label="نوع التصنيف">
-          <option value="dish"${c.kind === "dish" ? " selected" : ""}>طبق</option>
-          <option value="prep"${c.kind === "prep" ? " selected" : ""}>تحضير</option>
-          <option value="basic_prep"${c.kind === "basic_prep" ? " selected" : ""}>تحضير أساسي</option>
+        <input type="text" value="${escapeHtml(c.name)}" data-cat-name="${escapeHtml(c.id)}" aria-label="${escapeHtml(t("rp_category_name"))}">
+        <select data-cat-kind="${escapeHtml(c.id)}" aria-label="${escapeHtml(t("rp_category_kind"))}">
+          <option value="dish"${c.kind === "dish" ? " selected" : ""}>${escapeHtml(t("rp_kind_dish"))}</option>
+          <option value="prep"${c.kind === "prep" ? " selected" : ""}>${escapeHtml(t("rp_kind_prep"))}</option>
+          <option value="basic_prep"${c.kind === "basic_prep" ? " selected" : ""}>${escapeHtml(t("rp_kind_basic"))}</option>
         </select>
-        <label class="help"><input type="checkbox" data-cat-sellable="${escapeHtml(c.id)}"${c.is_sellable ? " checked" : ""}> قابل للبيع</label>
-        <button class="btn btn-sm btn-secondary" type="button" data-cat-save="${escapeHtml(c.id)}">حفظ</button>
-        <button class="btn btn-sm btn-danger" type="button" data-cat-delete="${escapeHtml(c.id)}"${c.usage_count > 0 ? ' title="مستخدم في وصفات"' : ""}>حذف</button>
+        <label class="help"><input type="checkbox" data-cat-sellable="${escapeHtml(c.id)}"${c.is_sellable ? " checked" : ""}> ${escapeHtml(t("rp_sellable"))}</label>
+        <button class="btn btn-sm btn-secondary" type="button" data-cat-save="${escapeHtml(c.id)}">${escapeHtml(t("save"))}</button>
+        <button class="btn btn-sm btn-danger" type="button" data-cat-delete="${escapeHtml(c.id)}"${c.usage_count > 0 ? ` title="${escapeHtml(t("js_used_in_recipes"))}"` : ""}>${escapeHtml(t("js_delete"))}</button>
       </div>`
     )
     .join("");
@@ -1106,8 +1124,8 @@ function renderCategoriesList() {
       const kind = wrap.querySelector(`[data-cat-kind="${id}"]`).value;
       const isSellable = wrap.querySelector(`[data-cat-sellable="${id}"]`).checked;
       const res = await AdminUI.api("PATCH", `/api/recipes/categories/${id}`, { name, kind, is_sellable: isSellable });
-      if (!res.ok) return showMsg(res.error || "فشل حفظ التصنيف", "error");
-      showMsg("تم حفظ التصنيف", "success");
+      if (!res.ok) return showMsg(res.error || t("js_category_save_failed"), "error");
+      showMsg(t("js_category_saved"), "success");
       await loadCategoriesList();
       await loadOptions();
       await loadRecipes();
@@ -1115,11 +1133,11 @@ function renderCategoriesList() {
   });
   wrap.querySelectorAll("[data-cat-delete]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      if (!window.confirm("حذف هذا التصنيف؟")) return;
+      if (!window.confirm(t("js_confirm_delete_category"))) return;
       const id = btn.getAttribute("data-cat-delete");
       const res = await AdminUI.api("DELETE", `/api/recipes/categories/${id}`);
-      if (!res.ok) return showMsg(res.error || "لا يمكن حذف التصنيف", "error");
-      showMsg("تم حذف التصنيف", "success");
+      if (!res.ok) return showMsg(res.error || t("js_category_delete_failed"), "error");
+      showMsg(t("js_category_deleted"), "success");
       await loadCategoriesList();
       await loadOptions();
       await loadRecipes();
@@ -1161,7 +1179,7 @@ async function downloadTemplate() {
     a.remove();
     URL.revokeObjectURL(url);
   } catch (err) {
-    showMsg("فشل تنزيل القالب", "error");
+    showMsg(t("js_template_failed"), "error");
   }
 }
 
@@ -1169,7 +1187,7 @@ async function previewImportFromFile() {
   const file = $("importFile").files && $("importFile").files[0];
   if (!file) return;
   if (!/\.csv$/i.test(file.name)) {
-    showMsg("استخدم ملف CSV من قالب Excel", "error");
+    showMsg(t("js_use_csv"), "error");
     return;
   }
   importCsv =
@@ -1183,20 +1201,20 @@ async function previewImportFromFile() {
         });
   const res = await AdminUI.api("POST", "/api/recipes/import/preview", { csv: importCsv });
   if (!res.ok || !res.data) {
-    showMsg(res.error || "فشل قراءة الملف", "error");
+    showMsg(res.error || t("js_read_failed"), "error");
     return;
   }
   const data = res.data;
-  $("importSummary").textContent = `الإجمالي ${data.total} · صالح ${data.valid_count} · غير صالح ${data.invalid_count}`;
+  $("importSummary").textContent = t("js_import_summary", { total: data.total, valid: data.valid_count, invalid: data.invalid_count });
   $("importPreviewWrap").classList.remove("hidden");
   $("importPreviewBody").innerHTML = (data.preview || [])
     .map(
       (p) => `<tr>
         <td>${p.index}</td>
         <td>${escapeHtml(p.name || "—")}</td>
-        <td>${escapeHtml(p.category_name || "افتراضي")}</td>
+        <td>${escapeHtml(p.category_name || t("js_default"))}</td>
         <td>${p.lines_count}</td>
-        <td>${p.valid ? '<span class="badge">صالح</span>' : `<span class="chip chip-red">${escapeHtml((p.errors || []).join("; "))}</span>`}</td>
+        <td>${p.valid ? `<span class="badge">${escapeHtml(t("js_valid"))}</span>` : `<span class="chip chip-red">${escapeHtml((p.errors || []).join("; "))}</span>`}</td>
       </tr>`
     )
     .join("");
@@ -1206,10 +1224,10 @@ async function previewImportFromFile() {
 async function commitImport() {
   const res = await AdminUI.api("POST", "/api/recipes/import/commit", { csv: importCsv });
   if (!res.ok || !res.data) {
-    showMsg(res.error || "فشل الاستيراد", "error");
+    showMsg(res.error || t("js_import_failed"), "error");
     return;
   }
-  showMsg(`تم استيراد ${res.data.created} وصفة · فشل ${res.data.failed}`, res.data.failed ? "error" : "success");
+  showMsg(t("js_imported", { created: res.data.created, failed: res.data.failed }), res.data.failed ? "error" : "success");
   closeImport();
   await loadOptions();
   await loadRecipes();
@@ -1256,7 +1274,7 @@ async function openMenuEng() {
 async function loadMenuEng() {
   const res = await AdminUI.api("GET", "/api/recipes/sales-mix?" + rangeQuery("menuEngFrom", "menuEngTo"));
   if (!res.ok || !res.data) {
-    showMsg(res.error || "فشل تحميل هندسة القائمة", "error");
+    showMsg(res.error || t("js_load_menu_eng_failed"), "error");
     return;
   }
   const data = res.data;
@@ -1264,11 +1282,11 @@ async function loadMenuEng() {
   const totalQty = dishes.reduce((s, d) => s + Number(d.qty_sold || 0), 0);
   const totalRev = dishes.reduce((s, d) => s + Number(d.revenue || 0), 0);
   $("menuEngSummary").innerHTML =
-    summaryChip("الفترة", `${data.from || ""} ← ${data.to || ""}`) +
-    summaryChip("الكمية المباعة", num(totalQty)) +
-    summaryChip("الإيراد", money(totalRev)) +
-    summaryChip("وسيط الكمية", num(data.medians && data.medians.qty)) +
-    summaryChip("وسيط الربح", money(data.medians && data.medians.margin));
+    summaryChip(t("js_summary_period"), `${data.from || ""} ← ${data.to || ""}`) +
+    summaryChip(t("js_qty_sold"), num(totalQty)) +
+    summaryChip(t("js_revenue"), money(totalRev)) +
+    summaryChip(t("js_median_qty"), num(data.medians && data.medians.qty)) +
+    summaryChip(t("js_median_profit"), money(data.medians && data.medians.margin));
   $("menuEngBody").innerHTML = dishes.length
     ? dishes
         .map((d) => {
@@ -1282,12 +1300,12 @@ async function loadMenuEng() {
             <td class="num">${pct(d.fc_pct)}</td>
             <td class="num">${money(d.margin)}</td>
             <td class="num">${money(d.total_margin)}</td>
-            <td><span class="badge badge-${escapeHtml(cls)}">${escapeHtml(MENU_CLASS_LABELS[cls] || cls)}</span></td>
-            <td>${escapeHtml(MENU_REC_LABELS[d.recommendation] || d.recommendation || "—")}</td>
+            <td><span class="badge badge-${escapeHtml(cls)}">${escapeHtml(menuClassLabel(cls))}</span></td>
+            <td>${escapeHtml(menuRecLabel(d.recommendation))}</td>
           </tr>`;
         })
         .join("")
-    : '<tr><td colspan="10" class="empty">لا توجد أطباق قابلة للبيع</td></tr>';
+    : `<tr><td colspan="10" class="empty">${escapeHtml(t("js_no_sellable_dishes"))}</td></tr>`;
 }
 
 async function openPurchasePlan() {
@@ -1299,18 +1317,18 @@ async function openPurchasePlan() {
 async function loadPurchasePlan() {
   const res = await AdminUI.api("GET", "/api/recipes/purchase-plan?" + rangeQuery("purchaseFrom", "purchaseTo"));
   if (!res.ok || !res.data) {
-    showMsg(res.error || "فشل تحميل خطة الشراء", "error");
+    showMsg(res.error || t("js_load_purchase_failed"), "error");
     return;
   }
   const data = res.data;
   const items = data.items || [];
   const totals = data.totals || {};
   $("purchaseSummary").innerHTML =
-    summaryChip("الفترة", `${data.from || ""} ← ${data.to || ""}`) +
-    summaryChip("الخامات المطلوبة", num(totals.materials || 0)) +
-    summaryChip("خامات بنقص", num(totals.short_items || 0)) +
-    summaryChip("تكلفة المطلوب", money(totals.required_cost)) +
-    summaryChip("تكلفة النقص", money(totals.short_cost));
+    summaryChip(t("js_summary_period"), `${data.from || ""} ← ${data.to || ""}`) +
+    summaryChip(t("js_required_materials"), num(totals.materials || 0)) +
+    summaryChip(t("js_short_materials"), num(totals.short_items || 0)) +
+    summaryChip(t("js_required_cost"), money(totals.required_cost)) +
+    summaryChip(t("rp_col_shortage_cost"), money(totals.short_cost));
   $("purchaseBody").innerHTML = items.length
     ? items
         .map(
@@ -1325,7 +1343,7 @@ async function loadPurchasePlan() {
           </tr>`
         )
         .join("")
-    : '<tr><td colspan="7" class="empty">لا مبيعات لأطباق مرتبطة بصنف بيع في الفترة</td></tr>';
+    : `<tr><td colspan="7" class="empty">${escapeHtml(t("js_no_linked_sales"))}</td></tr>`;
 }
 
 async function openWasteReport() {
@@ -1337,17 +1355,17 @@ async function openWasteReport() {
 async function loadWasteReport() {
   const res = await AdminUI.api("GET", "/api/recipes/waste-report?" + rangeQuery("wasteFrom", "wasteTo"));
   if (!res.ok || !res.data) {
-    showMsg(res.error || "فشل تحميل تقرير الهدر", "error");
+    showMsg(res.error || t("js_load_waste_failed"), "error");
     return;
   }
   const data = res.data;
   const totals = data.totals || {};
   const variance = Number(totals.variance || 0);
   $("wasteSummary").innerHTML =
-    summaryChip("الفترة", `${data.from || ""} ← ${data.to || ""}`) +
-    summaryChip("الهدر المتوقع", money(totals.expected_waste)) +
-    summaryChip("الهدر الفعلي", money(totals.actual_waste)) +
-    `<span class="chip"${variance > 0 ? ' style="border-color:var(--danger);color:var(--danger)"' : ""}>الفرق: ${money(variance)}${totals.variance_pct == null ? "" : ` (${pct(totals.variance_pct)})`}</span>`;
+    summaryChip(t("js_summary_period"), `${data.from || ""} ← ${data.to || ""}`) +
+    summaryChip(t("rp_waste_expected"), money(totals.expected_waste)) +
+    summaryChip(t("js_actual_waste"), money(totals.actual_waste)) +
+    `<span class="chip"${variance > 0 ? ' style="border-color:var(--danger);color:var(--danger)"' : ""}>${escapeHtml(t("js_variance", { value: money(variance) }))}${totals.variance_pct == null ? "" : ` (${pct(totals.variance_pct)})`}</span>`;
   const byRecipe = data.by_recipe || [];
   $("wasteByRecipeBody").innerHTML = byRecipe.length
     ? byRecipe
@@ -1355,7 +1373,7 @@ async function loadWasteReport() {
           (r) => `<tr><td>${escapeHtml(r.name)}</td><td class="num">${num(r.qty_sold)}</td><td class="num">${num(r.waste_rate_pct)}%</td><td class="num">${money(r.expected_waste)}</td></tr>`
         )
         .join("")
-    : '<tr><td colspan="4" class="empty">لا مبيعات لأطباق مرتبطة في الفترة</td></tr>';
+    : `<tr><td colspan="4" class="empty">${escapeHtml(t("js_no_linked_period"))}</td></tr>`;
   const byMaterial = data.by_material || [];
   $("wasteByMaterialBody").innerHTML = byMaterial.length
     ? byMaterial
@@ -1363,7 +1381,7 @@ async function loadWasteReport() {
           (m) => `<tr><td>${escapeHtml(m.name)}</td><td class="num">${num(m.qty)} ${escapeHtml(m.unit || "")}</td><td class="num">${money(m.actual_waste)}</td></tr>`
         )
         .join("")
-    : '<tr><td colspan="3" class="empty">لا توجد حركات هدر مسجّلة في الفترة</td></tr>';
+    : `<tr><td colspan="3" class="empty">${escapeHtml(t("js_no_waste_moves"))}</td></tr>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1436,8 +1454,8 @@ $("targetsForm").addEventListener("submit", async (e) => {
     pricing_constant: Number(f.elements.namedItem("pricing_constant").value),
   };
   const res = await AdminUI.api("PATCH", "/api/recipes/targets", payload);
-  if (!res.ok) return showMsg(res.error || "فشل حفظ الأهداف", "error");
-  showMsg("تم حفظ الأهداف", "success");
+  if (!res.ok) return showMsg(res.error || t("js_targets_failed"), "error");
+  showMsg(t("js_targets_saved"), "success");
   await loadTargets();
   await loadRecipes();
 });
@@ -1463,11 +1481,11 @@ $("categoryForm").addEventListener("submit", async (e) => {
   const name = f.elements.namedItem("name").value.trim();
   const kind = f.elements.namedItem("kind").value;
   const isSellable = f.elements.namedItem("is_sellable").value === "true";
-  if (!name) return showMsg("اسم التصنيف مطلوب", "error");
+  if (!name) return showMsg(t("js_category_name_required"), "error");
   const res = await AdminUI.api("POST", "/api/recipes/categories", { name, kind, is_sellable: isSellable });
-  if (!res.ok) return showMsg(res.error || "فشل إضافة التصنيف", "error");
+  if (!res.ok) return showMsg(res.error || t("js_category_add_failed"), "error");
   f.reset();
-  showMsg("تمت إضافة التصنيف", "success");
+  showMsg(t("js_category_added"), "success");
   await loadCategoriesList();
   await loadOptions();
   await loadRecipes();

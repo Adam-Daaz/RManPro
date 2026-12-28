@@ -17,7 +17,7 @@ async function loadCategories() {
 
 function renderFilterCategories() {
   const opts = categories.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
-  $("fCategory").innerHTML = `<option value="">الكل</option>${opts}`;
+  $("fCategory").innerHTML = `<option value="">${escapeHtml(t("all"))}</option>${opts}`;
 }
 
 function renderFormCategories() {
@@ -38,11 +38,11 @@ async function loadKpi() {
   const res = await AdminUI.api("GET", "/api/inventory/materials/kpi");
   const k = (res.data) || {};
   const cards = [
-    ["إجمالي", k.total, "total"],
-    ["نشطة", k.active, "active"],
-    ["أقل من الحد", k.low_stock, "low"],
-    ["رصيد صفر", k.zero_stock, "zero"],
-    ["قيمة المخزون", AdminUI.formatMoney(k.total_value), "value"],
+    [t("js_total"), k.total, "total"],
+    [t("st_active"), k.active, "active"],
+    [t("mp_below_min"), k.low_stock, "low"],
+    [t("mp_zero_balance"), k.zero_stock, "zero"],
+    [t("js_stock_value"), AdminUI.formatMoney(k.total_value), "value"],
   ];
   $("kpiCards").innerHTML = cards.map(([l, v, key]) => {
     const cls = key === "value" ? "kpi display-only" : "kpi";
@@ -99,7 +99,7 @@ async function loadPurchasePlan() {
   }
   const res = await AdminUI.api("GET", `/api/inventory/suggestions?cover_days=${days}`);
   if (!res.ok) {
-    showMsg(res.error || "فشل", "error");
+    showMsg(res.error || t("js_fail"), "error");
     return;
   }
   const data = res.data || {};
@@ -155,10 +155,10 @@ async function loadMaterials() {
     if (it.sku) tags.push(`<span class="badge">${escapeHtml(it.sku)}</span>`);
     if (it.material_type) tags.push(`<span class="badge">${escapeHtml(it.material_type)}</span>`);
     const catName = categories.find((c) => c.id === it.category_id)?.name || "—";
-    const statusBadge = it.status === "archived" ? "مؤرشفة" : it.status === "suspended" ? "موقوفة" : "نشطة";
+    const statusBadge = t(it.status === "archived" ? "st_archived" : it.status === "suspended" ? "st_suspended" : "st_active");
     const stock = (it.total_stock != null ? it.total_stock : 0);
     const rowClass = it.status !== "active" ? "dimmed" : "";
-    const dot = stock <= 0 ? '<span class="dot dot-red" title="رصيد صفر" aria-label="رصيد صفر"></span>' : (it.min_quantity > 0 && stock <= it.min_quantity ? '<span class="dot dot-amber" title="أقل من الحد" aria-label="أقل من الحد"></span>' : "");
+    const dot = stock <= 0 ? `<span class="dot dot-red" title="${escapeHtml(t("mp_zero_balance"))}" aria-label="${escapeHtml(t("mp_zero_balance"))}"></span>` : (it.min_quantity > 0 && stock <= it.min_quantity ? `<span class="dot dot-amber" title="${escapeHtml(t("mp_below_min"))}" aria-label="${escapeHtml(t("mp_below_min"))}"></span>` : "");
     return `<tr class="${rowClass}">
       <td>${dot}${escapeHtml(it.name)} ${tags.join("")}</td>
       <td>${escapeHtml(catName)}</td>
@@ -172,13 +172,13 @@ async function loadMaterials() {
       <td>${escapeHtml(String(it.estimated_monthly_usage || 0))}</td>
       <td>
         <div class="menu">
-          <button class="btn btn-sm btn-secondary" data-menu="${it.id}" aria-haspopup="true" aria-expanded="false" aria-controls="menu-${it.id}" aria-label="خيارات ${escapeHtml(it.name)}">⋯</button>
+          <button class="btn btn-sm btn-secondary" data-menu="${it.id}" aria-haspopup="true" aria-expanded="false" aria-controls="menu-${it.id}" aria-label="${escapeHtml(t("js_options_aria", { name: it.name }))}">⋯</button>
           <div class="menu-panel hidden" id="menu-${it.id}" role="menu">
-            <button type="button" role="menuitem" data-edit="${it.id}">تعديل</button>
-            <button type="button" role="menuitem" data-movements="${it.id}">الحركات</button>
-            <a role="menuitem" href="/recipes.html?ingredient_id=${it.id}">الوصفات</a>
-            <button type="button" role="menuitem" data-delete="${it.id}">حذف</button>
-            ${it.status !== "archived" ? `<button type="button" role="menuitem" data-archive="${it.id}">أرشفة</button>` : ""}
+            <button type="button" role="menuitem" data-edit="${it.id}">${escapeHtml(t("js_edit"))}</button>
+            <button type="button" role="menuitem" data-movements="${it.id}">${escapeHtml(t("js_movements_short"))}</button>
+            <a role="menuitem" href="/recipes.html?ingredient_id=${it.id}">${escapeHtml(t("js_recipes"))}</a>
+            <button type="button" role="menuitem" data-delete="${it.id}">${escapeHtml(t("js_delete"))}</button>
+            ${it.status !== "archived" ? `<button type="button" role="menuitem" data-archive="${it.id}">${escapeHtml(t("js_archive"))}</button>` : ""}
           </div>
         </div>
       </td>
@@ -239,26 +239,26 @@ function setSelectOptions(select, options) {
 
 function applyFacets(facets) {
   if (!facets) return;
-  const t = facets.type || {};
+  const types = facets.type || {};
   const s = facets.status || {};
   setSelectOptions($("fType"), [
-    ["", "الكل"],
-    ["food", `طعام (${t.food || 0})`],
-    ["packaging", `تغليف (${t.packaging || 0})`],
+    ["", t("all")],
+    ["food", `${t("mp_type_food")} (${types.food || 0})`],
+    ["packaging", `${t("mp_type_packaging")} (${types.packaging || 0})`],
   ]);
   setSelectOptions($("fStatus"), [
-    ["", `النشطة (${s.active || 0})`],
-    ["all", `الكل (${(s.active || 0) + (s.archived || 0) + (s.suspended || 0)})`],
-    ["active", `نشطة (${s.active || 0})`],
-    ["archived", `مؤرشفة (${s.archived || 0})`],
-    ["suspended", `موقوفة (${s.suspended || 0})`],
+    ["", `${t("mp_active_f")} (${s.active || 0})`],
+    ["all", `${t("all")} (${(s.active || 0) + (s.archived || 0) + (s.suspended || 0)})`],
+    ["active", `${t("st_active")} (${s.active || 0})`],
+    ["archived", `${t("st_archived")} (${s.archived || 0})`],
+    ["suspended", `${t("st_suspended")} (${s.suspended || 0})`],
   ]);
   const cats = facets.categories || {};
   const catCurrent = $("fCategory").value;
   const catOpts = categories
     .map((c) => `<option value="${c.id}">${escapeHtml(c.name)} (${cats[c.id] || 0})</option>`)
     .join("");
-  $("fCategory").innerHTML = `<option value="">الكل</option>${catOpts}`;
+  $("fCategory").innerHTML = `<option value="">${escapeHtml(t("all"))}</option>${catOpts}`;
   $("fCategory").value = catCurrent;
 }
 
@@ -274,7 +274,7 @@ function closeMaterialModal() {
 
 function openMovements(id, name) {
   movementsItemId = id;
-  $("movementsTitle").textContent = "حركات: " + name;
+  $("movementsTitle").textContent = t("js_movements_title", { name });
   $("mvType").value = "";
   $("mvFrom").value = "";
   $("mvTo").value = "";
@@ -299,21 +299,21 @@ async function loadMovements() {
     `/api/inventory/materials/${movementsItemId}/movements?${params.toString()}`
   );
   if (!res.ok) {
-    showMsg(res.error || "فشل", "error");
+    showMsg(res.error || t("js_fail"), "error");
     return;
   }
   const txs = (res.data && res.data.transactions) || [];
-  const typeLabel = (type) =>
-    ({
-      purchase: "شراء",
-      usage: "استخدام",
-      waste: "هدر",
-      adjustment: "تسوية",
-      refund_in: "استرجاع",
-      count: "جرد",
-      transfer: "تحويل",
-      opening: "رصيد افتتاحي",
-    }[type] || type || "");
+  const TYPE_KEYS = {
+    purchase: "inv_type_purchase",
+    usage: "inv_type_usage",
+    waste: "inv_type_waste",
+    adjustment: "inv_type_adjustment",
+    refund_in: "orders_refund",
+    count: "inv_type_count",
+    transfer: "inv_type_transfer",
+    opening: "inv_type_opening",
+  };
+  const typeLabel = (type) => (TYPE_KEYS[type] ? t(TYPE_KEYS[type]) : type || "");
   const fmtDate = (v) =>
     window.RManUI && typeof window.RManUI.formatDateTime === "function"
       ? window.RManUI.formatDateTime(v)
@@ -331,7 +331,7 @@ async function loadMovements() {
       </tr>`
         )
         .join("")
-    : `<tr><td colspan="6" class="empty">لا توجد حركات</td></tr>`;
+    : `<tr><td colspan="6" class="empty">${escapeHtml(t("js_no_movements"))}</td></tr>`;
 }
 
 function closeActionMenus() {
@@ -374,32 +374,32 @@ function startEdit(id, items) {
   f("supplier").value = it.supplier || "";
   updatePreview();
   openMaterialModal();
-  showMsg("تعديل: " + it.name, "success");
+  showMsg(t("js_edit_msg", { name: it.name }), "success");
 }
 
 async function archiveItem(id) {
-  if (!confirm("أرشفة هذه الخامة؟")) return;
+  if (!confirm(t("js_confirm_archive_material"))) return;
   try {
     const r = await AdminUI.api("PATCH", `/api/inventory/${id}`, { status: "archived" });
     if (!r.ok) throw new Error(r.error);
-    showMsg("تمت الأرشفة", "success");
+    showMsg(t("js_archived_ok"), "success");
     await loadMaterials();
     await loadKpi();
   } catch (e) {
-    showMsg(e.message || "فشل", "error");
+    showMsg(e.message || t("js_fail"), "error");
   }
 }
 
 async function deleteItem(id) {
-  if (!confirm("حذف هذه الخامة؟")) return;
+  if (!confirm(t("js_confirm_delete_material"))) return;
   try {
     const r = await AdminUI.api("DELETE", `/api/inventory/${id}`);
     if (!r.ok) throw new Error(r.error);
-    showMsg("تم الحذف", "success");
+    showMsg(t("js_deleted_ok"), "success");
     await loadMaterials();
     await loadKpi();
   } catch (e) {
-    showMsg(e.message || "فشل", "error");
+    showMsg(e.message || t("js_fail"), "error");
   }
 }
 
@@ -430,12 +430,17 @@ function updatePreview() {
   const cf = Number(formField(form, "conversion_factor").value) || 1;
   const cost = Number(formField(form, "unit_cost").value) || 0;
   const usagePrice = cf > 0 ? cost / cf : 0;
-  let text = `معامل التحويل: ${cf} ${pu} → ${unit.value} | تكلفة الاستخدام: ${usagePrice.toFixed(4)}`;
+  let text = t("js_preview_density", {
+    cf,
+    from: pu,
+    to: unit.value,
+    price: usagePrice.toFixed(4),
+  });
   if (oilDensityApplies(form)) {
-    text += " (تقريبي: كثافة 0.921)";
+    text += t("js_oil_approx");
   }
   if (unit.disabled) {
-    text += " — لا يمكن تغيير الوحدة أو معامل التحويل مع وجود رصيد";
+    text += t("js_unit_locked");
   }
   $("preview").textContent = text;
 }
@@ -446,7 +451,7 @@ $("materialForm").addEventListener("submit", async (e) => {
   const f = (name) => formField(form, name);
   const purchaseUnit = f("purchase_unit").value || f("unit").value;
   if ((purchaseUnit === "can" || purchaseUnit === "carton") && !(Number(f("pack_size").value) > 0)) {
-    showMsg("حجم العبوة (pack size) مطلوب ويجب أن يكون أكبر من صفر لوحدة الشراء can/carton", "error");
+    showMsg(t("js_pack_size_required"), "error");
     return;
   }
   const payload = {
@@ -469,11 +474,11 @@ $("materialForm").addEventListener("submit", async (e) => {
     if (f("id").value) {
       r = await AdminUI.api("PATCH", `/api/inventory/${f("id").value}`, payload);
       if (!r.ok) throw new Error(r.error);
-      showMsg("تم التحديث", "success");
+      showMsg(t("js_updated_ok"), "success");
     } else {
       r = await AdminUI.api("POST", "/api/inventory", payload);
       if (!r.ok) throw new Error(r.error);
-      showMsg("تم الإضافة", "success");
+      showMsg(t("js_added_ok"), "success");
     }
     form.reset();
     f("id").value = "";
@@ -484,7 +489,7 @@ $("materialForm").addEventListener("submit", async (e) => {
     await loadMaterials();
     await loadKpi();
   } catch (err) {
-    showMsg(err.message || "فشل", "error");
+    showMsg(err.message || t("js_fail"), "error");
   }
 });
 
@@ -516,7 +521,7 @@ $("planOrder").addEventListener("click", async () => {
   }
   const res = await AdminUI.api("POST", "/api/inventory/suggestions/order", { cover_days: days });
   if (!res.ok) {
-    showMsg(res.error || "فشل", "error");
+    showMsg(res.error || t("js_fail"), "error");
     return;
   }
   const created = ((res.data && res.data.created) || []).length;
@@ -622,7 +627,7 @@ function parseCsv(text) {
 
 $("btnTemplate").addEventListener("click", () => {
   const header = ["name", "sku", "material_type", "unit", "purchase_unit", "pack_size", "unit_cost", "conversion_factor", "yield_pct", "status", "estimated_monthly_usage", "supplier"];
-  const sample = ["مثال خامة", "SKU1", "food", "kg", "kg", "", "10", "1", "100", "active", "5", "مورد"];
+  const sample = [t("js_sample_material"), "SKU1", "food", "kg", "kg", "", "10", "1", "100", "active", "5", t("js_sample_supplier")];
   const csv = header.join(",") + "\n" + sample.join(",") + "\n";
   const blob = new Blob([csv], { type: "text/csv" });
   const url = URL.createObjectURL(blob);
@@ -641,10 +646,10 @@ $("importFile").addEventListener("change", async (e) => {
   if (!file) return;
   const text = await file.text();
   const rows = parseCsv(text);
-  if (!rows.length) { showMsg("الملف فارغ", "error"); e.target.value = ""; return; }
+  if (!rows.length) { showMsg(t("js_file_empty"), "error"); e.target.value = ""; return; }
   const previewRes = await AdminUI.api("POST", "/api/inventory/materials/import", { rows, commit: false });
   if (!previewRes.ok) {
-    showMsg(previewRes.error || "فشل", "error");
+    showMsg(previewRes.error || t("js_fail"), "error");
     e.target.value = "";
     return;
   }
@@ -652,27 +657,32 @@ $("importFile").addEventListener("change", async (e) => {
   const previewRows = previewData.preview || rows;
   const preview = $("importPreview");
   preview.classList.remove("hidden");
-  preview.innerHTML = `<h2>معاينة (${previewData.total ?? rows.length} صف — صالح: ${previewData.valid_count ?? 0}، غير صالح: ${previewData.invalid_count ?? 0})</h2>
-    <table><thead><tr><th>#</th><th>الاسم</th><th>الحالة</th><th>الأخطاء</th></tr></thead>
+  const previewTitle = t("js_preview_title", {
+    total: previewData.total ?? rows.length,
+    valid: previewData.valid_count ?? 0,
+    invalid: previewData.invalid_count ?? 0,
+  });
+  preview.innerHTML = `<h2>${escapeHtml(previewTitle)}</h2>
+    <table><thead><tr><th>#</th><th>${escapeHtml(t("name"))}</th><th>${escapeHtml(t("status"))}</th><th>${escapeHtml(t("js_errors"))}</th></tr></thead>
     <tbody>${previewRows.map((r) => `<tr>
       <td>${escapeHtml(String(r.index != null ? r.index + 1 : ""))}</td>
       <td>${escapeHtml(String(r.name || ""))}</td>
-      <td>${r.valid ? "صالح" : "غير صالح"}</td>
-      <td>${escapeHtml((r.errors || []).join("؛ "))}</td>
+      <td>${escapeHtml(r.valid ? t("js_valid") : t("js_invalid"))}</td>
+      <td>${escapeHtml((r.errors || []).join("; "))}</td>
     </tr>`).join("")}</tbody></table>
     <div style="margin-top:0.5rem;display:flex;gap:0.5rem">
-      <button class="btn" id="confirmImport" ${previewData.valid_count === 0 ? "disabled" : ""}>تأكيد الاستيراد</button>
-      <button class="btn btn-secondary" id="cancelImport">إلغاء</button>
+      <button class="btn" id="confirmImport" ${previewData.valid_count === 0 ? "disabled" : ""}>${escapeHtml(t("js_confirm_import"))}</button>
+      <button class="btn btn-secondary" id="cancelImport">${escapeHtml(t("cancel"))}</button>
     </div>`;
   document.getElementById("confirmImport").addEventListener("click", async () => {
     preview.classList.add("hidden");
     const commitRes = await AdminUI.api("POST", "/api/inventory/materials/import", { rows, commit: true });
     if (!commitRes.ok) {
-      showMsg(commitRes.error || "فشل", "error");
+      showMsg(commitRes.error || t("js_fail"), "error");
       return;
     }
     const d = commitRes.data || {};
-    showMsg(`استيراد: ${d.created || 0} نجح، ${d.failed || 0} فشل`, d.failed ? "error" : "success");
+    showMsg(t("js_import_done", { created: d.created || 0, failed: d.failed || 0 }), d.failed ? "error" : "success");
     await loadMaterials();
     await loadKpi();
   });

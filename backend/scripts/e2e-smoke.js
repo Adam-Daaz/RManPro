@@ -220,12 +220,7 @@ async function checkCashierFlow(browser, token, tableId) {
     await pos.goto(BASE + "/pos.html", { waitUntil: "load", timeout: 30000 });
     await pos.waitForSelector("#tableList .table-btn", { timeout: 20000 });
 
-    const branchOptions = await pos.locator("#branchSelect option").count();
-    if (branchOptions > 1) {
-      await pos.selectOption("#branchSelect", { index: 1 });
-      await pos.waitForTimeout(300);
-    }
-
+    // Keep the first branch: the table list and KDS both default to it.
     const tableBtn = pos.locator(`#tableList .table-btn[data-table-id="${tableId}"]`);
     if ((await tableBtn.count()) > 0) await tableBtn.first().click();
     else await pos.locator("#tableList .table-btn.free").first().click();

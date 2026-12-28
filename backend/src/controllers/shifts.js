@@ -114,14 +114,14 @@ async function shiftSummary(req, res) {
       [id, req.restaurant_id]
     );
 
-    const blind = shift.status === "open" && !privileged && (await blindCountEnabled(req.restaurant_id));
+    const blind = !privileged && (await blindCountEnabled(req.restaurant_id));
     const safeDrawer = { ...drawer };
     const safeShift = { ...shift };
     if (blind) {
       delete safeDrawer.expected_cash;
       safeShift.expected_cash = null;
       safeShift.difference = null;
-      safeShift.counted_cash = null;
+      if (shift.status === "open") safeShift.counted_cash = null;
     }
 
     res.json({
@@ -278,11 +278,16 @@ async function closeShift(req, res) {
   if (shift.status !== "open") {
     return res.status(409).json({ error: { code: "conflict", message: "shift is already closed" } });
   }
-  if (!["admin", "manager"].includes(req.user.role) && shift.staff_id !== req.user.sub) {
+  const privileged = ["admin", "manager"].includes(req.user.role);
+  if (!privileged && shift.staff_id !== req.user.sub) {
     return res.status(403).json({
       error: { code: "forbidden", message: "you can only close your own shift" },
     });
   }
+
+  // On a blind count the cashier cannot see the difference, so a missing note
+  // must not trap the close. The manager still sees the difference and note.
+  const blindClose = !privileged && (await blindCountEnabled(req.restaurant_id));
 
   // The closing list is a condition of the close, checked here and not in the
   // page: whatever the screen showed, an unchecked mandatory line stops it.
@@ -323,7 +328,7 @@ async function closeShift(req, res) {
     if (result.rows.length > 0) {
       // A difference with no reason cannot be reviewed later. The window is
       // still open at this point, so the close is refused cleanly.
-      if (Number(result.rows[0].difference) !== 0 && !note) {
+      if (Number(result.rows[0].difference) !== 0 && !note && !blindClose) {
         await client.query("ROLLBACK");
         return res.status(400).json({
           error: {
@@ -410,15 +415,9 @@ async function closeShift(req, res) {
   // Blind count: the cashier gets the closed shift without the expected cash
   // and difference. The manager sees them on the shift page and in the audit.
   const responseShift = { ...closed };
-  if (!["admin", "manager"].includes(req.user.role)) {
-    try {
-      if (await blindCountEnabled(req.restaurant_id)) {
-        responseShift.expected_cash = null;
-        responseShift.difference = null;
-      }
-    } catch (err) {
-      /* the close is already committed; keep the response */
-    }
+  if (blindClose) {
+    responseShift.expected_cash = null;
+    responseShift.difference = null;
   }
   res.json({ shift: responseShift });
 }
@@ -457,7 +456,11 @@ async function listShifts(req, res) {
   query += ` ORDER BY s.opened_at DESC`;
 
   const result = await pool.query(query, params);
-  res.json({ shifts: result.rows });
+  const hideExpected = await hideExpectedFor(req);
+  const shifts = hideExpected
+    ? result.rows.map((row) => ({ ...row, difference: null, difference_note: null }))
+    : result.rows;
+  res.json({ shifts });
 }
 
 /**
@@ -538,6 +541,7 @@ async function createCashMovement(req, res) {
   const { kind, amount, reason_code, notes } = req.body;
   const value = Number(amount);
   const isManager = ["admin", "manager"].includes(req.user.role);
+  const hideExpected = await hideExpectedFor(req);
 
   const client = await pool.connect();
   try {
@@ -587,6 +591,14 @@ async function createCashMovement(req, res) {
     // You cannot take more out than is physically there, whatever the receipt says.
     if (value > drawer.expected_cash) {
       await client.query("ROLLBACK");
+      if (hideExpected) {
+        return res.status(400).json({
+          error: {
+            code: "insufficient_drawer",
+            message: "the drawer does not hold this amount",
+          },
+        });
+      }
       return res.status(400).json({
         error: {
           code: "insufficient_drawer",
@@ -623,7 +635,6 @@ async function createCashMovement(req, res) {
     });
 
     await client.query("COMMIT");
-    const hideExpected = await hideExpectedFor(req);
     const latestDrawer = await drawerState(id, req.restaurant_id);
     res.status(201).json({
       movement: inserted.rows[0],
