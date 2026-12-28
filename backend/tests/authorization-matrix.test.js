@@ -226,7 +226,7 @@ const ROUTES = [
   { method: "get", path: `/api/shifts/${MISSING_ID}/orders`, roles: MONEY },
   { method: "get", path: `/api/shifts/${MISSING_ID}/cash-movements`, roles: MONEY },
   { method: "post", path: `/api/shifts/${MISSING_ID}/cash-movements`, roles: MONEY },
-  { method: "get", path: "/api/shifts/report/differences", roles: MONEY },
+  { method: "get", path: "/api/shifts/report/differences", roles: ["admin", "manager"] },
 
   { method: "get", path: "/api/staff", roles: MGMT },
   { method: "post", path: "/api/staff", roles: MGMT },

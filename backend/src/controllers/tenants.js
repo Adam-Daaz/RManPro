@@ -127,7 +127,20 @@ async function exportTenant(req, res) {
   }
   const operator = req.platformOperator;
 
-  const restaurantResult = await systemPool.query("SELECT * FROM restaurants WHERE id = $1", [id]);
+  const SECRET_COL = /hash|secret|token|password|pin/i;
+  async function safeColumns(table) {
+    const { rows } = await systemPool.query(
+      `SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=$1`,
+      [table]
+    );
+    return rows.map((r) => r.column_name).filter((c) => !SECRET_COL.test(c));
+  }
+
+  const restaurantCols = (await safeColumns("restaurants")).join(", ");
+  const restaurantResult = await systemPool.query(
+    `SELECT ${restaurantCols || "*"} FROM restaurants WHERE id = $1`,
+    [id]
+  );
   if (restaurantResult.rows.length === 0) {
     return res.status(404).json({ error: { code: "not_found", message: "tenant not found" } });
   }
@@ -145,7 +158,15 @@ async function exportTenant(req, res) {
   const tables = tableRows.map((r) => r.table_name).filter((t) => t !== "schema_migrations");
   const data = { restaurants: restaurantResult.rows };
   for (const table of tables) {
-    const result = await systemPool.query(`SELECT * FROM "${table}" WHERE restaurant_id = $1`, [id]);
+    const cols = await safeColumns(table);
+    if (cols.length === 0) {
+      data[table] = [];
+      continue;
+    }
+    const result = await systemPool.query(
+      `SELECT ${cols.map((c) => `"${c}"`).join(", ")} FROM "${table}" WHERE restaurant_id = $1`,
+      [id]
+    );
     data[table] = result.rows;
   }
 
@@ -162,6 +183,9 @@ async function exportTenant(req, res) {
 }
 
 async function selfServeSignup(req, res) {
+  if (process.env.SELF_SERVE_SIGNUP_ENABLED !== "true") {
+    return res.status(403).json({ error: { code: "signup_disabled", message: "self-serve signup is disabled" } });
+  }
   const { name, adminName, adminPhone, adminPassword, timezone, currency } = req.body || {};
   if (!name || !adminName || !adminPhone || !adminPassword) {
     return res.status(400).json({ error: { code: "validation_error", message: "missing required fields" } });

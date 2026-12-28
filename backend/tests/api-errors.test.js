@@ -18,6 +18,7 @@ function loadAdminUI(lang, fetchImpl) {
         has: (key) => I18N.has(key),
         t: (key, vars) => I18N.t(key, vars),
       },
+      t: (key, vars) => I18N.DICT[lang][key] || I18N.t(key, vars),
       location: { href: "" },
     },
     document: { getElementById: () => null },

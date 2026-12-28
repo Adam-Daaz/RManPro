@@ -707,13 +707,13 @@ describe("orders print recovery (Stage 8)", () => {
       }
       if (u === "/api/print/recovery" && method === "POST") {
         if (options.recoverAllError) {
-          return fail(500, { error: { code: "internal_error", message: "recovery failed" } });
+          return fail(500, { error: { code: "print_recovery_failed", message: "recovery failed" } });
         }
         return ok({ recovered: 2 });
       }
       if (u.includes("/retry") && method === "POST") {
         if (options.retryError) {
-          return fail(500, { error: { code: "internal_error", message: "printer down" } });
+          return fail(500, { error: { code: "print_retry_failed", message: "printer down" } });
         }
         return ok({ print_job: { id: "job1", status: "queued" } });
       }

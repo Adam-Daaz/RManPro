@@ -86,6 +86,8 @@ describe("owner alert settings", () => {
       service_request: true,
       service_request_minutes: 10,
       cash_short: true,
+      cash_short_amount: 0,
+      cash_short_pct: 0,
       margin: true,
     });
   });

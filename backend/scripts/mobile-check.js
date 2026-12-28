@@ -124,12 +124,18 @@ function pageProblems(minTarget) {
 async function checkPage(context, path, width) {
   const page = await context.newPage();
   await page.setViewportSize({ width, height: 844 });
+  const jsErrors = [];
+  page.on("pageerror", (err) => jsErrors.push(String(err && err.message ? err.message : err)));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") jsErrors.push(msg.text());
+  });
   const problems = {};
   try {
     const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 30000 });
     if (res && res.status() >= 400) problems.status = res.status();
     await page.waitForTimeout(1000);
     Object.assign(problems, await page.evaluate(pageProblems, MIN_TARGET));
+    if (jsErrors.length) problems.jsErrors = jsErrors.slice(0, 5);
 
     if (path !== "/print-a4.html" && path !== "/api-docs.html") {
       const toggle = await page.evaluate(() => {

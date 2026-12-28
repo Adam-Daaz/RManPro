@@ -42,7 +42,7 @@ function makeWindow(html, url) {
   window.addEventListener("error", () => {});
   window.localStorage.setItem("access_token", signedToken({ sub: "u1", role: "admin", exp: 4102444800 }));
   window.localStorage.setItem("user", JSON.stringify({ id: "u1", role: "admin", name: "Admin" }));
-  window.localStorage.setItem("rman-lang", "en");
+  window.localStorage.setItem("rman-lang", "ar");
   window.confirm = jest.fn(() => true);
   window.alert = jest.fn();
   window.WebSocket = class {
