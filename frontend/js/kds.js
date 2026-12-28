@@ -1082,6 +1082,7 @@ function renderBoard(allOrders) {
   }
 
   const orders = allOrders
+    .filter((o) => !(o.payment_status === "paid" && (o.items || []).length > 0 && (o.items || []).every((i) => i.status === "served")))
     .filter((o) => selectedStation === "all" || (o.items || []).some((i) => unitKey(i) === selectedStation))
     .filter((o) => selectedCourse === "all" || (o.items || []).some((i) => itemCourse(i) === selectedCourse));
   renderAllDay(orders);
