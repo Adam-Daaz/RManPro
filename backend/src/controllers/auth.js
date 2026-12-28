@@ -32,25 +32,19 @@ async function login(req, res) {
   // restaurant exists the lookup is unique on its own; a second tenant makes it
   // ambiguous, so the caller must then name the restaurant instead of logging
   // into whichever row came back first.
-  // Cross-tenant by design: find the staff row before the tenant is known.
+  // Cross-tenant by design: find the staff row(s) before the tenant is known.
+  // A phone may legitimately exist in several restaurants (multi-restaurant staff).
   const staffResult = await systemPool.query(
-    `SELECT id, name, role, restaurant_id, branch_id, password_hash, pin_hash, phone, theme,
-            failed_login_attempts, locked_until, mfa_secret, mfa_enabled
-       FROM staff
-      WHERE phone = $1 AND is_active = TRUE
-        AND ($2::uuid IS NULL OR restaurant_id = $2)
-      LIMIT 2`,
+    `SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.password_hash, s.pin_hash, s.phone, s.theme,
+            s.failed_login_attempts, s.locked_until, s.mfa_secret, s.mfa_enabled,
+            r.name AS restaurant_name
+       FROM staff s
+       LEFT JOIN restaurants r ON r.id = s.restaurant_id
+      WHERE s.phone = $1 AND s.is_active = TRUE
+        AND ($2::uuid IS NULL OR s.restaurant_id = $2)
+      LIMIT 10`,
     [phone, restaurant_id || null]
   );
-
-  if (staffResult.rows.length > 1) {
-    return res.status(409).json({
-      error: {
-        code: "restaurant_required",
-        message: "this phone belongs to more than one restaurant; send restaurant_id",
-      },
-    });
-  }
 
   if (staffResult.rows.length === 0) {
     await systemPool.query(
@@ -66,7 +60,46 @@ async function login(req, res) {
     });
   }
 
-  const user = staffResult.rows[0];
+  // Verify the password before deciding which restaurant (if any) to use, so a
+  // wrong password never locks every account that shares this phone.
+  const passwordMatches = [];
+  for (const row of staffResult.rows) {
+    for (const hash of [row.password_hash, row.pin_hash]) {
+      if (hash && (await bcrypt.compare(password, hash))) {
+        passwordMatches.push(row);
+        break;
+      }
+    }
+  }
+
+  if (passwordMatches.length === 0) {
+    await systemPool.query(
+      `INSERT INTO login_attempts (restaurant_id, phone, successful)
+       VALUES (NULL, $1, FALSE)`,
+      [phone]
+    ).catch(() => {});
+    return res.status(401).json({
+      error: {
+        code: "unauthenticated",
+        message: "invalid credentials",
+      },
+    });
+  }
+
+  if (passwordMatches.length > 1 && !restaurant_id) {
+    return res.status(409).json({
+      error: {
+        code: "restaurant_required",
+        message: "this phone belongs to more than one restaurant; send restaurant_id",
+        restaurants: passwordMatches.map((r) => ({
+          id: r.restaurant_id,
+          name: r.restaurant_name,
+        })),
+      },
+    });
+  }
+
+  const user = passwordMatches[0];
   if (await isTenantArchived(user.restaurant_id)) {
     return tenantArchived(res);
   }
