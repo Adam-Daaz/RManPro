@@ -10,6 +10,7 @@
       name: fd.get("name"),
       adminName: fd.get("adminName"),
       adminPhone: fd.get("adminPhone"),
+      adminEmail: fd.get("adminEmail") || null,
       adminPassword: fd.get("adminPassword"),
     };
     status.textContent = "Creating...";

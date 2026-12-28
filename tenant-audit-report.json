@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-28T23:17:01.346Z",
+  "generatedAt": "2026-12-28T23:53:20.949Z",
   "files": 130,
-  "statements": 837,
+  "statements": 838,
   "counts": {
     "SCOPED": 761,
-    "REVIEW": 61,
+    "REVIEW": 62,
     "UNSCOPED": 15
   },
-  "allowlistEntries": 64,
+  "allowlistEntries": 65,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -11610,7 +11610,7 @@
     {
       "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
       "file": "backend/src/controllers/tenants.js",
-      "line": 30,
+      "line": 31,
       "function": "provisionTenant",
       "class": "REVIEW",
       "tables": [
@@ -11625,7 +11625,7 @@
     {
       "id": "backend/src/controllers/tenants.js:b99020423649",
       "file": "backend/src/controllers/tenants.js",
-      "line": 39,
+      "line": 40,
       "function": "provisionTenant",
       "class": "SCOPED",
       "tables": [
@@ -11640,7 +11640,7 @@
     {
       "id": "backend/src/controllers/tenants.js:431e9707d7ce",
       "file": "backend/src/controllers/tenants.js",
-      "line": 77,
+      "line": 78,
       "function": "archiveTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11655,7 +11655,7 @@
     {
       "id": "backend/src/controllers/tenants.js:bd384664a8c3",
       "file": "backend/src/controllers/tenants.js",
-      "line": 101,
+      "line": 102,
       "function": "restoreTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11670,7 +11670,7 @@
     {
       "id": "backend/src/controllers/tenants.js:a9b58895279c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 158,
+      "line": 159,
       "function": "safeColumns",
       "class": "SCOPED",
       "tables": [
@@ -11685,7 +11685,7 @@
     {
       "id": "backend/src/controllers/tenants.js:a5321cdf0e0c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 227,
+      "line": 228,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
@@ -11700,7 +11700,7 @@
     {
       "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
       "file": "backend/src/controllers/tenants.js",
-      "line": 235,
+      "line": 236,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
@@ -11713,16 +11713,16 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/tenants.js:b99020423649",
+      "id": "backend/src/controllers/tenants.js:96f738699a10",
       "file": "backend/src/controllers/tenants.js",
-      "line": 243,
+      "line": 247,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active) VALUES ($1, $2, $3, 'admin', $4, TRUE) RETURNING id",
-      "hash": "b99020423649",
+      "sql": "INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active, email, email_verified, email_verification_token, email_verification_expires) VALUES ($1, $2, $3, 'admin', $4, TRUE, $5, $6, $7, $8) RETURNING id",
+      "hash": "96f738699a10",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -11730,7 +11730,7 @@
     {
       "id": "backend/src/controllers/tenants.js:8c193f5a5bcc",
       "file": "backend/src/controllers/tenants.js",
-      "line": 251,
+      "line": 256,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11741,6 +11741,21 @@
       "reason": "",
       "allowed": false,
       "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:e79e05665659",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 281,
+      "function": "verifyEmailToken",
+      "class": "REVIEW",
+      "tables": [
+        "staff"
+      ],
+      "sql": "UPDATE staff SET email_verified = TRUE, email_verification_token = NULL, email_verification_expires = NULL WHERE email_verification_token = $1 AND (email_verification_expires IS NULL OR email_verification_expires > now()) RETURNING id",
+      "hash": "e79e05665659",
+      "reason": "statement built by a helper in verifyEmailToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
+      "allowed": true,
+      "allowReason": "Email verification token lookup is global by token (systemPool)."
     },
     {
       "id": "backend/src/lib/audit.js:79ef952df275",

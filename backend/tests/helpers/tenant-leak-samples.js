@@ -332,6 +332,7 @@ const SAMPLES = {
   "PUT /api/platform/tenants/:id/quota": { params: {"id":"$restaurant"}, body: {} },
   "POST /api/tenants": { body: {} },
   "POST /api/tenants/signup": { body: {}, public: true },
+  "POST /api/tenants/verify-email": { body: { token: "x" }, public: true },
   "POST /api/tenants/:id/archive": { params: {"id":"$restaurant"}, body: {} },
   "POST /api/tenants/:id/restore": { params: {"id":"$restaurant"}, body: {} },
   "GET /api/tenants/:id/export": { params: {"id":"$restaurant"} },

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.952.0",
+      ar: "المرحلة 13: تحقق بريد اختياري للـ SaaS signup + token + endpoint.",
+      en: "Phase 13: optional email verification for SaaS signup (token + endpoint).",
+    },
+    {
       version: "0.951.1",
       ar: "تحسين واجهة: لوحة طلبات الخدمة في KDS + تقرير no-show في صفحة الحجوزات.",
       en: "UI polish: service-request panel in KDS and no-show report on reservations page.",

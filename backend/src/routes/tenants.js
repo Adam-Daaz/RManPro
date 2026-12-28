@@ -1,11 +1,12 @@
 "use strict";
 
 const express = require("express");
-const { provisionTenant, archiveTenant, restoreTenant, exportTenant, selfServeSignup } = require("../controllers/tenants");
+const { provisionTenant, archiveTenant, restoreTenant, exportTenant, selfServeSignup, verifyEmailToken } = require("../controllers/tenants");
 const { authenticatePlatformOperator } = require("../middleware/platform-auth");
 
 const router = express.Router();
 router.post("/signup", selfServeSignup);
+router.post("/verify-email", verifyEmailToken);
 router.post("/", authenticatePlatformOperator, provisionTenant);
 router.post("/:id/archive", authenticatePlatformOperator, archiveTenant);
 router.post("/:id/restore", authenticatePlatformOperator, restoreTenant);

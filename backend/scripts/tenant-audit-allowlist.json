@@ -255,6 +255,10 @@
     {
       "id": "backend/src/controllers/tenants.js:a5321cdf0e0c",
       "reason": "Self-serve signup: checks whether the admin phone is already used by staff in any restaurant (global by design)."
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:e79e05665659",
+      "reason": "Email verification token lookup is global by token (systemPool)."
     }
   ]
 }

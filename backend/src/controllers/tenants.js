@@ -1,6 +1,7 @@
 "use strict";
 
 const bcrypt = require("bcryptjs");
+const crypto = require("node:crypto");
 const z = require("zod");
 const { systemPool } = require("../db/system-pool");
 const { fanout } = require("../ws/fanout");
@@ -208,7 +209,7 @@ async function selfServeSignup(req, res) {
   if (process.env.SELF_SERVE_SIGNUP_ENABLED !== "true") {
     return res.status(403).json({ error: { code: "signup_disabled", message: "self-serve signup is disabled" } });
   }
-  const { name, adminName, adminPhone, adminPassword, timezone, currency } = req.body || {};
+  const { name, adminName, adminPhone, adminPassword, adminEmail, timezone, currency } = req.body || {};
   if (!name || !adminName || !adminPhone || !adminPassword) {
     return res.status(400).json({ error: { code: "validation_error", message: "missing required fields" } });
   }
@@ -239,11 +240,15 @@ async function selfServeSignup(req, res) {
     );
     restaurantId = restaurant.rows[0].id;
     const passwordHash = await bcrypt.hash(adminPassword, 10);
+    const hasEmail = Boolean(adminEmail);
+    const verifyToken = hasEmail ? crypto.randomBytes(32).toString('hex') : null;
+    const verifyExpires = hasEmail ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null;
     const staff = await client.query(
-      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active)
-       VALUES ($1, $2, $3, 'admin', $4, TRUE)
+      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active,
+                          email, email_verified, email_verification_token, email_verification_expires)
+       VALUES ($1, $2, $3, 'admin', $4, TRUE, $5, $6, $7, $8)
        RETURNING id`,
-      [restaurantId, adminName, adminPhone, passwordHash]
+      [restaurantId, adminName, adminPhone, passwordHash, adminEmail || null, !hasEmail, verifyToken, verifyExpires]
     );
     adminId = staff.rows[0].id;
     // Default branch for the new restaurant.
@@ -258,7 +263,39 @@ async function selfServeSignup(req, res) {
   } finally {
     client.release();
   }
-  return res.status(201).json({ restaurant_id: restaurantId, admin_id: adminId });
+  return res.status(201).json({
+    restaurant_id: restaurantId,
+    admin_id: adminId,
+    verification_required: Boolean(adminEmail),
+  });
 }
 
-module.exports = { provisionTenant, archiveTenant, restoreTenant, exportTenant, selfServeSignup };
+async function verifyEmailToken(req, res) {
+  const token = (req.body && req.body.token) || req.query.token;
+  if (!token) {
+    return res.status(400).json({ error: { code: "validation_error", message: "token required" } });
+  }
+  const client = await systemPool.connect();
+  try {
+    const r = await client.query(
+      `UPDATE staff
+          SET email_verified = TRUE,
+              email_verification_token = NULL,
+              email_verification_expires = NULL
+        WHERE email_verification_token = $1
+          AND (email_verification_expires IS NULL OR email_verification_expires > now())
+        RETURNING id`,
+      [token]
+    );
+    if (r.rows.length === 0) {
+      return res.status(400).json({ error: { code: "invalid_token", message: "invalid or expired token" } });
+    }
+    return res.json({ verified: true });
+  } catch (err) {
+    return res.status(500).json({ error: { code: "verify_failed", message: err.message } });
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = { provisionTenant, archiveTenant, restoreTenant, exportTenant, selfServeSignup, verifyEmailToken };

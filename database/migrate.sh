@@ -159,6 +159,7 @@ MIGRATIONS="
 107_tenant_metrics_windows.sql
 108_menu_item_branch_prices.sql
 109_staff_availability.sql
+110_staff_email_verification.sql
 "
 
 psql_run() {
