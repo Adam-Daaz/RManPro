@@ -385,12 +385,20 @@ async function closeShift(req, res) {
   try {
     const drawer = await drawerState(closed.id, req.restaurant_id);
     const staff = await pool.query("SELECT name FROM staff WHERE id = $1 AND restaurant_id = $2", [closed.staff_id, req.restaurant_id]);
-    await pool.query(
-      `INSERT INTO print_jobs (restaurant_id, type, station, payload, status)
-       VALUES ($1, 'shift_report', 'cashier', $2::jsonb, 'queued')`,
-      [
-        req.restaurant_id,
-        JSON.stringify({
+    // A blind close prints at the cashier station: the job carries no expected
+    // cash, difference or drawer components. The manager sees them on screen.
+    const printPayload = blindClose
+      ? {
+          shift_id: closed.id,
+          staff_id: closed.staff_id,
+          staff_name: staff.rows[0] ? staff.rows[0].name : null,
+          opened_at: closed.opened_at,
+          closed_at: closed.closed_at,
+          opening_cash: closed.opening_cash,
+          paid_out: drawer ? drawer.paid_out : 0,
+          blind: true,
+        }
+      : {
           shift_id: closed.id,
           staff_id: closed.staff_id,
           staff_name: staff.rows[0] ? staff.rows[0].name : null,
@@ -404,8 +412,11 @@ async function closeShift(req, res) {
           expected_cash: closed.expected_cash,
           counted_cash: closed.counted_cash,
           difference: closed.difference,
-        }),
-      ]
+        };
+    await pool.query(
+      `INSERT INTO print_jobs (restaurant_id, type, station, payload, status)
+       VALUES ($1, 'shift_report', 'cashier', $2::jsonb, 'queued')`,
+      [req.restaurant_id, JSON.stringify(printPayload)]
     );
   } catch (err) {
     if (req.log && typeof req.log.warn === "function") {

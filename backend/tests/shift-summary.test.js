@@ -198,6 +198,21 @@ describe("shift summary and blind count", () => {
     const adminList = await request(app).get("/api/shifts").set(auth(adminToken));
     const adminRow = adminList.body.shifts.find((item) => item.id === shiftId);
     expect(Number(adminRow.difference)).toBe(-10);
+
+    // The cashier print job carries no expected cash, difference or components.
+    const job = await pool.query(
+      "SELECT payload FROM print_jobs WHERE restaurant_id = $1 AND type = 'shift_report' AND payload->>'shift_id' = $2",
+      [RESTAURANT, shiftId]
+    );
+    expect(job.rows.length).toBeGreaterThan(0);
+    const payload = job.rows[job.rows.length - 1].payload;
+    expect(payload.blind).toBe(true);
+    expect(payload.expected_cash).toBeUndefined();
+    expect(payload.difference).toBeUndefined();
+    expect(payload.counted_cash).toBeUndefined();
+    expect(payload.cash_sales).toBeUndefined();
+    expect(Number(payload.opening_cash)).toBe(500);
+    expect(Number(payload.paid_out)).toBe(20);
   });
 
   it("denies the difference report to a cashier and keeps it for a manager", async () => {

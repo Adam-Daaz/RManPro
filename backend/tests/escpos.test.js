@@ -97,6 +97,25 @@ describe("escpos rendering", () => {
     expect(text).toContain(padRow("difference", "-5.50"));
   });
 
+  it("hides expected cash and difference on a blind shift report", () => {
+    const text = renderText({
+      type: "shift_report",
+      payload: {
+        staff_name: "سارة",
+        opening_cash: 500,
+        paid_out: 20,
+        blind: true,
+      },
+    });
+    expect(text).toContain(padRow("opening", "500.00"));
+    expect(text).toContain(padRow("paid out", "20.00"));
+    expect(text).toContain("blind count");
+    expect(text).not.toMatch(/^expected\s/m);
+    expect(text).not.toContain("counted");
+    expect(text).not.toMatch(/^difference\s/m);
+    expect(text).not.toContain("cash sales");
+  });
+
   it("keeps rows within the paper width", () => {
     expect(padRow("subtotal", "12.00")).toHaveLength(42);
     expect(padRow("x".repeat(50), "1.00").length).toBeGreaterThan(42);
