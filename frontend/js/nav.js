@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.922.0",
+      ar: "التقارير الثقيلة في لوحة التحكم تُحمّل عند ظهورها فقط: أقسام أفضل الأصناف وتوزيع الدفع والمبيعات وهندسة القائمة وSLA وأداء المطبخ والساعات وأنواع الطلبات والاسترجاع والإلغاءات والدفتر تنتظر حتى تقترب من الشاشة. تغيير الفترة أو الفرع يلغي الطلبات القديمة ويعيد تحميل الأقسام المحمّلة فقط، والقسم الذي يفشل تحميله يعرض زر إعادة المحاولة.",
+      en: "Heavy dashboard reports load only when they come near the screen: top items, payment breakdown, sales, menu engineering, SLA, kitchen performance, hourly, order types, recalls, cancellations and the ledger wait until visible. Changing the period or branch cancels old requests and reloads only the sections already loaded; a section that fails shows a Retry button.",
+    },
+    {
       version: "0.921.0",
       ar: "ملخص الوردية للطباعة: زر «طباعة ملخص الوردية» في صفحة الورديات يطبع الافتتاحي والمبيعات النقدية والمرتجعات والمصاريف والسحب والمتوقع، مع إجمالي المبيعات حسب طريقة الدفع. وأُضيف خيار «العد الأعمى» في إعدادات التشغيل: عند تفعيله يخفي الخادم المبلغ المتوقع والفرق عن الكاشير قبل الإغلاق وبعده، بينما يراه المدير دائمًا.",
       en: "Printable shift summary: a Print shift summary button on the shifts page prints the opening cash, cash sales, refunds, paid outs, cash drops and expected cash, plus sales by payment method. A new Blind cash count switch on the operations settings page hides the expected cash and difference from the cashier before and after the close; the manager always sees them.",

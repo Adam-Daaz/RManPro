@@ -45,9 +45,15 @@ function paymentLabel(method) {
     : String(method);
 }
 
+// The active report request can be cancelled when the period or branch changes,
+// so a slow answer for the old filter cannot overwrite the new one.
+let activeReportSignal = null;
+
 async function fetchJson(path) {
   try {
-    const res = await fetch(path, { headers: authHeaders() });
+    const options = { headers: authHeaders() };
+    if (activeReportSignal) options.signal = activeReportSignal;
+    const res = await fetch(path, options);
     if (handleUnauthorized(res)) return null;
     if (!res.ok) return null;
     return await res.json();
@@ -580,6 +586,7 @@ async function loadKpis() {
 
 async function loadTopItems() {
   const topData = await fetchJson(withPeriod("/api/reports/top-items?limit=5"));
+  if (!topData) return false;
   const topContainer = document.getElementById("topItemsList");
   const topItems = (topData && topData.items) || [];
   topContainer.innerHTML = topItems.length
@@ -592,10 +599,12 @@ async function loadTopItems() {
         )
         .join("")
     : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
+  return true;
 }
 
 async function loadPaymentBreakdown() {
   const payData = await fetchJson(withPeriod("/api/reports/payment-breakdown"));
+  if (!payData) return false;
   const payContainer = document.getElementById("paymentBreakdownList");
   const breakdown = (payData && payData.breakdown) || [];
   payContainer.innerHTML = breakdown.length
@@ -608,10 +617,12 @@ async function loadPaymentBreakdown() {
         )
         .join("")
     : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_payments"))}</div>`;
+  return true;
 }
 
 async function loadSales() {
   const salesData = await fetchJson(withBranch("/api/reports/sales?group=day"));
+  if (!salesData) return false;
   const salesContainer = document.getElementById("salesList");
   const series = ((salesData && salesData.series) || []).slice(-10).reverse();
   salesContainer.innerHTML = series.length
@@ -626,10 +637,12 @@ async function loadSales() {
         )
         .join("")
     : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
+  return true;
 }
 
 async function loadMenuEngineering() {
   const menuEngData = await fetchJson(withPeriod("/api/reports/menu-engineering"));
+  if (!menuEngData) return false;
   const meContainer = document.getElementById("menuEngineeringList");
   const meItems = (menuEngData && menuEngData.items) || [];
   const quadLabel = {
@@ -668,10 +681,12 @@ async function loadMenuEngineering() {
         </table>`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_sales"))}</div>`;
   }
+  return true;
 }
 
 async function loadSla() {
   const slaData = await fetchJson(withPeriod("/api/reports/sla"));
+  if (!slaData) return false;
   const slaContainer = document.getElementById("slaSummary");
   if (slaContainer && slaData && slaData.summary) {
     const s = slaData.summary;
@@ -724,10 +739,12 @@ async function loadSla() {
         </table>` : ""}`
       : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("sla_no_data"))}</div>`;
   }
+  return true;
 }
 
 async function loadKitchenPerformance() {
   const kp = await fetchJson(withPeriod("/api/reports/kitchen-performance"));
+  if (!kp) return false;
   const kpContainer = document.getElementById("kitchenPerformanceList");
   if (kpContainer) {
     const items = (kp && kp.items) || [];
@@ -780,12 +797,14 @@ async function loadKitchenPerformance() {
         : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("kp_no_data"))}</div>`;
     }
   }
+  return true;
 }
 
 async function loadHourly() {
   const container = document.getElementById("hourlyList");
   if (!container) return;
   const data = await fetchJson(withBranch("/api/reports/hourly"));
+  if (!data) return false;
   const rows = (data && data.hourly) || [];
   if (!rows.length) {
     container.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("hourly_none"))}</div>`;
@@ -810,6 +829,7 @@ async function loadHourly() {
         )
         .join("")}</tbody>
     </table>`;
+  return true;
 }
 
 const ORDER_TYPE_KEYS = {
@@ -822,6 +842,7 @@ async function loadOrderTypes() {
   const container = document.getElementById("orderTypesList");
   if (!container) return;
   const data = await fetchJson(withPeriod("/api/reports/order-types"));
+  if (!data) return false;
   const rows = (data && data.types) || [];
   container.innerHTML = rows.length
     ? `<table>
@@ -843,12 +864,14 @@ async function loadOrderTypes() {
           .join("")}</tbody>
       </table>`
     : `<div class="muted" style="font-size:0.85rem">${escapeHtml(t("no_data"))}</div>`;
+  return true;
 }
 
 async function loadRecalls() {
   const container = document.getElementById("recallsList");
   if (!container) return;
   const data = await fetchJson(withPeriod("/api/reports/recalls"));
+  if (!data) return false;
   const summary = (data && data.summary) || { lines: 0 };
   if (!data || !summary.lines) {
     container.innerHTML = `<div class="muted" style="font-size:0.85rem">${escapeHtml(
@@ -907,10 +930,12 @@ async function loadRecalls() {
       row.staff_id ? row.name : t("cancel_staff_unknown")
     ) +
     table("recalls_by_item", "recipes_item", data.by_item || [], (row) => row.name);
+  return true;
 }
 
 async function loadCancellations() {
   const data = await fetchJson(withPeriod("/api/reports/cancellations"));
+  if (!data) return false;
   const container = document.getElementById("cancellationsList");
   if (!container) return;
   const summary = (data && data.summary) || { lines: 0, qty: 0, value: 0 };
@@ -965,12 +990,14 @@ async function loadCancellations() {
     table("cancel_by_reason", "cancel_col_reason", data.by_reason || [], reasonLabel) +
     table("cancel_by_unit", "cancel_col_unit", data.by_unit || [], unitLabel) +
     table("cancel_by_staff", "cancel_col_staff", data.by_staff || [], staffLabel);
+  return true;
 }
 
 async function loadLedgerPreview() {
   const ledgerData = await fetchJson(
     withPeriod(`/api/reports/ledger?limit=${LEDGER_PAGE_SIZE}&offset=${ledgerOffset}`)
   );
+  if (!ledgerData) return false;
   const ledgerContainer = document.getElementById("ledgerPreview");
   const entries = (ledgerData && ledgerData.entries) || [];
   if (ledgerContainer) {
@@ -1011,25 +1038,104 @@ async function loadLedgerPreview() {
   const nextBtn = document.getElementById("ledgerNextBtn");
   if (prevBtn) prevBtn.disabled = ledgerOffset === 0;
   if (nextBtn) nextBtn.disabled = ledgerOffset + entries.length >= total;
+  return true;
+}
+
+// ---- lazy report sections -------------------------------------------------
+// Only the KPI strip loads with the page. Every other report waits until its
+// box is near the screen (IntersectionObserver). Changing the period or branch
+// cancels the old requests and reloads only the sections already loaded.
+
+const REPORT_SECTIONS = [
+  ["topItems", "topItemsList", loadTopItems],
+  ["payment", "paymentBreakdownList", loadPaymentBreakdown],
+  ["sales", "salesList", loadSales],
+  ["menuEngineering", "menuEngineeringList", loadMenuEngineering],
+  ["sla", "slaSummary", loadSla],
+  ["kitchen", "kitchenPerformanceList", loadKitchenPerformance],
+  ["hourly", "hourlyList", loadHourly],
+  ["orderTypes", "orderTypesList", loadOrderTypes],
+  ["recalls", "recallsList", loadRecalls],
+  ["cancellations", "cancellationsList", loadCancellations],
+  ["ledger", "ledgerPreview", loadLedgerPreview],
+];
+
+const loadedReportSections = new Set();
+const lazySectionObserver =
+  typeof IntersectionObserver === "function"
+    ? new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const key = entry.target.getAttribute("data-report-section");
+            lazySectionObserver.unobserve(entry.target);
+            if (key) {
+              loadedReportSections.add(key);
+              loadReportSection(key);
+            }
+          });
+        },
+        { rootMargin: "120px" }
+      )
+    : null;
+
+let reportsGeneration = 0;
+let reportAbort = null;
+
+function renderSectionRetry(elId, key) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.innerHTML =
+    `<div class="ui-error-state" role="alert"><span>${escapeHtml(t("load_failed"))}</span> ` +
+    `<button type="button" class="btn btn-sm" data-retry-section="${escapeHtml(key)}">${escapeHtml(t("retry"))}</button></div>`;
+}
+
+async function loadReportSection(key) {
+  const entry = REPORT_SECTIONS.find(([k]) => k === key);
+  if (!entry) return;
+  const [, elId, loader] = entry;
+  const gen = reportsGeneration;
+  const ok = await loader();
+  if (gen !== reportsGeneration) return;
+  if (ok === false) renderSectionRetry(elId, key);
+}
+
+function scheduleReportSection(key, el) {
+  if (loadedReportSections.has(key)) {
+    loadReportSection(key);
+    return;
+  }
+  if (!lazySectionObserver) {
+    // No IntersectionObserver (old browser or test DOM): load now.
+    loadedReportSections.add(key);
+    loadReportSection(key);
+    return;
+  }
+  el.setAttribute("data-report-section", key);
+  lazySectionObserver.observe(el);
 }
 
 async function loadReports() {
+  reportsGeneration += 1;
+  if (reportAbort) reportAbort.abort();
+  reportAbort = typeof AbortController === "function" ? new AbortController() : null;
+  activeReportSignal = reportAbort ? reportAbort.signal : null;
   ledgerOffset = 0;
-  await Promise.all([
-    loadKpis(),
-    loadTopItems(),
-    loadPaymentBreakdown(),
-    loadSales(),
-    loadMenuEngineering(),
-    loadSla(),
-    loadKitchenPerformance(),
-    loadCancellations(),
-    loadRecalls(),
-    loadHourly(),
-    loadOrderTypes(),
-    loadLedgerPreview(),
-  ]);
+  await loadKpis();
+  REPORT_SECTIONS.forEach(([key, elId]) => {
+    const el = document.getElementById(elId);
+    if (el) scheduleReportSection(key, el);
+    else if (loadedReportSections.has(key)) loadReportSection(key);
+  });
 }
+
+document.addEventListener("click", (event) => {
+  const btn = event.target && event.target.closest && event.target.closest("[data-retry-section]");
+  if (!btn) return;
+  const key = btn.getAttribute("data-retry-section");
+  loadedReportSections.add(key);
+  loadReportSection(key);
+});
 
 // ---- staff ----
 
