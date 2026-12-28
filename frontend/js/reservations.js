@@ -382,6 +382,22 @@ async function loadServiceRequests() {
   rows.forEach((request) => list.appendChild(serviceRow(request)));
 }
 
+async function loadNoShowReport() {
+  const box = document.getElementById("noShowReport");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/reservations/no-show-report", { headers: authHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+    const total = data.total || 0;
+    const noShow = data.no_show || 0;
+    const rate = Math.round((data.rate || 0) * 100);
+    box.textContent = `No-shows: ${noShow}/${total} (${rate}%)`;
+  } catch (e) {
+    /* ignore */
+  }
+}
+
 async function createServiceRequest() {
   const table = document.getElementById("srTable");
   const kind = document.getElementById("srKind");
@@ -469,6 +485,7 @@ function init() {
   loadTables().catch(() => {});
   loadReservations().catch(() => {});
   loadServiceRequests().catch(() => {});
+  loadNoShowReport().catch(() => {});
 
   // Calls still open from the tables must show up while the cashier watches.
   window.setInterval(() => {

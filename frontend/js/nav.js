@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.951.1",
+      ar: "تحسين واجهة: لوحة طلبات الخدمة في KDS + تقرير no-show في صفحة الحجوزات.",
+      en: "UI polish: service-request panel in KDS and no-show report on reservations page.",
+    },
+    {
       version: "0.951.0",
       ar: "SaaS onboarding: صفحة تسجيل + إنشاء مطعم/admin + فرع افتراضي (بدون بوابة دفع).",
       en: "SaaS onboarding: signup page plus restaurant/admin creation with a default branch (no payment gateway).",

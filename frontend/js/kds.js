@@ -948,6 +948,43 @@ async function loadOrders(since) {
   }
   lastOrderSync = data.server_time || new Date().toISOString();
   renderBoard(cachedOrders);
+  loadServiceRequests();
+}
+
+async function loadServiceRequests() {
+  const box = document.getElementById("serviceRequests");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/service-requests?status=open", { headers: authHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = data.requests || [];
+    box.replaceChildren();
+    if (list.length === 0) return;
+    const title = document.createElement("h3");
+    title.textContent = "Service requests";
+    box.append(title);
+    for (const r of list) {
+      const row = document.createElement("div");
+      row.className = "order-item";
+      row.textContent = `${r.table_number || ""} · ${r.kind}`;
+      const btn = document.createElement("button");
+      btn.className = "item-btn";
+      btn.textContent = "Done";
+      btn.addEventListener("click", async () => {
+        await fetch(`/api/service-requests/${r.id}`, {
+          method: "PATCH",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ status: "done" }),
+        });
+        loadServiceRequests();
+      });
+      row.append(btn);
+      box.append(row);
+    }
+  } catch (e) {
+    /* ignore */
+  }
 }
 
 // "All day": how many of each dish the line still has to make, added up over
