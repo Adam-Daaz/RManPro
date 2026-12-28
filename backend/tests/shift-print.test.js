@@ -95,9 +95,14 @@ describe("shift summary printing", () => {
     };
     const html = build(blind);
     expect(html).not.toContain(I18N.t("shift_expected_cash"));
+    expect(html).not.toContain(I18N.t("shift_cash_sales"));
+    expect(html).not.toContain(I18N.t("shift_cash_refunds"));
+    expect(html).not.toContain(I18N.t("shift_cash_drops"));
     expect(html).not.toContain(I18N.t("shift_counted_cash"));
     expect(html).not.toContain(`<span>${I18N.t("shift_difference")}</span>`);
     expect(html).not.toContain("miscount");
+    expect(html).toContain(I18N.t("shift_opening_cash"));
+    expect(html).toContain(I18N.t("shift_paid_out"));
     expect(html).toContain(I18N.t("shift_blind_hidden"));
     expect(html).not.toContain("NaN");
   });

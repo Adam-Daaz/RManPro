@@ -63,10 +63,16 @@ async function hideExpectedFor(req) {
   return blindCountEnabled(req.restaurant_id);
 }
 
+// On a blind count the cashier must not be able to derive the expected cash
+// from the drawer lines: hide every sales/refund/drop component. Opening cash
+// and paid-outs stay because the cashier entered them.
 function withoutExpected(drawer) {
   if (!drawer) return drawer;
   const copy = { ...drawer };
   delete copy.expected_cash;
+  delete copy.cash_sales;
+  delete copy.cash_refunds;
+  delete copy.cash_drops;
   return copy;
 }
 
@@ -115,19 +121,21 @@ async function shiftSummary(req, res) {
     );
 
     const blind = !privileged && (await blindCountEnabled(req.restaurant_id));
-    const safeDrawer = { ...drawer };
+    const safeDrawer = blind ? withoutExpected(drawer) : { ...drawer };
     const safeShift = { ...shift };
     if (blind) {
-      delete safeDrawer.expected_cash;
       safeShift.expected_cash = null;
       safeShift.difference = null;
       if (shift.status === "open") safeShift.counted_cash = null;
     }
+    const byMethod = methods.rows
+      .map((row) => ({ method: row.method, amount: Number(row.amount) }))
+      .filter((row) => !(blind && row.method === "cash"));
 
     res.json({
       shift: safeShift,
       drawer: safeDrawer,
-      by_method: methods.rows.map((row) => ({ method: row.method, amount: Number(row.amount) })),
+      by_method: byMethod,
       refunds_total: Number(refunds.rows[0].total),
       blind,
     });

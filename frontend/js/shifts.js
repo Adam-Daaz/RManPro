@@ -214,14 +214,17 @@ function renderShift() {
   const grid = document.getElementById("drawerGrid");
   grid.innerHTML = "";
   const d = drawer || {};
-  const tiles = [
-    stat("shift_cash_sales", money(d.cash_sales)),
-    stat("shift_cash_refunds", money(d.cash_refunds)),
-    stat("shift_paid_out", money(d.paid_out)),
-    stat("shift_cash_drops", money(d.cash_drops)),
-  ];
-  // Blind count: the expected cash tile is not shown at all, not an empty dash.
-  if (!blindMode) tiles.push(stat("shift_expected_cash", money(d.expected_cash)));
+  // Blind count: hide the expected cash and every sales/refund/drop line, so
+  // the cashier cannot add them up. Only paid-outs (their own entries) stay.
+  const tiles = blindMode
+    ? [stat("shift_paid_out", money(d.paid_out))]
+    : [
+        stat("shift_cash_sales", money(d.cash_sales)),
+        stat("shift_cash_refunds", money(d.cash_refunds)),
+        stat("shift_paid_out", money(d.paid_out)),
+        stat("shift_cash_drops", money(d.cash_drops)),
+        stat("shift_expected_cash", money(d.expected_cash)),
+      ];
   grid.append(...tiles);
   const blindNote = document.getElementById("blindNote");
   if (blindNote) blindNote.style.display = blindMode ? "block" : "none";
@@ -402,13 +405,19 @@ function buildShiftSummaryHtml(data) {
 
   const drawerLines = [
     line(t("shift_opening_cash"), money(has(d.opening_cash) ? d.opening_cash : shift.opening_cash)),
-    line(t("shift_cash_sales"), money(d.cash_sales)),
-    line(t("shift_cash_refunds"), money(d.cash_refunds)),
-    line(t("shift_paid_out"), money(d.paid_out)),
-    line(t("shift_cash_drops"), money(d.cash_drops)),
   ];
-  if (!blind && has(d.expected_cash)) {
-    drawerLines.push(line(t("shift_expected_cash"), money(d.expected_cash)));
+  if (!blind) {
+    drawerLines.push(
+      line(t("shift_cash_sales"), money(d.cash_sales)),
+      line(t("shift_cash_refunds"), money(d.cash_refunds)),
+      line(t("shift_paid_out"), money(d.paid_out)),
+      line(t("shift_cash_drops"), money(d.cash_drops))
+    );
+    if (has(d.expected_cash)) {
+      drawerLines.push(line(t("shift_expected_cash"), money(d.expected_cash)));
+    }
+  } else {
+    drawerLines.push(line(t("shift_paid_out"), money(d.paid_out)));
   }
 
   const closeLines = [];
@@ -424,7 +433,7 @@ function buildShiftSummaryHtml(data) {
       : "";
 
   const methodLines = ((data && data.by_method) || [])
-    .filter((m) => has(m.amount))
+    .filter((m) => has(m.amount) && !(blind && m.method === "cash"))
     .map((m) => line(payLabel(m.method), money(m.amount)));
 
   const lang = getLang();

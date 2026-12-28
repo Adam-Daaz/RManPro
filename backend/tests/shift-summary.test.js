@@ -105,6 +105,9 @@ describe("shift summary and blind count", () => {
     const current = await request(app).get("/api/shifts/current").set(auth(cashierToken));
     expect(current.status).toBe(200);
     expect(current.body.drawer.expected_cash).toBeUndefined();
+    expect(current.body.drawer.cash_sales).toBeUndefined();
+    expect(current.body.drawer.cash_refunds).toBeUndefined();
+    expect(current.body.drawer.cash_drops).toBeUndefined();
     expect(current.body.shift.expected_cash).toBeNull();
 
     const summary = await request(app)
@@ -113,8 +116,12 @@ describe("shift summary and blind count", () => {
     expect(summary.status).toBe(200);
     expect(summary.body.blind).toBe(true);
     expect(summary.body.drawer.expected_cash).toBeUndefined();
+    expect(summary.body.drawer.cash_sales).toBeUndefined();
+    expect(summary.body.drawer.cash_refunds).toBeUndefined();
+    expect(summary.body.drawer.cash_drops).toBeUndefined();
+    expect(summary.body.by_method.some((row) => row.method === "cash")).toBe(false);
     expect(summary.body.shift.expected_cash).toBeNull();
-    // The cashier still sees the drawer lines they can count themselves.
+    // The cashier still sees the drawer lines they entered themselves.
     expect(summary.body.drawer.opening_cash).toBe(500);
     expect(summary.body.drawer.paid_out).toBe(20);
 
@@ -123,6 +130,15 @@ describe("shift summary and blind count", () => {
       .set(auth(cashierToken));
     expect(movements.status).toBe(200);
     expect(movements.body.drawer.expected_cash).toBeUndefined();
+    expect(movements.body.drawer.cash_sales).toBeUndefined();
+
+    // The manager still sees every drawer component.
+    const full = await request(app)
+      .get(`/api/shifts/${shiftId}/summary`)
+      .set(auth(managerToken));
+    expect(full.body.drawer.cash_sales).toBe(0);
+    expect(full.body.drawer.cash_refunds).toBe(0);
+    expect(full.body.drawer.cash_drops).toBe(0);
   });
 
   it("still shows the expected cash to the manager and admin", async () => {
