@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-27T17:50:43.488Z",
+  "generatedAt": "2026-12-28T08:47:21.934Z",
   "files": 129,
-  "statements": 810,
+  "statements": 826,
   "counts": {
-    "SCOPED": 741,
-    "REVIEW": 55,
+    "SCOPED": 756,
+    "REVIEW": 56,
     "UNSCOPED": 14
   },
   "allowlistEntries": 62,
@@ -5094,7 +5094,7 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/invoices.js:c99b68a72a8b",
+      "id": "backend/src/controllers/invoices.js:39796b943756",
       "file": "backend/src/controllers/invoices.js",
       "line": 28,
       "function": "fetchOrderWithItems",
@@ -5103,8 +5103,8 @@
         "orders",
         "restaurants"
       ],
-      "sql": "SELECT o.*, r.name AS restaurant_name, r.legal_name, r.vat_number AS seller_vat, r.address AS seller_address, r.delivery_fee_taxable, r.service_charge_taxable FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1 AND...",
-      "hash": "c99b68a72a8b",
+      "sql": "SELECT o.*, r.name AS restaurant_name, r.legal_name, r.vat_number AS seller_vat, r.address AS seller_address, r.currency AS currency, r.delivery_fee_taxable, r.service_charge_taxable FROM orders o JOIN restaurants r ON r.id = o.restauran...",
+      "hash": "39796b943756",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -5277,7 +5277,7 @@
     {
       "id": "backend/src/controllers/invoices.js:ef77d7486839",
       "file": "backend/src/controllers/invoices.js",
-      "line": 383,
+      "line": 384,
       "function": "getQr",
       "class": "SCOPED",
       "tables": [
@@ -5292,7 +5292,7 @@
     {
       "id": "backend/src/controllers/invoices.js:ef77d7486839",
       "file": "backend/src/controllers/invoices.js",
-      "line": 398,
+      "line": 399,
       "function": "listReceiptDeliveries",
       "class": "SCOPED",
       "tables": [
@@ -5307,7 +5307,7 @@
     {
       "id": "backend/src/controllers/invoices.js:95108538e4ae",
       "file": "backend/src/controllers/invoices.js",
-      "line": 405,
+      "line": 406,
       "function": "listReceiptDeliveries",
       "class": "SCOPED",
       "tables": [
@@ -5322,7 +5322,7 @@
     {
       "id": "backend/src/controllers/invoices.js:3ebbe9f5450d",
       "file": "backend/src/controllers/invoices.js",
-      "line": 435,
+      "line": 436,
       "function": "listInvoices",
       "class": "SCOPED",
       "tables": [
@@ -5337,7 +5337,7 @@
     {
       "id": "backend/src/controllers/invoices.js:0820758fc660",
       "file": "backend/src/controllers/invoices.js",
-      "line": 450,
+      "line": 451,
       "function": "processSubmission",
       "class": "SCOPED",
       "tables": [
@@ -5352,7 +5352,7 @@
     {
       "id": "backend/src/controllers/invoices.js:ede9070e10cc",
       "file": "backend/src/controllers/invoices.js",
-      "line": 483,
+      "line": 484,
       "function": "processSubmission",
       "class": "SCOPED",
       "tables": [
@@ -5367,7 +5367,7 @@
     {
       "id": "backend/src/controllers/invoices.js:932de64848f7",
       "file": "backend/src/controllers/invoices.js",
-      "line": 504,
+      "line": 505,
       "function": "processSubmission",
       "class": "SCOPED",
       "tables": [
@@ -5382,7 +5382,7 @@
     {
       "id": "backend/src/controllers/invoices.js:c9942138b3c1",
       "file": "backend/src/controllers/invoices.js",
-      "line": 545,
+      "line": 546,
       "function": "processDueSubmissions",
       "class": "REVIEW",
       "tables": [
@@ -5390,14 +5390,14 @@
       ],
       "sql": "SELECT id, restaurant_id FROM invoice_submissions WHERE status = 'rejected' AND attempts < 10 AND (next_retry_at IS NULL OR next_retry_at <= now()) ORDER BY next_retry_at NULLS FIRST, created_at LIMIT $1",
       "hash": "c9942138b3c1",
-      "reason": "no tenant filter in the literal, but restaurant_id appears at line 545 in processDueSubmissions; confirm the statement is covered",
+      "reason": "no tenant filter in the literal, but restaurant_id appears at line 546 in processDueSubmissions; confirm the statement is covered",
       "allowed": true,
       "allowReason": "Scheduler: processDueSubmissions lists rejected invoice submissions for every tenant and calls processSubmission per row scoped, which checks restaurant_id. Uses systemPool (Phase 13 allowlist)."
     },
     {
       "id": "backend/src/controllers/invoices.js:b92abb480a4b",
       "file": "backend/src/controllers/invoices.js",
-      "line": 618,
+      "line": 619,
       "function": "onboardProductionCsid",
       "class": "SCOPED",
       "tables": [
@@ -5412,7 +5412,7 @@
     {
       "id": "backend/src/controllers/invoices.js:40e7c675a65b",
       "file": "backend/src/controllers/invoices.js",
-      "line": 653,
+      "line": 654,
       "function": "zatcaStatus",
       "class": "SCOPED",
       "tables": [
@@ -5427,7 +5427,7 @@
     {
       "id": "backend/src/controllers/invoices.js:defd28078e5b",
       "file": "backend/src/controllers/invoices.js",
-      "line": 700,
+      "line": 701,
       "function": "createCreditNote",
       "class": "SCOPED",
       "tables": [
@@ -5442,7 +5442,7 @@
     {
       "id": "backend/src/controllers/invoices.js:d7946c038974",
       "file": "backend/src/controllers/invoices.js",
-      "line": 712,
+      "line": 713,
       "function": "createCreditNote",
       "class": "SCOPED",
       "tables": [
@@ -5457,7 +5457,7 @@
     {
       "id": "backend/src/controllers/invoices.js:0651eb694462",
       "file": "backend/src/controllers/invoices.js",
-      "line": 725,
+      "line": 726,
       "function": "createCreditNote",
       "class": "SCOPED",
       "tables": [
@@ -5472,7 +5472,7 @@
     {
       "id": "backend/src/controllers/invoices.js:7980f874ced6",
       "file": "backend/src/controllers/invoices.js",
-      "line": 729,
+      "line": 730,
       "function": "createCreditNote",
       "class": "SCOPED",
       "tables": [
@@ -5487,7 +5487,7 @@
     {
       "id": "backend/src/controllers/invoices.js:264716c6cb3f",
       "file": "backend/src/controllers/invoices.js",
-      "line": 743,
+      "line": 744,
       "function": "createCreditNote",
       "class": "SCOPED",
       "tables": [
@@ -5502,7 +5502,7 @@
     {
       "id": "backend/src/controllers/invoices.js:96d0fd31c65f",
       "file": "backend/src/controllers/invoices.js",
-      "line": 769,
+      "line": 770,
       "function": "createCreditNote",
       "class": "SCOPED",
       "tables": [
@@ -5874,6 +5874,82 @@
       ],
       "sql": "SELECT c.id AS category_id, c.name AS category_name, c.name_en AS category_name_en, c.station, c.sort_order AS category_sort, m.id AS item_id, m.name AS item_name, m.name_en AS item_name_en, m.description, m.price, m.is_available, m.sort...",
       "hash": "4029f88b7b51",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/menu.js:e948292600fc",
+      "file": "backend/src/controllers/menu.js",
+      "line": 712,
+      "function": "listBranchPrices",
+      "class": "SCOPED",
+      "tables": [
+        "branches",
+        "menu_item_branch_prices"
+      ],
+      "sql": "SELECT b.id AS branch_id, b.name AS branch_name, p.price FROM branches b LEFT JOIN menu_item_branch_prices p ON p.branch_id = b.id AND p.menu_item_id = $2 AND p.restaurant_id = $1 WHERE b.restaurant_id = $1 ORDER BY b.is_default DESC, b....",
+      "hash": "e948292600fc",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/menu.js:622fd99069eb",
+      "file": "backend/src/controllers/menu.js",
+      "line": 743,
+      "function": "setBranchPrice",
+      "class": "SCOPED",
+      "tables": [
+        "branches"
+      ],
+      "sql": "SELECT 1 FROM branches WHERE id = $1 AND restaurant_id = $2",
+      "hash": "622fd99069eb",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/menu.js:396ff4311a92",
+      "file": "backend/src/controllers/menu.js",
+      "line": 750,
+      "function": "setBranchPrice",
+      "class": "SCOPED",
+      "tables": [
+        "menu_items"
+      ],
+      "sql": "SELECT 1 FROM menu_items WHERE id = $1 AND restaurant_id = $2",
+      "hash": "396ff4311a92",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/menu.js:19257b34d6b7",
+      "file": "backend/src/controllers/menu.js",
+      "line": 757,
+      "function": "setBranchPrice",
+      "class": "SCOPED",
+      "tables": [
+        "menu_item_branch_prices"
+      ],
+      "sql": "INSERT INTO menu_item_branch_prices (restaurant_id, menu_item_id, branch_id, price, updated_at) VALUES ($1, $2, $3, $4, now()) ON CONFLICT (restaurant_id, menu_item_id, branch_id) DO UPDATE SET price = EXCLUDED.price, updated_at = now()",
+      "hash": "19257b34d6b7",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/menu.js:24b7f38af32e",
+      "file": "backend/src/controllers/menu.js",
+      "line": 778,
+      "function": "deleteBranchPrice",
+      "class": "SCOPED",
+      "tables": [
+        "menu_item_branch_prices"
+      ],
+      "sql": "DELETE FROM menu_item_branch_prices WHERE restaurant_id = $1 AND menu_item_id = $2 AND branch_id = $3",
+      "hash": "24b7f38af32e",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -6638,16 +6714,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:0b3855f5c3e3",
+      "id": "backend/src/controllers/orders.js:350b4b16806e",
       "file": "backend/src/controllers/orders.js",
       "line": 189,
       "function": "insertOrderWithItems",
       "class": "SCOPED",
       "tables": [
+        "menu_item_branch_prices",
         "menu_items"
       ],
-      "sql": "SELECT name, price, is_available FROM menu_items WHERE id = $1 AND restaurant_id = $2",
-      "hash": "0b3855f5c3e3",
+      "sql": "SELECT mi.name, mi.price AS base_price, bp.price AS branch_price, COALESCE(bp.price, mi.price) AS price, mi.is_available FROM menu_items mi LEFT JOIN menu_item_branch_prices bp ON bp.menu_item_id = mi.id AND bp.branch_id = $3 AND bp.rest...",
+      "hash": "350b4b16806e",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -6655,7 +6732,7 @@
     {
       "id": "backend/src/controllers/orders.js:379381263620",
       "file": "backend/src/controllers/orders.js",
-      "line": 223,
+      "line": 235,
       "function": "insertOrderWithItems",
       "class": "SCOPED",
       "tables": [
@@ -6671,7 +6748,7 @@
     {
       "id": "backend/src/controllers/orders.js:74447771e1a8",
       "file": "backend/src/controllers/orders.js",
-      "line": 244,
+      "line": 256,
       "function": "insertOrderWithItems",
       "class": "SCOPED",
       "tables": [
@@ -6686,7 +6763,7 @@
     {
       "id": "backend/src/controllers/orders.js:db7f75004d4f",
       "file": "backend/src/controllers/orders.js",
-      "line": 252,
+      "line": 264,
       "function": "insertOrderWithItems",
       "class": "SCOPED",
       "tables": [
@@ -6701,7 +6778,7 @@
     {
       "id": "backend/src/controllers/orders.js:06b17d06f06f",
       "file": "backend/src/controllers/orders.js",
-      "line": 264,
+      "line": 276,
       "function": "insertOrderWithItems",
       "class": "SCOPED",
       "tables": [
@@ -6716,7 +6793,7 @@
     {
       "id": "backend/src/controllers/orders.js:622fd99069eb",
       "file": "backend/src/controllers/orders.js",
-      "line": 313,
+      "line": 325,
       "function": "createOrder",
       "class": "SCOPED",
       "tables": [
@@ -6731,7 +6808,7 @@
     {
       "id": "backend/src/controllers/orders.js:d88700353ede",
       "file": "backend/src/controllers/orders.js",
-      "line": 324,
+      "line": 336,
       "function": "createOrder",
       "class": "SCOPED",
       "tables": [
@@ -6746,7 +6823,7 @@
     {
       "id": "backend/src/controllers/orders.js:61b265411847",
       "file": "backend/src/controllers/orders.js",
-      "line": 331,
+      "line": 343,
       "function": "createOrder",
       "class": "SCOPED",
       "tables": [
@@ -6761,7 +6838,7 @@
     {
       "id": "backend/src/controllers/orders.js:6f9d135009f0",
       "file": "backend/src/controllers/orders.js",
-      "line": 422,
+      "line": 434,
       "function": "createOrder",
       "class": "SCOPED",
       "tables": [
@@ -6776,7 +6853,7 @@
     {
       "id": "backend/src/controllers/orders.js:1d3e2e744c00",
       "file": "backend/src/controllers/orders.js",
-      "line": 529,
+      "line": 541,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6791,7 +6868,7 @@
     {
       "id": "backend/src/controllers/orders.js:fafc9a9e6c17",
       "file": "backend/src/controllers/orders.js",
-      "line": 544,
+      "line": 556,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6806,7 +6883,7 @@
     {
       "id": "backend/src/controllers/orders.js:750c2aae33e9",
       "file": "backend/src/controllers/orders.js",
-      "line": 567,
+      "line": 579,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6821,7 +6898,7 @@
     {
       "id": "backend/src/controllers/orders.js:b509faf17f10",
       "file": "backend/src/controllers/orders.js",
-      "line": 625,
+      "line": 637,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6836,7 +6913,7 @@
     {
       "id": "backend/src/controllers/orders.js:28c563733d77",
       "file": "backend/src/controllers/orders.js",
-      "line": 692,
+      "line": 704,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6851,7 +6928,7 @@
     {
       "id": "backend/src/controllers/orders.js:165fcffe3eb1",
       "file": "backend/src/controllers/orders.js",
-      "line": 708,
+      "line": 720,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6866,7 +6943,7 @@
     {
       "id": "backend/src/controllers/orders.js:758035c13a6d",
       "file": "backend/src/controllers/orders.js",
-      "line": 739,
+      "line": 751,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6881,7 +6958,7 @@
     {
       "id": "backend/src/controllers/orders.js:4932732b2964",
       "file": "backend/src/controllers/orders.js",
-      "line": 785,
+      "line": 797,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6896,7 +6973,7 @@
     {
       "id": "backend/src/controllers/orders.js:30b75f12524f",
       "file": "backend/src/controllers/orders.js",
-      "line": 800,
+      "line": 812,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6911,7 +6988,7 @@
     {
       "id": "backend/src/controllers/orders.js:42e6ee35594f",
       "file": "backend/src/controllers/orders.js",
-      "line": 807,
+      "line": 819,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6926,7 +7003,7 @@
     {
       "id": "backend/src/controllers/orders.js:bb2ef7784292",
       "file": "backend/src/controllers/orders.js",
-      "line": 848,
+      "line": 860,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6941,7 +7018,7 @@
     {
       "id": "backend/src/controllers/orders.js:b9b9f001b119",
       "file": "backend/src/controllers/orders.js",
-      "line": 873,
+      "line": 885,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6957,7 +7034,7 @@
     {
       "id": "backend/src/controllers/orders.js:5b4d274aa0dd",
       "file": "backend/src/controllers/orders.js",
-      "line": 907,
+      "line": 919,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6972,7 +7049,7 @@
     {
       "id": "backend/src/controllers/orders.js:2900f21d3853",
       "file": "backend/src/controllers/orders.js",
-      "line": 915,
+      "line": 927,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -6987,7 +7064,7 @@
     {
       "id": "backend/src/controllers/orders.js:e887b815fddc",
       "file": "backend/src/controllers/orders.js",
-      "line": 941,
+      "line": 953,
       "function": "changeOrderStatus",
       "class": "SCOPED",
       "tables": [
@@ -7002,7 +7079,7 @@
     {
       "id": "backend/src/controllers/orders.js:0b95286f106b",
       "file": "backend/src/controllers/orders.js",
-      "line": 1060,
+      "line": 1072,
       "function": "lockedOrderRow",
       "class": "SCOPED",
       "tables": [
@@ -7017,7 +7094,7 @@
     {
       "id": "backend/src/controllers/orders.js:f50d32525547",
       "file": "backend/src/controllers/orders.js",
-      "line": 1068,
+      "line": 1080,
       "function": "lockedItemRow",
       "class": "SCOPED",
       "tables": [
@@ -7032,7 +7109,7 @@
     {
       "id": "backend/src/controllers/orders.js:f7b8487d1496",
       "file": "backend/src/controllers/orders.js",
-      "line": 1092,
+      "line": 1104,
       "function": "lineStatusUpdate",
       "class": "SCOPED",
       "tables": [
@@ -7047,7 +7124,7 @@
     {
       "id": "backend/src/controllers/orders.js:140e488b5014",
       "file": "backend/src/controllers/orders.js",
-      "line": 1116,
+      "line": 1128,
       "function": "insertItemStatusLog",
       "class": "SCOPED",
       "tables": [
@@ -7062,7 +7139,7 @@
     {
       "id": "backend/src/controllers/orders.js:b17e6df3713c",
       "file": "backend/src/controllers/orders.js",
-      "line": 1248,
+      "line": 1260,
       "function": "changeItemsStatus",
       "class": "SCOPED",
       "tables": [
@@ -7077,7 +7154,7 @@
     {
       "id": "backend/src/controllers/orders.js:e4e415a3f15b",
       "file": "backend/src/controllers/orders.js",
-      "line": 1344,
+      "line": 1356,
       "function": "cancelOrderItem",
       "class": "SCOPED",
       "tables": [
@@ -7092,7 +7169,7 @@
     {
       "id": "backend/src/controllers/orders.js:cfeb8dde02ec",
       "file": "backend/src/controllers/orders.js",
-      "line": 1384,
+      "line": 1396,
       "function": "cancelOrderItem",
       "class": "SCOPED",
       "tables": [
@@ -7107,7 +7184,7 @@
     {
       "id": "backend/src/controllers/orders.js:db7f75004d4f",
       "file": "backend/src/controllers/orders.js",
-      "line": 1418,
+      "line": 1430,
       "function": "cancelOrderItem",
       "class": "SCOPED",
       "tables": [
@@ -7122,7 +7199,7 @@
     {
       "id": "backend/src/controllers/orders.js:3ec864ad3be2",
       "file": "backend/src/controllers/orders.js",
-      "line": 1447,
+      "line": 1459,
       "function": "getOrderStatusHistory",
       "class": "SCOPED",
       "tables": [
@@ -7138,7 +7215,7 @@
     {
       "id": "backend/src/controllers/orders.js:8d6b68fb9981",
       "file": "backend/src/controllers/orders.js",
-      "line": 1551,
+      "line": 1563,
       "function": "filterSql",
       "class": "SCOPED",
       "tables": [
@@ -7153,7 +7230,7 @@
     {
       "id": "backend/src/controllers/orders.js:ab9e4f33e514",
       "file": "backend/src/controllers/orders.js",
-      "line": 1557,
+      "line": 1569,
       "function": "filterSql",
       "class": "SCOPED",
       "tables": [
@@ -7169,7 +7246,7 @@
     {
       "id": "backend/src/controllers/orders.js:72109918b537",
       "file": "backend/src/controllers/orders.js",
-      "line": 1574,
+      "line": 1586,
       "function": "ids",
       "class": "SCOPED",
       "tables": [
@@ -7186,31 +7263,32 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:0b95286f106b",
+      "id": "backend/src/controllers/orders.js:b10519023748",
       "file": "backend/src/controllers/orders.js",
-      "line": 1681,
+      "line": 1693,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
         "orders"
       ],
-      "sql": "SELECT id, status, payment_status FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
-      "hash": "0b95286f106b",
+      "sql": "SELECT id, status, payment_status, branch_id FROM orders WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+      "hash": "b10519023748",
       "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/orders.js:0b3855f5c3e3",
+      "id": "backend/src/controllers/orders.js:9669d5c5eb63",
       "file": "backend/src/controllers/orders.js",
-      "line": 1714,
+      "line": 1726,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
+        "menu_item_branch_prices",
         "menu_items"
       ],
-      "sql": "SELECT name, price, is_available FROM menu_items WHERE id = $1 AND restaurant_id = $2",
-      "hash": "0b3855f5c3e3",
+      "sql": "SELECT mi.name, COALESCE(bp.price, mi.price) AS price, mi.is_available FROM menu_items mi LEFT JOIN menu_item_branch_prices bp ON bp.menu_item_id = mi.id AND bp.branch_id = $3 AND bp.restaurant_id = mi.restaurant_id WHERE mi.id = $1 AND ...",
+      "hash": "9669d5c5eb63",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -7218,7 +7296,7 @@
     {
       "id": "backend/src/controllers/orders.js:9c6540ddf632",
       "file": "backend/src/controllers/orders.js",
-      "line": 1742,
+      "line": 1758,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
@@ -7233,7 +7311,7 @@
     {
       "id": "backend/src/controllers/orders.js:db7f75004d4f",
       "file": "backend/src/controllers/orders.js",
-      "line": 1770,
+      "line": 1786,
       "function": "addOrderItems",
       "class": "SCOPED",
       "tables": [
@@ -7248,7 +7326,7 @@
     {
       "id": "backend/src/controllers/orders.js:81b63b489bae",
       "file": "backend/src/controllers/orders.js",
-      "line": 1831,
+      "line": 1847,
       "function": "createPublicOrder",
       "class": "REVIEW",
       "tables": [
@@ -7256,21 +7334,23 @@
       ],
       "sql": "SELECT restaurant_id FROM tables WHERE id = $1",
       "hash": "81b63b489bae",
-      "reason": "primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1831",
+      "reason": "primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1847",
       "allowed": true,
       "allowReason": "Public self-order: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client."
     },
     {
-      "id": "backend/src/controllers/orders.js:bfba5c50e5db",
+      "id": "backend/src/controllers/orders.js:14af5888e0bc",
       "file": "backend/src/controllers/orders.js",
-      "line": 1865,
+      "line": 1881,
       "function": "createPublicOrderForRestaurant",
       "class": "SCOPED",
       "tables": [
+        "branches",
+        "menu_item_branch_prices",
         "menu_items"
       ],
-      "sql": "SELECT id, price, is_available, is_active FROM menu_items WHERE id = $1 AND restaurant_id = $2",
-      "hash": "bfba5c50e5db",
+      "sql": "SELECT mi.id, COALESCE(bp.price, mi.price) AS price, mi.is_available, mi.is_active FROM menu_items mi LEFT JOIN menu_item_branch_prices bp ON bp.menu_item_id = mi.id AND bp.restaurant_id = mi.restaurant_id AND bp.branch_id = (SELECT id F...",
+      "hash": "14af5888e0bc",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -7278,7 +7358,7 @@
     {
       "id": "backend/src/controllers/orders.js:d88700353ede",
       "file": "backend/src/controllers/orders.js",
-      "line": 1885,
+      "line": 1906,
       "function": "pricedItems",
       "class": "SCOPED",
       "tables": [
@@ -7293,7 +7373,7 @@
     {
       "id": "backend/src/controllers/orders.js:61b265411847",
       "file": "backend/src/controllers/orders.js",
-      "line": 1892,
+      "line": 1913,
       "function": "pricedItems",
       "class": "SCOPED",
       "tables": [
@@ -7308,7 +7388,7 @@
     {
       "id": "backend/src/controllers/orders.js:6f9d135009f0",
       "file": "backend/src/controllers/orders.js",
-      "line": 1946,
+      "line": 1967,
       "function": "pricedItems",
       "class": "SCOPED",
       "tables": [
@@ -7323,7 +7403,7 @@
     {
       "id": "backend/src/controllers/orders.js:02d363195ca2",
       "file": "backend/src/controllers/orders.js",
-      "line": 1997,
+      "line": 2018,
       "function": "publicOrderStatus",
       "class": "REVIEW",
       "tables": [
@@ -7331,14 +7411,14 @@
       ],
       "sql": "SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1",
       "hash": "02d363195ca2",
-      "reason": "primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 1997",
+      "reason": "primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2018",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/orders.js:d11c506c3b85",
       "file": "backend/src/controllers/orders.js",
-      "line": 2049,
+      "line": 2070,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7353,7 +7433,7 @@
     {
       "id": "backend/src/controllers/orders.js:eff6812e1d5d",
       "file": "backend/src/controllers/orders.js",
-      "line": 2063,
+      "line": 2084,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7368,7 +7448,7 @@
     {
       "id": "backend/src/controllers/orders.js:3114c64f06ac",
       "file": "backend/src/controllers/orders.js",
-      "line": 2070,
+      "line": 2091,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7383,7 +7463,7 @@
     {
       "id": "backend/src/controllers/orders.js:5c9a45e0e6bd",
       "file": "backend/src/controllers/orders.js",
-      "line": 2077,
+      "line": 2098,
       "function": "accrueLoyaltyForOrder",
       "class": "SCOPED",
       "tables": [
@@ -7398,7 +7478,7 @@
     {
       "id": "backend/src/controllers/orders.js:aa8b214e06c1",
       "file": "backend/src/controllers/orders.js",
-      "line": 2099,
+      "line": 2120,
       "function": "lockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7413,7 +7493,7 @@
     {
       "id": "backend/src/controllers/orders.js:1fdb852769c8",
       "file": "backend/src/controllers/orders.js",
-      "line": 2116,
+      "line": 2137,
       "function": "lockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7428,7 +7508,7 @@
     {
       "id": "backend/src/controllers/orders.js:95c2fd6380d6",
       "file": "backend/src/controllers/orders.js",
-      "line": 2120,
+      "line": 2141,
       "function": "lockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7443,7 +7523,7 @@
     {
       "id": "backend/src/controllers/orders.js:e9513727c202",
       "file": "backend/src/controllers/orders.js",
-      "line": 2152,
+      "line": 2173,
       "function": "unlockOrder",
       "class": "SCOPED",
       "tables": [
@@ -7458,7 +7538,7 @@
     {
       "id": "backend/src/controllers/orders.js:e887b815fddc",
       "file": "backend/src/controllers/orders.js",
-      "line": 2164,
+      "line": 2185,
       "function": "unlockOrder",
       "class": "SCOPED",
       "tables": [
@@ -10228,6 +10308,51 @@
       "allowReason": "Update of the tenant row (restaurants) by the id the controller already chose. No scoped read appears first in the function, so a job that walks every row could hit this; confirm the route only runs with a trusted restaurant id."
     },
     {
+      "id": "backend/src/controllers/settings.js:b6aa5226acf4",
+      "file": "backend/src/controllers/settings.js",
+      "line": 240,
+      "function": "getShiftSettings",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT settings FROM restaurants WHERE id = $1",
+      "hash": "b6aa5226acf4",
+      "reason": "read or write of the tenant row (restaurants) by its own id in getShiftSettings; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/settings.js:b6aa5226acf4",
+      "file": "backend/src/controllers/settings.js",
+      "line": 261,
+      "function": "updateShiftSettings",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT settings FROM restaurants WHERE id = $1",
+      "hash": "b6aa5226acf4",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateShiftSettings; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/settings.js:642224fe8e41",
+      "file": "backend/src/controllers/settings.js",
+      "line": 270,
+      "function": "updateShiftSettings",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
+      "hash": "642224fe8e41",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateShiftSettings; the parent row was read scoped at line 262",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/controllers/shifts.js:3e97af6a9e21",
       "file": "backend/src/controllers/shifts.js",
       "line": 25,
@@ -10246,9 +10371,70 @@
       "allowReason": ""
     },
     {
+      "id": "backend/src/controllers/shifts.js:b6aa5226acf4",
+      "file": "backend/src/controllers/shifts.js",
+      "line": 54,
+      "function": "blindCountEnabled",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT settings FROM restaurants WHERE id = $1",
+      "hash": "b6aa5226acf4",
+      "reason": "read or write of the tenant row (restaurants) by its own id in blindCountEnabled; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/shifts.js:74d16d51644c",
+      "file": "backend/src/controllers/shifts.js",
+      "line": 82,
+      "function": "shiftSummary",
+      "class": "SCOPED",
+      "tables": [
+        "shifts",
+        "staff"
+      ],
+      "sql": "SELECT s.id, s.staff_id, s.opened_at, s.closed_at, s.opening_cash, s.expected_cash, s.counted_cash, s.difference, s.difference_note, s.status, st.name AS staff_name FROM shifts s LEFT JOIN staff st ON st.id = s.staff_id AND st.restaurant...",
+      "hash": "74d16d51644c",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/shifts.js:a16b3db069be",
+      "file": "backend/src/controllers/shifts.js",
+      "line": 103,
+      "function": "shiftSummary",
+      "class": "SCOPED",
+      "tables": [
+        "payments"
+      ],
+      "sql": "SELECT p.method, COALESCE(SUM(p.amount), 0) AS amount FROM payments p WHERE p.shift_id = $1 AND p.restaurant_id = $2 GROUP BY p.method ORDER BY p.method",
+      "hash": "a16b3db069be",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/shifts.js:2439f6a50615",
+      "file": "backend/src/controllers/shifts.js",
+      "line": 111,
+      "function": "shiftSummary",
+      "class": "SCOPED",
+      "tables": [
+        "refunds"
+      ],
+      "sql": "SELECT COALESCE(SUM(r.amount), 0) AS total FROM refunds r WHERE r.shift_id = $1 AND r.restaurant_id = $2 AND r.status = 'approved'",
+      "hash": "2439f6a50615",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/controllers/shifts.js:088cf070d035",
       "file": "backend/src/controllers/shifts.js",
-      "line": 60,
+      "line": 146,
       "function": "currentShift",
       "class": "SCOPED",
       "tables": [
@@ -10264,7 +10450,7 @@
     {
       "id": "backend/src/controllers/shifts.js:47941375ace1",
       "file": "backend/src/controllers/shifts.js",
-      "line": 106,
+      "line": 196,
       "function": "openShift",
       "class": "SCOPED",
       "tables": [
@@ -10279,7 +10465,7 @@
     {
       "id": "backend/src/controllers/shifts.js:f0f12bdb1edf",
       "file": "backend/src/controllers/shifts.js",
-      "line": 114,
+      "line": 204,
       "function": "openShift",
       "class": "SCOPED",
       "tables": [
@@ -10294,7 +10480,7 @@
     {
       "id": "backend/src/controllers/shifts.js:8333907a7ad8",
       "file": "backend/src/controllers/shifts.js",
-      "line": 128,
+      "line": 218,
       "function": "openShift",
       "class": "SCOPED",
       "tables": [
@@ -10309,7 +10495,7 @@
     {
       "id": "backend/src/controllers/shifts.js:e2415a6a0b92",
       "file": "backend/src/controllers/shifts.js",
-      "line": 180,
+      "line": 270,
       "function": "closeShift",
       "class": "SCOPED",
       "tables": [
@@ -10324,7 +10510,7 @@
     {
       "id": "backend/src/controllers/shifts.js:a16d42a6377c",
       "file": "backend/src/controllers/shifts.js",
-      "line": 215,
+      "line": 305,
       "function": "closeShift",
       "class": "SCOPED",
       "tables": [
@@ -10342,7 +10528,7 @@
     {
       "id": "backend/src/controllers/shifts.js:95c2fd6380d6",
       "file": "backend/src/controllers/shifts.js",
-      "line": 284,
+      "line": 374,
       "function": "closeShift",
       "class": "SCOPED",
       "tables": [
@@ -10357,7 +10543,7 @@
     {
       "id": "backend/src/controllers/shifts.js:b1651910c110",
       "file": "backend/src/controllers/shifts.js",
-      "line": 286,
+      "line": 376,
       "function": "closeShift",
       "class": "SCOPED",
       "tables": [
@@ -10372,7 +10558,7 @@
     {
       "id": "backend/src/controllers/shifts.js:cbe39ef228aa",
       "file": "backend/src/controllers/shifts.js",
-      "line": 332,
+      "line": 435,
       "function": "listShifts",
       "class": "SCOPED",
       "tables": [
@@ -10388,7 +10574,7 @@
     {
       "id": "backend/src/controllers/shifts.js:3bc85142a4a9",
       "file": "backend/src/controllers/shifts.js",
-      "line": 366,
+      "line": 469,
       "function": "shiftOrders",
       "class": "SCOPED",
       "tables": [
@@ -10404,7 +10590,7 @@
     {
       "id": "backend/src/controllers/shifts.js:1d496f17a3fa",
       "file": "backend/src/controllers/shifts.js",
-      "line": 399,
+      "line": 502,
       "function": "differenceReport",
       "class": "SCOPED",
       "tables": [
@@ -10419,7 +10605,7 @@
     {
       "id": "backend/src/controllers/shifts.js:91e75b15ded0",
       "file": "backend/src/controllers/shifts.js",
-      "line": 414,
+      "line": 517,
       "function": "listMovementsFor",
       "class": "SCOPED",
       "tables": [
@@ -10435,7 +10621,7 @@
     {
       "id": "backend/src/controllers/shifts.js:c65aab43a87e",
       "file": "backend/src/controllers/shifts.js",
-      "line": 444,
+      "line": 547,
       "function": "createCashMovement",
       "class": "SCOPED",
       "tables": [
@@ -10450,7 +10636,7 @@
     {
       "id": "backend/src/controllers/shifts.js:46e83d2d203e",
       "file": "backend/src/controllers/shifts.js",
-      "line": 497,
+      "line": 600,
       "function": "createCashMovement",
       "class": "SCOPED",
       "tables": [
@@ -10465,7 +10651,7 @@
     {
       "id": "backend/src/controllers/shifts.js:81fab2a13dd5",
       "file": "backend/src/controllers/shifts.js",
-      "line": 543,
+      "line": 651,
       "function": "listCashMovements",
       "class": "SCOPED",
       "tables": [
@@ -10675,7 +10861,7 @@
     {
       "id": "backend/src/controllers/staff.js:622fd99069eb",
       "file": "backend/src/controllers/staff.js",
-      "line": 39,
+      "line": 41,
       "function": "branchBelongsToRestaurant",
       "class": "SCOPED",
       "tables": [
@@ -10688,32 +10874,32 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/staff.js:e3bc41543277",
+      "id": "backend/src/controllers/staff.js:52bb4a3344c2",
       "file": "backend/src/controllers/staff.js",
-      "line": 48,
+      "line": 50,
       "function": "listStaff",
       "class": "SCOPED",
       "tables": [
         "branches",
         "staff"
       ],
-      "sql": "SELECT s.id, s.name, s.phone, s.role, s.monthly_salary, s.hired_at, s.branch_id, b.name AS branch_name, s.last_login_at, s.is_active, s.created_at FROM staff s LEFT JOIN branches b ON b.id = s.branch_id WHERE s.restaurant_id = $1 ORDER B...",
-      "hash": "e3bc41543277",
+      "sql": "SELECT s.id, s.name, s.phone, s.role, s.monthly_salary, s.hired_at, s.branch_id, b.name AS branch_name, s.last_login_at, s.is_active, s.created_at, s.availability FROM staff s LEFT JOIN branches b ON b.id = s.branch_id WHERE s.restaurant...",
+      "hash": "52bb4a3344c2",
       "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/staff.js:0aa9d1806670",
+      "id": "backend/src/controllers/staff.js:d5e979ac2a8b",
       "file": "backend/src/controllers/staff.js",
-      "line": 82,
+      "line": 84,
       "function": "createStaff",
       "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "INSERT INTO staff (restaurant_id, name, phone, role, password_hash, pin_hash, monthly_salary, hired_at, is_active, branch_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9) RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, ...",
-      "hash": "0aa9d1806670",
+      "sql": "INSERT INTO staff (restaurant_id, name, phone, role, password_hash, pin_hash, monthly_salary, hired_at, is_active, branch_id, availability) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9,$10) RETURNING id, name, phone, role, monthly_salary, hir...",
+      "hash": "d5e979ac2a8b",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -10721,7 +10907,7 @@
     {
       "id": "backend/src/controllers/staff.js:9cda9758bf4a",
       "file": "backend/src/controllers/staff.js",
-      "line": 113,
+      "line": 115,
       "function": "updateStaff",
       "class": "SCOPED",
       "tables": [
@@ -10734,16 +10920,16 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/staff.js:1409e69ae716",
+      "id": "backend/src/controllers/staff.js:a00600553200",
       "file": "backend/src/controllers/staff.js",
-      "line": 149,
+      "line": 152,
       "function": "setField",
       "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "UPDATE staff SET ? WHERE id = $? AND restaurant_id = $? RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, branch_id, created_at, updated_at",
-      "hash": "1409e69ae716",
+      "sql": "UPDATE staff SET ? WHERE id = $? AND restaurant_id = $? RETURNING id, name, phone, role, monthly_salary, hired_at, is_active, branch_id, availability, created_at, updated_at",
+      "hash": "a00600553200",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -10751,7 +10937,7 @@
     {
       "id": "backend/src/controllers/staff.js:98b3254fd416",
       "file": "backend/src/controllers/staff.js",
-      "line": 170,
+      "line": 173,
       "function": "deleteStaff",
       "class": "SCOPED",
       "tables": [
@@ -10766,7 +10952,7 @@
     {
       "id": "backend/src/controllers/staff.js:aeadd8bf2b07",
       "file": "backend/src/controllers/staff.js",
-      "line": 194,
+      "line": 197,
       "function": "listSchedules",
       "class": "SCOPED",
       "tables": [
@@ -10782,7 +10968,7 @@
     {
       "id": "backend/src/controllers/staff.js:f49072b8f238",
       "file": "backend/src/controllers/staff.js",
-      "line": 221,
+      "line": 224,
       "function": "createSchedule",
       "class": "SCOPED",
       "tables": [
@@ -10797,7 +10983,7 @@
     {
       "id": "backend/src/controllers/staff.js:2c62c3fb2516",
       "file": "backend/src/controllers/staff.js",
-      "line": 228,
+      "line": 231,
       "function": "createSchedule",
       "class": "SCOPED",
       "tables": [
@@ -10812,7 +10998,7 @@
     {
       "id": "backend/src/controllers/staff.js:be8f695e5bf8",
       "file": "backend/src/controllers/staff.js",
-      "line": 243,
+      "line": 246,
       "function": "deleteSchedule",
       "class": "SCOPED",
       "tables": [
@@ -10827,7 +11013,7 @@
     {
       "id": "backend/src/controllers/staff.js:47941375ace1",
       "file": "backend/src/controllers/staff.js",
-      "line": 264,
+      "line": 267,
       "function": "checkIn",
       "class": "SCOPED",
       "tables": [
@@ -10842,7 +11028,7 @@
     {
       "id": "backend/src/controllers/staff.js:6c0de840fece",
       "file": "backend/src/controllers/staff.js",
-      "line": 272,
+      "line": 275,
       "function": "checkIn",
       "class": "SCOPED",
       "tables": [
@@ -10857,7 +11043,7 @@
     {
       "id": "backend/src/controllers/staff.js:51d48a9f2e66",
       "file": "backend/src/controllers/staff.js",
-      "line": 280,
+      "line": 283,
       "function": "checkIn",
       "class": "SCOPED",
       "tables": [
@@ -10872,7 +11058,7 @@
     {
       "id": "backend/src/controllers/staff.js:4eae28bc080d",
       "file": "backend/src/controllers/staff.js",
-      "line": 300,
+      "line": 303,
       "function": "checkOut",
       "class": "SCOPED",
       "tables": [
@@ -10887,7 +11073,7 @@
     {
       "id": "backend/src/controllers/staff.js:b219398bd63b",
       "file": "backend/src/controllers/staff.js",
-      "line": 325,
+      "line": 328,
       "function": "getAttendance",
       "class": "SCOPED",
       "tables": [
@@ -10902,7 +11088,7 @@
     {
       "id": "backend/src/controllers/staff.js:9385788f19d4",
       "file": "backend/src/controllers/staff.js",
-      "line": 342,
+      "line": 345,
       "function": "getPayroll",
       "class": "SCOPED",
       "tables": [
@@ -10911,6 +11097,36 @@
       ],
       "sql": "SELECT s.id, s.name, s.role, s.monthly_salary, COUNT(a.id)::int AS days_present, COALESCE(SUM(EXTRACT(EPOCH FROM (a.check_out - a.check_in))/3600), 0) AS hours_worked FROM staff s LEFT JOIN attendance a ON a.staff_id = s.id AND to_char(a...",
       "hash": "9385788f19d4",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/staff.js:77c2ff5e6192",
+      "file": "backend/src/controllers/staff.js",
+      "line": 373,
+      "function": "suggestSchedule",
+      "class": "SCOPED",
+      "tables": [
+        "orders"
+      ],
+      "sql": "SELECT EXTRACT(DOW FROM o.created_at)::int AS dow, EXTRACT(HOUR FROM o.created_at)::int AS hr, COUNT(*)::int AS orders FROM orders o WHERE o.restaurant_id = $1 AND o.created_at >= now() - interval '8 weeks' GROUP BY 1, 2",
+      "hash": "77c2ff5e6192",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/staff.js:34ce8e433ed4",
+      "file": "backend/src/controllers/staff.js",
+      "line": 386,
+      "function": "suggestSchedule",
+      "class": "SCOPED",
+      "tables": [
+        "staff"
+      ],
+      "sql": "SELECT id, name, role, monthly_salary, hourly_rate, availability FROM staff WHERE restaurant_id = $1 AND is_active = TRUE",
+      "hash": "34ce8e433ed4",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -11341,6 +11557,36 @@
       "sql": "SELECT * FROM restaurants WHERE id = $1",
       "hash": "c62224f52b7c",
       "reason": "read or write of the tenant row (restaurants) by its own id in exportTenant; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 175,
+      "function": "selfServeSignup",
+      "class": "REVIEW",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id",
+      "hash": "663e3f8cef0b",
+      "reason": "statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:b99020423649",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 183,
+      "function": "selfServeSignup",
+      "class": "SCOPED",
+      "tables": [
+        "staff"
+      ],
+      "sql": "INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active) VALUES ($1, $2, $3, 'admin', $4, TRUE) RETURNING id",
+      "hash": "b99020423649",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },

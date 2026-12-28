@@ -11,6 +11,8 @@ const {
   runAlertsNow,
   getCurrencySettings,
   updateCurrencySettings,
+  getShiftSettings,
+  updateShiftSettings,
 } = require("../controllers/settings");
 
 const router = express.Router();
@@ -51,6 +53,20 @@ router.patch(
   authenticateToken,
   authorizeRoles("admin", "manager"),
   updateCurrencySettings
+);
+
+// Shift settings: the blind count hides the expected cash from the cashier.
+router.get(
+  "/shifts",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  getShiftSettings
+);
+router.patch(
+  "/shifts",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  updateShiftSettings
 );
 
 module.exports = router;

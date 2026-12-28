@@ -502,6 +502,35 @@ if (document.getElementById("aggChannelForm")) {
   });
 }
 
+async function loadShiftSettings() {
+  const box = document.getElementById("blindCount");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/settings/shifts", { headers: OpUI.authHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+    box.checked = data.blind_count === true;
+  } catch (err) {
+    /* the page still works with the default (off) */
+  }
+}
+
+function wireShiftSettings() {
+  const box = document.getElementById("blindCount");
+  if (!box) return;
+  box.addEventListener("change", async () => {
+    try {
+      const result = await OpUI.api("PATCH", "/api/settings/shifts", { blind_count: box.checked });
+      if (!result.ok) throw new Error(result.error || t("operation_failed"));
+      OpUI.showMsg("msg", t("shift_blind_saved"));
+      await loadShiftSettings();
+    } catch (err) {
+      OpUI.showMsg("msg", err.message || t("operation_failed"), true);
+      await loadShiftSettings();
+    }
+  });
+}
+
 // Role-based access is enforced once by the page guard in nav.js.
 if (!OpUI.currentUser()) {
   window.location.href = "/login.html";
@@ -509,6 +538,8 @@ if (!OpUI.currentUser()) {
   document.getElementById("unitKindSelect").innerHTML = stationChoices();
   loadUnits();
   loadAutoTickets();
+  loadShiftSettings();
+  wireShiftSettings();
   loadCancelReasons();
   loadChecklists();
   loadAggMenuItems().then(loadAggChannels);

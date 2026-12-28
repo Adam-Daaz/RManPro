@@ -1,11 +1,11 @@
 # Tenant audit report (generated)
 
-Scanned 129 files in `backend/src`: **810 statements** touch a tenant table.
+Scanned 129 files in `backend/src`: **826 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 741 | filters or inserts `restaurant_id` |
-| REVIEW | 55 | primary-key lookup or run-time WHERE; needs the named guard |
+| SCOPED | 756 | filters or inserts `restaurant_id` |
+| REVIEW | 56 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 14 | no tenant filter in the statement |
 
 Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
@@ -32,7 +32,7 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/inventory.js` | 128 | 104 | 23 | 1 | 0 |
 | `backend/src/controllers/invoices.js` | 28 | 27 | 1 | 0 | 0 |
 | `backend/src/controllers/margin.js` | 5 | 5 | 0 | 0 | 0 |
-| `backend/src/controllers/menu.js` | 19 | 18 | 1 | 0 | 0 |
+| `backend/src/controllers/menu.js` | 24 | 23 | 1 | 0 | 0 |
 | `backend/src/controllers/mfa.js` | 17 | 17 | 0 | 0 | 0 |
 | `backend/src/controllers/modifiers.js` | 17 | 17 | 0 | 0 | 0 |
 | `backend/src/controllers/monitoring.js` | 7 | 7 | 0 | 0 | 0 |
@@ -45,15 +45,15 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/recipes.js` | 53 | 51 | 2 | 0 | 0 |
 | `backend/src/controllers/reports.js` | 32 | 32 | 0 | 0 | 0 |
 | `backend/src/controllers/reservations.js` | 15 | 14 | 0 | 1 | 0 |
-| `backend/src/controllers/settings.js` | 8 | 7 | 0 | 1 | 0 |
-| `backend/src/controllers/shifts.js` | 16 | 16 | 0 | 0 | 0 |
+| `backend/src/controllers/settings.js` | 11 | 10 | 0 | 1 | 0 |
+| `backend/src/controllers/shifts.js` | 20 | 20 | 0 | 0 | 0 |
 | `backend/src/controllers/splits.js` | 13 | 13 | 0 | 0 | 0 |
-| `backend/src/controllers/staff.js` | 16 | 16 | 0 | 0 | 0 |
+| `backend/src/controllers/staff.js` | 18 | 18 | 0 | 0 | 0 |
 | `backend/src/controllers/stock-variance.js` | 7 | 7 | 0 | 0 | 0 |
 | `backend/src/controllers/suppliers.js` | 9 | 8 | 1 | 0 | 0 |
 | `backend/src/controllers/sync.js` | 4 | 4 | 0 | 0 | 0 |
 | `backend/src/controllers/tables.js` | 3 | 3 | 0 | 0 | 0 |
-| `backend/src/controllers/tenants.js` | 5 | 2 | 1 | 2 | 0 |
+| `backend/src/controllers/tenants.js` | 7 | 3 | 2 | 2 | 0 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/error-log.js` | 8 | 4 | 4 | 0 | 0 |
@@ -97,6 +97,7 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | Critical (write) | `backend/src/controllers/recipes.js:731` | placeholders | recipes | filter built at run time in placeholders; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (?) RETURNING id` |
 | Critical (write) | `backend/src/controllers/recipes.js:1695` | defaultDish | recipes | filter built at run time in defaultDish; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (${cols.map((_, i) =>` |
 | Critical (write) | `backend/src/controllers/tenants.js:30` | provisionTenant | restaurants | statement built by a helper in provisionTenant; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id` |
+| Critical (write) | `backend/src/controllers/tenants.js:175` | selfServeSignup | restaurants | statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id` |
 | Critical (write) | `backend/src/lib/error-log.js:68` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log WHERE resolved_at IS NOT NULL AND resolved_at < now() - make_interval(days => $1)` |
 | Critical (write) | `backend/src/lib/error-log.js:75` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log e USING ( SELECT id FROM ( SELECT id, row_number() OVER (PARTITION BY restaurant_id ORDER BY at DESC) AS rn FROM error_log ) ranked WHERE rn > $1 ) extra WHERE e.id = extra.id` |
 | Critical (write) | `backend/src/lib/error-log.js:88` | prune | tenant_metrics_windows | no tenant filter in the literal, but restaurant_id appears at line 78 in prune; confirm the statement is covered | `DELETE FROM tenant_metrics_windows WHERE window_start < now() - make_interval(days => $1)` |
@@ -129,10 +130,10 @@ Allowlist: 62 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/inventory.js:2045` | listInventoryCounts | branches, inventory_count_items, inventory_counts | filter built at run time in listInventoryCounts; confirm the added condition includes restaurant_id | `SELECT c.id, c.restaurant_id, c.branch_id, b.name AS branch_name, c.count_date, c.status, c.notes, c.created_by, c.posted_by, c.posted_at, c.created_at, c.updated_at, (SELECT COUNT(*)::int FROM inventory_count_items ci WHERE ci.count_id ...` |
 | High (read) | `backend/src/controllers/inventory.js:2259` | postInventoryCount | inventory_count_items | child table (inventory_count_items) in postInventoryCount; ownership comes from the parent row chosen by the caller | `SELECT ci.id, ci.inventory_item_id, ci.book_quantity, ci.actual_quantity FROM inventory_count_items ci WHERE ci.count_id = $1 ORDER BY ci.created_at, ci.id` |
 | High (read) | `backend/src/controllers/inventory.js:3095` | wasteReport | inventory_items, inventory_waste_movements | filter built at run time in wasteReport; confirm the added condition includes restaurant_id | `SELECT i.id AS item_id, i.name AS item_name, i.unit, DATE(it.created_at) AS day, SUM(it.waste_qty)::numeric AS qty, SUM(it.waste_qty * COALESCE(i.unit_cost,0))::numeric AS cost FROM inventory_waste_movements it JOIN inventory_items i ON ...` |
-| High (read) | `backend/src/controllers/invoices.js:545` | processDueSubmissions | invoice_submissions | no tenant filter in the literal, but restaurant_id appears at line 545 in processDueSubmissions; confirm the statement is covered | `SELECT id, restaurant_id FROM invoice_submissions WHERE status = 'rejected' AND attempts < 10 AND (next_retry_at IS NULL OR next_retry_at <= now()) ORDER BY next_retry_at NULLS FIRST, created_at LIMIT $1` |
+| High (read) | `backend/src/controllers/invoices.js:546` | processDueSubmissions | invoice_submissions | no tenant filter in the literal, but restaurant_id appears at line 546 in processDueSubmissions; confirm the statement is covered | `SELECT id, restaurant_id FROM invoice_submissions WHERE status = 'rejected' AND attempts < 10 AND (next_retry_at IS NULL OR next_retry_at <= now()) ORDER BY next_retry_at NULLS FIRST, created_at LIMIT $1` |
 | High (read) | `backend/src/controllers/menu.js:625` | publicMenu | tables | primary-key lookup in publicMenu; nearest restaurant_id mention at line 625 | `SELECT restaurant_id, table_number FROM tables WHERE id = $1` |
-| High (read) | `backend/src/controllers/orders.js:1831` | createPublicOrder | tables | primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1831 | `SELECT restaurant_id FROM tables WHERE id = $1` |
-| High (read) | `backend/src/controllers/orders.js:1997` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 1997 | `SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
+| High (read) | `backend/src/controllers/orders.js:1847` | createPublicOrder | tables | primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1847 | `SELECT restaurant_id FROM tables WHERE id = $1` |
+| High (read) | `backend/src/controllers/orders.js:2018` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2018 | `SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
 | High (read) | `backend/src/controllers/platform.js:45` | login | platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT id, name, phone, password_hash, is_active, failed_login_attempts, locked_until, mfa_secret, mfa_enabled FROM platform_operators WHERE phone = $1` |
 | High (read) | `backend/src/controllers/platform.js:120` | login | platform_mfa_recovery_codes, platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT rc.id FROM platform_mfa_recovery_codes rc JOIN platform_operators o ON o.id = rc.operator_id WHERE rc.operator_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND o.is_active = TRUE` |
 | High (read) | `backend/src/controllers/suppliers.js:154` | listSupplierPrices | inventory_items, supplier_prices, suppliers | filter built at run time in listSupplierPrices; confirm the added condition includes restaurant_id | `SELECT p.id, p.inventory_item_id, i.name AS item_name, i.unit, p.supplier_id, s.name AS supplier_name, p.unit_cost, p.source, p.purchase_order_id, p.recorded_at FROM supplier_prices p JOIN inventory_items i ON i.id = p.inventory_item_id ...` |

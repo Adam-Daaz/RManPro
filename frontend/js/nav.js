@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.921.0",
+      ar: "ملخص الوردية للطباعة: زر «طباعة ملخص الوردية» في صفحة الورديات يطبع الافتتاحي والمبيعات النقدية والمرتجعات والمصاريف والسحب والمتوقع، مع إجمالي المبيعات حسب طريقة الدفع. وأُضيف خيار «العد الأعمى» في إعدادات التشغيل: عند تفعيله يخفي الخادم المبلغ المتوقع والفرق عن الكاشير قبل الإغلاق وبعده، بينما يراه المدير دائمًا.",
+      en: "Printable shift summary: a Print shift summary button on the shifts page prints the opening cash, cash sales, refunds, paid outs, cash drops and expected cash, plus sales by payment method. A new Blind cash count switch on the operations settings page hides the expected cash and difference from the cashier before and after the close; the manager always sees them.",
+    },
+    {
       version: "0.920.0",
       ar: "فحص اكتمال الترجمة: اختبار يفشل عند وجود نص عربي مكتوب مباشرة في صفحة بلا ربط بقاموس الترجمة، أو عند اختلاف المتغيرات مثل {total} بين العربية والإنجليزية والأردية. أُصلحت نصوص صفحة الدخول والوضع الليلي والعملة وجدولَي الموردين ونفاد المخزون في صفحة المخزون. صفحتا الخامات والوصفات مسجلتان كدين ترجمة لاحق.",
       en: "Translation completeness check: a test fails when a page has Arabic text typed directly without a translation key, or when placeholders like {total} differ between Arabic, English and Urdu. Fixed texts on the login page, the theme switch, the currency card, and the supplier performance and stockout tables on the inventory page. Materials and recipes pages are recorded as known translation debt.",

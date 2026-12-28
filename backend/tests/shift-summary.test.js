@@ -1,0 +1,163 @@
+"use strict";
+
+const request = require("supertest");
+const app = require("../src/app");
+const { adminPool } = require("./helpers/db");
+const pool = adminPool;
+
+const RESTAURANT = "a0000000-0000-0000-0000-000000000001";
+
+let adminToken;
+let managerToken;
+let cashierToken;
+let otherCashierToken;
+let shiftId;
+let originalSettings;
+
+const auth = (token) => ({ Authorization: `Bearer ${token}` });
+
+async function login(phone, password) {
+  const res = await request(app).post("/api/auth/login").send({ phone, password });
+  if (res.status !== 200) throw new Error(`login failed for ${phone}: ${res.status}`);
+  return res.body.access_token;
+}
+
+beforeAll(async () => {
+  await pool.query("SELECT 1");
+  adminToken = await login("0501111111", "Admin@1234");
+  managerToken = await login("0502222222", "Admin@1234");
+  otherCashierToken = await login("0503333333", "123456");
+
+  const saved = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [RESTAURANT]);
+  originalSettings = saved.rows[0] ? saved.rows[0].settings : null;
+
+  const admin = await pool.query("SELECT password_hash FROM staff WHERE phone = '0501111111'");
+  const phone = "05" + String(Date.now()).slice(-8);
+  const created = await pool.query(
+    `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, monthly_salary, hired_at, is_active)
+     VALUES ($1, 'كاشير ملخص الوردية', $2, 'cashier', $3, 3000, now(), TRUE)
+     RETURNING id`,
+    [RESTAURANT, phone, admin.rows[0].password_hash]
+  );
+  expect(created.rows).toHaveLength(1);
+  cashierToken = await login(phone, "Admin@1234");
+
+  const opened = await request(app)
+    .post("/api/shifts/open")
+    .set(auth(cashierToken))
+    .send({ opening_cash: 500 });
+  expect(opened.status).toBe(201);
+  shiftId = opened.body.shift.id;
+
+  const moved = await request(app)
+    .post(`/api/shifts/${shiftId}/cash-movements`)
+    .set(auth(cashierToken))
+    .send({ kind: "paid_out", amount: 20, reason_code: "supplies" });
+  expect(moved.status).toBe(201);
+});
+
+afterAll(async () => {
+  await pool.query("UPDATE restaurants SET settings = $1::jsonb WHERE id = $2", [
+    JSON.stringify(originalSettings || {}),
+    RESTAURANT,
+  ]);
+  await pool
+    .query("UPDATE shifts SET status = 'closed', closed_at = now() WHERE id = $1 AND status = 'open'", [shiftId])
+    .catch(() => {});
+  await pool.end();
+});
+
+describe("shift summary and blind count", () => {
+  it("returns the same drawer figures as the close, with payment totals", async () => {
+    const res = await request(app)
+      .get(`/api/shifts/${shiftId}/summary`)
+      .set(auth(adminToken));
+    expect(res.status).toBe(200);
+    expect(res.body.blind).toBe(false);
+    expect(res.body.drawer.opening_cash).toBe(500);
+    expect(res.body.drawer.cash_sales).toBe(0);
+    expect(res.body.drawer.expected_cash).toBe(480);
+    expect(Array.isArray(res.body.by_method)).toBe(true);
+    expect(res.body.refunds_total).toBe(0);
+    expect(res.body.shift.staff_name).toBeTruthy();
+  });
+
+  it("saves the blind count setting and keeps it off by default", async () => {
+    const get = await request(app).get("/api/settings/shifts").set(auth(adminToken));
+    expect(get.status).toBe(200);
+    expect(get.body.blind_count).toBe(false);
+
+    const bad = await request(app)
+      .patch("/api/settings/shifts")
+      .set(auth(adminToken))
+      .send({ blind_count: "yes" });
+    expect(bad.status).toBe(400);
+
+    const patch = await request(app)
+      .patch("/api/settings/shifts")
+      .set(auth(adminToken))
+      .send({ blind_count: true });
+    expect(patch.status).toBe(200);
+    expect(patch.body.blind_count).toBe(true);
+  });
+
+  it("hides the expected cash from the cashier on a blind count", async () => {
+    const current = await request(app).get("/api/shifts/current").set(auth(cashierToken));
+    expect(current.status).toBe(200);
+    expect(current.body.drawer.expected_cash).toBeUndefined();
+    expect(current.body.shift.expected_cash).toBeNull();
+
+    const summary = await request(app)
+      .get(`/api/shifts/${shiftId}/summary`)
+      .set(auth(cashierToken));
+    expect(summary.status).toBe(200);
+    expect(summary.body.blind).toBe(true);
+    expect(summary.body.drawer.expected_cash).toBeUndefined();
+    expect(summary.body.shift.expected_cash).toBeNull();
+    // The cashier still sees the drawer lines they can count themselves.
+    expect(summary.body.drawer.opening_cash).toBe(500);
+    expect(summary.body.drawer.paid_out).toBe(20);
+
+    const movements = await request(app)
+      .get(`/api/shifts/${shiftId}/cash-movements`)
+      .set(auth(cashierToken));
+    expect(movements.status).toBe(200);
+    expect(movements.body.drawer.expected_cash).toBeUndefined();
+  });
+
+  it("still shows the expected cash to the manager and admin", async () => {
+    for (const token of [adminToken, managerToken]) {
+      const res = await request(app).get(`/api/shifts/${shiftId}/summary`).set(auth(token));
+      expect(res.status).toBe(200);
+      expect(res.body.blind).toBe(false);
+      expect(res.body.drawer.expected_cash).toBe(480);
+    }
+  });
+
+  it("refuses another cashier's shift summary", async () => {
+    const res = await request(app)
+      .get(`/api/shifts/${shiftId}/summary`)
+      .set(auth(otherCashierToken));
+    expect(res.status).toBe(403);
+  });
+
+  it("hides the difference from the cashier after closing on a blind count", async () => {
+    const closed = await request(app)
+      .post(`/api/shifts/${shiftId}/close`)
+      .set(auth(cashierToken))
+      .send({ counted_cash: 470, difference_note: "small miscount" });
+    expect(closed.status).toBe(200);
+    expect(closed.body.shift.status).toBe("closed");
+    expect(closed.body.shift.expected_cash).toBeNull();
+    expect(closed.body.shift.difference).toBeNull();
+
+    // The manager still reads the real numbers after the close.
+    const summary = await request(app)
+      .get(`/api/shifts/${shiftId}/summary`)
+      .set(auth(managerToken));
+    expect(summary.status).toBe(200);
+    expect(summary.body.blind).toBe(false);
+    expect(Number(summary.body.shift.expected_cash)).toBe(480);
+    expect(Number(summary.body.shift.difference)).toBe(-10);
+  });
+});

@@ -235,6 +235,47 @@ async function updateCurrencySettings(req, res) {
   }
 }
 
+async function getShiftSettings(req, res) {
+  try {
+    const result = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [
+      req.restaurant_id,
+    ]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "restaurant not found" } });
+    }
+    const settings = result.rows[0].settings || {};
+    res.json({ blind_count: settings.blind_count === true });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
+async function updateShiftSettings(req, res) {
+  const body = req.body || {};
+  if (typeof body.blind_count !== "boolean") {
+    return res.status(400).json({
+      error: { code: "validation_error", message: "blind_count must be true or false" },
+    });
+  }
+  try {
+    const current = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [
+      req.restaurant_id,
+    ]);
+    if (current.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "restaurant not found" } });
+    }
+    const settings = current.rows[0].settings || {};
+    settings.blind_count = body.blind_count;
+    await pool.query(
+      "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
+      [JSON.stringify(settings), req.restaurant_id]
+    );
+    res.json({ blind_count: settings.blind_count });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 module.exports = {
   getSmtpSettings,
   updateSmtpSettings,
@@ -244,4 +285,6 @@ module.exports = {
   runAlertsNow,
   getCurrencySettings,
   updateCurrencySettings,
+  getShiftSettings,
+  updateShiftSettings,
 };

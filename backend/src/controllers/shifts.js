@@ -50,6 +50,92 @@ async function drawerState(shiftId, restaurantId, db = pool) {
   return drawer;
 }
 
+async function blindCountEnabled(restaurantId, db = pool) {
+  const result = await db.query("SELECT settings FROM restaurants WHERE id = $1", [restaurantId]);
+  const settings = result.rows[0] ? result.rows[0].settings || {} : {};
+  return settings.blind_count === true;
+}
+
+// A cashier on a blind count must not receive the expected cash from any
+// endpoint before the shift is closed. Managers and admins always see it.
+async function hideExpectedFor(req) {
+  if (["admin", "manager"].includes(req.user && req.user.role)) return false;
+  return blindCountEnabled(req.restaurant_id);
+}
+
+function withoutExpected(drawer) {
+  if (!drawer) return drawer;
+  const copy = { ...drawer };
+  delete copy.expected_cash;
+  return copy;
+}
+
+/**
+ * GET /api/shifts/:id/summary - the same figures the close uses, for the
+ * printed shift summary. A cashier on a blind count gets no expected cash;
+ * a manager or admin always sees it.
+ */
+async function shiftSummary(req, res) {
+  const { id } = req.params;
+  try {
+    const shiftResult = await pool.query(
+      `SELECT s.id, s.staff_id, s.opened_at, s.closed_at, s.opening_cash, s.expected_cash,
+              s.counted_cash, s.difference, s.difference_note, s.status,
+              st.name AS staff_name
+         FROM shifts s
+         LEFT JOIN staff st ON st.id = s.staff_id AND st.restaurant_id = s.restaurant_id
+        WHERE s.id = $1 AND s.restaurant_id = $2`,
+      [id, req.restaurant_id]
+    );
+    if (shiftResult.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "shift not found" } });
+    }
+    const shift = shiftResult.rows[0];
+    const privileged = ["admin", "manager"].includes(req.user.role);
+    if (!privileged && shift.staff_id !== req.user.sub) {
+      return res.status(403).json({
+        error: { code: "forbidden", message: "you can only view your own shift" },
+      });
+    }
+
+    const drawer = await drawerState(id, req.restaurant_id);
+    const methods = await pool.query(
+      `SELECT p.method, COALESCE(SUM(p.amount), 0) AS amount
+         FROM payments p
+        WHERE p.shift_id = $1 AND p.restaurant_id = $2
+        GROUP BY p.method
+        ORDER BY p.method`,
+      [id, req.restaurant_id]
+    );
+    const refunds = await pool.query(
+      `SELECT COALESCE(SUM(r.amount), 0) AS total
+         FROM refunds r
+        WHERE r.shift_id = $1 AND r.restaurant_id = $2 AND r.status = 'approved'`,
+      [id, req.restaurant_id]
+    );
+
+    const blind = shift.status === "open" && !privileged && (await blindCountEnabled(req.restaurant_id));
+    const safeDrawer = { ...drawer };
+    const safeShift = { ...shift };
+    if (blind) {
+      delete safeDrawer.expected_cash;
+      safeShift.expected_cash = null;
+      safeShift.difference = null;
+      safeShift.counted_cash = null;
+    }
+
+    res.json({
+      shift: safeShift,
+      drawer: safeDrawer,
+      by_method: methods.rows.map((row) => ({ method: row.method, amount: Number(row.amount) })),
+      refunds_total: Number(refunds.rows[0].total),
+      blind,
+    });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 /**
  * GET /api/shifts/current - Get current open shift for restaurant
  */
@@ -68,9 +154,13 @@ async function currentShift(req, res) {
     [restaurantId]
   );
   const shift = result.rows[0] || null;
+  const hideExpected = shift ? await hideExpectedFor(req) : false;
+  const drawer = shift ? await drawerState(shift.id, restaurantId) : null;
+  const safeShift = shift ? { ...shift } : null;
+  if (hideExpected && safeShift) safeShift.expected_cash = null;
   res.json({
-    shift,
-    drawer: shift ? await drawerState(shift.id, restaurantId) : null,
+    shift: safeShift,
+    drawer: hideExpected ? withoutExpected(drawer) : drawer,
     cash_movements: shift ? await listMovementsFor(shift.id, restaurantId) : [],
   });
 }
@@ -317,7 +407,20 @@ async function closeShift(req, res) {
     }
   });
 
-  res.json({ shift: closed });
+  // Blind count: the cashier gets the closed shift without the expected cash
+  // and difference. The manager sees them on the shift page and in the audit.
+  const responseShift = { ...closed };
+  if (!["admin", "manager"].includes(req.user.role)) {
+    try {
+      if (await blindCountEnabled(req.restaurant_id)) {
+        responseShift.expected_cash = null;
+        responseShift.difference = null;
+      }
+    } catch (err) {
+      /* the close is already committed; keep the response */
+    }
+  }
+  res.json({ shift: responseShift });
 }
 
 /**
@@ -520,7 +623,12 @@ async function createCashMovement(req, res) {
     });
 
     await client.query("COMMIT");
-    res.status(201).json({ movement: inserted.rows[0], drawer: await drawerState(id, req.restaurant_id) });
+    const hideExpected = await hideExpectedFor(req);
+    const latestDrawer = await drawerState(id, req.restaurant_id);
+    res.status(201).json({
+      movement: inserted.rows[0],
+      drawer: hideExpected ? withoutExpected(latestDrawer) : latestDrawer,
+    });
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
     if (err.code === "23514") {
@@ -546,9 +654,11 @@ async function listCashMovements(req, res) {
   if (shift.rows.length === 0) {
     return res.status(404).json({ error: { code: "not_found", message: "shift not found" } });
   }
+  const hideExpected = await hideExpectedFor(req);
+  const drawer = await drawerState(id, req.restaurant_id);
   res.json({
     movements: await listMovementsFor(id, req.restaurant_id),
-    drawer: await drawerState(id, req.restaurant_id),
+    drawer: hideExpected ? withoutExpected(drawer) : drawer,
   });
 }
 
@@ -556,6 +666,7 @@ module.exports = {
   currentShift,
   openShift,
   closeShift,
+  shiftSummary,
   listShifts,
   shiftOrders,
   differenceReport,

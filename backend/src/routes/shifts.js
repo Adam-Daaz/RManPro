@@ -6,6 +6,7 @@ const {
   currentShift,
   openShift,
   closeShift,
+  shiftSummary,
   listShifts,
   shiftOrders,
   differenceReport,
@@ -25,6 +26,11 @@ router.get("/current", authenticateToken, authorizeRoles("admin", "manager", "ca
 // POST /api/shifts/open - open new shift
 router.post("/open", authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
   await openShift(req, res);
+});
+
+// GET /api/shifts/:id/summary - shift summary for printing (same figures as close)
+router.get("/:id/summary", authenticateToken, authorizeRoles("admin", "manager", "cashier"), async (req, res) => {
+  await shiftSummary(req, res);
 });
 
 // POST /api/shifts/:id/close - close shift
