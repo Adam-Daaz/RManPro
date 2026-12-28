@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.932.0",
+      ar: "تنبيه المدير عند فرق غير معتاد: إعدادات حد المبلغ ونسبة من المتوقع، إرسال بريد عند تجاوز أحد الحدود، وتجنب التكرار لنفس الوردية. مفاتيح الإعداد في settings-operations.",
+      en: "Manager alert on unusual difference: amount and percentage-of-expected thresholds, email when either is exceeded, duplicate prevention per shift. Settings keys in settings-operations.",
+    },
+    {
       version: "0.931.0",
       ar: "تقرير وردية يومي للمالك بالبريد: خدمة مجدولة ترسل ملخصًا يوميًا (عدد الورديات، المبيعات حسب الدفع، الفروقات، الورديات التي تحتاج مراجعة، أعلى فرق). إعداد تشغيل/إيقاف وساعة الإرسال. reuse ops-mail.",
       en: "Daily shift report to the owner by email: a scheduled service sends a daily summary (shift count, sales by payment method, differences, shifts needing review, top difference). Enable/disable and send hour settings. Reuses ops-mail.",

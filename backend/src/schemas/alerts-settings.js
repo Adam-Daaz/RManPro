@@ -25,6 +25,8 @@ const alertsSettingsSchema = z.object({
   service_request: z.boolean().optional(),
   service_request_minutes: z.coerce.number().int().min(1).max(120).optional(),
   cash_short: z.boolean().optional(),
+  cash_short_amount: z.coerce.number().min(0).optional(),
+  cash_short_pct: z.coerce.number().min(0).max(1000).optional(),
   margin: z.boolean().optional(),
 });
 

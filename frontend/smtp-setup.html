@@ -115,6 +115,12 @@
             <option value="false" data-i18n="inactive">معطّل</option>
           </select>
         </label>
+        <label class="field"><span data-i18n="alerts_cash_short_amount">حد المبلغ (0 = كل فرق)</span>
+          <input name="cash_short_amount" type="number" min="0" step="0.01" inputmode="decimal" value="0">
+        </label>
+        <label class="field"><span data-i18n="alerts_cash_short_pct">حد النسبة % (0 = كل فرق)</span>
+          <input name="cash_short_pct" type="number" min="0" max="1000" step="1" value="0" inputmode="numeric">
+        </label>
         <label class="field"><span data-i18n="alerts_margin">تنبيه الهوامش</span>
           <select name="margin">
             <option value="true" data-i18n="active">مفعّل</option>

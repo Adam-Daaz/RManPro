@@ -112,6 +112,8 @@ async function getAlertSettings(req, res) {
         service_request: alerts.service_request !== false,
         service_request_minutes: Number(alerts.service_request_minutes) || 10,
         cash_short: alerts.cash_short !== false,
+        cash_short_amount: Number(alerts.cash_short_amount) || 0,
+        cash_short_pct: Number(alerts.cash_short_pct) || 0,
         margin: alerts.margin !== false,
       },
     });
@@ -167,6 +169,12 @@ async function updateAlertSettings(req, res) {
           ? body.service_request_minutes
           : Number(existing.service_request_minutes) || 10,
       cash_short: body.cash_short !== undefined ? body.cash_short : existing.cash_short !== false,
+      cash_short_amount:
+        body.cash_short_amount !== undefined
+          ? body.cash_short_amount
+          : Number(existing.cash_short_amount) || 0,
+      cash_short_pct:
+        body.cash_short_pct !== undefined ? body.cash_short_pct : Number(existing.cash_short_pct) || 0,
       margin: body.margin !== undefined ? body.margin : existing.margin !== false,
     };
     await pool.query(

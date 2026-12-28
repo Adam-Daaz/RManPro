@@ -46,6 +46,12 @@ function configFor(settings) {
       margin: alerts.margin !== false,
     },
     overdueMinutes: Number(alerts.overdue_minutes) || 20,
+    cashShortAmount: Number(
+      alerts.cash_short_amount ?? alerts.cash_short_threshold ?? alerts.cash_short_threshold_amount ?? 0
+    ) || 0,
+    cashShortPct: Number(
+      alerts.cash_short_pct ?? alerts.cash_short_percent ?? alerts.cash_short_threshold_pct ?? alerts.cash_short_threshold_percent ?? 0
+    ) || 0,
     serviceRequestMinutes: Number(alerts.service_request_minutes) || 10,
     cooldownMinutes: clampCooldown(alerts.cooldown_minutes),
   };
@@ -114,7 +120,8 @@ async function collectCandidates(restaurantId, cfg) {
 
   if (cfg.triggers.cash_short) {
     const res = await pool.query(
-      `SELECT id, COALESCE(difference, counted_cash - expected_cash) AS difference, closed_at
+      `SELECT id, COALESCE(difference, counted_cash - expected_cash) AS difference,
+              expected_cash, closed_at
          FROM shifts
         WHERE restaurant_id = $1
           AND status = 'closed'
@@ -125,6 +132,15 @@ async function collectCandidates(restaurantId, cfg) {
       [restaurantId]
     );
     for (const row of res.rows) {
+      const diff = Number(row.difference || 0);
+      const expected = Number(row.expected_cash || 0);
+      const absDiff = Math.abs(diff);
+      const pct = expected !== 0 ? (absDiff / Math.abs(expected)) * 100 : 100;
+      const exceeds =
+        (cfg.cashShortAmount <= 0 && cfg.cashShortPct <= 0) ||
+        (cfg.cashShortAmount > 0 && absDiff >= cfg.cashShortAmount) ||
+        (cfg.cashShortPct > 0 && pct >= cfg.cashShortPct);
+      if (!exceeds) continue;
       items.push({
         kind: "cash_short",
         key: row.id,

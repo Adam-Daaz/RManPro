@@ -140,6 +140,8 @@ async function loadAlerts() {
     alertsForm.elements.service_request.value = a.service_request === false ? "false" : "true";
     alertsForm.elements.service_request_minutes.value = a.service_request_minutes || 10;
     alertsForm.elements.cash_short.value = a.cash_short === false ? "false" : "true";
+    if (alertsForm.elements.cash_short_amount) alertsForm.elements.cash_short_amount.value = a.cash_short_amount === undefined ? 0 : a.cash_short_amount;
+    if (alertsForm.elements.cash_short_pct) alertsForm.elements.cash_short_pct.value = a.cash_short_pct === undefined ? 0 : a.cash_short_pct;
     alertsForm.elements.margin.value = a.margin === false ? "false" : "true";
     alertsForm.elements.cooldown_minutes.value = a.cooldown_minutes || 60;
   } catch (err) {
@@ -165,6 +167,8 @@ alertsForm.addEventListener("submit", async (event) => {
         service_request: alertsForm.elements.service_request.value === "true",
         service_request_minutes: Number(alertsForm.elements.service_request_minutes.value) || 10,
         cash_short: alertsForm.elements.cash_short.value === "true",
+        cash_short_amount: Number(alertsForm.elements.cash_short_amount.value) || 0,
+        cash_short_pct: Number(alertsForm.elements.cash_short_pct.value) || 0,
         margin: alertsForm.elements.margin.value === "true",
         cooldown_minutes: Number(alertsForm.elements.cooldown_minutes.value) || 60,
       }),
