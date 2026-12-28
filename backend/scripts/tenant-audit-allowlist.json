@@ -247,6 +247,10 @@
     {
       "id": "backend/src/services/integrations.js:b88c5012a265",
       "reason": "API key lookup by key hash before the tenant is known (same cross-tenant path as login). After lookup every write filters by the key's own restaurant_id, and revoked/expired/missing-scope keys are refused."
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:a5321cdf0e0c",
+      "reason": "Self-serve signup: checks whether the admin phone is already used by staff in any restaurant (global by design)."
     }
   ]
 }
