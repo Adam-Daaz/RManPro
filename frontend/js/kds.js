@@ -1152,6 +1152,19 @@ function renderBoard(allOrders) {
           : t("kds_locked_by", { name: lockedName });
         headerParts.push(el("span", { className: "lock-badge", text: lockedText }));
       }
+      const ticketPrep = (order.items || []).reduce(
+        (max, it) => Math.max(max, Number(it && it.prep_seconds ? it.prep_seconds : 0)),
+        0
+      );
+      if (ticketPrep > 0) {
+        headerParts.push(
+          el("span", {
+            className: "ticket-prep",
+            text: t("ticket_prep_time", { min: Math.max(1, Math.round(ticketPrep / 60)) }),
+            style: "font-size:0.75rem;color:var(--muted)",
+          })
+        );
+      }
       headerParts.push(
         el("span", {
           className: "order-age",

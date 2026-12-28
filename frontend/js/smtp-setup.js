@@ -130,6 +130,8 @@ async function loadAlerts() {
     const data = await res.json();
     const a = (data && data.alerts) || {};
     alertsForm.elements.email.value = a.email || "";
+    if (alertsForm.elements.telegram_chat_id) alertsForm.elements.telegram_chat_id.value = a.telegram_chat_id || "";
+    if (alertsForm.elements.telegram_bot_token) alertsForm.elements.telegram_bot_token.value = a.telegram_bot_token || "";
     alertsForm.elements.enabled.value = a.enabled === false ? "false" : "true";
     alertsForm.elements.low_stock.value = a.low_stock === false ? "false" : "true";
     alertsForm.elements.overdue.value = a.overdue === false ? "false" : "true";
@@ -157,6 +159,8 @@ alertsForm.addEventListener("submit", async (event) => {
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
         email: alertsForm.elements.email.value.trim(),
+        telegram_chat_id: alertsForm.elements.telegram_chat_id ? alertsForm.elements.telegram_chat_id.value.trim() : "",
+        telegram_bot_token: alertsForm.elements.telegram_bot_token ? alertsForm.elements.telegram_bot_token.value.trim() : "",
         enabled: alertsForm.elements.enabled.value === "true",
         low_stock: alertsForm.elements.low_stock.value === "true",
         overdue: alertsForm.elements.overdue.value === "true",

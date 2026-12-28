@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.945.0",
+      ar: "وقت التحضير لكل تذكرة: عرض وقت التحضير الفعلي (أقصى prep_seconds بين البنود) على بطاقة KDS، بجانب التقديرات. Backend يُرسل prep_seconds في عناصر الطلب.",
+      en: "Per-ticket prep time: KDS card shows the actual preparation time (max prep_seconds across lines), alongside estimates. Backend now sends prep_seconds in order items.",
+    },
+    {
       version: "0.944.0",
       ar: "قناة Telegram للتنبيهات: خدمة sendMessage (mockable) تعيد {ok, reason}، إرسال عبر Telegram عندما يكون chat_id محددًا، تسجيل channel='telegram' في alert_log، cooldown مشترك مع البريد، وحقول telegram_chat_id / telegram_bot_token في إعدادات التنبيهات.",
       en: "Telegram channel for alerts: a mockable sendMessage returning {ok, reason}, Telegram delivery when a chat id is set, channel='telegram' rows in alert_log, cooldown shared with email, and telegram_chat_id / telegram_bot_token fields in alert settings.",

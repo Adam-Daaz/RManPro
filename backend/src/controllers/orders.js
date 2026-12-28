@@ -1605,6 +1605,7 @@ async function listOrders(req, res) {
     const itemsResult = await pool.query(
       `SELECT oi.id, oi.order_id, oi.menu_item_id, oi.name_snapshot, oi.qty, oi.unit_price, oi.line_total, oi.status,
               oi.preparing_at, oi.ready_at, oi.served_at, oi.cancelled_at,
+              oi.prep_seconds,
               oi.cancel_reason, oi.cancel_reason_code, oi.cancel_scope,
               oi.notes,
               oi.production_unit_id, pu.name AS production_unit_name, pu.name_en AS production_unit_name_en,
@@ -1635,6 +1636,7 @@ async function listOrders(req, res) {
         unit_price: Number(it.unit_price),
         line_total: Number(it.line_total),
         status: it.status,
+        prep_seconds: it.prep_seconds == null ? null : Number(it.prep_seconds),
         preparing_at: it.preparing_at || null,
         ready_at: it.ready_at || null,
         served_at: it.served_at || null,
