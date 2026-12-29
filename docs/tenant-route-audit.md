@@ -50,7 +50,7 @@ call a helper that scopes, or work only on the signed-in user.
 | GET | `/api/recipes/import/template` | token | admin, manager | recipeImportTemplate `src/controllers/recipes.js:1475` | none |
 | POST | `/api/invoices/zatca/csr` | token | admin, manager | generateCsrEndpoint `src/controllers/invoices.js:677` | none |
 | POST | `/api/invoices/process-retries` | token | admin, manager | (inline) `src/routes/invoices.js:81` | none |
-| POST | `/api/tenants/verify-email` | public | any signed-in | verifyEmailToken `src/controllers/tenants.js:273` | body.token, query.token |
+| POST | `/api/tenants/verify-email` | public | any signed-in | verifyEmailToken `src/controllers/tenants.js:281` | body.token, query.token |
 | POST | `/api/platform/login` | public | any signed-in | login `src/controllers/platform.js:35` | none |
 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | enrollMfa `src/controllers/platform.js:169` | none |
 | GET | `/api/internal/metrics` | metrics_secret | any signed-in | (inline) `src/routes/internal.js:28` | query.window |
@@ -365,7 +365,7 @@ call a helper that scopes, or work only on the signed-in user.
 | 304 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr `src/controllers/tables.js:95` | yes |
 | 305 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable `src/controllers/tables.js:61` | yes |
 | 306 | POST | `/api/tenants/signup` | **public** | any signed-in | — | selfServeSignup `src/controllers/tenants.js:208` | yes |
-| 307 | POST | `/api/tenants/verify-email` | **public** | any signed-in | body.token, query.token | verifyEmailToken `src/controllers/tenants.js:273` | **no** |
+| 307 | POST | `/api/tenants/verify-email` | **public** | any signed-in | body.token, query.token | verifyEmailToken `src/controllers/tenants.js:281` | **no** |
 | 308 | POST | `/api/tenants` | platform_operator | any signed-in | — | provisionTenant `src/controllers/tenants.js:17` | yes |
 | 309 | POST | `/api/tenants/:id/archive` | platform_operator | any signed-in | — | archiveTenant `src/controllers/tenants.js:74` | yes |
 | 310 | POST | `/api/tenants/:id/restore` | platform_operator | any signed-in | — | restoreTenant `src/controllers/tenants.js:98` | yes |

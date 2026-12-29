@@ -1,14 +1,14 @@
 # Tenant audit report (generated)
 
-Scanned 130 files in `backend/src`: **838 statements** touch a tenant table.
+Scanned 130 files in `backend/src`: **839 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 761 | filters or inserts `restaurant_id` |
+| SCOPED | 762 | filters or inserts `restaurant_id` |
 | REVIEW | 62 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 15 | no tenant filter in the statement |
 
-Allowlist: 65 entries. Unallowed UNSCOPED: **0**.
+Allowlist: 66 entries. Unallowed UNSCOPED: **0**.
 
 ## Findings by file
 
@@ -53,7 +53,7 @@ Allowlist: 65 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/suppliers.js` | 9 | 8 | 1 | 0 | 0 |
 | `backend/src/controllers/sync.js` | 4 | 4 | 0 | 0 | 0 |
 | `backend/src/controllers/tables.js` | 3 | 3 | 0 | 0 | 0 |
-| `backend/src/controllers/tenants.js` | 10 | 4 | 4 | 2 | 0 |
+| `backend/src/controllers/tenants.js` | 11 | 5 | 4 | 2 | 0 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/error-log.js` | 8 | 4 | 4 | 0 | 0 |
@@ -97,8 +97,8 @@ Allowlist: 65 entries. Unallowed UNSCOPED: **0**.
 | Critical (write) | `backend/src/controllers/recipes.js:731` | placeholders | recipes | filter built at run time in placeholders; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (?) RETURNING id` |
 | Critical (write) | `backend/src/controllers/recipes.js:1695` | defaultDish | recipes | filter built at run time in defaultDish; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (${cols.map((_, i) =>` |
 | Critical (write) | `backend/src/controllers/tenants.js:31` | provisionTenant | restaurants | statement built by a helper in provisionTenant; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id` |
-| Critical (write) | `backend/src/controllers/tenants.js:236` | selfServeSignup | restaurants | statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id` |
-| Critical (write) | `backend/src/controllers/tenants.js:281` | verifyEmailToken | staff | statement built by a helper in verifyEmailToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE staff SET email_verified = TRUE, email_verification_token = NULL, email_verification_expires = NULL WHERE email_verification_token = $1 AND (email_verification_expires IS NULL OR email_verification_expires > now()) RETURNING id` |
+| Critical (write) | `backend/src/controllers/tenants.js:238` | selfServeSignup | restaurants | statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency, settings) VALUES ($1, $2, $3, $4, $5) RETURNING id` |
+| Critical (write) | `backend/src/controllers/tenants.js:289` | verifyEmailToken | staff | statement built by a helper in verifyEmailToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE staff SET email_verified = TRUE, email_verification_token = NULL, email_verification_expires = NULL WHERE email_verification_token = $1 AND (email_verification_expires IS NULL OR email_verification_expires > now()) RETURNING id` |
 | Critical (write) | `backend/src/lib/error-log.js:68` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log WHERE resolved_at IS NOT NULL AND resolved_at < now() - make_interval(days => $1)` |
 | Critical (write) | `backend/src/lib/error-log.js:75` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log e USING ( SELECT id FROM ( SELECT id, row_number() OVER (PARTITION BY restaurant_id ORDER BY at DESC) AS rn FROM error_log ) ranked WHERE rn > $1 ) extra WHERE e.id = extra.id` |
 | Critical (write) | `backend/src/lib/error-log.js:88` | prune | tenant_metrics_windows | no tenant filter in the literal, but restaurant_id appears at line 78 in prune; confirm the statement is covered | `DELETE FROM tenant_metrics_windows WHERE window_start < now() - make_interval(days => $1)` |
@@ -231,3 +231,4 @@ The scan is static: it proves a filter is in the statement, not that every route
 | `backend/src/services/integrations.js:b88c5012a265` | API key lookup by key hash before the tenant is known (same cross-tenant path as login). After lookup every write filters by the key's own restaurant_id, and revoked/expired/missing-scope keys are refused. |
 | `backend/src/controllers/tenants.js:a5321cdf0e0c` | Self-serve signup: checks whether the admin phone is already used by staff in any restaurant (global by design). |
 | `backend/src/controllers/tenants.js:e79e05665659` | Email verification token lookup is global by token (systemPool). |
+| `backend/src/controllers/tenants.js:fadb133fbcfa` | Self-serve signup: creates a new restaurant row (no tenant scope yet). |

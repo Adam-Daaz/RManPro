@@ -11,6 +11,8 @@
       adminName: fd.get("adminName"),
       adminPhone: fd.get("adminPhone"),
       adminEmail: fd.get("adminEmail") || null,
+      tablesCount: fd.get("tablesCount") || 5,
+      taxRate: fd.get("taxRate") || 0.15,
       adminPassword: fd.get("adminPassword"),
     };
     status.textContent = "Creating...";

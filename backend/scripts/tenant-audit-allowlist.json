@@ -259,6 +259,10 @@
     {
       "id": "backend/src/controllers/tenants.js:e79e05665659",
       "reason": "Email verification token lookup is global by token (systemPool)."
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:fadb133fbcfa",
+      "reason": "Self-serve signup: creates a new restaurant row (no tenant scope yet)."
     }
   ]
 }

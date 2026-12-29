@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-28T23:53:20.949Z",
+  "generatedAt": "2026-12-28T23:57:28.325Z",
   "files": 130,
-  "statements": 838,
+  "statements": 839,
   "counts": {
-    "SCOPED": 761,
+    "SCOPED": 762,
     "REVIEW": 62,
     "UNSCOPED": 15
   },
-  "allowlistEntries": 65,
+  "allowlistEntries": 66,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -11698,24 +11698,24 @@
       "allowReason": "Self-serve signup: checks whether the admin phone is already used by staff in any restaurant (global by design)."
     },
     {
-      "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
+      "id": "backend/src/controllers/tenants.js:fadb133fbcfa",
       "file": "backend/src/controllers/tenants.js",
-      "line": 236,
+      "line": 238,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
         "restaurants"
       ],
-      "sql": "INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id",
-      "hash": "663e3f8cef0b",
+      "sql": "INSERT INTO restaurants (name, phone, timezone, currency, settings) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+      "hash": "fadb133fbcfa",
       "reason": "statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
-      "allowed": false,
-      "allowReason": ""
+      "allowed": true,
+      "allowReason": "Self-serve signup: creates a new restaurant row (no tenant scope yet)."
     },
     {
       "id": "backend/src/controllers/tenants.js:96f738699a10",
       "file": "backend/src/controllers/tenants.js",
-      "line": 247,
+      "line": 249,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11730,7 +11730,7 @@
     {
       "id": "backend/src/controllers/tenants.js:8c193f5a5bcc",
       "file": "backend/src/controllers/tenants.js",
-      "line": 256,
+      "line": 258,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11743,9 +11743,24 @@
       "allowReason": ""
     },
     {
+      "id": "backend/src/controllers/tenants.js:0da2cd14ab15",
+      "file": "backend/src/controllers/tenants.js",
+      "line": 263,
+      "function": "selfServeSignup",
+      "class": "SCOPED",
+      "tables": [
+        "tables"
+      ],
+      "sql": "INSERT INTO tables (restaurant_id, table_number, capacity) VALUES ($1, $2, $3)",
+      "hash": "0da2cd14ab15",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/controllers/tenants.js:e79e05665659",
       "file": "backend/src/controllers/tenants.js",
-      "line": 281,
+      "line": 289,
       "function": "verifyEmailToken",
       "class": "REVIEW",
       "tables": [

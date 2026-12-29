@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.953.0",
+      ar: "المرحلة 14: onboarding defaults (branches/tables/settings/tax) في signup.",
+      en: "Phase 14: onboarding defaults (branch/tables/settings/tax) in signup.",
+    },
+    {
       version: "0.952.0",
       ar: "المرحلة 13: تحقق بريد اختياري للـ SaaS signup + token + endpoint.",
       en: "Phase 13: optional email verification for SaaS signup (token + endpoint).",

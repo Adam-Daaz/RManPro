@@ -209,7 +209,7 @@ async function selfServeSignup(req, res) {
   if (process.env.SELF_SERVE_SIGNUP_ENABLED !== "true") {
     return res.status(403).json({ error: { code: "signup_disabled", message: "self-serve signup is disabled" } });
   }
-  const { name, adminName, adminPhone, adminPassword, adminEmail, timezone, currency } = req.body || {};
+  const { name, adminName, adminPhone, adminPassword, adminEmail, timezone, currency, tablesCount, taxRate } = req.body || {};
   if (!name || !adminName || !adminPhone || !adminPassword) {
     return res.status(400).json({ error: { code: "validation_error", message: "missing required fields" } });
   }
@@ -232,11 +232,13 @@ async function selfServeSignup(req, res) {
       await client.query("ROLLBACK");
       return res.status(409).json({ error: { code: "phone_in_use", message: "phone already in use" } });
     }
+    const nTables = Math.max(1, Math.min(50, Number(tablesCount) || 5));
+    const settings = { tax_rate: Number(taxRate) || 0.15 };
     const restaurant = await client.query(
-      `INSERT INTO restaurants (name, phone, timezone, currency)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO restaurants (name, phone, timezone, currency, settings)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id`,
-      [name, adminPhone, timezone || "Asia/Riyadh", currency || "SAR"]
+      [name, adminPhone, timezone || "Asia/Riyadh", currency || "SAR", JSON.stringify(settings)]
     );
     restaurantId = restaurant.rows[0].id;
     const passwordHash = await bcrypt.hash(adminPassword, 10);
@@ -256,6 +258,12 @@ async function selfServeSignup(req, res) {
       "INSERT INTO branches (restaurant_id, name) VALUES ($1, $2)",
       [restaurantId, "Main"]
     );
+    for (let i = 1; i <= nTables; i++) {
+      await client.query(
+        "INSERT INTO tables (restaurant_id, table_number, capacity) VALUES ($1, $2, $3)",
+        [restaurantId, i, 4]
+      );
+    }
     await client.query("COMMIT");
   } catch (err) {
     try { await client.query("ROLLBACK"); } catch (e) { /* ignore */ }
