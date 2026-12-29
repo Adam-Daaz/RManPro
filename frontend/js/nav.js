@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.971.0",
+      ar: "اختبارات حقيقية: اختبار إرسال بريد عبر خادم SMTP محلي يتحقق من بنية الرسالة والترويسات والمهلة، واختبار صفحة التحقق في متصفح حقيقي (يعمل عند توفر المتصفح ومكتباته).",
+      en: "Real checks: a delivery test against a local SMTP server that checks the message structure, headers and timeout, and a real-browser test for the verify page (runs when the browser and its libraries are present).",
+    },
+    {
       version: "0.970.0",
       ar: "تحسينات صغيرة: اسم مرسل RMan ورأس Reply-To اختياري، دليل SPF وDKIM، حفظ البريد بحروف صغيرة ومنع تكراره بين حسابات الأدمن، ورسالة أوضح عند رفض رقم الجوال.",
       en: "Small improvements: an RMan sender name and optional Reply-To header, an SPF and DKIM guide, email saved in lowercase and kept unique across admin accounts, and a clearer message when a phone is refused.",
