@@ -13,6 +13,12 @@
     .max{max-width:960px;margin:auto}
     .page-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
     .page-head h1{margin:0;font-size:1.4rem}
+    /* Settings hub: six navigation rows matching the design mockup. */
+    .settings-hub{display:flex;flex-direction:column;gap:.6rem;margin-bottom:1.2rem}
+    .settings-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.9rem 1.1rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--text);transition:background .15s, border-color .15s}
+    .settings-row:hover{background:var(--surface-2,var(--surface));border-color:var(--accent)}
+    .settings-row-title{font-weight:600;font-size:1rem}
+    .settings-row-sub{color:var(--muted);font-size:.85rem}
     .section{background:var(--surface);padding:1rem;border:1px solid var(--border);border-radius:6px;margin-bottom:1rem}
     .section h2{margin:0 0 0.8rem;font-size:1.1rem;padding-bottom:0.5rem;border-bottom:2px solid var(--border);color:var(--text)}
     .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
@@ -50,9 +56,36 @@
       <h1 data-i18n="settings_operations_title">إعدادات التشغيل — RMan</h1>
     </div>
 
+    <div class="settings-hub" id="settingsHub">
+      <a class="settings-row" href="#sec-account">
+        <span class="settings-row-title" data-i18n="settings_hub_restaurant">المطعم والفروع</span>
+        <span class="settings-row-sub" data-i18n="settings_hub_restaurant_sub">الاسم والعملة والضريبة</span>
+      </a>
+      <a class="settings-row" href="#sec-kitchen">
+        <span class="settings-row-title" data-i18n="settings_hub_kitchen">المطبخ</span>
+        <span class="settings-row-sub" data-i18n="settings_hub_kitchen_sub">وحدات الإنتاج وأسباب الإلغاء</span>
+      </a>
+      <a class="settings-row" href="#">
+        <span class="settings-row-title" data-i18n="settings_hub_print">الطباعة</span>
+        <span class="settings-row-sub" data-i18n="settings_hub_print_sub">الطابعات والتذاكر</span>
+      </a>
+      <a class="settings-row" href="/zatca.html">
+        <span class="settings-row-title" data-i18n="settings_hub_zatca">الفاتورة الإلكترونية</span>
+        <span class="settings-row-sub" data-i18n="settings_hub_zatca_sub">ZATCA</span>
+      </a>
+      <a class="settings-row" href="/smtp-setup.html">
+        <span class="settings-row-title" data-i18n="settings_hub_notify">الإيميل والتنبيهات</span>
+        <span class="settings-row-sub" data-i18n="settings_hub_notify_sub">Telegramو SMTP</span>
+      </a>
+      <a class="settings-row" href="/shifts.html">
+        <span class="settings-row-title" data-i18n="settings_hub_staff">الموظفين والورديات</span>
+        <span class="settings-row-sub" data-i18n="settings_hub_staff_sub">الأدوار والمواعيد</span>
+      </a>
+    </div>
+
     <div id="msg" class="alert" role="status" aria-live="polite"></div>
 
-    <div class="section">
+    <div class="section" id="sec-account">
       <h2 data-i18n="account_email_heading">بريد الحساب</h2>
       <p class="muted" id="accountEmailCurrent"></p>
       <form id="accountEmailForm" class="form-row">
@@ -67,7 +100,7 @@
       <button type="button" class="btn" id="sendVerifyBtn" data-i18n="verify_resend_btn">إعادة إرسال رسالة التحقق</button>
     </div>
 
-    <div class="section">
+    <div class="section" id="sec-shifts">
       <h2 data-i18n="shift_blind_heading">العد الأعمى للصندوق</h2>
       <label class="field" style="flex-direction:row;align-items:center;gap:.5rem">
         <input type="checkbox" id="blindCount">
@@ -75,7 +108,7 @@
       </label>
     </div>
 
-    <div class="section">
+    <div class="section" id="sec-kitchen">
       <h2 data-i18n="units_heading">وحدات الإنتاج</h2>
       <p class="muted" data-i18n="units_help">كل وحدة لها طابعتها وشاشتها.</p>
       <label class="field" style="flex-direction:row;align-items:center;gap:.5rem;margin-bottom:.75rem">
@@ -103,7 +136,7 @@
       </form>
     </div>
 
-    <div class="section">
+    <div class="section" id="sec-cancel">
       <h2 data-i18n="cancel_reasons_heading">أسباب الإلغاء</h2>
       <p class="muted" data-i18n="cancel_reasons_help">الشيف يختار سببًا عند إلغاء بند، والتقارير تُجمَّع حسبه. السبب الذي يحتاج مديرًا لا يقبله الخادم من غيره.</p>
       <div id="cancelReasonsList"></div>
@@ -132,13 +165,13 @@
       </form>
     </div>
 
-    <div class="section">
+    <div class="section" id="sec-checklists">
       <h2 data-i18n="checklists_heading">قوائم الافتتاح والإغلاق</h2>
       <p class="muted" data-i18n="checklists_help">تُفتح القائمة مع الوردية. البند الإلزامي غير المعلَّم يمنع إغلاق الوردية من الخادم، لا من الشاشة فقط.</p>
       <div id="checklistsWrap"></div>
     </div>
 
-    <div class="section">
+    <div class="section" id="sec-agg">
       <h2 data-i18n="agg_heading">طلبات التطبيقات</h2>
       <p class="muted" data-i18n="agg_help">اربط قناة لكل تطبيق توصيل. المفتاح يظهر مرة واحدة فقط عند إنشائها أو تجديدها، فاحفظه عند مزوّد التطبيق. اربط رمز كل صنف عندهم بصنف من قائمتك قبل أول طلب.</p>
       <div id="aggKeyBox" class="alert" role="status" aria-live="polite"></div>

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.13",
+      ar: "الإعدادات: محاذاة صفحة الإعدادات إلى Mockup (6 صفوف) مع الإبقاء على جميع معرفات عناصر التحكم.",
+      en: "Settings: align settings-operations page to settings-hub mockup (6 rows) while keeping all control IDs.",
+    },
+    {
       version: "0.986.12",
       ar: "المطبخ: 3 أعمدة كحاويات مستقلة (لا فراغات/ثقوب في الشبكة) + تحقق من شرائط العنوان والأزرار.",
       en: "KDS: 3 columns as independent containers (no grid holes/gaps) + verified colored header bars and footer buttons.",

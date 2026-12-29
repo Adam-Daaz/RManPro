@@ -76,6 +76,9 @@
 - Clean-DB run (restaurant_test, migrated with --with-seed, app as rman_app non-superuser): 158/159 suites pass, 1849 tests pass, 1 failure (tenant-route-audit doc sync) fixed by regenerating the audit doc. 1 skipped suite.
 - UI: CSS/palette + sidebar alignment remains (0.986.0–0.986.1); no HTML layout changes (page-control tests preserved). Full mockup layout matching deferred (Chromium unavailable for screenshots).
 
+## 0.986.13 — Settings hub alignment (0.986.13)
+- settings-operations.html: added a settings hub block with 6 rows (المطعم والفروع / المطبخ / الطباعة / الفاتورة الإلكترونية / الإيميل والتنبيهات / الموظفين والورديات) matching the mockup, each a link to its area (zatca.html, smtp-setup.html, shifts.html, or in-page anchors). Added ids to the six operational sections (sec-account, sec-shifts, sec-kitchen, sec-cancel, sec-checklists, sec-agg). Added CSS for `.settings-hub` / `.settings-row` cards (white rounded cards, title right, subtitle left, hover accent). Added 12 i18n keys (settings_hub_*) in ar/en/ur. All control IDs preserved; frontend-pages (103), frontend-syntax (43), i18n (10), settings-operations-page (all) pass.
+
 ## 0.986.6–0.986.12 — UI HTML alignment + KDS columns (0.986.6–0.986.12)
 - login.html: centered card with shadow/radius (0.986.6). dashboard.html: metric cards grid (0.986.7). orders.html: header/filters flex (0.986.8). menu-admin.html + settings-operations.html: page headers (0.986.9).
 - KDS: renderBoard as 3 columns (جديد/بيتحضر/جاهز للتقديم) (0.986.10); order cards with colored header bars + full-width footer buttons (0.986.11).
