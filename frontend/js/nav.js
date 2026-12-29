@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.2",
+      ar: "المطبخ: رفع صوت التنبيه 3 مرات؛ استبدال \"إجمالي اليوم\" بـ \"الطلبات قيد العمل\" (طلبات نشطة غير مُسلَّمة).",
+      en: "Kitchen: alert sound 3x louder; replaced \"All day\" totals with \"Orders in progress\" (active, undelivered orders).",
+    },
+    {
       version: "0.986.1",
       ar: "إصلاح: كلمات قائمة التصفح غير مرئية في الوضع الفاتح (تباين الشريط الجانبي).",
       en: "Fix: navigation menu words invisible in light mode (sidebar contrast).",

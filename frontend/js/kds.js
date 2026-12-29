@@ -988,44 +988,45 @@ async function loadServiceRequests() {
   }
 }
 
-// "All day": how many of each dish the line still has to make, added up over
-// every open ticket. It answers "how much rice do I cook", which one ticket
-// cannot. Cancelled, ready and served lines are already done.
+// "Orders in progress": the tickets the kitchen is currently working on,
+// collected from the open (not yet delivered) orders. Cancelled and fully
+// delivered orders are excluded. Each chip shows the order number and how
+// many lines are still open on it.
 function renderAllDay(orders) {
   const panel = document.getElementById("allDayPanel");
   if (!panel) return;
-  const totals = new Map();
+  const active = [];
   for (const order of orders) {
     const _paidDone = order.payment_status === "paid" &&
       (order.items || []).filter((i) => i.status !== "cancelled").length > 0 &&
       (order.items || []).filter((i) => i.status !== "cancelled").every((i) => i.status === "served");
     if (order.status === "cancelled" || _paidDone) continue;
-    for (const it of order.items || []) {
-      if (it.kds_visible === false) continue;
-      if (selectedStation !== "all" && unitKey(it) !== selectedStation) continue;
-      if (selectedCourse !== "all" && itemCourse(it) !== selectedCourse) continue;
-      if (it.status !== "pending" && it.status !== "preparing") continue;
-      const name = it.name || t("item_fallback");
-      totals.set(name, (totals.get(name) || 0) + Number(it.quantity || 1));
-    }
+    const openItems = (order.items || []).filter((it) => {
+      if (it.kds_visible === false) return false;
+      if (it.status !== "pending" && it.status !== "preparing") return false;
+      if (selectedStation !== "all" && unitKey(it) !== selectedStation) return false;
+      if (selectedCourse !== "all" && itemCourse(it) !== selectedCourse) return false;
+      return true;
+    });
+    if (openItems.length === 0) continue;
+    const count = openItems.reduce((s, it) => s + Number(it.quantity || 1), 0);
+    active.push({ order, count });
   }
-  if (totals.size === 0) {
+  if (active.length === 0) {
     panel.replaceChildren();
     panel.style.display = "none";
     return;
   }
   panel.style.display = "flex";
   const chips = [el("span", { className: "all-day-label", text: t("kds_allday") })];
-  [...totals.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .forEach(([name, qty]) => {
-      chips.push(
-        el("span", { className: "all-day-chip" }, [
-          el("span", { text: name }),
-          el("strong", { text: String(Math.round(qty * 100) / 100) }),
-        ])
-      );
-    });
+  active.forEach(({ order, count }) => {
+    chips.push(
+      el("span", { className: "all-day-chip" }, [
+        el("span", { text: t("order_no", { id: order.order_number || String(order.id).slice(-4) }) }),
+        el("strong", { text: String(Math.round(count * 100) / 100) }),
+      ])
+    );
+  });
   panel.replaceChildren(...chips);
 }
 
@@ -1052,7 +1053,7 @@ function playKdsBeep() {
       osc.type = "sine";
       osc.frequency.value = 880;
       gain.gain.setValueAtTime(0.0001, start + offset);
-      gain.gain.exponentialRampToValueAtTime(0.2, start + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.6, start + offset + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.22);
       osc.connect(gain).connect(kdsAudio.destination);
       osc.start(start + offset);

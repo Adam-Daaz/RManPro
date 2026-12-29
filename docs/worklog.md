@@ -1,5 +1,10 @@
 # Worklog
 
+## KDS: sound + in-progress orders (0.986.2)
+- Raised new-order beep gain from 0.2 to 0.6 (~3x volume).
+- Replaced per-dish \"All day\" totals panel with \"Orders in progress\": chips showing each active (not cancelled, not fully delivered) order number and its open-line count. Station/course filters respected.
+- Updated kds_allday label in ar/en/ur.
+
 ## UI redesign — sidebar contrast fix (0.986.1)
 - Fixed: nav menu words invisible in light mode. Sidebar now overrides CSS variables (--text, --muted, --border, --surface, --accent) so all child text/icons inherit the navy palette instead of the light theme's dark navy.
 
