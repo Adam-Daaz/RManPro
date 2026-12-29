@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.982.0",
+      ar: "المرحلة 7: واجهات — إصلاح مفتاح ترجمة restaurant_label؛ اختبارات i18n/frontend ناجحة.",
+      en: "Phase 7: UI — fixed restaurant_label i18n key; i18n/frontend tests pass.",
+    },
+    {
       version: "0.981.0",
       ar: "المرحلة 6: تشغيل — migrate مرتين (idempotent) ناجح.",
       en: "Phase 6: operations — migrate twice (idempotent) passes.",

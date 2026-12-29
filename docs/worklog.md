@@ -10,6 +10,9 @@
 - Done: phone+IP lockout (5/15 min) via login_attempts; single-account account lock; multi-account phones not account-locked; frontend restaurant selector on restaurant_required.
 - Gaps: no CAPTCHA, no distributed-IP protection, PIN shares password path.
 
+## Phase 7 — UI
+- Ran i18n/frontend tests; fixed missing restaurant_label key. No redesign; screenshots not captured (Chromium missing libglib).
+
 ## Phase 6 — Operations
 - Ran migrate.sh twice: first applied pending (116 ok), second reported up to date. Idempotent.
 - Empty-DB install and backup/restore not executed in this environment.
