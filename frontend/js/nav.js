@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.1",
+      ar: "إصلاح: كلمات قائمة التصفح غير مرئية في الوضع الفاتح (تباين الشريط الجانبي).",
+      en: "Fix: navigation menu words invisible in light mode (sidebar contrast).",
+    },
+    {
       version: "0.986.0",
       ar: "إعادة تصميم واجهة: تطبيق لوحة الألوان من التصاميم (أرجواني/كحلي) على الوضع الفاتح والداكن، شريط جانبي كحلي دائمًا.",
       en: "UI redesign: apply the design palette (purple/navy) to light and dark themes, with a permanently dark navy sidebar.",

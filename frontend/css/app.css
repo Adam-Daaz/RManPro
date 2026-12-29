@@ -1288,6 +1288,16 @@ td.empty,
 
 /* Sidebar is always dark navy, independent of the page theme. */
 html.rman-has-sidebar .rman-nav {
+  --text: #ffffff;
+  --muted: rgba(255, 255, 255, 0.7);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --surface: #1e1b36;
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --accent: #4931d9;
+  --accent-strong: #6c5ce7;
+  --accent-soft: rgba(73, 49, 217, 0.25);
+  --accent-on: #ffffff;
   background: #1e1b36;
   color: #ffffff;
   border-inline-end: 1px solid rgba(255, 255, 255, 0.1);

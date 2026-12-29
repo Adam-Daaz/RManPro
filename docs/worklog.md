@@ -1,5 +1,8 @@
 # Worklog
 
+## UI redesign — sidebar contrast fix (0.986.1)
+- Fixed: nav menu words invisible in light mode. Sidebar now overrides CSS variables (--text, --muted, --border, --surface, --accent) so all child text/icons inherit the navy palette instead of the light theme's dark navy.
+
 ## UI redesign — palette alignment (0.986.0)
 - Applied design palette from attached mockups to light and dark themes: purple accent (#4338ca light / #6c5ce7 dark), cool light background (#f8f9fc), dark navy text (#1a193b).
 - Sidebar is now permanently dark navy (#1e1b36) in both themes, with purple active pill (#4931d9); nav links white/muted; logout/theme/lang buttons adapted.
