@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.980.0",
+      ar: "المرحلة 5: اختبارات المخزون والمال (inventory, recipes, orders) ناجحة.",
+      en: "Phase 5: inventory and money tests (inventory, recipes, orders) pass.",
+    },
+    {
       version: "0.979.0",
       ar: "المرحلة 4: إثبات عزل المطاعم — audit RLS 80/80.",
       en: "Phase 4: tenant isolation proof — RLS audit 80/80.",

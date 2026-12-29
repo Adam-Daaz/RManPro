@@ -10,6 +10,9 @@
 - Done: phone+IP lockout (5/15 min) via login_attempts; single-account account lock; multi-account phones not account-locked; frontend restaurant selector on restaurant_required.
 - Gaps: no CAPTCHA, no distributed-IP protection, PIN shares password path.
 
+## Phase 5 — Inventory and money tests
+- Ran inventory-stock, recipes-costing, orders: 5 suites, 44 tests passed.
+
 ## Phase 4 — Tenant isolation proof
 - audit:rls: 80 tables, 80 ok. RLS gate passes.
 - Note: full test run under non-superuser not executed in this environment.
