@@ -164,6 +164,7 @@ MIGRATIONS="
 112_subscription_tracking.sql
 113_email_verification_throttle.sql
 114_verification_mail_alert.sql
+115_email_verification_token_hash.sql
 "
 
 psql_run() {

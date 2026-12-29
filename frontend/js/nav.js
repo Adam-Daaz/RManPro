@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.967.0",
+      ar: "أمان تخزين رمز التحقق: قاعدة البيانات تحفظ بصمة SHA-256 للرمز فقط، والرابط في البريد يحمل الرمز الأصلي، مع ترحيل يحوّل الرموز القديمة إلى بصمات.",
+      en: "Verification token storage: the database keeps only the SHA-256 hash of the token, the mail link carries the plain token, and a migration turns pending old tokens into hashes.",
+    },
+    {
       version: "0.966.0",
       ar: "وضوح حالة بريد التحقق: تحذير عند تشغيل الخادم إذا لم يكن SMTP مضبوطاً، حقل في /health يبين جاهزية البريد، وتنبيه لمشغّل المنصة عند فشل إرسال بريد التحقق.",
       en: "Verification mail visibility: a startup warning when SMTP is missing, a /health field that shows whether mail is ready, and an ops alert when a verification mail fails.",

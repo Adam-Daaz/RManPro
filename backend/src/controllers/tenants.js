@@ -10,6 +10,12 @@ const { sendEmail, platformSmtpConfig } = require("../services/email");
 const { notifyVerificationMailFailure } = require("../services/metrics-alerts");
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+
+// Only a hash of the one-time token is stored. A database read or backup must
+// not be enough to verify an email address.
+function hashToken(token) {
+  return crypto.createHash("sha256").update(String(token)).digest("hex");
+}
 const RESEND_DAILY_DEFAULT = 5;
 
 function resendDailyMax() {
@@ -347,6 +353,7 @@ async function selfServeSignup(req, res) {
     const passwordHash = await bcrypt.hash(adminPassword, 10);
     const hasEmail = Boolean(adminEmailValue);
     verifyToken = hasEmail ? crypto.randomBytes(32).toString("hex") : null;
+    const verifyTokenHash = verifyToken ? hashToken(verifyToken) : null;
     const verifyExpires = hasEmail ? new Date(Date.now() + VERIFY_TTL_MS) : null;
     const staff = await client.query(
       `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active,
@@ -354,7 +361,7 @@ async function selfServeSignup(req, res) {
                           verification_sent_at)
        VALUES ($1, $2, $3, 'admin', $4, TRUE, $5, $6, $7, $8, $9)
        RETURNING id`,
-      [restaurantId, adminName, adminPhone, passwordHash, adminEmailValue, !hasEmail, verifyToken, verifyExpires, hasEmail ? new Date() : null]
+      [restaurantId, adminName, adminPhone, passwordHash, adminEmailValue, !hasEmail, verifyTokenHash, verifyExpires, hasEmail ? new Date() : null]
     );
     adminId = staff.rows[0].id;
     // Default branch and tables for the new restaurant.
@@ -418,6 +425,7 @@ async function verifyEmailToken(req, res) {
   if (!token) {
     return res.status(400).json({ error: { code: "validation_error", message: "token required" } });
   }
+  const tokenHash = hashToken(token);
   const client = await systemPool.connect();
   try {
     const r = await client.query(
@@ -428,7 +436,7 @@ async function verifyEmailToken(req, res) {
         WHERE email_verification_token = $1
           AND (email_verification_expires IS NULL OR email_verification_expires > now())
         RETURNING id`,
-      [token]
+      [tokenHash]
     );
     if (r.rows.length === 0) {
       return res.status(400).json({ error: { code: "invalid_token", message: "invalid or expired token" } });
@@ -467,6 +475,7 @@ async function resendVerificationEmail(req, res) {
     const expires = new Date(Date.now() + VERIFY_TTL_MS);
     for (const row of rows) {
       const token = crypto.randomBytes(32).toString("hex");
+      const tokenHash = hashToken(token);
       const updated = await systemPool.query(
         `UPDATE staff
             SET email_verification_token = $1,
@@ -488,7 +497,7 @@ async function resendVerificationEmail(req, res) {
                   ELSE 0
                 END) < $4
           RETURNING id`,
-        [token, expires, row.id, dailyMax]
+        [tokenHash, expires, row.id, dailyMax]
       );
       if (updated.rowCount === 0) continue;
       const result = await sendVerificationEmail(row.email, token);
@@ -517,7 +526,7 @@ async function resendVerificationEmail(req, res) {
               row.verification_resend_day,
               row.verification_resend_count,
               row.id,
-              token,
+              tokenHash,
             ]
           )
           .catch(() => {});

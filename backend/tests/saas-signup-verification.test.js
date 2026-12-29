@@ -1,5 +1,6 @@
 "use strict";
 
+const crypto = require("node:crypto");
 const request = require("supertest");
 const app = require("../src/app");
 const { adminPool } = require("./helpers/db");
@@ -12,6 +13,16 @@ const { sendEmail } = require("../src/services/email");
 
 const pool = adminPool;
 const createdRestaurants = [];
+const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
+// The mail carries the plain token; the database keeps only its hash.
+// Default is the most recent send, so a test does not depend on call order.
+function tokenFromCall(index = -1) {
+  const calls = sendEmail.mock.calls;
+  const message = calls[index < 0 ? calls.length + index : index][1];
+  const match = /Code: ([0-9a-f]{64})/.exec(message.text);
+  if (!match) throw new Error("no verification code in the mail");
+  return match[1];
+}
 
 let phoneSeq = 0;
 function newPhone() {
@@ -125,7 +136,11 @@ describe("optional email verification (Phase 13)", () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
     const message = sendEmail.mock.calls[0][1];
     expect(message.to).toBe(email);
-    expect(message.text).toContain(row.email_verification_token);
+    const plainToken = tokenFromCall();
+    expect(message.text).toContain(plainToken);
+    // The database stores the hash, not the token from the mail.
+    expect(row.email_verification_token).toBe(sha256(plainToken));
+    expect(row.email_verification_token).not.toBe(plainToken);
 
     const blocked = await request(app)
       .post("/api/auth/login")
@@ -141,7 +156,7 @@ describe("optional email verification (Phase 13)", () => {
 
     const verified = await request(app)
       .post("/api/tenants/verify-email")
-      .send({ token: row.email_verification_token });
+      .send({ token: plainToken });
     expect(verified.status).toBe(200);
     expect(verified.body.verified).toBe(true);
 
@@ -161,7 +176,7 @@ describe("optional email verification (Phase 13)", () => {
 
     const reused = await request(app)
       .post("/api/tenants/verify-email")
-      .send({ token: row.email_verification_token });
+      .send({ token: plainToken });
     expect(reused.status).toBe(400);
     expect(reused.body.error.code).toBe("invalid_token");
   });
@@ -176,7 +191,10 @@ describe("optional email verification (Phase 13)", () => {
       "SELECT id, email_verification_token FROM staff WHERE restaurant_id = $1 AND phone = $2",
       [res.body.restaurant_id, phone]
     );
-    const { id, email_verification_token: token } = staff.rows[0];
+    const { id } = staff.rows[0];
+    // Try the plain token from the mail; the stored value is only its hash.
+    const token = tokenFromCall();
+    expect(staff.rows[0].email_verification_token).toBe(sha256(token));
     await pool.query(
       "UPDATE staff SET email_verification_expires = now() - interval '1 minute' WHERE id = $1",
       [id]
@@ -215,7 +233,8 @@ describe("optional email verification (Phase 13)", () => {
         "SELECT email_verification_token FROM staff WHERE restaurant_id = $1 AND phone = $2",
         [res.body.restaurant_id, phone]
       );
-      const token = staff.rows[0].email_verification_token;
+      const token = tokenFromCall();
+      expect(staff.rows[0].email_verification_token).toBe(sha256(token));
       const message = sendEmail.mock.calls[0][1];
       const link = `https://app.example.com/signup.html?verify=${token}`;
       expect(message.subject).toMatch(/Verify/i);
@@ -307,7 +326,9 @@ describe("resend verification email", () => {
       "SELECT id, email_verification_token FROM staff WHERE restaurant_id = $1 AND phone = $2",
       [res.body.restaurant_id, phone]
     );
-    const { id, email_verification_token: firstToken } = first.rows[0];
+    const { id, email_verification_token: firstHash } = first.rows[0];
+    const firstToken = tokenFromCall(0);
+    expect(firstHash).toBe(sha256(firstToken));
 
     // A token issued a moment ago is not replaced.
     const early = await request(app)
@@ -320,7 +341,7 @@ describe("resend verification email", () => {
       "SELECT email_verification_token FROM staff WHERE id = $1",
       [id]
     );
-    expect(unchanged.rows[0].email_verification_token).toBe(firstToken);
+    expect(unchanged.rows[0].email_verification_token).toBe(firstHash);
 
     // Move the last send time back: the throttle window is over.
     await pool.query(
@@ -338,8 +359,11 @@ describe("resend verification email", () => {
       "SELECT email_verification_token, email_verification_expires FROM staff WHERE id = $1",
       [id]
     );
-    const secondToken = second.rows[0].email_verification_token;
-    expect(secondToken).toMatch(/^[0-9a-f]{64}$/);
+    const secondHash = second.rows[0].email_verification_token;
+    const secondToken = tokenFromCall(1);
+    expect(secondHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(secondHash).toBe(sha256(secondToken));
+    expect(secondHash).not.toBe(firstHash);
     expect(secondToken).not.toBe(firstToken);
     expect(new Date(second.rows[0].email_verification_expires).getTime()).toBeGreaterThan(Date.now());
 
@@ -361,12 +385,7 @@ describe("resend verification email", () => {
     const res = await signup({ adminPhone: phone, adminEmail: `verified-${phone}@example.com` });
     expect(res.status).toBe(201);
     await request(app).post("/api/tenants/verify-email").send({
-      token: (
-        await pool.query(
-          "SELECT email_verification_token FROM staff WHERE restaurant_id = $1 AND phone = $2",
-          [res.body.restaurant_id, phone]
-        )
-      ).rows[0].email_verification_token,
+      token: tokenFromCall(),
     });
     sendEmail.mockClear();
     const resent = await request(app)
