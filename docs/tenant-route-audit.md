@@ -314,20 +314,20 @@ call a helper that scopes, or work only on the signed-in user.
 | 253 | GET | `/api/reports/export` | token | admin, manager | query.format, query.report | exportReport `src/controllers/reports.js:441` | yes |
 | 254 | GET | `/api/reservations` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations `src/controllers/reservations.js:72` | yes |
 | 255 | POST | `/api/reservations` | token | admin, manager, cashier, waiter | — | createReservation `src/controllers/reservations.js:112` | yes |
-| 256 | PATCH | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:165` | yes |
-| 257 | POST | `/api/reservations/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:194` | yes |
-| 258 | DELETE | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:387` | yes |
-| 259 | GET | `/api/reservations/no-show-report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:332` | yes |
-| 260 | GET | `/api/reservations/no-shows/report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:332` | yes |
-| 261 | GET | `/api/reservations/report/no-show` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:332` | yes |
+| 256 | PATCH | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:167` | yes |
+| 257 | POST | `/api/reservations/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:196` | yes |
+| 258 | DELETE | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:390` | yes |
+| 259 | GET | `/api/reservations/no-show-report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
+| 260 | GET | `/api/reservations/no-shows/report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
+| 261 | GET | `/api/reservations/report/no-show` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
 | 262 | GET | `/api/service-requests` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations `src/controllers/reservations.js:72` | yes |
 | 263 | POST | `/api/service-requests` | token | admin, manager, cashier, waiter | — | createReservation `src/controllers/reservations.js:112` | yes |
-| 264 | PATCH | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:165` | yes |
-| 265 | POST | `/api/service-requests/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:194` | yes |
-| 266 | DELETE | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:387` | yes |
-| 267 | GET | `/api/service-requests/no-show-report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:332` | yes |
-| 268 | GET | `/api/service-requests/no-shows/report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:332` | yes |
-| 269 | GET | `/api/service-requests/report/no-show` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:332` | yes |
+| 264 | PATCH | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:167` | yes |
+| 265 | POST | `/api/service-requests/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:196` | yes |
+| 266 | DELETE | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:390` | yes |
+| 267 | GET | `/api/service-requests/no-show-report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
+| 268 | GET | `/api/service-requests/no-shows/report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
+| 269 | GET | `/api/service-requests/report/no-show` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
 | 270 | GET | `/api/settings/smtp` | token | admin | — | getSmtpSettings `src/controllers/settings.js:11` | yes |
 | 271 | PATCH | `/api/settings/smtp` | token | admin | — | updateSmtpSettings `src/controllers/settings.js:35` | yes |
 | 272 | GET | `/api/settings/alerts` | token | admin, manager | — | getAlertSettings `src/controllers/settings.js:92` | yes |

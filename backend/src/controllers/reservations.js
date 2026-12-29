@@ -465,6 +465,10 @@ async function createServiceRequest(req, res) {
       ]
     );
     if (inserted.rows.length > 0) {
+      try {
+        const { fanout } = require("../ws/fanout");
+        fanout.publish(`restaurant:${req.restaurant_id}`, { type: "service:request", restaurant_id: req.restaurant_id });
+      } catch (e) { /* ignore */ }
       return res.status(201).json({ request: inserted.rows[0], duplicate: false });
     }
     const existing = await pool.query(
@@ -473,6 +477,10 @@ async function createServiceRequest(req, res) {
         WHERE restaurant_id = $1 AND table_id = $2 AND kind = $3 AND status = 'open'`,
       [req.restaurant_id, table_id, kind]
     );
+    try {
+      const { fanout } = require("../ws/fanout");
+      fanout.publish(`restaurant:${req.restaurant_id}`, { type: "service:request", restaurant_id: req.restaurant_id });
+    } catch (e) { /* ignore */ }
     res.json({ request: existing.rows[0] || null, duplicate: true });
   } catch (err) {
     handleError(res, err, req);
@@ -530,6 +538,10 @@ async function closeServiceRequest(req, res) {
         error: { code: "not_found", message: "open service request not found" },
       });
     }
+    try {
+      const { fanout } = require("../ws/fanout");
+      fanout.publish(`restaurant:${req.restaurant_id}`, { type: "service:request", restaurant_id: req.restaurant_id });
+    } catch (e) { /* ignore */ }
     res.json({ request: result.rows[0] });
   } catch (err) {
     handleError(res, err, req);

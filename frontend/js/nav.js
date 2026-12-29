@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.955.0",
+      ar: "المرحلة 16: service requests real-time على KDS (WebSocket).",
+      en: "Phase 16: real-time service requests on KDS (WebSocket).",
+    },
+    {
       version: "0.954.0",
       ar: "المرحلة 15: تذكيرات للضيوف (guest_email + إرسال).",
       en: "Phase 15: guest-facing reservation reminders (guest_email + send).",

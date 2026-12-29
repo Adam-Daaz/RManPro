@@ -1554,6 +1554,9 @@ function connectWs() {
       // A new ticket: sound first, then let the reload draw it.
       playKdsBeep();
       handled = false;
+    } else if (message.type === "service:request") {
+      loadServiceRequests();
+      handled = true;
     }
     if (!handled) scheduleReload();
   };
