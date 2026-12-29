@@ -50,6 +50,11 @@ if (!process.env.TEST_DATABASE_URL && process.env.NODE_ENV === "test") {
 // is far above the production burst ceilings. The limiters read these on boot.
 process.env.API_RATE_LIMIT_MAX = process.env.API_RATE_LIMIT_MAX || "100000";
 process.env.LOGIN_RATE_LIMIT_MAX = process.env.LOGIN_RATE_LIMIT_MAX || "10000";
+// Signup and resend limits: the suite signs up from one host many times.
+process.env.SIGNUP_IP_RATE_LIMIT_MAX = process.env.SIGNUP_IP_RATE_LIMIT_MAX || "100000";
+process.env.SIGNUP_PHONE_RATE_LIMIT_MAX = process.env.SIGNUP_PHONE_RATE_LIMIT_MAX || "100000";
+process.env.RESEND_IP_RATE_LIMIT_MAX = process.env.RESEND_IP_RATE_LIMIT_MAX || "100000";
+process.env.RESEND_PHONE_RATE_LIMIT_MAX = process.env.RESEND_PHONE_RATE_LIMIT_MAX || "100000";
 // The durable per-tenant limiter counts every request in the database, and the
 // whole suite speaks as the same seeded tenant. Raise it so one suite's turns
 // do not spend another suite's budget.

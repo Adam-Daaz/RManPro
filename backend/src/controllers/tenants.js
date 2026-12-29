@@ -26,7 +26,12 @@ function platformSmtp() {
 }
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
-const RESEND_MIN_INTERVAL_MS = 60 * 1000;
+const RESEND_DAILY_DEFAULT = 5;
+
+function resendDailyMax() {
+  const n = Number(process.env.RESEND_VERIFICATION_DAILY_MAX);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : RESEND_DAILY_DEFAULT;
+}
 
 function verifyUrl(token) {
   const base = (process.env.PUBLIC_APP_URL || "").replace(/\/$/, "");
@@ -334,13 +339,14 @@ async function selfServeSignup(req, res) {
     const passwordHash = await bcrypt.hash(adminPassword, 10);
     const hasEmail = Boolean(adminEmailValue);
     verifyToken = hasEmail ? crypto.randomBytes(32).toString("hex") : null;
-    const verifyExpires = hasEmail ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null;
+    const verifyExpires = hasEmail ? new Date(Date.now() + VERIFY_TTL_MS) : null;
     const staff = await client.query(
       `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active,
-                          email, email_verified, email_verification_token, email_verification_expires)
-       VALUES ($1, $2, $3, 'admin', $4, TRUE, $5, $6, $7, $8)
+                          email, email_verified, email_verification_token, email_verification_expires,
+                          verification_sent_at)
+       VALUES ($1, $2, $3, 'admin', $4, TRUE, $5, $6, $7, $8, $9)
        RETURNING id`,
-      [restaurantId, adminName, adminPhone, passwordHash, adminEmailValue, !hasEmail, verifyToken, verifyExpires]
+      [restaurantId, adminName, adminPhone, passwordHash, adminEmailValue, !hasEmail, verifyToken, verifyExpires, hasEmail ? new Date() : null]
     );
     adminId = staff.rows[0].id;
     // Default branch and tables for the new restaurant.
@@ -424,8 +430,8 @@ async function verifyEmailToken(req, res) {
 
 // POST /api/tenants/resend-verification
 // The answer is the same for every phone so the endpoint does not reveal which
-// accounts exist. A new token is issued only for an active unverified admin,
-// and not more than once per minute.
+// accounts exist. The throttle, the daily cap and the token swap live in one
+// conditional UPDATE. Two resends at the same moment cannot both send.
 async function resendVerificationEmail(req, res) {
   const phone = String((req.body && req.body.phone) || "").trim();
   if (!phone) {
@@ -437,37 +443,64 @@ async function resendVerificationEmail(req, res) {
   };
   try {
     const { rows } = await systemPool.query(
-      `SELECT id, email, email_verified, email_verification_token, email_verification_expires
+      `SELECT id, email, email_verification_token, email_verification_expires,
+              verification_sent_at, verification_resend_day, verification_resend_count
          FROM staff
-        WHERE phone = $1 AND role = 'admin' AND is_active = TRUE AND email IS NOT NULL`,
+        WHERE phone = $1 AND role = 'admin' AND is_active = TRUE
+          AND email IS NOT NULL AND email_verified = FALSE`,
       [phone]
     );
-    const now = Date.now();
+    const dailyMax = resendDailyMax();
+    const expires = new Date(Date.now() + VERIFY_TTL_MS);
     for (const row of rows) {
-      if (row.email_verified !== false) continue;
-      const expiresMs = row.email_verification_expires
-        ? new Date(row.email_verification_expires).getTime()
-        : 0;
-      // A token that is still fresh was issued less than a minute ago.
-      if (expiresMs - now > VERIFY_TTL_MS - RESEND_MIN_INTERVAL_MS) continue;
       const token = crypto.randomBytes(32).toString("hex");
-      const expires = new Date(now + VERIFY_TTL_MS);
       const updated = await systemPool.query(
         `UPDATE staff
             SET email_verification_token = $1,
-                email_verification_expires = $2
-          WHERE id = $3 AND email_verified = FALSE`,
-        [token, expires, row.id]
+                email_verification_expires = $2,
+                verification_sent_at = now(),
+                verification_resend_day = (now() AT TIME ZONE 'Asia/Riyadh')::date,
+                verification_resend_count = CASE
+                  WHEN verification_resend_day = (now() AT TIME ZONE 'Asia/Riyadh')::date
+                    THEN verification_resend_count + 1
+                  ELSE 1
+                END
+          WHERE id = $3
+            AND email_verified = FALSE
+            AND (verification_sent_at IS NULL
+                 OR verification_sent_at <= now() - interval '60 seconds')
+            AND (CASE
+                  WHEN verification_resend_day = (now() AT TIME ZONE 'Asia/Riyadh')::date
+                    THEN verification_resend_count
+                  ELSE 0
+                END) < $4
+          RETURNING id`,
+        [token, expires, row.id, dailyMax]
       );
       if (updated.rowCount === 0) continue;
       const result = await sendVerificationEmail(row.email, token);
       if (!result.ok) {
         if (req.log) req.log.warn({ reason: result.reason, staff_id: row.id }, "verification email resend failed");
-        // Put the previous token back so a failed send changes nothing.
+        // Put the previous token back so a failed send changes nothing. The
+        // token check stops this from overwriting a newer resend.
         await systemPool
           .query(
-            "UPDATE staff SET email_verification_token = $1, email_verification_expires = $2 WHERE id = $3",
-            [row.email_verification_token, row.email_verification_expires, row.id]
+            `UPDATE staff
+                SET email_verification_token = $1,
+                    email_verification_expires = $2,
+                    verification_sent_at = $3,
+                    verification_resend_day = $4,
+                    verification_resend_count = $5
+              WHERE id = $6 AND email_verification_token = $7`,
+            [
+              row.email_verification_token,
+              row.email_verification_expires,
+              row.verification_sent_at,
+              row.verification_resend_day,
+              row.verification_resend_count,
+              row.id,
+              token,
+            ]
           )
           .catch(() => {});
       }

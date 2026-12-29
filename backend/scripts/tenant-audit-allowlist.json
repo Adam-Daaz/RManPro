@@ -261,12 +261,12 @@
       "reason": "Email verification token lookup is global by token (systemPool)."
     },
     {
-      "id": "backend/src/controllers/tenants.js:c83088b3e4ca",
-      "reason": "Resend verification: writes a new token on the staff row already selected by phone for an unverified admin (systemPool), guarded by email_verified = FALSE."
+      "id": "backend/src/controllers/tenants.js:c4390c838405",
+      "reason": "Resend verification: one atomic UPDATE swaps the token on the staff row selected by phone for an unverified admin (systemPool). It also holds the 60s throttle and the daily cap, and the WHERE guard is email_verified = FALSE."
     },
     {
-      "id": "backend/src/controllers/tenants.js:44649324f14c",
-      "reason": "Resend verification: restores the previous token on the same staff row when the mail send fails (systemPool)."
+      "id": "backend/src/controllers/tenants.js:e527ead089f1",
+      "reason": "Resend verification: restores the previous token and throttle counters on the same staff row when the mail send fails (systemPool), only if the token is still the one just written."
     },
     {
       "id": "backend/src/controllers/tenants.js:fadb133fbcfa",

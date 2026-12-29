@@ -316,9 +316,9 @@ describe("resend verification email", () => {
     );
     expect(unchanged.rows[0].email_verification_token).toBe(firstToken);
 
-    // Move the expiry back: the throttle window is over.
+    // Move the last send time back: the throttle window is over.
     await pool.query(
-      "UPDATE staff SET email_verification_expires = now() - interval '1 minute' WHERE id = $1",
+      "UPDATE staff SET verification_sent_at = now() - interval '2 minutes' WHERE id = $1",
       [id]
     );
     const resent = await request(app)
@@ -371,6 +371,80 @@ describe("resend verification email", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it("stops after the daily resend cap", async () => {
+    const previous = process.env.RESEND_VERIFICATION_DAILY_MAX;
+    process.env.RESEND_VERIFICATION_DAILY_MAX = "2";
+    try {
+      const phone = newPhone();
+      const email = `daily-${phone}@example.com`;
+      sendEmail.mockClear();
+      sendEmail.mockResolvedValue({ ok: true });
+      const res = await signup({ adminPhone: phone, adminEmail: email });
+      expect(res.status).toBe(201);
+      const staff = await pool.query(
+        "SELECT id FROM staff WHERE restaurant_id = $1 AND phone = $2",
+        [res.body.restaurant_id, phone]
+      );
+      const id = staff.rows[0].id;
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+
+      for (let i = 0; i < 2; i += 1) {
+        await pool.query(
+          "UPDATE staff SET verification_sent_at = now() - interval '2 minutes' WHERE id = $1",
+          [id]
+        );
+        const ok = await request(app).post("/api/tenants/resend-verification").send({ phone });
+        expect(ok.status).toBe(200);
+        expect(ok.body.ok).toBe(true);
+      }
+      expect(sendEmail).toHaveBeenCalledTimes(3);
+
+      await pool.query(
+        "UPDATE staff SET verification_sent_at = now() - interval '2 minutes' WHERE id = $1",
+        [id]
+      );
+      const capped = await request(app).post("/api/tenants/resend-verification").send({ phone });
+      expect(capped.status).toBe(200);
+      expect(capped.body.ok).toBe(true);
+      expect(sendEmail).toHaveBeenCalledTimes(3);
+
+      const row = await pool.query(
+        "SELECT verification_resend_count FROM staff WHERE id = $1",
+        [id]
+      );
+      expect(row.rows[0].verification_resend_count).toBe(2);
+    } finally {
+      if (previous === undefined) delete process.env.RESEND_VERIFICATION_DAILY_MAX;
+      else process.env.RESEND_VERIFICATION_DAILY_MAX = previous;
+    }
+  });
+
+  it("sends only one mail when two resends arrive at the same moment", async () => {
+    const phone = newPhone();
+    const email = `race-${phone}@example.com`;
+    sendEmail.mockClear();
+    sendEmail.mockResolvedValue({ ok: true });
+    const res = await signup({ adminPhone: phone, adminEmail: email });
+    expect(res.status).toBe(201);
+    const staff = await pool.query(
+      "SELECT id FROM staff WHERE restaurant_id = $1 AND phone = $2",
+      [res.body.restaurant_id, phone]
+    );
+    await pool.query(
+      "UPDATE staff SET verification_sent_at = now() - interval '2 minutes' WHERE id = $1",
+      [staff.rows[0].id]
+    );
+    sendEmail.mockClear();
+
+    const [a, b] = await Promise.all([
+      request(app).post("/api/tenants/resend-verification").send({ phone }),
+      request(app).post("/api/tenants/resend-verification").send({ phone }),
+    ]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the old token when the resend fails", async () => {
     const phone = newPhone();
     const email = `resendfail-${phone}@example.com`;
@@ -383,7 +457,7 @@ describe("resend verification email", () => {
     );
     const { id, email_verification_token: token } = staff.rows[0];
     await pool.query(
-      "UPDATE staff SET email_verification_expires = now() - interval '1 minute' WHERE id = $1",
+      "UPDATE staff SET verification_sent_at = now() - interval '2 minutes' WHERE id = $1",
       [id]
     );
     sendEmail.mockClear();

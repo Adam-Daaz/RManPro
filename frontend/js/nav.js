@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.964.0",
+      ar: "حماية التسجيل وإعادة الإرسال: حد لعدد الطلبات لكل عنوان IP ولكل هاتف، وحد يومي لإعادة إرسال بريد التحقق، وتحديث شرطي واحد يمنع إرسال رسالتين في نفس اللحظة، وعمود جديد لوقت آخر إرسال.",
+      en: "Signup and resend hardening: a per-IP and per-phone request limit, a daily cap on verification resends, one atomic update that stops two mails from being sent at the same moment, and a new column for the last send time.",
+    },
+    {
       version: "0.963.0",
       ar: "إصلاح التسجيل والتحقق: فحص نتيجة إرسال بريد التحقق وعدم قفل الحساب إذا لم يكن SMTP مضبوطاً أو فشل الإرسال، صفحة التحقق تقرأ التوكن من الرابط وتستدعي API، إعادة إرسال بريد التحقق مع حد زمني، ورسالة بريد محسّنة بنسخة HTML ورابط واضح واختبارات جديدة.",
       en: "Signup and verification fix: check the verification mail result and do not lock the account when SMTP is missing or the send fails, the verify page reads the token from the link and calls the API, resend verification email with a time limit, a better email with an HTML part and a clear link, and new tests.",

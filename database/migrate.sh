@@ -162,6 +162,7 @@ MIGRATIONS="
 110_staff_email_verification.sql
 111_reservation_guest_email.sql
 112_subscription_tracking.sql
+113_email_verification_throttle.sql
 "
 
 psql_run() {

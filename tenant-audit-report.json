@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T10:18:50.318Z",
+  "generatedAt": "2026-12-29T10:44:58.319Z",
   "files": 130,
   "statements": 847,
   "counts": {
@@ -11671,7 +11671,7 @@
     {
       "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
       "file": "backend/src/controllers/tenants.js",
-      "line": 117,
+      "line": 122,
       "function": "provisionTenant",
       "class": "REVIEW",
       "tables": [
@@ -11686,7 +11686,7 @@
     {
       "id": "backend/src/controllers/tenants.js:b99020423649",
       "file": "backend/src/controllers/tenants.js",
-      "line": 126,
+      "line": 131,
       "function": "provisionTenant",
       "class": "SCOPED",
       "tables": [
@@ -11701,7 +11701,7 @@
     {
       "id": "backend/src/controllers/tenants.js:431e9707d7ce",
       "file": "backend/src/controllers/tenants.js",
-      "line": 164,
+      "line": 169,
       "function": "archiveTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11716,7 +11716,7 @@
     {
       "id": "backend/src/controllers/tenants.js:bd384664a8c3",
       "file": "backend/src/controllers/tenants.js",
-      "line": 188,
+      "line": 193,
       "function": "restoreTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11731,7 +11731,7 @@
     {
       "id": "backend/src/controllers/tenants.js:a9b58895279c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 245,
+      "line": 250,
       "function": "safeColumns",
       "class": "SCOPED",
       "tables": [
@@ -11746,7 +11746,7 @@
     {
       "id": "backend/src/controllers/tenants.js:a5321cdf0e0c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 319,
+      "line": 324,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
@@ -11761,7 +11761,7 @@
     {
       "id": "backend/src/controllers/tenants.js:93db3e1cf0e4",
       "file": "backend/src/controllers/tenants.js",
-      "line": 328,
+      "line": 333,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
@@ -11774,16 +11774,16 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/tenants.js:96f738699a10",
+      "id": "backend/src/controllers/tenants.js:57d416890fab",
       "file": "backend/src/controllers/tenants.js",
-      "line": 339,
+      "line": 344,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active, email, email_verified, email_verification_token, email_verification_expires) VALUES ($1, $2, $3, 'admin', $4, TRUE, $5, $6, $7, $8) RETURNING id",
-      "hash": "96f738699a10",
+      "sql": "INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active, email, email_verified, email_verification_token, email_verification_expires, verification_sent_at) VALUES ($1, $2, $3, 'admin', $4, TRUE, $5, $6, $7, $8, $9) ...",
+      "hash": "57d416890fab",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -11791,7 +11791,7 @@
     {
       "id": "backend/src/controllers/tenants.js:8c193f5a5bcc",
       "file": "backend/src/controllers/tenants.js",
-      "line": 348,
+      "line": 354,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11806,7 +11806,7 @@
     {
       "id": "backend/src/controllers/tenants.js:0da2cd14ab15",
       "file": "backend/src/controllers/tenants.js",
-      "line": 353,
+      "line": 359,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11821,7 +11821,7 @@
     {
       "id": "backend/src/controllers/tenants.js:e65b8e8cd599",
       "file": "backend/src/controllers/tenants.js",
-      "line": 377,
+      "line": 383,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
@@ -11829,14 +11829,14 @@
       ],
       "sql": "UPDATE staff SET email_verified = TRUE, email_verification_token = NULL, email_verification_expires = NULL WHERE id = $1",
       "hash": "e65b8e8cd599",
-      "reason": "primary-key write in selfServeSignup; the parent row was read scoped at line 353",
+      "reason": "primary-key write in selfServeSignup; the parent row was read scoped at line 359",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/tenants.js:e79e05665659",
       "file": "backend/src/controllers/tenants.js",
-      "line": 405,
+      "line": 411,
       "function": "verifyEmailToken",
       "class": "REVIEW",
       "tables": [
@@ -11849,49 +11849,49 @@
       "allowReason": "Email verification token lookup is global by token (systemPool)."
     },
     {
-      "id": "backend/src/controllers/tenants.js:237726bf5072",
+      "id": "backend/src/controllers/tenants.js:e23604d85eb3",
       "file": "backend/src/controllers/tenants.js",
-      "line": 440,
+      "line": 446,
       "function": "resendVerificationEmail",
       "class": "REVIEW",
       "tables": [
         "staff"
       ],
-      "sql": "SELECT id, email, email_verified, email_verification_token, email_verification_expires FROM staff WHERE phone = $1 AND role = 'admin' AND is_active = TRUE AND email IS NOT NULL",
-      "hash": "237726bf5072",
+      "sql": "SELECT id, email, email_verification_token, email_verification_expires, verification_sent_at, verification_resend_day, verification_resend_count FROM staff WHERE phone = $1 AND role = 'admin' AND is_active = TRUE AND email IS NOT NULL AN...",
+      "hash": "e23604d85eb3",
       "reason": "statement built by a helper in resendVerificationEmail; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/tenants.js:c83088b3e4ca",
+      "id": "backend/src/controllers/tenants.js:c4390c838405",
       "file": "backend/src/controllers/tenants.js",
-      "line": 456,
+      "line": 458,
       "function": "resendVerificationEmail",
       "class": "UNSCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "UPDATE staff SET email_verification_token = $1, email_verification_expires = $2 WHERE id = $3 AND email_verified = FALSE",
-      "hash": "c83088b3e4ca",
+      "sql": "UPDATE staff SET email_verification_token = $1, email_verification_expires = $2, verification_sent_at = now(), verification_resend_day = (now() AT TIME ZONE 'Asia/Riyadh')::date, verification_resend_count = CASE WHEN verification_resend_...",
+      "hash": "c4390c838405",
       "reason": "primary-key write in resendVerificationEmail with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
       "allowed": true,
-      "allowReason": "Resend verification: writes a new token on the staff row already selected by phone for an unverified admin (systemPool), guarded by email_verified = FALSE."
+      "allowReason": "Resend verification: one atomic UPDATE swaps the token on the staff row selected by phone for an unverified admin (systemPool). It also holds the 60s throttle and the daily cap, and the WHERE guard is email_verified = FALSE."
     },
     {
-      "id": "backend/src/controllers/tenants.js:44649324f14c",
+      "id": "backend/src/controllers/tenants.js:e527ead089f1",
       "file": "backend/src/controllers/tenants.js",
-      "line": 469,
+      "line": 488,
       "function": "resendVerificationEmail",
       "class": "UNSCOPED",
       "tables": [
         "staff"
       ],
-      "sql": "UPDATE staff SET email_verification_token = $1, email_verification_expires = $2 WHERE id = $3",
-      "hash": "44649324f14c",
+      "sql": "UPDATE staff SET email_verification_token = $1, email_verification_expires = $2, verification_sent_at = $3, verification_resend_day = $4, verification_resend_count = $5 WHERE id = $6 AND email_verification_token = $7",
+      "hash": "e527ead089f1",
       "reason": "primary-key write in resendVerificationEmail with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
       "allowed": true,
-      "allowReason": "Resend verification: restores the previous token on the same staff row when the mail send fails (systemPool)."
+      "allowReason": "Resend verification: restores the previous token and throttle counters on the same staff row when the mail send fails (systemPool), only if the token is still the one just written."
     },
     {
       "id": "backend/src/lib/audit.js:79ef952df275",
