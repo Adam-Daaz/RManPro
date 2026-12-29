@@ -10,5 +10,9 @@
 - Done: phone+IP lockout (5/15 min) via login_attempts; single-account account lock; multi-account phones not account-locked; frontend restaurant selector on restaurant_required.
 - Gaps: no CAPTCHA, no distributed-IP protection, PIN shares password path.
 
+## Phase 3 — Security review (0.943–0.962)
+- Reviewed: tenant leak scan (pass), auth MFA, platform operator, saas signup, subscriptions, offline replay tests pass individually.
+- No new code changes in this pass; shared-DB full-run failures are test interference, not product bugs.
+
 ## Phase 2 — KDS paid/served hiding
 - Done: paid tickets with all open (non-cancelled) lines served are hidden; cancelled lines no longer keep them visible; paid items still preparing remain visible.

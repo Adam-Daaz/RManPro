@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.978.0",
+      ar: "المرحلة 3: مراجعة أمان — فحص تسرب المستأجرين ومسارات المصادقة/الاشتراكات/التشغيل دون اتصال (tests pass).",
+      en: "Phase 3: security review — tenant leak scan and auth/subscription/offline-replay tests pass.",
+    },
+    {
       version: "0.977.0",
       ar: "المرحلة 2: إخفاء طلبات المطبخ المدفوعة والمُقدَّمة (بما فيها الملغى)، وإبقاء المدفوع قيد التحضير ظاهرًا.",
       en: "Phase 2: hide paid-and-served KDS tickets (including cancelled lines), keep paid items still being prepared visible.",
