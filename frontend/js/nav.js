@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.3",
+      ar: "المطبخ: رفع صوت التنبيه إلى Gain 1؛ لوحة \"الطلبات قيد العمل\" تعرض مجموع كل صنف (مثال: حمص x 2).",
+      en: "Kitchen: alert sound gain set to 1; \"Orders in progress\" panel now shows total per dish (e.g. Hummus x 2).",
+    },
+    {
       version: "0.986.2",
       ar: "المطبخ: رفع صوت التنبيه 3 مرات؛ استبدال \"إجمالي اليوم\" بـ \"الطلبات قيد العمل\" (طلبات نشطة غير مُسلَّمة).",
       en: "Kitchen: alert sound 3x louder; replaced \"All day\" totals with \"Orders in progress\" (active, undelivered orders).",

@@ -1,5 +1,9 @@
 # Worklog
 
+## KDS: sound gain 1 + per-dish totals (0.986.3)
+- Raised new-order beep gain to 1.0.
+- \"Orders in progress\" panel now aggregates quantity per dish (name x qty), e.g. حمص x 2.
+
 ## KDS: sound + in-progress orders (0.986.2)
 - Raised new-order beep gain from 0.2 to 0.6 (~3x volume).
 - Replaced per-dish \"All day\" totals panel with \"Orders in progress\": chips showing each active (not cancelled, not fully delivered) order number and its open-line count. Station/course filters respected.
