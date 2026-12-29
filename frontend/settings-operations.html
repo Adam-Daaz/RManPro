@@ -11,6 +11,8 @@
   <style>
     body{font-family:'Cairo',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
     .max{max-width:960px;margin:auto}
+    .page-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+    .page-head h1{margin:0;font-size:1.4rem}
     .section{background:var(--surface);padding:1rem;border:1px solid var(--border);border-radius:6px;margin-bottom:1rem}
     .section h2{margin:0 0 0.8rem;font-size:1.1rem;padding-bottom:0.5rem;border-bottom:2px solid var(--border);color:var(--text)}
     .form-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.8rem}
@@ -43,6 +45,10 @@
 <body class="settings-operations-page rman-page">
   <div class="max" id="main-content" role="main" tabindex="-1">
     <div id="appNav"></div>
+
+    <div class="page-head">
+      <h1 data-i18n="settings_operations_title">إعدادات التشغيل — RMan</h1>
+    </div>
 
     <div id="msg" class="alert" role="status" aria-live="polite"></div>
 

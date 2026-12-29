@@ -11,7 +11,9 @@
   <style>
     /* Colors come from /css/app.css tokens, so dark and light both read well. */
     body{font-family:'Cairo',Tahoma,Arial,sans-serif;margin:0;padding:1rem;background:var(--bg);color:var(--text)}
-    .max{max-width:960px;margin:auto}
+    .max{max-width:1100px;margin:auto}
+    .page-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+    .page-head h1{margin:0;font-size:1.4rem}
     .navbar{background:var(--surface);color:var(--text);padding:0.5rem 1rem;margin-bottom:1rem;border:1px solid var(--border);border-radius:6px;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
     .navbar a{color:var(--text);text-decoration:none;font-size:0.9rem}
     .navbar a:hover{color:var(--accent-strong);text-decoration:underline}
@@ -48,6 +50,10 @@
 <body class="menu-admin-page rman-page">
   <div class="max" id="main-content" role="main" tabindex="-1">
     <div id="appNav"></div>
+
+    <div class="page-head">
+      <h1 data-i18n="menu_admin_title">إدارة المنيو — RMan</h1>
+    </div>
 
     <div id="msg" class="alert" role="status" aria-live="polite"></div>
 
