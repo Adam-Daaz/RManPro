@@ -103,7 +103,7 @@ async function syncCatalog(req, res) {
   params.push(CATALOG_LIMIT);
   const limitParam = `$${params.length}`;
 
-  const result = { full: !sinceDate, since: sinceDate ? sinceDate.toISOString() : null };
+  const result = { full: !sinceDate, since: sinceDate ? sinceDate.toISOString() : null, deleted_items: [] };
   let truncated = false;
   let latest = sinceDate;
 
@@ -122,6 +122,17 @@ async function syncCatalog(req, res) {
       const stamp = new Date(row.updated_at);
       if (!latest || stamp > latest) latest = stamp;
     }
+  }
+
+  // Hard-deleted rows (demo reset, tenant purge, direct DELETE) never appear
+  // in the delta above. Send their ids so device caches can drop them.
+  if (sinceDate) {
+    const deleted = await pool.query(
+      `SELECT row_id FROM catalog_deletions
+        WHERE restaurant_id = $1 AND deleted_at >= $2`,
+      [req.restaurant_id, sinceDate.toISOString()]
+    );
+    result.deleted_items = deleted.rows.map((r) => r.row_id);
   }
 
   result.server_time = new Date(serverTime).toISOString();

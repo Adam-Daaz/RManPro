@@ -153,9 +153,10 @@ class OfflineQueue {
     this.syncing = true;
     try {
       const now = Date.now();
-      // Never upload another restaurant's sale: leave it pending on this device.
+      // Never upload another restaurant's sale, and never guess the restaurant
+      // of a legacy entry that has no tag: leave it pending on this device.
       const due = this.pending.filter((e) => (e.next_attempt_at || 0) <= now &&
-        (!this.restaurantId || !e.restaurant_id || e.restaurant_id === this.restaurantId));
+        (!this.restaurantId || (e.restaurant_id && e.restaurant_id === this.restaurantId)));
       if (due.length === 0) return { synced: 0, failed: 0 };
 
       if (this.batchProcessor) {

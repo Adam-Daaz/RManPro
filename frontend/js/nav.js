@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.974.0",
+      ar: "إصلاح أمان إضافي: الطابور القديم بدون وسم مطعم لا يُرسل تلقائيًا، وهجرة 116 تُسجّل حذف المنيو Hard-delete لتُ drop من كاش الجهاز.",
+      en: "Extra safety fix: legacy queue entries with no restaurant tag are no longer sent automatically, and migration 116 records hard-deleted menu rows so device caches drop them.",
+    },
+    {
       version: "0.973.0",
       ar: "إصلاح كاش المنيو: ربط الكاش والمؤشر بالمطعم، وإعادة جلب كامل عند الحذف، وربط الطابور والفرع بالمطعم، ورسالة عربية باسم الصنف مع زر تحديث المنيو.",
       en: "Menu cache fix: the cache and cursor are now keyed by restaurant, a full refetch replaces the cache so deleted items disappear, the offline queue and branch are scoped to the restaurant, and an Arabic message shows the item name with a refresh-menu button.",
