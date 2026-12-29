@@ -10,6 +10,13 @@
 - Done: phone+IP lockout (5/15 min) via login_attempts; single-account account lock; multi-account phones not account-locked; frontend restaurant selector on restaurant_required.
 - Gaps: no CAPTCHA, no distributed-IP protection, PIN shares password path.
 
+## Phase 6 — Operations (re-validated, 0.984.0)
+- Empty-DB install: ran full migrate.sh --with-seed on fresh local PostgreSQL 19; all 117 migrations applied; exit 0.
+- Idempotency: second run reported "database is up to date (nothing to apply)".
+- Backup/restore: pg_dump + restore into rman_restore; migrate.sh reported up to date.
+- Redis dual-version: not available in this environment (no Redis); recorded only.
+- Upgrade from older release: not executed (no older migration set available).
+
 ## Hotfix — migrate checksum (0.983.0)
 - Cause: phase 0 edited applied migration 116; production DB recorded old checksum, causing migrate.sh to fail and container restart loop.
 - Fix: reverted 116 to original checksum; added idempotent migration 117 with the trigger skip; registered in migrate.sh.
