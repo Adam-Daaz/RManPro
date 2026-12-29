@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.0",
+      ar: "إعادة تصميم واجهة: تطبيق لوحة الألوان من التصاميم (أرجواني/كحلي) على الوضع الفاتح والداكن، شريط جانبي كحلي دائمًا.",
+      en: "UI redesign: apply the design palette (purple/navy) to light and dark themes, with a permanently dark navy sidebar.",
+    },
+    {
       version: "0.985.0",
       ar: "المرحلة 7: تحقق واجهات — اختبارات i18n/frontend ناجحة (112). لقطات الشاشة مؤجلة (Chromium).",
       en: "Phase 7: UI verified — i18n/frontend tests pass (112). Screenshots deferred (Chromium).",

@@ -1,5 +1,11 @@
 # Worklog
 
+## UI redesign — palette alignment (0.986.0)
+- Applied design palette from attached mockups to light and dark themes: purple accent (#4338ca light / #6c5ce7 dark), cool light background (#f8f9fc), dark navy text (#1a193b).
+- Sidebar is now permanently dark navy (#1e1b36) in both themes, with purple active pill (#4931d9); nav links white/muted; logout/theme/lang buttons adapted.
+- Dark mode preserved (toggle unchanged); print styles untouched.
+- Tests: frontend-syntax + frontend-pages (102) pass; CSS-only change, no JS/HTML edits.
+
 ## Phase 0 — Baseline
 - Tests: 157 of 158 suites passed, 1 skipped, 19 failed (shared-DB interference), 1775 passed, 70 failed, 1846 total.
 - Lint: clean (exit 0).
