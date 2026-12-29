@@ -187,12 +187,14 @@ if [ -n "$MISSING" ]; then
 fi
 
 # Tenant isolation: every tenant-scoped row must still point at a known tenant.
-ORPHAN=$(psql "$TARGET_URL" -X -q -v ON_ERROR_STOP=1 -tA -c \
-  "SELECT count(*) FROM orders o LEFT JOIN restaurants r ON r.id = o.restaurant_id WHERE r.id IS NULL" 2>/dev/null || echo 0)
-if [ "$ORPHAN" != "0" ]; then
-  FAIL=$((FAIL + 1))
-  printf 'TENANT ISOLATION FAIL: %s orphan order rows\n' "$ORPHAN"
-fi
+for t in orders order_items payments staff tables branches table_reservations service_requests cash_movements audit_log; do
+  ORPHAN=$(psql "$TARGET_URL" -X -q -v ON_ERROR_STOP=1 -tA -c \
+    "SELECT count(*) FROM $t x LEFT JOIN restaurants r ON r.id = x.restaurant_id WHERE r.id IS NULL" 2>/dev/null || echo 0)
+  if [ "$ORPHAN" != "0" ]; then
+    FAIL=$((FAIL + 1))
+    printf 'TENANT ISOLATION FAIL: %s orphan %s rows\n' "$ORPHAN" "$t"
+  fi
+done
 
 printf '\n'
 if [ "$TOTAL_ROWS" -eq 0 ]; then
