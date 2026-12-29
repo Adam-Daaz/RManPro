@@ -250,6 +250,7 @@ async function applyQueuedOrder(entry, restaurantId, userId) {
       status: "conflict",
       code: err.code === "23505" ? "conflict" : err.code || "internal_error",
       message: err.message,
+      details: err.details || null,
     };
   } finally {
     client.release();

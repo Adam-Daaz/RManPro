@@ -217,6 +217,7 @@ async function setOrderStatus(orderId, status, source, options = {}) {
       // refuses it after the fact.
       offlineQueue.enqueueCheckout({
         orderId,
+        restaurant_id: (function(){ try { return JSON.parse(localStorage.getItem("user")||"null")?.restaurant_id || null; } catch(e){ return null;} })(),
         status,
         source,
         reason: options.reason || null,
@@ -895,7 +896,7 @@ const statusColors = {
 };
 
 const offlineQueue = (typeof window !== "undefined" && window.OfflineQueue)
-  ? new window.OfflineQueue({ storageKey: "rman-kds-queue" })
+  ? new window.OfflineQueue({ storageKey: "rman-kds-queue", restaurantId: (function(){ try { return JSON.parse(localStorage.getItem("user")||"null")?.restaurant_id || null; } catch(e){ return null;} })() })
   : null;
 if (offlineQueue) {
   offlineQueue.setCheckoutProcessor(async (payload) => {

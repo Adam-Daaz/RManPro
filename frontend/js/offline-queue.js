@@ -25,6 +25,7 @@ class OfflineQueue {
   constructor(options = {}) {
     this.maxEntries = options.maxEntries || 100;
     this.storageKey = options.storageKey || "rman-offline-queue";
+    this.restaurantId = (options && options.restaurantId) || null;
     this.failedKey = this.storageKey + ":failed";
     this.checkoutProcessor = null;
     this.batchProcessor = null;
@@ -79,7 +80,8 @@ class OfflineQueue {
   enqueueCheckout(payload) {
     const input = payload || {};
     const clientUuid = input.clientUuid || input.client_uuid || makeUuid();
-    const entryPayload = { ...input, clientUuid, client_uuid: clientUuid };
+    const restaurantId = input.restaurant_id || input.restaurantId || this.restaurantId || null;
+    const entryPayload = { ...input, clientUuid, client_uuid: clientUuid, restaurant_id: restaurantId };
 
     const existing = this.pending.find((e) => e.client_uuid === clientUuid);
     if (existing) {
@@ -100,6 +102,7 @@ class OfflineQueue {
     const entry = {
       id: clientUuid,
       client_uuid: clientUuid,
+      restaurant_id: restaurantId,
       timestamp: new Date().toISOString(),
       payload: entryPayload,
       attempts: 0,
@@ -150,7 +153,9 @@ class OfflineQueue {
     this.syncing = true;
     try {
       const now = Date.now();
-      const due = this.pending.filter((e) => (e.next_attempt_at || 0) <= now);
+      // Never upload another restaurant's sale: leave it pending on this device.
+      const due = this.pending.filter((e) => (e.next_attempt_at || 0) <= now &&
+        (!this.restaurantId || !e.restaurant_id || e.restaurant_id === this.restaurantId));
       if (due.length === 0) return { synced: 0, failed: 0 };
 
       if (this.batchProcessor) {

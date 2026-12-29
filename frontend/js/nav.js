@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.973.0",
+      ar: "إصلاح كاش المنيو: ربط الكاش والمؤشر بالمطعم، وإعادة جلب كامل عند الحذف، وربط الطابور والفرع بالمطعم، ورسالة عربية باسم الصنف مع زر تحديث المنيو.",
+      en: "Menu cache fix: the cache and cursor are now keyed by restaurant, a full refetch replaces the cache so deleted items disappear, the offline queue and branch are scoped to the restaurant, and an Arabic message shows the item name with a refresh-menu button.",
+    },
+    {
       version: "0.972.0",
       ar: "إصلاح التحقق من البريد: إرسال رسالة التحقق من صفحة الإعدادات لا يُلغي تأكيد بريد أدمن مؤكد، وفحص التكرار وتسلسل تغيير الرمز في التسجيل والتغيير صار آمنًا عند الطلبات المتزامنة.",
       en: "Verification fix: sending a verification mail from the settings page no longer clears the verified state of a verified admin, and the email duplicate check and token updates in signup and email change are now safe when requests arrive at the same time.",
@@ -1693,6 +1698,9 @@
       // Logout is best-effort; always clear the local session.
     }
     clearSession();
+    if (window.RManSync) {
+      try { window.RManSync.resetSync(); } catch (e) { /* ignore */ }
+    }
     location.href = "/login.html";
   }
 

@@ -167,7 +167,7 @@ async function mapItem(req, res) {
     if (menu.rows.length === 0) {
       return res
         .status(400)
-        .json({ error: { code: "validation_error", message: "invalid menu item for this restaurant" } });
+        .json({ error: { code: "validation_error", message: "invalid menu item for this restaurant", details: { menu_item_id } } });
     }
     const result = await pool.query(
       `INSERT INTO aggregator_menu_map (restaurant_id, channel_id, external_item_id, menu_item_id)

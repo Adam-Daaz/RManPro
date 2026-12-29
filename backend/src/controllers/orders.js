@@ -195,7 +195,9 @@ async function insertOrderWithItems(
         [menu_item_id, restaurantId, resolvedBranchId]
       );
       if (menuCheck.rows.length === 0) {
-        throw orderError(400, "validation_error", "invalid menu item for this restaurant");
+        const err = orderError(400, "validation_error", "invalid menu item for this restaurant");
+        err.details = { menu_item_id };
+        throw err;
       }
       if (menuCheck.rows[0].is_available === false && !allowUnavailable) {
         throw orderError(409, "item_unavailable", `${menuCheck.rows[0].name} is out of stock`);
@@ -386,7 +388,7 @@ async function createOrder(req, res) {
     } catch (err) {
       await client.query("ROLLBACK");
       if (err.status) {
-        return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+        return res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details || null } });
       }
       throw err;
     }
@@ -1770,7 +1772,7 @@ async function addOrderItems(req, res) {
       if (menuCheck.rows.length === 0) {
         await client.query("ROLLBACK");
         return res.status(400).json({
-          error: { code: "validation_error", message: "invalid menu item for this restaurant" },
+          error: { code: "validation_error", message: "invalid menu item for this restaurant", details: { menu_item_id: menuItemId } },
         });
       }
       if (menuCheck.rows[0].is_available === false) {
@@ -1998,7 +2000,7 @@ async function createPublicOrderForRestaurant(req, res, data, restaurantId, orde
     } catch (err) {
       await client.query("ROLLBACK");
       if (err.status) {
-        return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+        return res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details || null } });
       }
       throw err;
     }

@@ -34,7 +34,19 @@ let selectedCourse = "all";
 let selectedCategory = "all";
 let currentTableNumber = null;
 
-const offlineQueue = new OfflineQueue();
+function currentRestaurantId() {
+  try {
+    const user = JSON.parse(localStorage.getItem("user") || "null");
+    return (user && user.restaurant_id) ? String(user.restaurant_id) : null;
+  } catch (e) {
+    return null;
+  }
+}
+function branchStorageKey() {
+  const rid = currentRestaurantId();
+  return rid ? `rman-branch:${rid}` : "rman-branch";
+}
+const offlineQueue = new OfflineQueue({ restaurantId: currentRestaurantId() });
 
 // The queue is invisible unless the page says otherwise: a cashier must know
 // when a sale is still on the device and when one was rejected.
@@ -408,7 +420,7 @@ async function loadBranches() {
   // exactly one — a cashier should not have to guess.
   let preferred = null;
   try {
-    preferred = localStorage.getItem("rman-branch") || null;
+    preferred = localStorage.getItem(branchStorageKey()) || null;
   } catch (e) {
     preferred = null;
   }
@@ -466,7 +478,7 @@ if (document.getElementById("branchSelect")) {
       loadMenu().catch(() => {});
     }
     currentBranch = next;
-    try { localStorage.setItem("rman-branch", currentBranch || ""); } catch (err) { /* ignore */ }
+    try { localStorage.setItem(branchStorageKey(), currentBranch || ""); } catch (err) { /* ignore */ }
   });
 }
 
@@ -734,6 +746,28 @@ async function loadMenu() {
   displayedMenuCategories = categories;
   renderMenu(categories);
   document.getElementById("menuSection").style.display = "block";
+}
+
+// Drop the stale cache (often left over from another restaurant or a removed
+// item) and fetch the whole menu again.
+function menuItemName(id) {
+  if (!id) return null;
+  const fromCart = (orderItems || []).find((it) => it.id === id);
+  if (fromCart && fromCart.name) return fromCart.name;
+  const cats = displayedMenuCategories || [];
+  for (const c of cats) {
+    const it = (c.items || []).find((x) => x.id === id);
+    if (it && it.name) return it.name;
+  }
+  return null;
+}
+
+async function refreshMenu() {
+  if (window.RManSync) {
+    try { window.RManSync.resetSync(); } catch (e) { /* ignore */ }
+  }
+  displayedMenuCategories = null;
+  await loadMenu();
 }
 
 // Every course in the loaded menu, ordered by its course_sort. Items with no
@@ -1240,6 +1274,7 @@ function queueOfflineCheckout(idempotencyKey, grandTotal) {
         ? (document.getElementById("deliveryAddress")?.value || "").trim()
         : null,
     branch_id: currentBranch,
+    restaurant_id: currentRestaurantId(),
     orderItems: orderItems.map((it) => ({ ...it })),
     grandTotal,
     idempotencyKey,
@@ -1378,7 +1413,32 @@ async function payOrder() {
     });
     if (handleUnauthorized(res)) return;
     if (!res.ok) {
-      showStatus(t("create_order_fail", { error: await parseError(res) }));
+      let errData = null;
+      try { errData = await res.clone().json(); } catch (e) { errData = null; }
+      const msg = await parseError(res);
+      const menuItemId = errData && errData.error && errData.error.details ? errData.error.details.menu_item_id : null;
+      if (menuItemId || /invalid menu item/i.test(msg)) {
+        const name = menuItemName(menuItemId);
+        const el = document.getElementById("posStatus");
+        if (el) {
+          el.innerHTML = "";
+          const span = document.createElement("span");
+          span.textContent = t("pos_invalid_menu_item", { name: name || t("pos_unknown_item") });
+          el.appendChild(span);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-secondary";
+          btn.textContent = t("pos_refresh_menu");
+          btn.style.marginInlineStart = "0.5rem";
+          btn.addEventListener("click", () => { refreshMenu().catch(() => {}); });
+          el.appendChild(btn);
+          el.className = "alert alert-error";
+          el.style.display = "block";
+        }
+        if (window.RManUI) window.RManUI.toast(t("pos_invalid_menu_item", { name: name || t("pos_unknown_item") }), "error");
+      } else {
+        showStatus(t("create_order_fail", { error: msg }));
+      }
       payBtn.disabled = false;
       return;
     }
@@ -1782,6 +1842,13 @@ async function processBatch(entries) {
     } catch (err) {
       outcomes.push({ client_uuid: entry.client_uuid, ok: false, status: err.status, error: err.message });
     }
+  }
+
+  // A stale cache can leave removed items on the till: refresh the menu so the
+  // cashier does not keep selling a deleted line.
+  if (conflictMessages.some((m) => /invalid menu item/i.test(m)) ||
+      outcomes.some((o) => o && o.error && /invalid menu item/i.test(o.error))) {
+    refreshMenu().catch(() => {});
   }
 
   // Surface sync conflicts and price mismatches instead of failing silently.
