@@ -10,6 +10,10 @@
 - Done: phone+IP lockout (5/15 min) via login_attempts; single-account account lock; multi-account phones not account-locked; frontend restaurant selector on restaurant_required.
 - Gaps: no CAPTCHA, no distributed-IP protection, PIN shares password path.
 
+## Phase 4 — Tenant isolation proof
+- audit:rls: 80 tables, 80 ok. RLS gate passes.
+- Note: full test run under non-superuser not executed in this environment.
+
 ## Phase 3 — Security review (0.943–0.962)
 - Reviewed: tenant leak scan (pass), auth MFA, platform operator, saas signup, subscriptions, offline replay tests pass individually.
 - No new code changes in this pass; shared-DB full-run failures are test interference, not product bugs.

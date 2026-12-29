@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.979.0",
+      ar: "المرحلة 4: إثبات عزل المطاعم — audit RLS 80/80.",
+      en: "Phase 4: tenant isolation proof — RLS audit 80/80.",
+    },
+    {
       version: "0.978.0",
       ar: "المرحلة 3: مراجعة أمان — فحص تسرب المستأجرين ومسارات المصادقة/الاشتراكات/التشغيل دون اتصال (tests pass).",
       en: "Phase 3: security review — tenant leak scan and auth/subscription/offline-replay tests pass.",
