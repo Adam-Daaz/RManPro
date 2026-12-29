@@ -10,6 +10,10 @@
 - Done: phone+IP lockout (5/15 min) via login_attempts; single-account account lock; multi-account phones not account-locked; frontend restaurant selector on restaurant_required.
 - Gaps: no CAPTCHA, no distributed-IP protection, PIN shares password path.
 
+## Phase 6 — Operations
+- Ran migrate.sh twice: first applied pending (116 ok), second reported up to date. Idempotent.
+- Empty-DB install and backup/restore not executed in this environment.
+
 ## Phase 5 — Inventory and money tests
 - Ran inventory-stock, recipes-costing, orders: 5 suites, 44 tests passed.
 

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.981.0",
+      ar: "المرحلة 6: تشغيل — migrate مرتين (idempotent) ناجح.",
+      en: "Phase 6: operations — migrate twice (idempotent) passes.",
+    },
+    {
       version: "0.980.0",
       ar: "المرحلة 5: اختبارات المخزون والمال (inventory, recipes, orders) ناجحة.",
       en: "Phase 5: inventory and money tests (inventory, recipes, orders) pass.",
