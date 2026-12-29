@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.11",
+      ar: "المطبخ: بطاقات طلبات بشرائط عنوان ملوّنة وأزرار تذييل بعرض كامل حسب Mockup.",
+      en: "KDS: order cards with colored header bars and full-width footer buttons per mockup.",
+    },
+    {
       version: "0.986.10",
       ar: "المطبخ: renderBoard على 3 أعمدة (جديد/بيتحضر/جاهز للتقديم) حسب Mockup.",
       en: "KDS: renderBoard as 3 columns (new/preparing/ready to serve) per mockup.",

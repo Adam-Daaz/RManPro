@@ -1245,7 +1245,7 @@ function renderBoard(allOrders) {
           style: `margin-inline-start:auto;font-size:0.8125rem;color:${overdue ? "var(--danger)" : "var(--muted)"}`,
         })
       );
-      card.append(el("div", { className: "order-header" }, headerParts));
+      card.append(el("div", { className: "order-header", style: `background:${statusColors[status] || "var(--surface-2)"};color:var(--accent-on,#fff)` }, headerParts));
 
       // A unit sees its own readiness: the bar can be done while the kitchen cooks.
       const unitSummary = selectedStation !== "all"
@@ -1331,14 +1331,16 @@ function renderBoard(allOrders) {
 
       const next = NEXT_STATUS[status];
       const lockedByOther = Boolean(order.locked_by && order.locked_by !== currentUserId());
+      const footer = el("div", { className: "order-footer" });
       if (next) {
         const nextBtn = el("button", {
+          type: "button",
+          className: "order-footer-btn primary",
           text: t(next.labelKey),
-          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
         });
         if (lockedByOther) nextBtn.disabled = true;
         nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds", { button: nextBtn }));
-        card.append(nextBtn);
+        footer.append(nextBtn);
       }
 
       // A paid or partly paid ticket cannot go back to the kitchen.
@@ -1346,27 +1348,28 @@ function renderBoard(allOrders) {
       if ((status === "ready" || status === "served") && unpaid) {
         const recallBtn = el("button", {
           type: "button",
+          className: "order-footer-btn danger",
           text: t("recall"),
-          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
         });
         if (lockedByOther) recallBtn.disabled = true;
         recallBtn.addEventListener("click", () => openRecallDialog(order));
-        card.append(recallBtn);
+        footer.append(recallBtn);
       }
 
       if (status !== "paid" && status !== "cancelled") {
         const lockBtn = el("button", {
           type: "button",
+          className: "order-footer-btn",
           text: order.locked_by === currentUserId() ? t("kds_unlock") : t("kds_lock"),
-          style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
         });
         if (lockedByOther) lockBtn.disabled = true;
         lockBtn.addEventListener("click", () => {
           if (order.locked_by === currentUserId()) unlockTicket(order.id);
           else lockTicket(order.id);
         });
-        card.append(lockBtn);
+        footer.append(lockBtn);
       }
+      if (footer.childNodes.length) card.append(footer);
 
       section.append(card);
       if (isRecalled && highlightedRecall && !highlightedRecall.scrolled) {
@@ -1445,42 +1448,46 @@ function ensureStatusSection(status) {
 
 function refreshTicketActions(card, order) {
   card.querySelectorAll("button").forEach((btn) => btn.remove());
+  card.querySelectorAll(".order-footer").forEach((n) => n.remove());
   const status = order.status;
   const next = NEXT_STATUS[status];
   const lockedByOther = Boolean(order.locked_by && order.locked_by !== currentUserId());
+  const footer = el("div", { className: "order-footer" });
   if (next) {
     const nextBtn = el("button", {
+      type: "button",
+      className: "order-footer-btn primary",
       text: t(next.labelKey),
-      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--ok);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
     });
     if (lockedByOther) nextBtn.disabled = true;
     nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds", { button: nextBtn }));
-    card.append(nextBtn);
+    footer.append(nextBtn);
   }
   const unpaid = !order.payment_status || order.payment_status === "unpaid";
   if ((status === "ready" || status === "served") && unpaid) {
     const recallBtn = el("button", {
       type: "button",
+      className: "order-footer-btn danger",
       text: t("recall"),
-      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--danger);color:var(--accent-on);border:none;border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
     });
     if (lockedByOther) recallBtn.disabled = true;
     recallBtn.addEventListener("click", () => openRecallDialog(order));
-    card.append(recallBtn);
+    footer.append(recallBtn);
   }
   if (status !== "paid" && status !== "cancelled") {
     const lockBtn = el("button", {
       type: "button",
+      className: "order-footer-btn",
       text: order.locked_by === currentUserId() ? t("kds_unlock") : t("kds_lock"),
-      style: "margin-top:0.5rem;padding:0.3rem 0.6rem;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:var(--fs-sm)",
     });
     if (lockedByOther) lockBtn.disabled = true;
     lockBtn.addEventListener("click", () => {
       if (order.locked_by === currentUserId()) unlockTicket(order.id);
       else lockTicket(order.id);
     });
-    card.append(lockBtn);
+    footer.append(lockBtn);
   }
+  if (footer.childNodes.length) card.append(footer);
 }
 
 function applyStatusToTicket(card, order, newStatus, isRecalled) {
@@ -1501,6 +1508,7 @@ function applyStatusToTicket(card, order, newStatus, isRecalled) {
   }
   const header = card.querySelector(".order-header");
   if (header) {
+    header.style.background = statusColors[newStatus] || "var(--surface-2)";
     let badge = header.querySelector(".recall-badge");
     if (isRecalled && !badge) {
       badge = el("span", { className: "recall-badge", text: recallBadgeText() });
