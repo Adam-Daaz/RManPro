@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.10",
+      ar: "المطبخ: renderBoard على 3 أعمدة (جديد/بيتحضر/جاهز للتقديم) حسب Mockup.",
+      en: "KDS: renderBoard as 3 columns (new/preparing/ready to serve) per mockup.",
+    },
+    {
       version: "0.986.9",
       ar: "menu-admin/settings: محاذاة تخطيط الصفحة (رأس) مع Mockup.",
       en: "menu-admin/settings: aligned page layout (header) to mockup.",

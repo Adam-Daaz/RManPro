@@ -58,6 +58,9 @@
     .all-day-chip strong{font-variant-numeric:tabular-nums}
     .item-mods{display:block;font-size:var(--fs-sm);color:var(--warn);font-weight:600}
     .item-note{display:block;font-size:var(--fs-sm);color:var(--info);font-style:italic}
+    #ordersList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.75rem 1rem;align-items:start}
+    #ordersList .no-orders{grid-column:1/-1}
+    @media (max-width:720px){#ordersList{grid-template-columns:1fr}}
   </style>
   <script src="/js/theme.js?v=__ASSET_VERSION__"></script>
   <link rel="stylesheet" href="/css/app.css?v=__ASSET_VERSION__">

@@ -1167,12 +1167,29 @@ function renderBoard(allOrders) {
     groups[o.status].push(o);
   });
 
+  // Three columns matching the mockup: جديد / بيتحضر / جاهز للتقديم.
+  // Statuses map to a column; the card keeps its own status for actions.
   const statusOrder = ["pending", "confirmed", "preparing", "ready", "served", "paid"];
+  const columnOf = (s) => (s === "pending" || s === "confirmed") ? 1 : (s === "preparing" ? 2 : 3);
+  const columnTitle = (n) => (n === 1 ? "جديد" : n === 2 ? "بيتحضر" : "جاهز للتقديم");
+  const columnSeen = { 1: false, 2: false, 3: false };
   for (const status of statusOrder) {
     const group = groups[status];
     if (!group || group.length === 0) continue;
+    const col = columnOf(status);
+    if (!columnSeen[col]) {
+      columnSeen[col] = true;
+      container.append(
+        el("h3", {
+          className: "kds-column-title",
+          "data-column": String(col),
+          text: columnTitle(col),
+          style: `grid-column:${col};margin:0.5rem 0 0.25rem;font-size:1rem;font-weight:700`,
+        })
+      );
+    }
 
-    const section = el("div", { className: "status-group", "data-status": status, style: "margin-bottom:1rem" });
+    const section = el("div", { className: "status-group", "data-status": status, style: `margin-bottom:1rem;grid-column:${col}` });
     section.append(
       el("h3", {
         text: statusLabel(status),
@@ -1407,7 +1424,8 @@ function ensureStatusSection(status) {
   if (section) return section;
   const container = document.getElementById("ordersList");
   if (!container) return null;
-  section = el("div", { className: "status-group", "data-status": status, style: "margin-bottom:1rem" });
+  const col = (status === "pending" || status === "confirmed") ? 1 : (status === "preparing" ? 2 : 3);
+  section = el("div", { className: "status-group", "data-status": status, style: `margin-bottom:1rem;grid-column:${col}` });
   section.append(el("h3", { text: statusLabel(status), style: `color:${statusColors[status] || "var(--text)"};margin:0.5rem 0` }));
   let inserted = false;
   for (const s of STATUS_ORDER) {
