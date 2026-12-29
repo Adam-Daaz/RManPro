@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.972.0",
+      ar: "إصلاح التحقق من البريد: إرسال رسالة التحقق من صفحة الإعدادات لا يُلغي تأكيد بريد أدمن مؤكد، وفحص التكرار وتسلسل تغيير الرمز في التسجيل والتغيير صار آمنًا عند الطلبات المتزامنة.",
+      en: "Verification fix: sending a verification mail from the settings page no longer clears the verified state of a verified admin, and the email duplicate check and token updates in signup and email change are now safe when requests arrive at the same time.",
+    },
+    {
       version: "0.971.0",
       ar: "اختبارات حقيقية: اختبار إرسال بريد عبر خادم SMTP محلي يتحقق من بنية الرسالة والترويسات والمهلة، واختبار صفحة التحقق في متصفح حقيقي (يعمل عند توفر المتصفح ومكتباته).",
       en: "Real checks: a delivery test against a local SMTP server that checks the message structure, headers and timeout, and a real-browser test for the verify page (runs when the browser and its libraries are present).",

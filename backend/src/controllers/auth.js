@@ -387,10 +387,13 @@ async function sendMyEmailVerification(req, res) {
   if (!email) {
     return res.status(400).json({ error: { code: "validation_error", message: "no email saved" } });
   }
+  // Sending a mail from settings must never clear email_verified: a verified
+  // admin stays verified even if the mail is slow or fails.
   const outcome = await issueEmailVerification(pool, {
     staffId: req.user.sub,
     restaurantId: req.restaurant_id,
     email,
+    requireVerification: false,
   });
   return res.json({
     ok: true,

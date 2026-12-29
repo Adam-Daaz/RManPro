@@ -153,22 +153,24 @@ async function provisionTenant(req, res) {
   if (adminEmailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmailValue)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid email" } });
   }
-  if (adminEmailValue) {
-    const emailTaken = await systemPool.query(
-      "SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE LIMIT 1",
-      [adminEmailValue]
-    );
-    if (emailTaken.rows.length > 0) {
-      return res.status(409).json({ error: { code: "email_in_use", message: "this email is not available for signup" } });
-    }
-  }
-
   const client = await systemPool.connect();
   let restaurantId;
   let adminId;
   let verifyToken = null;
   try {
     await client.query("BEGIN");
+    // Serialize admins that claim the same email at the same moment.
+    if (adminEmailValue) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`email:${adminEmailValue}`]);
+      const emailTaken = await client.query(
+        "SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE LIMIT 1",
+        [adminEmailValue]
+      );
+      if (emailTaken.rows.length > 0) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: { code: "email_in_use", message: "this email is not available for signup" } });
+      }
+    }
     const restaurant = await client.query(
       `INSERT INTO restaurants (name, phone, timezone, currency)
        VALUES ($1, $2, $3, $4)
@@ -239,8 +241,8 @@ async function provisionTenant(req, res) {
               SET email_verified = TRUE,
                   email_verification_token = NULL,
                   email_verification_expires = NULL
-            WHERE id = $1`,
-          [adminId]
+            WHERE id = $1 AND email_verification_token = $2`,
+          [adminId, hashToken(verifyToken)]
         )
         .catch(() => {});
     }
@@ -404,16 +406,6 @@ async function selfServeSignup(req, res) {
   if (adminEmailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmailValue)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid email" } });
   }
-  if (adminEmailValue) {
-    const emailTaken = await systemPool.query(
-      "SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE LIMIT 1",
-      [adminEmailValue]
-    );
-    if (emailTaken.rows.length > 0) {
-      return res.status(409).json({ error: { code: "email_in_use", message: "this email is not available" } });
-    }
-  }
-
   const client = await systemPool.connect();
   let restaurantId;
   let adminId;
@@ -434,6 +426,18 @@ async function selfServeSignup(req, res) {
           message: "this phone is not available for signup; sign in or use another phone",
         },
       });
+    }
+    // Serialize admins that claim the same email at the same moment.
+    if (adminEmailValue) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`email:${adminEmailValue}`]);
+      const emailTaken = await client.query(
+        "SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE LIMIT 1",
+        [adminEmailValue]
+      );
+      if (emailTaken.rows.length > 0) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: { code: "email_in_use", message: "this email is not available" } });
+      }
     }
     const nTables = Math.max(1, Math.min(50, Math.trunc(Number(tablesCount)) || 5));
     const restaurant = await client.query(
@@ -497,8 +501,8 @@ async function selfServeSignup(req, res) {
               SET email_verified = TRUE,
                   email_verification_token = NULL,
                   email_verification_expires = NULL
-            WHERE id = $1`,
-          [adminId]
+            WHERE id = $1 AND email_verification_token = $2`,
+          [adminId, hashToken(verifyToken)]
         );
       } catch (err) {
         if (req.log) req.log.error({ err, admin_id: adminId }, "could not unlock unverified admin");
@@ -518,10 +522,8 @@ async function verifyEmailToken(req, res) {
   if (!token) {
     return res.status(400).json({ error: { code: "validation_error", message: "token required" } });
   }
-  const tokenHash = hashToken(token);
-  const client = await systemPool.connect();
   try {
-    const r = await client.query(
+    const r = await systemPool.query(
       `UPDATE staff
           SET email_verified = TRUE,
               email_verification_token = NULL,
@@ -529,7 +531,7 @@ async function verifyEmailToken(req, res) {
         WHERE email_verification_token = $1
           AND (email_verification_expires IS NULL OR email_verification_expires > now())
         RETURNING id`,
-      [tokenHash]
+      [hashToken(token)]
     );
     if (r.rows.length === 0) {
       return res.status(400).json({ error: { code: "invalid_token", message: "invalid or expired token" } });
@@ -537,8 +539,6 @@ async function verifyEmailToken(req, res) {
     return res.json({ verified: true });
   } catch (err) {
     return res.status(500).json({ error: { code: "verify_failed", message: err.message } });
-  } finally {
-    client.release();
   }
 }
 
@@ -635,32 +635,34 @@ async function resendVerificationEmail(req, res) {
 // is skipped or fails, the account stays verified and usable (never locked
 // out) and platform ops get one alert. The caller passes its own db handle:
 // the tenant pool for a signed-in admin, systemPool for the platform operator.
-async function issueEmailVerification(db, { staffId, restaurantId, email }) {
+async function issueEmailVerification(db, { staffId, restaurantId, email, requireVerification = true }) {
   const token = crypto.randomBytes(32).toString("hex");
+  const tokenHash = hashToken(token);
   const expires = new Date(Date.now() + VERIFY_TTL_MS);
   await db.query(
     `UPDATE staff
         SET email = $1,
-            email_verified = FALSE,
+            email_verified = CASE WHEN $6 THEN FALSE ELSE email_verified END,
             email_verification_token = $2,
             email_verification_expires = $3,
             verification_sent_at = now(),
             verification_resend_day = NULL,
             verification_resend_count = 0
       WHERE id = $4 AND restaurant_id = $5`,
-    [email, hashToken(token), expires, staffId, restaurantId]
+    [email, tokenHash, expires, staffId, restaurantId, requireVerification]
   );
   const result = await sendVerificationEmail(email, token);
   if (!result.ok) {
     notifyVerificationMailFailure({ restaurantId, staffId, reason: result.reason }).catch(() => {});
+    // Only clear our own token: a newer request may have issued another one.
     await db
       .query(
         `UPDATE staff
-            SET email_verified = TRUE,
+            SET email_verified = CASE WHEN $3 THEN TRUE ELSE email_verified END,
                 email_verification_token = NULL,
                 email_verification_expires = NULL
-          WHERE id = $1 AND restaurant_id = $2`,
-        [staffId, restaurantId]
+          WHERE id = $1 AND restaurant_id = $2 AND email_verification_token = $4`,
+        [staffId, restaurantId, requireVerification, tokenHash]
       )
       .catch(() => {});
     return { sent: false, required: false, reason: result.reason };

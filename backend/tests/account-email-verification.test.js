@@ -240,8 +240,24 @@ describe("admin changes the account email", () => {
       "SELECT email_verified, email_verification_token FROM staff WHERE restaurant_id = $1 AND phone = $2",
       [created.body.restaurant_id, phone]
     );
-    expect(row.rows[0].email_verified).toBe(false);
+    // Already verified: sending a mail keeps the account usable.
+    expect(row.rows[0].email_verified).toBe(true);
     expect(row.rows[0].email_verification_token).toBe(sha256(tokenFromCall()));
+    expect((await login(phone)).status).toBe(200);
+
+    // A failed send also keeps the verified admin able to sign in.
+    sendEmail.mockClear();
+    sendEmail.mockResolvedValueOnce({ ok: false, skipped: true, reason: "smtp not configured" });
+    const failed = await request(app).post("/api/auth/verify-email/send").set(auth).send({});
+    expect(failed.status).toBe(200);
+    expect(failed.body.verification_email_sent).toBe(false);
+    const afterFail = await pool.query(
+      "SELECT email_verified, email_verification_token FROM staff WHERE restaurant_id = $1 AND phone = $2",
+      [created.body.restaurant_id, phone]
+    );
+    expect(afterFail.rows[0].email_verified).toBe(true);
+    expect(afterFail.rows[0].email_verification_token).toBeNull();
+    expect((await login(phone)).status).toBe(200);
 
     // No saved email: nothing to send.
     const noEmailPhone = newPhone();
