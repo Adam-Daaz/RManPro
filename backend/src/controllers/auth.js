@@ -11,6 +11,12 @@ const mfaController = require("../controllers/mfa");
 const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
 const { issueEmailVerification } = require("./tenants");
 
+function clientIp(req) {
+  const xf = req.headers && req.headers["x-forwarded-for"];
+  if (xf) return String(xf).split(",")[0].trim();
+  return (req.ip || (req.socket && req.socket.remoteAddress) || null);
+}
+
 /**
  * POST /api/auth/login
  * Body: { restaurant_id?, phone, password }
@@ -28,6 +34,25 @@ async function login(req, res) {
       },
     });
   }
+
+  const ip = clientIp(req);
+  const userAgent = req.headers ? (req.headers["user-agent"] || null) : null;
+
+  // Phone + IP lockout: 5 failed attempts in 15 minutes.
+  try {
+    const recent = await systemPool.query(
+      `SELECT COUNT(*)::int AS c FROM login_attempts
+        WHERE phone = $1 AND successful = FALSE
+          AND created_at > now() - interval '15 minutes'
+          AND (ip IS NOT DISTINCT FROM $2::inet)`,
+      [phone, ip]
+    );
+    if (recent.rows[0] && recent.rows[0].c >= 5) {
+      return res.status(423).json({
+        error: { code: "locked_out", message: "too many failed attempts; try again later" },
+      });
+    }
+  } catch (err) { /* ignore */ }
 
   // Phone is the login name and is unique inside a restaurant. While one
   // restaurant exists the lookup is unique on its own; a second tenant makes it
@@ -49,15 +74,24 @@ async function login(req, res) {
 
   if (staffResult.rows.length === 0) {
     await systemPool.query(
-      `INSERT INTO login_attempts (restaurant_id, phone, successful)
-       VALUES (NULL, $1, FALSE)`,
-      [phone]
+      `INSERT INTO login_attempts (restaurant_id, phone, ip, user_agent, successful)
+       VALUES (NULL, $1, $2::inet, $3, FALSE)`,
+      [phone, ip, userAgent]
     ).catch(() => {});
     return res.status(401).json({
       error: {
         code: "unauthenticated",
         message: "invalid credentials",
       },
+    });
+  }
+
+  // Single-account lockout pre-check.
+  if (staffResult.rows.length === 1 && staffResult.rows[0].locked_until &&
+      new Date(staffResult.rows[0].locked_until) > new Date()) {
+    return res.status(423).json({
+      error: { code: "locked_out", message: "too many failed attempts; try again later",
+        retry_at: staffResult.rows[0].locked_until },
     });
   }
 
@@ -75,10 +109,21 @@ async function login(req, res) {
 
   if (passwordMatches.length === 0) {
     await systemPool.query(
-      `INSERT INTO login_attempts (restaurant_id, phone, successful)
-       VALUES (NULL, $1, FALSE)`,
-      [phone]
+      `INSERT INTO login_attempts (restaurant_id, phone, ip, user_agent, successful)
+       VALUES (NULL, $1, $2::inet, $3, FALSE)`,
+      [phone, ip, userAgent]
     ).catch(() => {});
+    // Account-level lockout only when the phone maps to a single account.
+    if (staffResult.rows.length === 1) {
+      const acct = staffResult.rows[0];
+      const attempts = Number(acct.failed_login_attempts || 0) + 1;
+      const lockUntil = attempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
+      await systemPool.query(
+        `UPDATE staff SET failed_login_attempts = $1, locked_until = $2, updated_at = now()
+          WHERE id = $3 AND restaurant_id = $4`,
+        [attempts, lockUntil, acct.id, acct.restaurant_id]
+      ).catch(() => {});
+    }
     return res.status(401).json({
       error: {
         code: "unauthenticated",
@@ -182,9 +227,9 @@ async function completeLogin(req, res, user, phone) {
     [user.id, user.restaurant_id]
   );
   await pool.query(
-    `INSERT INTO login_attempts (restaurant_id, phone, successful)
-     VALUES ($1, $2, TRUE)`,
-    [user.restaurant_id, phone]
+    `INSERT INTO login_attempts (restaurant_id, phone, ip, user_agent, successful)
+     VALUES ($1, $2, $3::inet, $4, TRUE)`,
+    [user.restaurant_id, phone, clientIp(req), (req.headers && req.headers["user-agent"]) || null]
   ).catch(() => {});
 
   // generate access + refresh tokens (refresh token is persisted in DB)

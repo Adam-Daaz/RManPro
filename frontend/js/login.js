@@ -44,6 +44,23 @@ form.addEventListener("submit", async (e) => {
       body: JSON.stringify(obj),
     });
     const data = await res.json();
+    if (res.status === 409 && data.error?.code === "restaurant_required") {
+      const select = document.getElementById("restaurant_id");
+      const field = document.getElementById("restaurantField");
+      if (select && field) {
+        select.innerHTML = "";
+        (data.error.restaurants || []).forEach((r) => {
+          const opt = document.createElement("option");
+          opt.value = r.id;
+          opt.textContent = r.name || r.id;
+          select.appendChild(opt);
+        });
+        field.hidden = false;
+        msg.className = "error";
+        msg.textContent = data.error?.message || t("login_failed");
+      }
+      return;
+    }
     if (res.ok) {
       localStorage.setItem("access_token", data.access_token);
       localStorage.setItem("refresh_token", data.refresh_token);

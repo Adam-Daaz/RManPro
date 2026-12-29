@@ -996,7 +996,10 @@ function renderAllDay(orders) {
   if (!panel) return;
   const totals = new Map();
   for (const order of orders) {
-    if (order.status === "cancelled" || order.payment_status === "paid") continue;
+    const _paidDone = order.payment_status === "paid" &&
+      (order.items || []).filter((i) => i.status !== "cancelled").length > 0 &&
+      (order.items || []).filter((i) => i.status !== "cancelled").every((i) => i.status === "served");
+    if (order.status === "cancelled" || _paidDone) continue;
     for (const it of order.items || []) {
       if (it.kds_visible === false) continue;
       if (selectedStation !== "all" && unitKey(it) !== selectedStation) continue;
@@ -1068,7 +1071,10 @@ function renderBoard(allOrders) {
   const unitOpen = new Map();
   let allOpen = 0;
   for (const order of allOrders) {
-    if (order.status === "cancelled" || order.payment_status === "paid") continue;
+    const _paidDone = order.payment_status === "paid" &&
+      (order.items || []).filter((i) => i.status !== "cancelled").length > 0 &&
+      (order.items || []).filter((i) => i.status !== "cancelled").every((i) => i.status === "served");
+    if (order.status === "cancelled" || _paidDone) continue;
     for (const it of order.items || []) {
       if (it.kds_visible === false) continue;
       if (!units.has(unitKey(it))) units.set(unitKey(it), unitLabel(it));
@@ -1127,7 +1133,14 @@ function renderBoard(allOrders) {
   }
 
   const orders = allOrders
-    .filter((o) => !(o.payment_status === "paid" && (o.items || []).length > 0 && (o.items || []).every((i) => i.status === "served")))
+    .filter((o) => {
+      if (o.payment_status !== "paid") return true;
+      const open = (o.items || []).filter((i) => i.status !== "cancelled");
+      // Hide paid tickets once every still-open line has been served. Cancelled
+      // lines do not keep a paid ticket on the board.
+      if (open.length === 0) return false;
+      return !open.every((i) => i.status === "served");
+    })
     .filter((o) => selectedStation === "all" || (o.items || []).some((i) => unitKey(i) === selectedStation))
     .filter((o) => selectedCourse === "all" || (o.items || []).some((i) => itemCourse(i) === selectedCourse));
   renderAllDay(orders);

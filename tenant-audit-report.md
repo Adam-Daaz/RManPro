@@ -1,10 +1,10 @@
 # Tenant audit report (generated)
 
-Scanned 130 files in `backend/src`: **858 statements** touch a tenant table.
+Scanned 130 files in `backend/src`: **859 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 773 | filters or inserts `restaurant_id` |
+| SCOPED | 774 | filters or inserts `restaurant_id` |
 | REVIEW | 69 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 16 | no tenant filter in the statement |
 
@@ -51,7 +51,7 @@ Allowlist: 69 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/staff.js` | 18 | 18 | 0 | 0 | 0 |
 | `backend/src/controllers/stock-variance.js` | 7 | 7 | 0 | 0 | 0 |
 | `backend/src/controllers/suppliers.js` | 9 | 8 | 1 | 0 | 0 |
-| `backend/src/controllers/sync.js` | 4 | 4 | 0 | 0 | 0 |
+| `backend/src/controllers/sync.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/controllers/tables.js` | 3 | 3 | 0 | 0 | 0 |
 | `backend/src/controllers/tenants.js` | 20 | 7 | 11 | 2 | 0 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
@@ -138,8 +138,8 @@ Allowlist: 69 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/inventory.js:3095` | wasteReport | inventory_items, inventory_waste_movements | filter built at run time in wasteReport; confirm the added condition includes restaurant_id | `SELECT i.id AS item_id, i.name AS item_name, i.unit, DATE(it.created_at) AS day, SUM(it.waste_qty)::numeric AS qty, SUM(it.waste_qty * COALESCE(i.unit_cost,0))::numeric AS cost FROM inventory_waste_movements it JOIN inventory_items i ON ...` |
 | High (read) | `backend/src/controllers/invoices.js:546` | processDueSubmissions | invoice_submissions | no tenant filter in the literal, but restaurant_id appears at line 546 in processDueSubmissions; confirm the statement is covered | `SELECT id, restaurant_id FROM invoice_submissions WHERE status = 'rejected' AND attempts < 10 AND (next_retry_at IS NULL OR next_retry_at <= now()) ORDER BY next_retry_at NULLS FIRST, created_at LIMIT $1` |
 | High (read) | `backend/src/controllers/menu.js:625` | publicMenu | tables | primary-key lookup in publicMenu; nearest restaurant_id mention at line 625 | `SELECT restaurant_id, table_number FROM tables WHERE id = $1` |
-| High (read) | `backend/src/controllers/orders.js:1884` | createPublicOrder | tables | primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1884 | `SELECT restaurant_id FROM tables WHERE id = $1` |
-| High (read) | `backend/src/controllers/orders.js:2062` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2062 | `SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
+| High (read) | `backend/src/controllers/orders.js:1886` | createPublicOrder | tables | primary-key lookup in createPublicOrder; nearest restaurant_id mention at line 1886 | `SELECT restaurant_id FROM tables WHERE id = $1` |
+| High (read) | `backend/src/controllers/orders.js:2064` | publicOrderStatus | orders | primary-key lookup in publicOrderStatus; nearest restaurant_id mention at line 2064 | `SELECT id, restaurant_id, status, payment_status, order_type, created_at FROM orders WHERE id = $1` |
 | High (read) | `backend/src/controllers/platform.js:45` | login | platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT id, name, phone, password_hash, is_active, failed_login_attempts, locked_until, mfa_secret, mfa_enabled FROM platform_operators WHERE phone = $1` |
 | High (read) | `backend/src/controllers/platform.js:120` | login | platform_mfa_recovery_codes, platform_operators | statement built by a helper in login; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT rc.id FROM platform_mfa_recovery_codes rc JOIN platform_operators o ON o.id = rc.operator_id WHERE rc.operator_id = $1 AND rc.code_hash = $2 AND rc.used_at IS NULL AND o.is_active = TRUE` |
 | High (read) | `backend/src/controllers/reservations.js:352` | noShowReport | table_reservations | filter built at run time in noShowReport; confirm the added condition includes restaurant_id | `SELECT count(*)::int AS total, count(*) FILTER (WHERE tr.status = 'no_show')::int AS no_show FROM table_reservations tr ?` |
