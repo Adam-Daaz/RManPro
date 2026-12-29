@@ -9,3 +9,6 @@
 ## Phase 1 — Login lockout
 - Done: phone+IP lockout (5/15 min) via login_attempts; single-account account lock; multi-account phones not account-locked; frontend restaurant selector on restaurant_required.
 - Gaps: no CAPTCHA, no distributed-IP protection, PIN shares password path.
+
+## Phase 2 — KDS paid/served hiding
+- Done: paid tickets with all open (non-cancelled) lines served are hidden; cancelled lines no longer keep them visible; paid items still preparing remain visible.

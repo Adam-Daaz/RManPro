@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.977.0",
+      ar: "المرحلة 2: إخفاء طلبات المطبخ المدفوعة والمُقدَّمة (بما فيها الملغى)، وإبقاء المدفوع قيد التحضير ظاهرًا.",
+      en: "Phase 2: hide paid-and-served KDS tickets (including cancelled lines), keep paid items still being prepared visible.",
+    },
+    {
       version: "0.976.0",
       ar: "المرحلة 1: قفل الدخول (رقم+IP) بعد 5 محاولات/15 دقيقة، قفل حساب واحد فقط، واختيار مطعم عند restaurant_required.",
       en: "Phase 1: login lockout (phone+IP) after 5 attempts/15 min, single-account lock only, restaurant picker on restaurant_required.",
