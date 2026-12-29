@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.6",
+      ar: "الدخول: محاذاة تخطيط الصفحة (توسيط البطاقة، ظل/زوايا) مع Mockup.",
+      en: "Login: aligned page layout (centered card, shadow/radius) to mockup.",
+    },
+    {
       version: "0.986.5",
       ar: "أمان: القفل لا يعتمد على X-Forwarded-For من العميل (trust proxy)؛ اختبارات للقفل واختيار المطعم والمطبخ المدفوع.",
       en: "Security: login lockout no longer trusts client X-Forwarded-For (trust proxy); tests for lockout, restaurant selection and paid KDS.",
