@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.983.0",
+      ar: "إصلاح نشر: نقل تعديل trigger في 116 إلى هجرة جديدة 117؛ migrate.sh يمر على قواعد بيانات الإنتاج.",
+      en: "Deploy fix: moved the 116 trigger edit into new migration 117; migrate.sh passes on production DBs.",
+    },
+    {
       version: "0.982.0",
       ar: "المرحلة 7: واجهات — إصلاح مفتاح ترجمة restaurant_label؛ اختبارات i18n/frontend ناجحة.",
       en: "Phase 7: UI — fixed restaurant_label i18n key; i18n/frontend tests pass.",

@@ -10,6 +10,11 @@
 - Done: phone+IP lockout (5/15 min) via login_attempts; single-account account lock; multi-account phones not account-locked; frontend restaurant selector on restaurant_required.
 - Gaps: no CAPTCHA, no distributed-IP protection, PIN shares password path.
 
+## Hotfix — migrate checksum (0.983.0)
+- Cause: phase 0 edited applied migration 116; production DB recorded old checksum, causing migrate.sh to fail and container restart loop.
+- Fix: reverted 116 to original checksum; added idempotent migration 117 with the trigger skip; registered in migrate.sh.
+- Verified: migrate-list test (all sql files listed), checksum 116 = 9c5d3f…; no DB available here to run migrate twice.
+
 ## Phase 7 — UI
 - Ran i18n/frontend tests; fixed missing restaurant_label key. No redesign; screenshots not captured (Chromium missing libglib).
 

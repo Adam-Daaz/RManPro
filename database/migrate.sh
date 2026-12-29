@@ -166,6 +166,7 @@ MIGRATIONS="
 114_verification_mail_alert.sql
 115_email_verification_token_hash.sql
 116_catalog_tombstones.sql
+117_catalog_tombstones_trigger_fix.sql
 "
 
 psql_run() {
