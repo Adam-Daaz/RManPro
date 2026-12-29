@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.976.0",
+      ar: "المرحلة 1: قفل الدخول (رقم+IP) بعد 5 محاولات/15 دقيقة، قفل حساب واحد فقط، واختيار مطعم عند restaurant_required.",
+      en: "Phase 1: login lockout (phone+IP) after 5 attempts/15 min, single-account lock only, restaurant picker on restaurant_required.",
+    },
+    {
       version: "0.975.0",
       ar: "مرحلة 0: خط الأساس — تشغيل الاختبارات والـ lint والـ audit وتسجيل الأرقام؛ إصلاح trigger هجرة 116 لتجنب tombstone عند حذف مطعم.",
       en: "Phase 0: baseline — ran tests, lint and audits and recorded counts; fixed migration 116 trigger to skip tombstones when a restaurant is purged.",
