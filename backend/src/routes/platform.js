@@ -9,6 +9,8 @@ const {
   impersonate,
   getTenantQuota,
   setTenantQuota,
+  getTenantSubscription,
+  setTenantSubscription,
 } = require("../controllers/platform");
 const {
   authenticatePlatformOperator,
@@ -51,6 +53,15 @@ router.get("/tenants/:id/quota", authenticatePlatformOperator, async (req, res) 
 
 router.put("/tenants/:id/quota", authenticatePlatformOperator, async (req, res) => {
   await setTenantQuota(req, res);
+});
+
+// Manual subscription tracking: no payment gateway, the operator sets the state.
+router.get("/tenants/:id/subscription", authenticatePlatformOperator, async (req, res) => {
+  await getTenantSubscription(req, res);
+});
+
+router.put("/tenants/:id/subscription", authenticatePlatformOperator, async (req, res) => {
+  await setTenantSubscription(req, res);
 });
 
 module.exports = router;

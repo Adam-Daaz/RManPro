@@ -263,6 +263,10 @@
     {
       "id": "backend/src/controllers/tenants.js:fadb133fbcfa",
       "reason": "Self-serve signup: creates a new restaurant row (no tenant scope yet)."
+    },
+    {
+      "id": "backend/src/controllers/platform.js:ca7d25ecd06f",
+      "reason": "Platform operator only: updates the manual subscription state of one tenant by primary key after checking the row exists, and writes a tenant.subscription_updated audit row."
     }
   ]
 }

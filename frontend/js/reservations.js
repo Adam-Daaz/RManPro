@@ -276,6 +276,7 @@ async function createReservation() {
     }
     if (name) name.value = "";
     if (phone) phone.value = "";
+    if (email) email.value = "";
     if (note) note.value = "";
     showStatus(t("res_added"), "success");
     await loadReservations();
@@ -396,14 +397,22 @@ async function loadNoShowReport() {
     const rate = Math.round((data.rate || 0) * 100);
     const byDay = Array.isArray(data.by_day) ? data.by_day : [];
     const byBranch = Array.isArray(data.by_branch) ? data.by_branch : [];
-    let html = `<strong>No-shows: ${noShow}/${total} (${rate}%)</strong>`;
-    if (byDay.length) {
-      html += "<ul>" + byDay.map((d) => `<li>${d.day || d.date}: ${d.no_show || 0}/${d.total || 0}</li>`).join("") + "</ul>";
-    }
-    if (byBranch.length) {
-      html += "<ul>" + byBranch.map((b) => `<li>${b.branch_name || b.branch_id}: ${b.no_show || 0}/${b.total || 0}</li>`).join("") + "</ul>";
-    }
-    box.innerHTML = html;
+    box.replaceChildren();
+    const summary = document.createElement("strong");
+    summary.textContent = `No-shows: ${noShow}/${total} (${rate}%)`;
+    box.appendChild(summary);
+    const appendList = (rows, label) => {
+      if (!rows.length) return;
+      const ul = document.createElement("ul");
+      rows.forEach((row) => {
+        const li = document.createElement("li");
+        li.textContent = `${label(row)}: ${row.no_show || 0}/${row.total || 0}`;
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+    };
+    appendList(byDay, (d) => d.day || d.date);
+    appendList(byBranch, (b) => b.branch_name || b.branch_id);
   } catch (e) {
     /* ignore */
   }

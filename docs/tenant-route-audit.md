@@ -3,7 +3,7 @@
 Run `npm run audit:routes` in `backend/` to rebuild. Surfaces that are
 not HTTP routes are in `docs/tenant-surfaces.md`.
 
-Across 37 mounted routers: **318 handlers**.
+Across 37 mounted routers: **321 handlers**.
 
 Auth types: `token` = restaurant staff JWT, `platform_operator` = platform
 operator token, `platform_setup` = short-lived MFA setup token,
@@ -14,7 +14,7 @@ no auth middleware.
 |---|---|
 | Routes without authentication | 10 |
 | Routes that read an id from params, query or body | 94 |
-| Handlers with no mention of `restaurant_id`/`restaurantId` | 16 |
+| Handlers with no mention of `restaurant_id`/`restaurantId` | 17 |
 
 A handler with no mention of the tenant id is not automatically wrong: it may
 call a helper that scopes, or work only on the signed-in user.
@@ -38,8 +38,8 @@ call a helper that scopes, or work only on the signed-in user.
 
 | Method | Path | Auth | Roles | Handler | Input ids |
 |---|---|---|---|---|---|
-| POST | `/api/auth/refresh` | public | any signed-in | refresh `src/controllers/auth.js:247` | none |
-| POST | `/api/auth/logout` | token | any signed-in | logout `src/controllers/auth.js:280` | none |
+| POST | `/api/auth/refresh` | public | any signed-in | refresh `src/controllers/auth.js:256` | none |
+| POST | `/api/auth/logout` | token | any signed-in | logout `src/controllers/auth.js:289` | none |
 | GET | `/api/demo/status` | public | any signed-in | publicStatus `src/controllers/demo.js:18` | none |
 | GET | `/api/settings/email-schedules` | token | admin, manager | (inline) `src/routes/email-schedules.js:10` | none |
 | POST | `/api/settings/email-schedules` | token | admin, manager | (inline) `src/routes/email-schedules.js:11` | none |
@@ -50,9 +50,10 @@ call a helper that scopes, or work only on the signed-in user.
 | GET | `/api/recipes/import/template` | token | admin, manager | recipeImportTemplate `src/controllers/recipes.js:1475` | none |
 | POST | `/api/invoices/zatca/csr` | token | admin, manager | generateCsrEndpoint `src/controllers/invoices.js:677` | none |
 | POST | `/api/invoices/process-retries` | token | admin, manager | (inline) `src/routes/invoices.js:81` | none |
-| POST | `/api/tenants/verify-email` | public | any signed-in | verifyEmailToken `src/controllers/tenants.js:281` | body.token, query.token |
+| POST | `/api/tenants/verify-email` | public | any signed-in | verifyEmailToken `src/controllers/tenants.js:319` | body.token, query.token |
 | POST | `/api/platform/login` | public | any signed-in | login `src/controllers/platform.js:35` | none |
 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | enrollMfa `src/controllers/platform.js:169` | none |
+| GET | `/api/platform/tenants/:id/subscription` | platform_operator | any signed-in | getTenantSubscription `src/controllers/platform.js:380` | none |
 | GET | `/api/internal/metrics` | metrics_secret | any signed-in | (inline) `src/routes/internal.js:28` | query.window |
 
 ## Every route
@@ -77,10 +78,10 @@ call a helper that scopes, or work only on the signed-in user.
 | 16 | DELETE | `/api/budgets/:id` | token | admin, manager | — | deleteBudget `src/controllers/budgets.js:57` | yes |
 | 17 | GET | `/api/budgets/variance` | token | admin, manager | query.branch_id, query.period | budgetVariance `src/controllers/budgets.js:66` | yes |
 | 18 | POST | `/api/auth/login` | **public** | any signed-in | — | login `src/controllers/auth.js:19` | yes |
-| 19 | GET | `/api/auth/me` | token | any signed-in | — | me `src/controllers/auth.js:217` | yes |
-| 20 | PATCH | `/api/auth/theme` | token | any signed-in | body.theme | updateTheme `src/controllers/auth.js:297` | yes |
-| 21 | POST | `/api/auth/refresh` | **public** | any signed-in | — | refresh `src/controllers/auth.js:247` | **no** |
-| 22 | POST | `/api/auth/logout` | token | any signed-in | — | logout `src/controllers/auth.js:280` | **no** |
+| 19 | GET | `/api/auth/me` | token | any signed-in | — | me `src/controllers/auth.js:226` | yes |
+| 20 | PATCH | `/api/auth/theme` | token | any signed-in | body.theme | updateTheme `src/controllers/auth.js:306` | yes |
+| 21 | POST | `/api/auth/refresh` | **public** | any signed-in | — | refresh `src/controllers/auth.js:256` | **no** |
+| 22 | POST | `/api/auth/logout` | token | any signed-in | — | logout `src/controllers/auth.js:289` | **no** |
 | 23 | POST | `/api/auth/mfa/enroll` | token | any signed-in | — | enroll `src/controllers/mfa.js:17` | yes |
 | 24 | POST | `/api/auth/mfa/verify` | token | any signed-in | — | verifyEnrollment `src/controllers/mfa.js:36` | yes |
 | 25 | POST | `/api/auth/mfa/disable` | token | any signed-in | — | disable `src/controllers/mfa.js:83` | yes |
@@ -312,22 +313,22 @@ call a helper that scopes, or work only on the signed-in user.
 | 251 | POST | `/api/reports/daily-expenses` | token | admin, manager | — | createDailyExpense `src/controllers/daily-pl.js:602` | yes |
 | 252 | DELETE | `/api/reports/daily-expenses/:id` | token | admin, manager | params.id | deleteDailyExpense `src/controllers/daily-pl.js:632` | yes |
 | 253 | GET | `/api/reports/export` | token | admin, manager | query.format, query.report | exportReport `src/controllers/reports.js:441` | yes |
-| 254 | GET | `/api/reservations` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations `src/controllers/reservations.js:72` | yes |
-| 255 | POST | `/api/reservations` | token | admin, manager, cashier, waiter | — | createReservation `src/controllers/reservations.js:112` | yes |
-| 256 | PATCH | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:167` | yes |
-| 257 | POST | `/api/reservations/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:196` | yes |
-| 258 | DELETE | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:390` | yes |
-| 259 | GET | `/api/reservations/no-show-report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
-| 260 | GET | `/api/reservations/no-shows/report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
-| 261 | GET | `/api/reservations/report/no-show` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
-| 262 | GET | `/api/service-requests` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations `src/controllers/reservations.js:72` | yes |
-| 263 | POST | `/api/service-requests` | token | admin, manager, cashier, waiter | — | createReservation `src/controllers/reservations.js:112` | yes |
-| 264 | PATCH | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:167` | yes |
-| 265 | POST | `/api/service-requests/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:196` | yes |
-| 266 | DELETE | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:390` | yes |
-| 267 | GET | `/api/service-requests/no-show-report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
-| 268 | GET | `/api/service-requests/no-shows/report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
-| 269 | GET | `/api/service-requests/report/no-show` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:335` | yes |
+| 254 | GET | `/api/reservations` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations `src/controllers/reservations.js:73` | yes |
+| 255 | POST | `/api/reservations` | token | admin, manager, cashier, waiter | — | createReservation `src/controllers/reservations.js:113` | yes |
+| 256 | PATCH | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:168` | yes |
+| 257 | POST | `/api/reservations/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:197` | yes |
+| 258 | DELETE | `/api/reservations/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:396` | yes |
+| 259 | GET | `/api/reservations/no-show-report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:339` | yes |
+| 260 | GET | `/api/reservations/no-shows/report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:339` | yes |
+| 261 | GET | `/api/reservations/report/no-show` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:339` | yes |
+| 262 | GET | `/api/service-requests` | token | admin, manager, cashier, waiter | query.date, query.status | listReservations `src/controllers/reservations.js:73` | yes |
+| 263 | POST | `/api/service-requests` | token | admin, manager, cashier, waiter | — | createReservation `src/controllers/reservations.js:113` | yes |
+| 264 | PATCH | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | updateReservation `src/controllers/reservations.js:168` | yes |
+| 265 | POST | `/api/service-requests/:id/seat` | token | admin, manager, cashier, waiter | params.id | seatReservation `src/controllers/reservations.js:197` | yes |
+| 266 | DELETE | `/api/service-requests/:id` | token | admin, manager, cashier, waiter | params.id | deleteReservation `src/controllers/reservations.js:396` | yes |
+| 267 | GET | `/api/service-requests/no-show-report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:339` | yes |
+| 268 | GET | `/api/service-requests/no-shows/report` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:339` | yes |
+| 269 | GET | `/api/service-requests/report/no-show` | token | admin, manager, cashier, waiter | query.date, query.from, query.to | noShowReport `src/controllers/reservations.js:339` | yes |
 | 270 | GET | `/api/settings/smtp` | token | admin | — | getSmtpSettings `src/controllers/settings.js:11` | yes |
 | 271 | PATCH | `/api/settings/smtp` | token | admin | — | updateSmtpSettings `src/controllers/settings.js:35` | yes |
 | 272 | GET | `/api/settings/alerts` | token | admin, manager | — | getAlertSettings `src/controllers/settings.js:92` | yes |
@@ -336,44 +337,47 @@ call a helper that scopes, or work only on the signed-in user.
 | 275 | POST | `/api/settings/alerts/test` | token | admin, manager | — | sendTestAlertEmail `src/controllers/settings.js:211` | yes |
 | 276 | GET | `/api/settings/currency` | token | admin, manager | — | getCurrencySettings `src/controllers/settings.js:220` | yes |
 | 277 | PATCH | `/api/settings/currency` | token | admin, manager | — | updateCurrencySettings `src/controllers/settings.js:235` | yes |
-| 278 | GET | `/api/settings/shifts` | token | admin, manager | — | getShiftSettings `src/controllers/settings.js:256` | yes |
-| 279 | PATCH | `/api/settings/shifts` | token | admin, manager | — | updateShiftSettings `src/controllers/settings.js:271` | yes |
-| 280 | GET | `/api/shifts/current` | token | admin, manager, cashier | — | currentShift `src/controllers/shifts.js:150` | yes |
-| 281 | POST | `/api/shifts/open` | token | admin, manager, cashier | — | openShift `src/controllers/shifts.js:179` | yes |
-| 282 | GET | `/api/shifts/:id/summary` | token | admin, manager, cashier | — | shiftSummary `src/controllers/shifts.js:84` | yes |
-| 283 | POST | `/api/shifts/:id/close` | token | admin, manager, cashier | — | closeShift `src/controllers/shifts.js:266` | yes |
-| 284 | POST | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | createCashMovement `src/controllers/shifts.js:567` | yes |
-| 285 | GET | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | listCashMovements `src/controllers/shifts.js:687` | yes |
-| 286 | GET | `/api/shifts` | token | admin, manager, cashier | — | listShifts `src/controllers/shifts.js:449` | yes |
-| 287 | GET | `/api/shifts/:id/orders` | token | admin, manager, cashier | — | shiftOrders `src/controllers/shifts.js:497` | yes |
-| 288 | GET | `/api/shifts/report/differences` | token | admin, manager | — | differenceReport `src/controllers/shifts.js:514` | yes |
-| 289 | GET | `/api/sync/catalog` | token | any signed-in | — | syncCatalog `src/controllers/sync.js:79` | yes |
-| 290 | POST | `/api/sync/orders` | token | admin, manager, cashier | — | syncOrders `src/controllers/sync.js:266` | yes |
-| 291 | GET | `/api/staff/payroll` | token | manager, admin | — | getPayroll `src/controllers/staff.js:338` | yes |
-| 292 | GET | `/api/staff/schedule/suggest` | token | manager, admin | query.from, query.to | suggestSchedule `src/controllers/staff.js:362` | yes |
-| 293 | GET | `/api/staff/schedules` | token | any signed-in | — | listSchedules `src/controllers/staff.js:187` | yes |
-| 294 | POST | `/api/staff/schedules` | token | manager, admin | — | createSchedule `src/controllers/staff.js:208` | yes |
-| 295 | DELETE | `/api/staff/schedules/:id` | token | manager, admin | — | deleteSchedule `src/controllers/staff.js:242` | yes |
-| 296 | POST | `/api/staff/:id/check-in` | token | any signed-in | — | checkIn `src/controllers/staff.js:259` | yes |
-| 297 | POST | `/api/staff/:id/check-out` | token | any signed-in | — | checkOut `src/controllers/staff.js:296` | yes |
-| 298 | GET | `/api/staff/:id/attendance` | token | manager, admin | — | getAttendance `src/controllers/staff.js:317` | yes |
-| 299 | GET | `/api/staff` | token | manager, admin | — | listStaff `src/controllers/staff.js:47` | yes |
-| 300 | POST | `/api/staff` | token | manager, admin | — | createStaff `src/controllers/staff.js:63` | yes |
-| 301 | PATCH | `/api/staff/:id` | token | manager, admin | — | updateStaff `src/controllers/staff.js:98` | yes |
-| 302 | DELETE | `/api/staff/:id` | token | manager, admin | — | deleteStaff `src/controllers/staff.js:169` | yes |
-| 303 | GET | `/api/tables` | token | admin, manager, cashier, waiter | — | listTables `src/controllers/tables.js:15` | yes |
-| 304 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr `src/controllers/tables.js:95` | yes |
-| 305 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable `src/controllers/tables.js:61` | yes |
-| 306 | POST | `/api/tenants/signup` | **public** | any signed-in | — | selfServeSignup `src/controllers/tenants.js:208` | yes |
-| 307 | POST | `/api/tenants/verify-email` | **public** | any signed-in | body.token, query.token | verifyEmailToken `src/controllers/tenants.js:281` | **no** |
-| 308 | POST | `/api/tenants` | platform_operator | any signed-in | — | provisionTenant `src/controllers/tenants.js:17` | yes |
-| 309 | POST | `/api/tenants/:id/archive` | platform_operator | any signed-in | — | archiveTenant `src/controllers/tenants.js:74` | yes |
-| 310 | POST | `/api/tenants/:id/restore` | platform_operator | any signed-in | — | restoreTenant `src/controllers/tenants.js:98` | yes |
-| 311 | GET | `/api/tenants/:id/export` | platform_operator | any signed-in | — | exportTenant `src/controllers/tenants.js:124` | yes |
-| 312 | POST | `/api/platform/login` | **public** | any signed-in | — | login `src/controllers/platform.js:35` | **no** |
-| 313 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | — | enrollMfa `src/controllers/platform.js:169` | **no** |
-| 314 | POST | `/api/platform/mfa/verify` | platform_setup | any signed-in | — | verifyMfa `src/controllers/platform.js:189` | yes |
-| 315 | POST | `/api/platform/impersonate` | platform_operator | any signed-in | — | impersonate `src/controllers/platform.js:239` | yes |
-| 316 | GET | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | getTenantQuota `src/controllers/platform.js:310` | yes |
-| 317 | PUT | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | setTenantQuota `src/controllers/platform.js:328` | yes |
-| 318 | GET | `/api/internal/metrics` | metrics_secret | any signed-in | query.window | (inline) `src/routes/internal.js:28` | **no** |
+| 278 | GET | `/api/settings/shifts` | token | admin, manager | — | getShiftSettings `src/controllers/settings.js:278` | yes |
+| 279 | PATCH | `/api/settings/shifts` | token | admin, manager | — | updateShiftSettings `src/controllers/settings.js:293` | yes |
+| 280 | GET | `/api/settings/subscription` | token | admin, manager | — | getSubscriptionSettings `src/controllers/settings.js:258` | yes |
+| 281 | GET | `/api/shifts/current` | token | admin, manager, cashier | — | currentShift `src/controllers/shifts.js:150` | yes |
+| 282 | POST | `/api/shifts/open` | token | admin, manager, cashier | — | openShift `src/controllers/shifts.js:179` | yes |
+| 283 | GET | `/api/shifts/:id/summary` | token | admin, manager, cashier | — | shiftSummary `src/controllers/shifts.js:84` | yes |
+| 284 | POST | `/api/shifts/:id/close` | token | admin, manager, cashier | — | closeShift `src/controllers/shifts.js:266` | yes |
+| 285 | POST | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | createCashMovement `src/controllers/shifts.js:567` | yes |
+| 286 | GET | `/api/shifts/:id/cash-movements` | token | admin, manager, cashier | — | listCashMovements `src/controllers/shifts.js:687` | yes |
+| 287 | GET | `/api/shifts` | token | admin, manager, cashier | — | listShifts `src/controllers/shifts.js:449` | yes |
+| 288 | GET | `/api/shifts/:id/orders` | token | admin, manager, cashier | — | shiftOrders `src/controllers/shifts.js:497` | yes |
+| 289 | GET | `/api/shifts/report/differences` | token | admin, manager | — | differenceReport `src/controllers/shifts.js:514` | yes |
+| 290 | GET | `/api/sync/catalog` | token | any signed-in | — | syncCatalog `src/controllers/sync.js:79` | yes |
+| 291 | POST | `/api/sync/orders` | token | admin, manager, cashier | — | syncOrders `src/controllers/sync.js:266` | yes |
+| 292 | GET | `/api/staff/payroll` | token | manager, admin | — | getPayroll `src/controllers/staff.js:338` | yes |
+| 293 | GET | `/api/staff/schedule/suggest` | token | manager, admin | query.from, query.to | suggestSchedule `src/controllers/staff.js:362` | yes |
+| 294 | GET | `/api/staff/schedules` | token | any signed-in | — | listSchedules `src/controllers/staff.js:187` | yes |
+| 295 | POST | `/api/staff/schedules` | token | manager, admin | — | createSchedule `src/controllers/staff.js:208` | yes |
+| 296 | DELETE | `/api/staff/schedules/:id` | token | manager, admin | — | deleteSchedule `src/controllers/staff.js:242` | yes |
+| 297 | POST | `/api/staff/:id/check-in` | token | any signed-in | — | checkIn `src/controllers/staff.js:259` | yes |
+| 298 | POST | `/api/staff/:id/check-out` | token | any signed-in | — | checkOut `src/controllers/staff.js:296` | yes |
+| 299 | GET | `/api/staff/:id/attendance` | token | manager, admin | — | getAttendance `src/controllers/staff.js:317` | yes |
+| 300 | GET | `/api/staff` | token | manager, admin | — | listStaff `src/controllers/staff.js:47` | yes |
+| 301 | POST | `/api/staff` | token | manager, admin | — | createStaff `src/controllers/staff.js:63` | yes |
+| 302 | PATCH | `/api/staff/:id` | token | manager, admin | — | updateStaff `src/controllers/staff.js:98` | yes |
+| 303 | DELETE | `/api/staff/:id` | token | manager, admin | — | deleteStaff `src/controllers/staff.js:169` | yes |
+| 304 | GET | `/api/tables` | token | admin, manager, cashier, waiter | — | listTables `src/controllers/tables.js:15` | yes |
+| 305 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr `src/controllers/tables.js:95` | yes |
+| 306 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable `src/controllers/tables.js:61` | yes |
+| 307 | POST | `/api/tenants/signup` | **public** | any signed-in | — | selfServeSignup `src/controllers/tenants.js:233` | yes |
+| 308 | POST | `/api/tenants/verify-email` | **public** | any signed-in | body.token, query.token | verifyEmailToken `src/controllers/tenants.js:319` | **no** |
+| 309 | POST | `/api/tenants` | platform_operator | any signed-in | — | provisionTenant `src/controllers/tenants.js:42` | yes |
+| 310 | POST | `/api/tenants/:id/archive` | platform_operator | any signed-in | — | archiveTenant `src/controllers/tenants.js:99` | yes |
+| 311 | POST | `/api/tenants/:id/restore` | platform_operator | any signed-in | — | restoreTenant `src/controllers/tenants.js:123` | yes |
+| 312 | GET | `/api/tenants/:id/export` | platform_operator | any signed-in | — | exportTenant `src/controllers/tenants.js:149` | yes |
+| 313 | POST | `/api/platform/login` | **public** | any signed-in | — | login `src/controllers/platform.js:35` | **no** |
+| 314 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | — | enrollMfa `src/controllers/platform.js:169` | **no** |
+| 315 | POST | `/api/platform/mfa/verify` | platform_setup | any signed-in | — | verifyMfa `src/controllers/platform.js:189` | yes |
+| 316 | POST | `/api/platform/impersonate` | platform_operator | any signed-in | — | impersonate `src/controllers/platform.js:239` | yes |
+| 317 | GET | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | getTenantQuota `src/controllers/platform.js:310` | yes |
+| 318 | PUT | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | setTenantQuota `src/controllers/platform.js:328` | yes |
+| 319 | GET | `/api/platform/tenants/:id/subscription` | platform_operator | any signed-in | — | getTenantSubscription `src/controllers/platform.js:380` | **no** |
+| 320 | PUT | `/api/platform/tenants/:id/subscription` | platform_operator | any signed-in | — | setTenantSubscription `src/controllers/platform.js:405` | yes |
+| 321 | GET | `/api/internal/metrics` | metrics_secret | any signed-in | query.window | (inline) `src/routes/internal.js:28` | **no** |

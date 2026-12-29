@@ -20,6 +20,7 @@ const config = require("../config");
 const { insertOrderWithItems } = require("./orders");
 const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
 const { sendEmail } = require("../services/email");
+const { fanout } = require("../ws/fanout");
 
 const REPORT_TIME_ZONE = config.reportTimeZone;
 const RESERVATION_STATUSES = ["requested", "confirmed", "completed", "cancelled", "no_show"];
@@ -82,7 +83,7 @@ async function listReservations(req, res) {
   try {
     const params = [req.restaurant_id, date, status, branchId];
     const result = await pool.query(
-      `SELECT r.id, r.branch_id, r.table_id, r.guest_name, r.guest_phone,
+      `SELECT r.id, r.branch_id, r.table_id, r.guest_name, r.guest_phone, r.guest_email,
               r.party_size, r.reserved_at, r.status, r.note, r.order_id,
               r.seated_at, r.created_at, t.table_number
          FROM table_reservations r
@@ -296,7 +297,7 @@ async function sendReservationReminders(now = new Date()) {
     if (!Number.isFinite(reminderHours) || reminderHours <= 0) continue;
     const smtp = settings.smtp || {};
     const to = alerts.email || settings.email || null;
-    if (!to || !smtp.host) continue;
+    if (!smtp.host) continue;
 
     await runWithTenant(ro.id, async () => {
       const rows = await pool.query(
@@ -310,7 +311,10 @@ async function sendReservationReminders(now = new Date()) {
         [ro.id, now.toISOString(), reminderHours]
       );
       for (const r of rows.rows) {
+        // The guest gets the reminder when they left an email; otherwise the
+        // restaurant's own alert inbox gets it.
         const recipient = r.guest_email || to;
+        if (!recipient) continue;
         const mail = await sendEmail(smtp, {
           to: recipient,
           subject: `تذكير: حجز ${r.guest_name}`,
@@ -339,15 +343,15 @@ async function noShowReport(req, res) {
     const branchId = await branchIdFor(req);
     if (branchId === undefined) return validationError(res, "invalid branch for this restaurant");
     const params = [req.restaurant_id];
-    let where = "WHERE restaurant_id = $1";
-    if (from) { params.push(from); where += ` AND reserved_at >= $${params.length}::timestamptz`; }
-    if (to) { params.push(to); where += ` AND reserved_at <= $${params.length}::timestamptz`; }
-    if (branchId) { params.push(branchId); where += ` AND branch_id = $${params.length}::uuid`; }
+    let where = "WHERE tr.restaurant_id = $1";
+    if (from) { params.push(from); where += ` AND tr.reserved_at >= $${params.length}::timestamptz`; }
+    if (to) { params.push(to); where += ` AND tr.reserved_at <= $${params.length}::timestamptz`; }
+    if (branchId) { params.push(branchId); where += ` AND tr.branch_id = $${params.length}::uuid`; }
 
     const totals = await pool.query(
       `SELECT count(*)::int AS total,
-              count(*) FILTER (WHERE status = 'no_show')::int AS no_show
-         FROM table_reservations ${where}`,
+              count(*) FILTER (WHERE tr.status = 'no_show')::int AS no_show
+         FROM table_reservations tr ${where}`,
       params
     );
     const total = totals.rows[0].total;
@@ -355,19 +359,21 @@ async function noShowReport(req, res) {
     const rate = total > 0 ? noShow / total : 0;
 
     const byDay = await pool.query(
-      `SELECT (reserved_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date AS day,
+      `SELECT to_char((tr.reserved_at AT TIME ZONE '${REPORT_TIME_ZONE}')::date, 'YYYY-MM-DD') AS day,
               count(*)::int AS total,
-              count(*) FILTER (WHERE status = 'no_show')::int AS no_show
-         FROM table_reservations ${where}
-        GROUP BY day ORDER BY day`,
+              count(*) FILTER (WHERE tr.status = 'no_show')::int AS no_show
+         FROM table_reservations tr ${where}
+        GROUP BY 1 ORDER BY 1`,
       params
     );
     const byBranch = await pool.query(
-      `SELECT branch_id,
+      `SELECT tr.branch_id, b.name AS branch_name,
               count(*)::int AS total,
-              count(*) FILTER (WHERE status = 'no_show')::int AS no_show
-         FROM table_reservations ${where}
-        GROUP BY branch_id ORDER BY branch_id`,
+              count(*) FILTER (WHERE tr.status = 'no_show')::int AS no_show
+         FROM table_reservations tr
+         LEFT JOIN branches b ON b.id = tr.branch_id AND b.restaurant_id = tr.restaurant_id
+         ${where}
+        GROUP BY tr.branch_id, b.name ORDER BY b.name NULLS LAST, tr.branch_id`,
       params
     );
 
@@ -435,6 +441,16 @@ async function listServiceRequests(req, res) {
  * A table tapping the same button twice while the request is open gets the
  * open row back (200, duplicate true) instead of a second row.
  */
+// One event wakes every open KDS screen of the restaurant to reload its
+// service-request panel. Broadcast is best-effort and never blocks the API.
+function announceServiceRequest(restaurantId) {
+  try {
+    fanout.publish(`restaurant:${restaurantId}`, { type: "service:request", restaurant_id: restaurantId });
+  } catch (e) {
+    /* ignore */
+  }
+}
+
 async function createServiceRequest(req, res) {
   const { table_id, kind, note = null, order_id = null } = req.body || {};
   if (!SERVICE_KINDS.includes(kind)) {
@@ -465,10 +481,7 @@ async function createServiceRequest(req, res) {
       ]
     );
     if (inserted.rows.length > 0) {
-      try {
-        const { fanout } = require("../ws/fanout");
-        fanout.publish(`restaurant:${req.restaurant_id}`, { type: "service:request", restaurant_id: req.restaurant_id });
-      } catch (e) { /* ignore */ }
+      announceServiceRequest(req.restaurant_id);
       return res.status(201).json({ request: inserted.rows[0], duplicate: false });
     }
     const existing = await pool.query(
@@ -477,10 +490,6 @@ async function createServiceRequest(req, res) {
         WHERE restaurant_id = $1 AND table_id = $2 AND kind = $3 AND status = 'open'`,
       [req.restaurant_id, table_id, kind]
     );
-    try {
-      const { fanout } = require("../ws/fanout");
-      fanout.publish(`restaurant:${req.restaurant_id}`, { type: "service:request", restaurant_id: req.restaurant_id });
-    } catch (e) { /* ignore */ }
     res.json({ request: existing.rows[0] || null, duplicate: true });
   } catch (err) {
     handleError(res, err, req);
@@ -538,10 +547,7 @@ async function closeServiceRequest(req, res) {
         error: { code: "not_found", message: "open service request not found" },
       });
     }
-    try {
-      const { fanout } = require("../ws/fanout");
-      fanout.publish(`restaurant:${req.restaurant_id}`, { type: "service:request", restaurant_id: req.restaurant_id });
-    } catch (e) { /* ignore */ }
+    announceServiceRequest(req.restaurant_id);
     res.json({ request: result.rows[0] });
   } catch (err) {
     handleError(res, err, req);

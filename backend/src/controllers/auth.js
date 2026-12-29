@@ -36,7 +36,7 @@ async function login(req, res) {
   // A phone may legitimately exist in several restaurants (multi-restaurant staff).
   const staffResult = await systemPool.query(
     `SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.password_hash, s.pin_hash, s.phone, s.theme,
-            s.failed_login_attempts, s.locked_until, s.mfa_secret, s.mfa_enabled,
+            s.failed_login_attempts, s.locked_until, s.mfa_secret, s.mfa_enabled, s.email_verified,
             r.name AS restaurant_name
        FROM staff s
        LEFT JOIN restaurants r ON r.id = s.restaurant_id
@@ -100,6 +100,15 @@ async function login(req, res) {
   }
 
   const user = passwordMatches[0];
+  // An admin who signed up with an email must verify it before signing in.
+  if (user.role === "admin" && user.email_verified === false) {
+    return res.status(403).json({
+      error: {
+        code: "email_verification_required",
+        message: "verify your email before signing in",
+      },
+    });
+  }
   if (await isTenantArchived(user.restaurant_id)) {
     return tenantArchived(res);
   }

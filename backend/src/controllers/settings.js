@@ -253,6 +253,28 @@ async function updateCurrencySettings(req, res) {
   }
 }
 
+// Read-only subscription state for the tenant admin. Billing is manual and
+// has no payment gateway, so this endpoint only reports what the operator set.
+async function getSubscriptionSettings(req, res) {
+  try {
+    const result = await pool.query(
+      "SELECT subscription_plan, subscription_status, subscription_expires_at FROM restaurants WHERE id = $1",
+      [req.restaurant_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: { code: "not_found", message: "restaurant not found" } });
+    }
+    const row = result.rows[0];
+    res.json({
+      plan: row.subscription_plan,
+      status: row.subscription_status,
+      expires_at: row.subscription_expires_at,
+    });
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 async function getShiftSettings(req, res) {
   try {
     const result = await pool.query("SELECT settings FROM restaurants WHERE id = $1", [
@@ -305,4 +327,5 @@ module.exports = {
   updateCurrencySettings,
   getShiftSettings,
   updateShiftSettings,
+  getSubscriptionSettings,
 };

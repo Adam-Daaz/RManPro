@@ -187,9 +187,24 @@ if [ -n "$MISSING" ]; then
 fi
 
 # Tenant isolation: every tenant-scoped row must still point at a known tenant.
-for t in orders order_items payments staff tables branches table_reservations service_requests cash_movements audit_log; do
+# Ask the catalog for every table that carries restaurant_id, so a new tenant
+# table is covered without editing this script.
+TENANT_TABLES=$(psql "$TARGET_URL" -X -q -v ON_ERROR_STOP=1 -tA -c \
+  "SELECT c.table_name
+     FROM information_schema.columns c
+     JOIN information_schema.tables t
+       ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+    WHERE c.table_schema = 'public'
+      AND c.column_name = 'restaurant_id'
+      AND t.table_type = 'BASE TABLE'
+    ORDER BY c.table_name" 2>/dev/null || true)
+if [ -z "$TENANT_TABLES" ]; then
+  FAIL=$((FAIL + 1))
+  printf 'TENANT ISOLATION FAIL: could not list tenant tables\n'
+fi
+for t in $TENANT_TABLES; do
   ORPHAN=$(psql "$TARGET_URL" -X -q -v ON_ERROR_STOP=1 -tA -c \
-    "SELECT count(*) FROM $t x LEFT JOIN restaurants r ON r.id = x.restaurant_id WHERE r.id IS NULL" 2>/dev/null || echo 0)
+    "SELECT count(*) FROM \"$t\" x LEFT JOIN restaurants r ON r.id = x.restaurant_id WHERE r.id IS NULL" 2>/dev/null || echo 0)
   if [ "$ORPHAN" != "0" ]; then
     FAIL=$((FAIL + 1))
     printf 'TENANT ISOLATION FAIL: %s orphan %s rows\n' "$ORPHAN" "$t"

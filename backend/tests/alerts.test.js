@@ -89,6 +89,8 @@ describe("owner alert settings", () => {
       cash_short_amount: 0,
       cash_short_pct: 0,
       margin: true,
+      telegram_chat_id: "",
+      telegram_bot_token: "",
     });
   });
 

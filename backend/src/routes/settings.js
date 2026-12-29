@@ -13,6 +13,7 @@ const {
   updateCurrencySettings,
   getShiftSettings,
   updateShiftSettings,
+  getSubscriptionSettings,
 } = require("../controllers/settings");
 
 const router = express.Router();
@@ -67,6 +68,13 @@ router.patch(
   authenticateToken,
   authorizeRoles("admin", "manager"),
   updateShiftSettings
+);
+
+router.get(
+  "/subscription",
+  authenticateToken,
+  authorizeRoles("admin", "manager"),
+  getSubscriptionSettings
 );
 
 module.exports = router;

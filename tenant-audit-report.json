@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-29T00:08:54.367Z",
+  "generatedAt": "2026-12-29T09:05:12.456Z",
   "files": 130,
-  "statements": 839,
+  "statements": 843,
   "counts": {
-    "SCOPED": 762,
-    "REVIEW": 62,
-    "UNSCOPED": 15
+    "SCOPED": 766,
+    "REVIEW": 61,
+    "UNSCOPED": 16
   },
-  "allowlistEntries": 66,
+  "allowlistEntries": 67,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -321,7 +321,7 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/auth.js:e459ed07b6e9",
+      "id": "backend/src/controllers/auth.js:ec939f77bccc",
       "file": "backend/src/controllers/auth.js",
       "line": 38,
       "function": "login",
@@ -330,8 +330,8 @@
         "restaurants",
         "staff"
       ],
-      "sql": "SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.password_hash, s.pin_hash, s.phone, s.theme, s.failed_login_attempts, s.locked_until, s.mfa_secret, s.mfa_enabled, r.name AS restaurant_name FROM staff s LEFT JOIN restaurants ...",
-      "hash": "e459ed07b6e9",
+      "sql": "SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.password_hash, s.pin_hash, s.phone, s.theme, s.failed_login_attempts, s.locked_until, s.mfa_secret, s.mfa_enabled, s.email_verified, r.name AS restaurant_name FROM staff s LEFT...",
+      "hash": "ec939f77bccc",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -369,7 +369,7 @@
     {
       "id": "backend/src/controllers/auth.js:b5aa7eba17dc",
       "file": "backend/src/controllers/auth.js",
-      "line": 137,
+      "line": 146,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -385,7 +385,7 @@
     {
       "id": "backend/src/controllers/auth.js:57a3ca6417b1",
       "file": "backend/src/controllers/auth.js",
-      "line": 143,
+      "line": 152,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -401,7 +401,7 @@
     {
       "id": "backend/src/controllers/auth.js:68487786e551",
       "file": "backend/src/controllers/auth.js",
-      "line": 169,
+      "line": 178,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -416,7 +416,7 @@
     {
       "id": "backend/src/controllers/auth.js:cda399292622",
       "file": "backend/src/controllers/auth.js",
-      "line": 175,
+      "line": 184,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -431,7 +431,7 @@
     {
       "id": "backend/src/controllers/auth.js:98211cde77d8",
       "file": "backend/src/controllers/auth.js",
-      "line": 195,
+      "line": 204,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -446,7 +446,7 @@
     {
       "id": "backend/src/controllers/auth.js:f8d7d3dec395",
       "file": "backend/src/controllers/auth.js",
-      "line": 219,
+      "line": 228,
       "function": "me",
       "class": "SCOPED",
       "tables": [
@@ -462,7 +462,7 @@
     {
       "id": "backend/src/controllers/auth.js:f78492d3891d",
       "file": "backend/src/controllers/auth.js",
-      "line": 305,
+      "line": 314,
       "function": "updateTheme",
       "class": "SCOPED",
       "tables": [
@@ -8185,6 +8185,51 @@
       "allowReason": ""
     },
     {
+      "id": "backend/src/controllers/platform.js:dcf0caf3e643",
+      "file": "backend/src/controllers/platform.js",
+      "line": 386,
+      "function": "getTenantSubscription",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT subscription_plan, subscription_status, subscription_expires_at FROM restaurants WHERE id = $1",
+      "hash": "dcf0caf3e643",
+      "reason": "read or write of the tenant row (restaurants) by its own id in getTenantSubscription; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/platform.js:dcf0caf3e643",
+      "file": "backend/src/controllers/platform.js",
+      "line": 434,
+      "function": "setTenantSubscription",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT subscription_plan, subscription_status, subscription_expires_at FROM restaurants WHERE id = $1",
+      "hash": "dcf0caf3e643",
+      "reason": "read or write of the tenant row (restaurants) by its own id in setTenantSubscription; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/platform.js:ca7d25ecd06f",
+      "file": "backend/src/controllers/platform.js",
+      "line": 446,
+      "function": "setTenantSubscription",
+      "class": "UNSCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "UPDATE restaurants SET ?, updated_at = now() WHERE id = $1 RETURNING subscription_plan, subscription_status, subscription_expires_at",
+      "hash": "ca7d25ecd06f",
+      "reason": "primary-key write in setTenantSubscription with no scoped parent lookup; add restaurant_id to the WHERE or load the row scoped first",
+      "allowed": true,
+      "allowReason": "Platform operator only: updates the manual subscription state of one tenant by primary key after checking the row exists, and writes a tenant.subscription_updated audit row."
+    },
+    {
       "id": "backend/src/controllers/prep-estimate.js:d5cdacb94511",
       "file": "backend/src/controllers/prep-estimate.js",
       "line": 35,
@@ -9980,7 +10025,7 @@
     {
       "id": "backend/src/controllers/reservations.js:622fd99069eb",
       "file": "backend/src/controllers/reservations.js",
-      "line": 54,
+      "line": 55,
       "function": "branchIdFor",
       "class": "SCOPED",
       "tables": [
@@ -9995,7 +10040,7 @@
     {
       "id": "backend/src/controllers/reservations.js:ecb98b672527",
       "file": "backend/src/controllers/reservations.js",
-      "line": 62,
+      "line": 63,
       "function": "tableBelongsTo",
       "class": "SCOPED",
       "tables": [
@@ -10008,17 +10053,17 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/reservations.js:be111147d0b1",
+      "id": "backend/src/controllers/reservations.js:12004b5967eb",
       "file": "backend/src/controllers/reservations.js",
-      "line": 85,
+      "line": 86,
       "function": "listReservations",
       "class": "SCOPED",
       "tables": [
         "table_reservations",
         "tables"
       ],
-      "sql": "SELECT r.id, r.branch_id, r.table_id, r.guest_name, r.guest_phone, r.party_size, r.reserved_at, r.status, r.note, r.order_id, r.seated_at, r.created_at, t.table_number FROM table_reservations r LEFT JOIN tables t ON t.id = r.table_id WHE...",
-      "hash": "be111147d0b1",
+      "sql": "SELECT r.id, r.branch_id, r.table_id, r.guest_name, r.guest_phone, r.guest_email, r.party_size, r.reserved_at, r.status, r.note, r.order_id, r.seated_at, r.created_at, t.table_number FROM table_reservations r LEFT JOIN tables t ON t.id =...",
+      "hash": "12004b5967eb",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -10026,7 +10071,7 @@
     {
       "id": "backend/src/controllers/reservations.js:13f31b08583c",
       "file": "backend/src/controllers/reservations.js",
-      "line": 98,
+      "line": 99,
       "function": "listReservations",
       "class": "SCOPED",
       "tables": [
@@ -10041,7 +10086,7 @@
     {
       "id": "backend/src/controllers/reservations.js:a87fe5bf0f4a",
       "file": "backend/src/controllers/reservations.js",
-      "line": 141,
+      "line": 142,
       "function": "createReservation",
       "class": "SCOPED",
       "tables": [
@@ -10056,7 +10101,7 @@
     {
       "id": "backend/src/controllers/reservations.js:b29388e48a16",
       "file": "backend/src/controllers/reservations.js",
-      "line": 174,
+      "line": 175,
       "function": "updateReservation",
       "class": "SCOPED",
       "tables": [
@@ -10071,7 +10116,7 @@
     {
       "id": "backend/src/controllers/reservations.js:101099faeb3b",
       "file": "backend/src/controllers/reservations.js",
-      "line": 201,
+      "line": 202,
       "function": "seatReservation",
       "class": "SCOPED",
       "tables": [
@@ -10086,7 +10131,7 @@
     {
       "id": "backend/src/controllers/reservations.js:fcb525c294e9",
       "file": "backend/src/controllers/reservations.js",
-      "line": 238,
+      "line": 239,
       "function": "seatReservation",
       "class": "SCOPED",
       "tables": [
@@ -10101,7 +10146,7 @@
     {
       "id": "backend/src/controllers/reservations.js:d5efc040653f",
       "file": "backend/src/controllers/reservations.js",
-      "line": 262,
+      "line": 263,
       "function": "markNoShows",
       "class": "UNSCOPED",
       "tables": [
@@ -10116,7 +10161,7 @@
     {
       "id": "backend/src/controllers/reservations.js:cb5dd9d5dd96",
       "file": "backend/src/controllers/reservations.js",
-      "line": 269,
+      "line": 270,
       "function": "markNoShows",
       "class": "SCOPED",
       "tables": [
@@ -10131,7 +10176,7 @@
     {
       "id": "backend/src/controllers/reservations.js:d5efc040653f",
       "file": "backend/src/controllers/reservations.js",
-      "line": 288,
+      "line": 289,
       "function": "sendReservationReminders",
       "class": "UNSCOPED",
       "tables": [
@@ -10146,7 +10191,7 @@
     {
       "id": "backend/src/controllers/reservations.js:07c5bc3a606b",
       "file": "backend/src/controllers/reservations.js",
-      "line": 303,
+      "line": 304,
       "function": "sendReservationReminders",
       "class": "SCOPED",
       "tables": [
@@ -10161,7 +10206,7 @@
     {
       "id": "backend/src/controllers/reservations.js:430e3bfcf0f6",
       "file": "backend/src/controllers/reservations.js",
-      "line": 321,
+      "line": 325,
       "function": "sendReservationReminders",
       "class": "SCOPED",
       "tables": [
@@ -10174,54 +10219,55 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/reservations.js:bc658e94699b",
+      "id": "backend/src/controllers/reservations.js:4a976bb1f54a",
       "file": "backend/src/controllers/reservations.js",
-      "line": 348,
+      "line": 352,
       "function": "noShowReport",
       "class": "REVIEW",
       "tables": [
         "table_reservations"
       ],
-      "sql": "SELECT count(*)::int AS total, count(*) FILTER (WHERE status = 'no_show')::int AS no_show FROM table_reservations ?",
-      "hash": "bc658e94699b",
+      "sql": "SELECT count(*)::int AS total, count(*) FILTER (WHERE tr.status = 'no_show')::int AS no_show FROM table_reservations tr ?",
+      "hash": "4a976bb1f54a",
       "reason": "filter built at run time in noShowReport; confirm the added condition includes restaurant_id",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/reservations.js:6669a5a15bc3",
+      "id": "backend/src/controllers/reservations.js:c7754dd428b5",
       "file": "backend/src/controllers/reservations.js",
-      "line": 358,
+      "line": 362,
       "function": "noShowReport",
       "class": "REVIEW",
       "tables": [
         "table_reservations"
       ],
-      "sql": "SELECT (reserved_at AT TIME ZONE '?')::date AS day, count(*)::int AS total, count(*) FILTER (WHERE status = 'no_show')::int AS no_show FROM table_reservations ? GROUP BY day ORDER BY day",
-      "hash": "6669a5a15bc3",
+      "sql": "SELECT to_char((tr.reserved_at AT TIME ZONE '?')::date, 'YYYY-MM-DD') AS day, count(*)::int AS total, count(*) FILTER (WHERE tr.status = 'no_show')::int AS no_show FROM table_reservations tr ? GROUP BY 1 ORDER BY 1",
+      "hash": "c7754dd428b5",
       "reason": "filter built at run time in noShowReport; confirm the added condition includes restaurant_id",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/reservations.js:b40f5a56218a",
+      "id": "backend/src/controllers/reservations.js:cbb8866404aa",
       "file": "backend/src/controllers/reservations.js",
-      "line": 366,
+      "line": 370,
       "function": "noShowReport",
-      "class": "REVIEW",
+      "class": "SCOPED",
       "tables": [
+        "branches",
         "table_reservations"
       ],
-      "sql": "SELECT branch_id, count(*)::int AS total, count(*) FILTER (WHERE status = 'no_show')::int AS no_show FROM table_reservations ? GROUP BY branch_id ORDER BY branch_id",
-      "hash": "b40f5a56218a",
-      "reason": "filter built at run time in noShowReport; confirm the added condition includes restaurant_id",
+      "sql": "SELECT tr.branch_id, b.name AS branch_name, count(*)::int AS total, count(*) FILTER (WHERE tr.status = 'no_show')::int AS no_show FROM table_reservations tr LEFT JOIN branches b ON b.id = tr.branch_id AND b.restaurant_id = tr.restaurant_...",
+      "hash": "cbb8866404aa",
+      "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/reservations.js:8280a524b187",
       "file": "backend/src/controllers/reservations.js",
-      "line": 393,
+      "line": 399,
       "function": "deleteReservation",
       "class": "SCOPED",
       "tables": [
@@ -10236,7 +10282,7 @@
     {
       "id": "backend/src/controllers/reservations.js:847af12bc1f0",
       "file": "backend/src/controllers/reservations.js",
-      "line": 416,
+      "line": 422,
       "function": "listServiceRequests",
       "class": "SCOPED",
       "tables": [
@@ -10252,7 +10298,7 @@
     {
       "id": "backend/src/controllers/reservations.js:eb1f64a9573a",
       "file": "backend/src/controllers/reservations.js",
-      "line": 452,
+      "line": 468,
       "function": "createServiceRequest",
       "class": "SCOPED",
       "tables": [
@@ -10267,7 +10313,7 @@
     {
       "id": "backend/src/controllers/reservations.js:784a753a9079",
       "file": "backend/src/controllers/reservations.js",
-      "line": 475,
+      "line": 488,
       "function": "createServiceRequest",
       "class": "SCOPED",
       "tables": [
@@ -10282,7 +10328,7 @@
     {
       "id": "backend/src/controllers/reservations.js:81b63b489bae",
       "file": "backend/src/controllers/reservations.js",
-      "line": 504,
+      "line": 513,
       "function": "createPublicServiceRequest",
       "class": "REVIEW",
       "tables": [
@@ -10290,14 +10336,14 @@
       ],
       "sql": "SELECT restaurant_id FROM tables WHERE id = $1",
       "hash": "81b63b489bae",
-      "reason": "primary-key lookup in createPublicServiceRequest; nearest restaurant_id mention at line 504",
+      "reason": "primary-key lookup in createPublicServiceRequest; nearest restaurant_id mention at line 513",
       "allowed": true,
       "allowReason": "Public service request: the restaurant comes from table_id by design, and the table row holds restaurant_id. No tenant is taken from the client."
     },
     {
       "id": "backend/src/controllers/reservations.js:2fa89e80c296",
       "file": "backend/src/controllers/reservations.js",
-      "line": 530,
+      "line": 539,
       "function": "closeServiceRequest",
       "class": "SCOPED",
       "tables": [
@@ -10430,9 +10476,24 @@
       "allowReason": "Update of the tenant row (restaurants) by the id the controller already chose. No scoped read appears first in the function, so a job that walks every row could hit this; confirm the route only runs with a trusted restaurant id."
     },
     {
+      "id": "backend/src/controllers/settings.js:dcf0caf3e643",
+      "file": "backend/src/controllers/settings.js",
+      "line": 261,
+      "function": "getSubscriptionSettings",
+      "class": "SCOPED",
+      "tables": [
+        "restaurants"
+      ],
+      "sql": "SELECT subscription_plan, subscription_status, subscription_expires_at FROM restaurants WHERE id = $1",
+      "hash": "dcf0caf3e643",
+      "reason": "read or write of the tenant row (restaurants) by its own id in getSubscriptionSettings; the row *is* the tenant",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
       "id": "backend/src/controllers/settings.js:b6aa5226acf4",
       "file": "backend/src/controllers/settings.js",
-      "line": 258,
+      "line": 280,
       "function": "getShiftSettings",
       "class": "SCOPED",
       "tables": [
@@ -10447,7 +10508,7 @@
     {
       "id": "backend/src/controllers/settings.js:b6aa5226acf4",
       "file": "backend/src/controllers/settings.js",
-      "line": 279,
+      "line": 301,
       "function": "updateShiftSettings",
       "class": "SCOPED",
       "tables": [
@@ -10462,7 +10523,7 @@
     {
       "id": "backend/src/controllers/settings.js:642224fe8e41",
       "file": "backend/src/controllers/settings.js",
-      "line": 288,
+      "line": 310,
       "function": "updateShiftSettings",
       "class": "SCOPED",
       "tables": [
@@ -10470,7 +10531,7 @@
       ],
       "sql": "UPDATE restaurants SET settings = $1::jsonb, updated_at = now() WHERE id = $2",
       "hash": "642224fe8e41",
-      "reason": "read or write of the tenant row (restaurants) by its own id in updateShiftSettings; the parent row was read scoped at line 280",
+      "reason": "read or write of the tenant row (restaurants) by its own id in updateShiftSettings; the parent row was read scoped at line 302",
       "allowed": false,
       "allowReason": ""
     },
@@ -11610,7 +11671,7 @@
     {
       "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
       "file": "backend/src/controllers/tenants.js",
-      "line": 31,
+      "line": 56,
       "function": "provisionTenant",
       "class": "REVIEW",
       "tables": [
@@ -11625,7 +11686,7 @@
     {
       "id": "backend/src/controllers/tenants.js:b99020423649",
       "file": "backend/src/controllers/tenants.js",
-      "line": 40,
+      "line": 65,
       "function": "provisionTenant",
       "class": "SCOPED",
       "tables": [
@@ -11640,7 +11701,7 @@
     {
       "id": "backend/src/controllers/tenants.js:431e9707d7ce",
       "file": "backend/src/controllers/tenants.js",
-      "line": 78,
+      "line": 103,
       "function": "archiveTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11655,7 +11716,7 @@
     {
       "id": "backend/src/controllers/tenants.js:bd384664a8c3",
       "file": "backend/src/controllers/tenants.js",
-      "line": 102,
+      "line": 127,
       "function": "restoreTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11670,7 +11731,7 @@
     {
       "id": "backend/src/controllers/tenants.js:a9b58895279c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 159,
+      "line": 184,
       "function": "safeColumns",
       "class": "SCOPED",
       "tables": [
@@ -11685,7 +11746,7 @@
     {
       "id": "backend/src/controllers/tenants.js:a5321cdf0e0c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 228,
+      "line": 258,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
@@ -11698,24 +11759,24 @@
       "allowReason": "Self-serve signup: checks whether the admin phone is already used by staff in any restaurant (global by design)."
     },
     {
-      "id": "backend/src/controllers/tenants.js:fadb133fbcfa",
+      "id": "backend/src/controllers/tenants.js:93db3e1cf0e4",
       "file": "backend/src/controllers/tenants.js",
-      "line": 238,
+      "line": 267,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
         "restaurants"
       ],
-      "sql": "INSERT INTO restaurants (name, phone, timezone, currency, settings) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-      "hash": "fadb133fbcfa",
+      "sql": "INSERT INTO restaurants (name, phone, timezone, currency, tax_rate) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+      "hash": "93db3e1cf0e4",
       "reason": "statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs",
-      "allowed": true,
-      "allowReason": "Self-serve signup: creates a new restaurant row (no tenant scope yet)."
+      "allowed": false,
+      "allowReason": ""
     },
     {
       "id": "backend/src/controllers/tenants.js:96f738699a10",
       "file": "backend/src/controllers/tenants.js",
-      "line": 249,
+      "line": 278,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11730,7 +11791,7 @@
     {
       "id": "backend/src/controllers/tenants.js:8c193f5a5bcc",
       "file": "backend/src/controllers/tenants.js",
-      "line": 258,
+      "line": 287,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11745,7 +11806,7 @@
     {
       "id": "backend/src/controllers/tenants.js:0da2cd14ab15",
       "file": "backend/src/controllers/tenants.js",
-      "line": 263,
+      "line": 292,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11760,7 +11821,7 @@
     {
       "id": "backend/src/controllers/tenants.js:e79e05665659",
       "file": "backend/src/controllers/tenants.js",
-      "line": 289,
+      "line": 327,
       "function": "verifyEmailToken",
       "class": "REVIEW",
       "tables": [

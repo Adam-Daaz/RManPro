@@ -24,7 +24,9 @@
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message || "signup failed");
-      status.textContent = "Account created: " + data.restaurant_id;
+      status.textContent = data.verification_required
+        ? "Account created. Check your email to verify it, then sign in."
+        : "Account created: " + data.restaurant_id;
     } catch (err) {
       status.textContent = err.message;
     }

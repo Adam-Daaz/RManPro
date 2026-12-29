@@ -962,7 +962,7 @@ async function loadServiceRequests() {
     box.replaceChildren();
     if (list.length === 0) return;
     const title = document.createElement("h3");
-    title.textContent = "Service requests";
+    title.textContent = t("sr_heading");
     box.append(title);
     for (const r of list) {
       const row = document.createElement("div");
@@ -970,7 +970,7 @@ async function loadServiceRequests() {
       row.textContent = `${r.table_number || ""} · ${r.kind}`;
       const btn = document.createElement("button");
       btn.className = "item-btn";
-      btn.textContent = "Done";
+      btn.textContent = t("sr_done");
       btn.addEventListener("click", async () => {
         await fetch(`/api/service-requests/${r.id}`, {
           method: "PATCH",

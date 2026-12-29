@@ -53,7 +53,8 @@ async function loadKds(orders, options = {}) {
       '<button id="refreshBtn">Refresh</button>' +
       '<div id="kdsMsg" style="display:none"></div>' +
       syncMarkup +
-      '<div id="stationFilter"></div><div id="ordersList"></div></div>' +
+      '<div id="stationFilter"></div><div id="ordersList"></div>' +
+      '<div id="serviceRequests"></div></div>' +
       "</body></html>",
     "http://localhost/kds.html"
   );
@@ -392,6 +393,98 @@ describe("KDS page", () => {
     expect(card.closest(".status-group").getAttribute("data-status")).toBe("preparing");
     expect(window.document.querySelector('.status-group[data-status="pending"]')).toBeNull();
     expect(window.document.querySelectorAll("#ordersList .order-card")).toHaveLength(2);
+  });
+
+  it("shows a cancelled badge on a cancelled order line", async () => {
+    const cancelledOrder = {
+      id: 8,
+      status: "preparing",
+      created_at: new Date().toISOString(),
+      items: [
+        { name: "Soup", quantity: 1, station: "kitchen", status: "cancelled" },
+        { name: "Fries", quantity: 1, station: "kitchen", status: "pending" },
+      ],
+    };
+    const window = await loadKds([cancelledOrder]);
+    await flush();
+    const doc = window.document;
+    const badge = doc.querySelector("#ordersList .item-badge.cancelled");
+    expect(badge).toBeTruthy();
+    expect(badge.textContent).toBe("Cancelled");
+    expect(doc.querySelector("#ordersList .order-item.item-cancelled")).toBeTruthy();
+    // Only the cancelled line carries the badge.
+    expect(doc.querySelectorAll("#ordersList .item-badge.cancelled")).toHaveLength(1);
+  });
+
+  it("reloads the service-request panel when the socket announces a request", async () => {
+    const window = await loadKds([order(1, "pending", "kitchen", "Burger")]);
+    await flush();
+    const calls = () =>
+      window.fetch.mock.calls.filter(([url]) =>
+        String(url).startsWith("/api/service-requests?status=open")
+      ).length;
+    const before = calls();
+    expect(before).toBeGreaterThanOrEqual(1);
+
+    window.__kdsSocket.onmessage({
+      data: JSON.stringify({ type: "service:request", restaurant_id: "r1" }),
+    });
+    await flush();
+    expect(calls()).toBe(before + 1);
+  });
+});
+
+async function loadReservationsPage(report) {
+  const window = makeWindow(read("frontend/reservations.html"), "http://localhost/reservations.html");
+  window.fetch = jest.fn((url) => {
+    const path = String(url);
+    const ok = (data) =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) });
+    if (path.startsWith("/api/tables")) return ok({ tables: [] });
+    if (path.startsWith("/api/reservations/no-show-report")) return ok(report);
+    if (path.startsWith("/api/reservations?")) return ok({ reservations: [] });
+    if (path.startsWith("/api/service-requests")) return ok({ requests: [] });
+    return ok({});
+  });
+  window.eval(read("frontend/js/reservations.js"));
+  await whenLoaded(window);
+  await flush();
+  await flush();
+  return window;
+}
+
+describe("Reservations follow-ups (Phases 15 and 17)", () => {
+  it("renders the no-show summary, day list and branch list without HTML injection", async () => {
+    const window = await loadReservationsPage({
+      total: 5,
+      no_show: 2,
+      rate: 0.4,
+      by_day: [{ day: "2031-05-01", total: 5, no_show: 2 }],
+      by_branch: [{ branch_id: "b1", branch_name: "Main <script>", total: 5, no_show: 2 }],
+    });
+    const box = window.document.getElementById("noShowReport");
+    expect(box.textContent).toContain("No-shows: 2/5 (40%)");
+    expect(box.textContent).toContain("2031-05-01: 2/5");
+    expect(box.textContent).toContain("Main <script>: 2/5");
+    expect(box.querySelector("script")).toBeNull();
+  });
+
+  it("sends the optional guest email with a new reservation", async () => {
+    const window = await loadReservationsPage({ total: 0, no_show: 0, rate: 0 });
+    const doc = window.document;
+    doc.getElementById("resName").value = "Guest";
+    doc.getElementById("resParty").value = "2";
+    doc.getElementById("resWhen").value = "2031-05-01T12:00";
+    doc.getElementById("resEmail").value = "guest@example.com";
+    click(window, doc.getElementById("resAddBtn"));
+    await flush();
+    await flush();
+
+    const post = window.fetch.mock.calls.find(
+      ([url, init]) => String(url) === "/api/reservations" && init && init.method === "POST"
+    );
+    expect(post).toBeDefined();
+    expect(JSON.parse(post[1].body).guest_email).toBe("guest@example.com");
   });
 });
 

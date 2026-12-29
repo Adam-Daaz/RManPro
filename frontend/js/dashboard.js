@@ -62,6 +62,23 @@ async function fetchJson(path) {
   }
 }
 
+// Read-only plan line. Billing is manual, so this only reports the plan,
+// status and expiry the platform operator set for the restaurant.
+async function loadSubscription() {
+  const box = document.getElementById("subscriptionInfo");
+  if (!box) return;
+  const data = await fetchJson("/api/settings/subscription");
+  if (!data || (!data.plan && !data.status)) {
+    box.textContent = "";
+    return;
+  }
+  let text = t("subscription_info", { plan: data.plan || "", status: data.status || "" });
+  if (data.expires_at) {
+    text += " — " + t("subscription_expires", { date: new Date(data.expires_at).toLocaleDateString() });
+  }
+  box.textContent = text;
+}
+
 async function loadDashboard() {
   if (!localStorage.getItem("access_token")) {
     window.location.href = "/login.html";
@@ -91,6 +108,7 @@ async function loadDashboard() {
   document.getElementById("lastUpdate").textContent = window.RManUI
     ? window.RManUI.formatTime(new Date())
     : new Date().toLocaleTimeString();
+  loadSubscription();
 
   // metrics
   const m = data.metrics || {};
@@ -2285,6 +2303,7 @@ setInterval(loadDashboard, 60000);
 if (window.RManI18n && window.RManI18n.onChange) {
   window.RManI18n.onChange(() => {
     loadDashboard();
+    loadSubscription();
     loadReports();
     refreshDailyPl();
     if (document.getElementById("staffCard").style.display !== "none") {

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.962.0",
+      ar: "مراجعة المراحل 13–22: بريد التحقق يمنع دخول الأدمن غير المتحقق، نسبة الضريبة تُحفظ في حقل المطعم، تذكيرات الضيوف تعمل بدون بريد المالك، بث طلبات الخدمة مرة واحدة مع تحديث KDS، تقرير no-show بأسماء الفروع وتواريخ صحيحة، شارة الإلغاء، تتبع اشتراك يدوي مع قراءة فقط، فحص عزل كل جداول المستأجرين في restore drill، legend مترجم للطاولات المتأخرة، واختبارات سلوكية.",
+      en: "Phases 13–22 review: verification email blocks unverified admins, signup stores the real restaurant tax rate, guest reminders work without an owner inbox, service requests broadcast once and refresh the KDS, the no-show report shows branch names and correct day strings, the cancelled badge, manual subscription tracking with a read-only view, restore drill isolation across every tenant table, a translated late-table legend, and new behavior tests.",
+    },
+    {
       version: "0.961.0",
       ar: "المرحلة 22: تقوية offline replay (idempotency/conflicts).",
       en: "Phase 22: offline replay hardening (idempotency/conflicts).",

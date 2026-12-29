@@ -367,6 +367,102 @@ function DEFAULT_WINDOW_LIMIT() {
   return Number.isFinite(limit) && limit > 0 ? limit : 1000;
 }
 
+function subscriptionJson(id, row) {
+  return {
+    restaurant_id: id,
+    plan: row.subscription_plan,
+    status: row.subscription_status,
+    expires_at: row.subscription_expires_at,
+  };
+}
+
+/** GET /api/platform/tenants/:id/subscription - manual subscription state. */
+async function getTenantSubscription(req, res) {
+  const { id } = req.params;
+  if (!z.guid().safeParse(id).success) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid tenant id" } });
+  }
+  const { rows } = await systemPool.query(
+    "SELECT subscription_plan, subscription_status, subscription_expires_at FROM restaurants WHERE id = $1",
+    [id]
+  );
+  if (rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "tenant not found" } });
+  }
+  return res.json(subscriptionJson(id, rows[0]));
+}
+
+const subscriptionSchema = z.object({
+  plan: z.string().trim().min(1).max(40).optional(),
+  subscription_plan: z.string().trim().min(1).max(40).optional(),
+  status: z.string().trim().min(1).max(20).optional(),
+  subscription_status: z.string().trim().min(1).max(20).optional(),
+  expires_at: z.string().nullable().optional(),
+  subscription_expires_at: z.string().nullable().optional(),
+});
+
+/** PUT /api/platform/tenants/:id/subscription - set manual subscription state. */
+async function setTenantSubscription(req, res) {
+  const { id } = req.params;
+  if (!z.guid().safeParse(id).success) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid tenant id" } });
+  }
+  const parsed = subscriptionSchema.safeParse(req.body || {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid subscription" } });
+  }
+  const data = parsed.data;
+  const plan = data.plan !== undefined ? data.plan : data.subscription_plan;
+  const status = data.status !== undefined ? data.status : data.subscription_status;
+  const rawExpires = data.expires_at !== undefined ? data.expires_at : data.subscription_expires_at;
+  let expiresAt;
+  if (rawExpires !== undefined) {
+    if (rawExpires === null || rawExpires === "") {
+      expiresAt = null;
+    } else {
+      const when = new Date(rawExpires);
+      if (Number.isNaN(when.getTime())) {
+        return res.status(400).json({ error: { code: "validation_error", message: "invalid expires_at" } });
+      }
+      expiresAt = when.toISOString();
+    }
+  }
+  if (plan === undefined && status === undefined && expiresAt === undefined) {
+    return res.status(400).json({ error: { code: "validation_error", message: "nothing to update" } });
+  }
+  const existing = await systemPool.query(
+    "SELECT subscription_plan, subscription_status, subscription_expires_at FROM restaurants WHERE id = $1",
+    [id]
+  );
+  if (existing.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "tenant not found" } });
+  }
+  const sets = [];
+  const params = [id];
+  if (plan !== undefined) { params.push(plan); sets.push(`subscription_plan = $${params.length}`); }
+  if (status !== undefined) { params.push(status); sets.push(`subscription_status = $${params.length}`); }
+  if (expiresAt !== undefined) { params.push(expiresAt); sets.push(`subscription_expires_at = $${params.length}`); }
+  const { rows } = await systemPool.query(
+    `UPDATE restaurants SET ${sets.join(", ")}, updated_at = now()
+      WHERE id = $1
+      RETURNING subscription_plan, subscription_status, subscription_expires_at`,
+    params
+  );
+  await recordAudit(systemPool, {
+    restaurant_id: id,
+    user: { role: "platform_operator" },
+    action: "tenant.subscription_updated",
+    entity_type: "tenant",
+    entity_id: id,
+    details: {
+      platform_operator_id: req.platformOperator.id,
+      before: subscriptionJson(id, existing.rows[0]),
+      after: subscriptionJson(id, rows[0]),
+    },
+  });
+  return res.json(subscriptionJson(id, rows[0]));
+}
+
 module.exports = {
   login,
   enrollMfa,
@@ -374,6 +470,8 @@ module.exports = {
   impersonate,
   getTenantQuota,
   setTenantQuota,
+  getTenantSubscription,
+  setTenantSubscription,
   PLATFORM_TOKEN_TTL_SEC,
   IMPERSONATION_TTL_SEC,
   MFA_SETUP_TTL_SEC,

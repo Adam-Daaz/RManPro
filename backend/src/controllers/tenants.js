@@ -6,6 +6,31 @@ const z = require("zod");
 const { systemPool } = require("../db/system-pool");
 const { fanout } = require("../ws/fanout");
 const { recordAudit } = require("../lib/audit");
+const { sendEmail } = require("../services/email");
+
+// The new tenant has no SMTP settings of its own yet, so the verification mail
+// goes through the platform inbox when it is configured.
+function platformSmtp() {
+  const prefix = process.env.PLATFORM_OPS_SMTP_HOST ? "PLATFORM_OPS_SMTP_" : "SMTP_";
+  const host = process.env[prefix + "HOST"];
+  if (!host) return null;
+  const secure = String(process.env[prefix + "SECURE"] || "").toLowerCase() === "true";
+  return {
+    host,
+    port: Number(process.env[prefix + "PORT"]) || (secure ? 465 : 587),
+    secure,
+    user: process.env[prefix + "USER"] || null,
+    password: process.env[prefix + "PASSWORD"] || null,
+    from: process.env[prefix + "FROM"] || process.env[prefix + "USER"] || null,
+  };
+}
+
+function parseTaxRate(value) {
+  if (value === undefined || value === null || value === "") return 0.15;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0.15;
+  return Math.min(1, Math.max(0, n));
+}
 
 function operatorDetails(operator) {
   return {
@@ -217,9 +242,14 @@ async function selfServeSignup(req, res) {
   if (String(adminPassword).length < 8) {
     return res.status(400).json({ error: { code: "validation_error", message: "password must be at least 8 characters" } });
   }
+  const adminEmailValue = adminEmail ? String(adminEmail).trim() : null;
+  if (adminEmailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmailValue)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid email" } });
+  }
   const client = await systemPool.connect();
   let restaurantId;
   let adminId;
+  let verifyToken = null;
   try {
     await client.query("BEGIN");
     // Serialize signups that use the same phone across tenants to avoid a race.
@@ -232,28 +262,27 @@ async function selfServeSignup(req, res) {
       await client.query("ROLLBACK");
       return res.status(409).json({ error: { code: "phone_in_use", message: "phone already in use" } });
     }
-    const nTables = Math.max(1, Math.min(50, Number(tablesCount) || 5));
-    const settings = { tax_rate: Number(taxRate) || 0.15 };
+    const nTables = Math.max(1, Math.min(50, Math.trunc(Number(tablesCount)) || 5));
     const restaurant = await client.query(
-      `INSERT INTO restaurants (name, phone, timezone, currency, settings)
+      `INSERT INTO restaurants (name, phone, timezone, currency, tax_rate)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING id`,
-      [name, adminPhone, timezone || "Asia/Riyadh", currency || "SAR", JSON.stringify(settings)]
+      [name, adminPhone, timezone || "Asia/Riyadh", currency || "SAR", parseTaxRate(taxRate)]
     );
     restaurantId = restaurant.rows[0].id;
     const passwordHash = await bcrypt.hash(adminPassword, 10);
-    const hasEmail = Boolean(adminEmail);
-    const verifyToken = hasEmail ? crypto.randomBytes(32).toString('hex') : null;
+    const hasEmail = Boolean(adminEmailValue);
+    verifyToken = hasEmail ? crypto.randomBytes(32).toString("hex") : null;
     const verifyExpires = hasEmail ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null;
     const staff = await client.query(
       `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active,
                           email, email_verified, email_verification_token, email_verification_expires)
        VALUES ($1, $2, $3, 'admin', $4, TRUE, $5, $6, $7, $8)
        RETURNING id`,
-      [restaurantId, adminName, adminPhone, passwordHash, adminEmail || null, !hasEmail, verifyToken, verifyExpires]
+      [restaurantId, adminName, adminPhone, passwordHash, adminEmailValue, !hasEmail, verifyToken, verifyExpires]
     );
     adminId = staff.rows[0].id;
-    // Default branch for the new restaurant.
+    // Default branch and tables for the new restaurant.
     await client.query(
       "INSERT INTO branches (restaurant_id, name) VALUES ($1, $2)",
       [restaurantId, "Main"]
@@ -271,15 +300,24 @@ async function selfServeSignup(req, res) {
   } finally {
     client.release();
   }
+  if (verifyToken) {
+    const base = (process.env.PUBLIC_APP_URL || "").replace(/\/$/, "");
+    const link = base ? `\n${base}/signup.html?verify=${verifyToken}` : "";
+    sendEmail(platformSmtp(), {
+      to: adminEmailValue,
+      subject: "Verify your RMan account",
+      text: `Verify your RMan admin account. Token: ${verifyToken}${link}\nThe token expires in 24 hours.`,
+    }).catch(() => {});
+  }
   return res.status(201).json({
     restaurant_id: restaurantId,
     admin_id: adminId,
-    verification_required: Boolean(adminEmail),
+    verification_required: Boolean(adminEmailValue),
   });
 }
 
 async function verifyEmailToken(req, res) {
-  const token = (req.body && req.body.token) || req.query.token;
+  const token = String((req.body && req.body.token) || req.query.token || "").trim();
   if (!token) {
     return res.status(400).json({ error: { code: "validation_error", message: "token required" } });
   }
