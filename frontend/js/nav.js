@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.985.0",
+      ar: "المرحلة 7: تحقق واجهات — اختبارات i18n/frontend ناجحة (112). لقطات الشاشة مؤجلة (Chromium).",
+      en: "Phase 7: UI verified — i18n/frontend tests pass (112). Screenshots deferred (Chromium).",
+    },
+    {
       version: "0.984.0",
       ar: "المرحلة 6: تحقق تشغيل — تثبيت على قاعدة فاضية، migrate مرتين، backup/restore ناجح (محليًا).",
       en: "Phase 6: operations verified — empty-DB install, migrate twice, backup/restore pass (local).",

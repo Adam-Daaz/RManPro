@@ -10,6 +10,12 @@
 - Done: phone+IP lockout (5/15 min) via login_attempts; single-account account lock; multi-account phones not account-locked; frontend restaurant selector on restaurant_required.
 - Gaps: no CAPTCHA, no distributed-IP protection, PIN shares password path.
 
+## Phase 7 — UI (verified, 0.985.0)
+- i18n completeness/keys tests: 112 passed (i18n-completeness, i18n-keys, frontend-syntax, frontend-pages).
+- No missing translation keys detected by tests.
+- Visual review (AR/EN, mobile/desktop) and before/after screenshots not captured: Chromium missing libglib in this environment.
+- UI redesign (separate brief) not started: requires ui-redesign branch + screenshots; user requested same beam/no new branch, so deferred.
+
 ## Phase 6 — Operations (re-validated, 0.984.0)
 - Empty-DB install: ran full migrate.sh --with-seed on fresh local PostgreSQL 19; all 117 migrations applied; exit 0.
 - Idempotency: second run reported "database is up to date (nothing to apply)".
