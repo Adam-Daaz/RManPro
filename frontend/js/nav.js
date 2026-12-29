@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.8",
+      ar: "الطلبات: محاذاة تخطيط الصفحة (رأس/فلاتر) مع Mockup.",
+      en: "Orders: aligned page layout (header/filters) to mockup.",
+    },
+    {
       version: "0.986.7",
       ar: "لوحة التحكم: محاذاة شبكة بطاقات المقاييس مع Mockup.",
       en: "Dashboard: aligned metric cards grid to mockup.",
