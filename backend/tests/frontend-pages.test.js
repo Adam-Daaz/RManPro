@@ -148,6 +148,19 @@ describe("KDS page", () => {
     expect(doc.querySelectorAll("#ordersList .order-card")).toHaveLength(2);
   });
 
+  it("hides paid orders whose lines are all served (and cancelled orders)", async () => {
+    const paidDone = { ...order(3, "served", "kitchen", "Soup"), payment_status: "paid", items: [{ name: "Soup", quantity: 1, station: "kitchen", status: "served" }] };
+    const cancelled = { ...order(5, "cancelled", "kitchen", "Fries"), items: [{ name: "Fries", quantity: 1, station: "kitchen", status: "cancelled" }] };
+    const stillOpen = { ...order(4, "preparing", "kitchen", "Burger"), payment_status: "paid", items: [{ name: "Burger", quantity: 1, station: "kitchen", status: "preparing" }] };
+    const window = await loadKds([paidDone, cancelled, stillOpen]);
+    await flush();
+    const cards = Array.from(window.document.querySelectorAll("#ordersList .order-card"));
+    expect(cards).toHaveLength(1);
+    expect(cards[0].textContent).toContain("Burger");
+    expect(cards[0].textContent).not.toContain("Soup");
+    expect(cards[0].textContent).not.toContain("Fries");
+  });
+
   it("filters by production unit and shows only that unit's lines of a mixed order", async () => {
     const line = (name, unitId, unitName, extra = {}) => ({
       name,

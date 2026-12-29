@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.5",
+      ar: "أمان: القفل لا يعتمد على X-Forwarded-For من العميل (trust proxy)؛ اختبارات للقفل واختيار المطعم والمطبخ المدفوع.",
+      en: "Security: login lockout no longer trusts client X-Forwarded-For (trust proxy); tests for lockout, restaurant selection and paid KDS.",
+    },
+    {
       version: "0.986.4",
       ar: "المطبخ: إصلاح ترتيب الطلبات (إعادة رسم اللوحة من التخزين المؤقت بدل نقل بطاقة واحدة).",
       en: "Kitchen: fixed order ordering (re-render board from cache instead of moving one card).",

@@ -69,3 +69,9 @@
 
 ## Phase 2 — KDS paid/served hiding
 - Done: paid tickets with all open (non-cancelled) lines served are hidden; cancelled lines no longer keep them visible; paid items still preparing remain visible.
+## 0.986.5 — Lockout trust proxy + tests + clean-DB run
+- Security: `clientIp()` in `backend/src/controllers/auth.js` no longer reads `X-Forwarded-For` directly; relies on Express `trust proxy` resolution (`req.ip`), so a client cannot spoof/rotate its IP to evade the 5/15 lockout. `app.set("trust proxy", 1)` already in `backend/src/app.js`.
+- Tests added: `backend/tests/auth-lockout.test.js` (account lockout after 5 failures, X-Forwarded-For not honoured, `restaurant_required` + login with `restaurant_id`); paid-KDS hiding case added to `backend/tests/frontend-pages.test.js`.
+- Regenerated `docs/tenant-route-audit.md` after line shifts.
+- Clean-DB run (restaurant_test, migrated with --with-seed, app as rman_app non-superuser): 158/159 suites pass, 1849 tests pass, 1 failure (tenant-route-audit doc sync) fixed by regenerating the audit doc. 1 skipped suite.
+- UI: CSS/palette + sidebar alignment remains (0.986.0–0.986.1); no HTML layout changes (page-control tests preserved). Full mockup layout matching deferred (Chromium unavailable for screenshots).

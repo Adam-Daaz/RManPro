@@ -12,8 +12,10 @@ const { isTenantArchived, tenantArchived } = require("../services/tenant-status"
 const { issueEmailVerification } = require("./tenants");
 
 function clientIp(req) {
-  const xf = req.headers && req.headers["x-forwarded-for"];
-  if (xf) return String(xf).split(",")[0].trim();
+  // Never read X-Forwarded-For from the request: a client can write it and
+  // spoof or rotate its IP to evade the login lockout. Trust the proxy chain
+  // Express resolves from app.set('trust proxy', ...) (app.js), which only
+  // honours X-Forwarded-For when the immediate peer is a trusted proxy.
   return (req.ip || (req.socket && req.socket.remoteAddress) || null);
 }
 

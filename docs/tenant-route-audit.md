@@ -39,8 +39,8 @@ call a helper that scopes, or work only on the signed-in user.
 
 | Method | Path | Auth | Roles | Handler | Input ids |
 |---|---|---|---|---|---|
-| POST | `/api/auth/refresh` | public | any signed-in | refresh `src/controllers/auth.js:257` | none |
-| POST | `/api/auth/logout` | token | any signed-in | logout `src/controllers/auth.js:290` | none |
+| POST | `/api/auth/refresh` | public | any signed-in | refresh `src/controllers/auth.js:300` | none |
+| POST | `/api/auth/logout` | token | any signed-in | logout `src/controllers/auth.js:333` | none |
 | GET | `/api/demo/status` | public | any signed-in | publicStatus `src/controllers/demo.js:18` | none |
 | GET | `/api/settings/email-schedules` | token | admin, manager | (inline) `src/routes/email-schedules.js:10` | none |
 | POST | `/api/settings/email-schedules` | token | admin, manager | (inline) `src/routes/email-schedules.js:11` | none |
@@ -78,13 +78,13 @@ call a helper that scopes, or work only on the signed-in user.
 | 15 | POST | `/api/budgets` | token | admin, manager | — | upsertBudget `src/controllers/budgets.js:22` | yes |
 | 16 | DELETE | `/api/budgets/:id` | token | admin, manager | — | deleteBudget `src/controllers/budgets.js:57` | yes |
 | 17 | GET | `/api/budgets/variance` | token | admin, manager | query.branch_id, query.period | budgetVariance `src/controllers/budgets.js:66` | yes |
-| 18 | POST | `/api/auth/login` | **public** | any signed-in | — | login `src/controllers/auth.js:20` | yes |
-| 19 | GET | `/api/auth/me` | token | any signed-in | — | me `src/controllers/auth.js:227` | yes |
-| 20 | PATCH | `/api/auth/theme` | token | any signed-in | body.theme | updateTheme `src/controllers/auth.js:307` | yes |
-| 21 | PATCH | `/api/auth/email` | token | any signed-in | body.email, body.password | updateEmail `src/controllers/auth.js:328` | yes |
-| 22 | POST | `/api/auth/verify-email/send` | token | any signed-in | — | sendMyEmailVerification `src/controllers/auth.js:375` | yes |
-| 23 | POST | `/api/auth/refresh` | **public** | any signed-in | — | refresh `src/controllers/auth.js:257` | **no** |
-| 24 | POST | `/api/auth/logout` | token | any signed-in | — | logout `src/controllers/auth.js:290` | **no** |
+| 18 | POST | `/api/auth/login` | **public** | any signed-in | — | login `src/controllers/auth.js:28` | yes |
+| 19 | GET | `/api/auth/me` | token | any signed-in | — | me `src/controllers/auth.js:270` | yes |
+| 20 | PATCH | `/api/auth/theme` | token | any signed-in | body.theme | updateTheme `src/controllers/auth.js:350` | yes |
+| 21 | PATCH | `/api/auth/email` | token | any signed-in | body.email, body.password | updateEmail `src/controllers/auth.js:371` | yes |
+| 22 | POST | `/api/auth/verify-email/send` | token | any signed-in | — | sendMyEmailVerification `src/controllers/auth.js:418` | yes |
+| 23 | POST | `/api/auth/refresh` | **public** | any signed-in | — | refresh `src/controllers/auth.js:300` | **no** |
+| 24 | POST | `/api/auth/logout` | token | any signed-in | — | logout `src/controllers/auth.js:333` | **no** |
 | 25 | POST | `/api/auth/mfa/enroll` | token | any signed-in | — | enroll `src/controllers/mfa.js:17` | yes |
 | 26 | POST | `/api/auth/mfa/verify` | token | any signed-in | — | verifyEnrollment `src/controllers/mfa.js:36` | yes |
 | 27 | POST | `/api/auth/mfa/disable` | token | any signed-in | — | disable `src/controllers/mfa.js:83` | yes |
