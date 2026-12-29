@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.7",
+      ar: "لوحة التحكم: محاذاة شبكة بطاقات المقاييس مع Mockup.",
+      en: "Dashboard: aligned metric cards grid to mockup.",
+    },
+    {
       version: "0.986.6",
       ar: "الدخول: محاذاة تخطيط الصفحة (توسيط البطاقة، ظل/زوايا) مع Mockup.",
       en: "Login: aligned page layout (centered card, shadow/radius) to mockup.",
