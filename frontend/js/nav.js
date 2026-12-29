@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.969.0",
+      ar: "إدارة بريد الحساب: تغيير بريد الأدمن مع تأكيد كلمة المرور وإعادة التحقق، زر إرسال رابط تحقق من صفحة الإعدادات، ورسالة تحقق لحسابات الأدمن التي ينشئها مشغّل المنصة مع عدم القفل عند فشل الإرسال.",
+      en: "Account email management: an admin can change the email with the current password and re-verify it, a send-verification button in the settings page, and a verification mail for admins created by the platform operator, with no lockout when mail fails.",
+    },
+    {
       version: "0.968.0",
       ar: "مرونة إرسال بريد التحقق: مهلة أقصر للاتصال بخادم البريد، وإعادة محاولة واحدة عند الفشل المؤقت قبل فتح الحساب، مع بقاء قاعدة عدم القفل عند فشل الإرسال.",
       en: "Verification mail resilience: a shorter mail server timeout and one retry on a temporary failure before the account is unlocked, while the no-lockout rule stays.",

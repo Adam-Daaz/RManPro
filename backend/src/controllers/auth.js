@@ -9,6 +9,7 @@ const { generateRefreshToken, parseRefreshToken, revokeRefreshToken } = require(
 const mfaService = require("../services/mfa");
 const mfaController = require("../controllers/mfa");
 const { isTenantArchived, tenantArchived } = require("../services/tenant-status");
+const { issueEmailVerification } = require("./tenants");
 
 /**
  * POST /api/auth/login
@@ -225,7 +226,7 @@ async function completeLogin(req, res, user, phone) {
  */
 async function me(req, res) {
   const result = await pool.query(
-    `SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.phone, s.theme,
+    `SELECT s.id, s.name, s.role, s.restaurant_id, s.branch_id, s.phone, s.theme, s.email,
             r.tax_mode, r.tax_rate, r.currency
        FROM staff s
        JOIN restaurants r ON r.id = s.restaurant_id
@@ -320,5 +321,74 @@ async function updateTheme(req, res) {
   res.json({ theme: result.rows[0].theme });
 }
 
+// PATCH /api/auth/email
+// Body: { email, password }. The admin confirms the change with the current
+// password. A new verification link goes out; if mail is not configured or
+// fails, the email is still saved and the account stays usable.
+async function updateEmail(req, res) {
+  if (!req.user || req.user.role !== "admin") {
+    return res.status(403).json({ error: { code: "forbidden", message: "admin only" } });
+  }
+  const email = String((req.body && req.body.email) || "").trim();
+  const password = String((req.body && req.body.password) || "");
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid email" } });
+  }
+  if (!password) {
+    return res.status(400).json({ error: { code: "validation_error", message: "password required" } });
+  }
+  const found = await pool.query(
+    "SELECT password_hash FROM staff WHERE id = $1 AND restaurant_id = $2 AND role = 'admin' AND is_active = TRUE",
+    [req.user.sub, req.restaurant_id]
+  );
+  if (found.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "staff not found" } });
+  }
+  const hash = found.rows[0].password_hash;
+  const ok = hash ? await bcrypt.compare(password, hash) : false;
+  if (!ok) {
+    return res.status(401).json({ error: { code: "unauthenticated", message: "invalid password" } });
+  }
+  const outcome = await issueEmailVerification(pool, {
+    staffId: req.user.sub,
+    restaurantId: req.restaurant_id,
+    email,
+  });
+  return res.json({
+    email,
+    verification_required: outcome.required,
+    verification_email_sent: outcome.sent,
+  });
+}
+
+// POST /api/auth/verify-email/send
+// Send a verification link to the email saved on the signed-in admin account.
+async function sendMyEmailVerification(req, res) {
+  if (!req.user || req.user.role !== "admin") {
+    return res.status(403).json({ error: { code: "forbidden", message: "admin only" } });
+  }
+  const found = await pool.query(
+    "SELECT email FROM staff WHERE id = $1 AND restaurant_id = $2 AND role = 'admin' AND is_active = TRUE",
+    [req.user.sub, req.restaurant_id]
+  );
+  if (found.rows.length === 0) {
+    return res.status(404).json({ error: { code: "not_found", message: "staff not found" } });
+  }
+  const email = found.rows[0].email;
+  if (!email) {
+    return res.status(400).json({ error: { code: "validation_error", message: "no email saved" } });
+  }
+  const outcome = await issueEmailVerification(pool, {
+    staffId: req.user.sub,
+    restaurantId: req.restaurant_id,
+    email,
+  });
+  return res.json({
+    ok: true,
+    verification_required: outcome.required,
+    verification_email_sent: outcome.sent,
+  });
+}
+
 module.exports = {
-  me, login, refresh, logout, updateTheme };
+  me, login, refresh, logout, updateTheme, updateEmail, sendMyEmailVerification };

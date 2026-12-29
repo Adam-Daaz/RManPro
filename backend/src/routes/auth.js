@@ -2,7 +2,15 @@
 
 const express = require("express");
 const rateLimit = require("express-rate-limit");
-const { login, refresh, logout, me, updateTheme } = require("../controllers/auth");
+const {
+  login,
+  refresh,
+  logout,
+  me,
+  updateTheme,
+  updateEmail,
+  sendMyEmailVerification,
+} = require("../controllers/auth");
 const mfaCtrl = require("../controllers/mfa");
 const { validate } = require("../middleware/validate");
 const { authenticateToken } = require("../middleware/auth");
@@ -45,6 +53,16 @@ router.get("/me", authenticateToken, async (req, res) => {
 // ── PATCH /api/auth/theme ────────────────────────────────────────────────────
 router.patch("/theme", authenticateToken, async (req, res) => {
   await updateTheme(req, res);
+});
+
+// ── PATCH /api/auth/email ────────────────────────────────────────────────────
+router.patch("/email", authenticateToken, async (req, res) => {
+  await updateEmail(req, res);
+});
+
+// ── POST /api/auth/verify-email/send ─────────────────────────────────────────
+router.post("/verify-email/send", authenticateToken, async (req, res) => {
+  await sendMyEmailVerification(req, res);
 });
 
 // ── POST /api/auth/refresh ───────────────────────────────────────────────────

@@ -31,6 +31,8 @@ const SAMPLES = {
   "GET /api/auth/me": {  },
   "PATCH /api/auth/theme": { body: {}, self: true },
   "POST /api/auth/refresh": { body: {"refresh_token":"invalid"}, self: true, public: true },
+  "PATCH /api/auth/email": { body: {"email":"leak@example.com","password":"wrong"}, self: true },
+  "POST /api/auth/verify-email/send": { body: {}, self: true },
   "POST /api/auth/logout": { body: {}, self: true },
   "POST /api/auth/mfa/enroll": { body: {}, self: true },
   "POST /api/auth/mfa/verify": { body: {"code":"000000"}, self: true },

@@ -47,6 +47,21 @@
     <div id="msg" class="alert" role="status" aria-live="polite"></div>
 
     <div class="section">
+      <h2 data-i18n="account_email_heading">بريد الحساب</h2>
+      <p class="muted" id="accountEmailCurrent"></p>
+      <form id="accountEmailForm" class="form-row">
+        <label class="field"><span data-i18n="signup_email">البريد الإلكتروني (اختياري)</span>
+          <input name="email" type="email" dir="ltr" required placeholder="name@example.com">
+        </label>
+        <label class="field"><span data-i18n="account_password">كلمة المرور الحالية</span>
+          <input name="password" type="password" required autocomplete="current-password">
+        </label>
+        <button class="btn" type="submit" data-i18n="account_email_save">حفظ البريد وإرسال التحقق</button>
+      </form>
+      <button type="button" class="btn" id="sendVerifyBtn" data-i18n="verify_resend_btn">إعادة إرسال رسالة التحقق</button>
+    </div>
+
+    <div class="section">
       <h2 data-i18n="shift_blind_heading">العد الأعمى للصندوق</h2>
       <label class="field" style="flex-direction:row;align-items:center;gap:.5rem">
         <input type="checkbox" id="blindCount">

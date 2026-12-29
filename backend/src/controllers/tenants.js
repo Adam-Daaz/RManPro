@@ -133,14 +133,19 @@ function operatorDetails(operator) {
 async function provisionTenant(req, res) {
   const operator = req.platformOperator;
 
-  const { name, adminName, adminPhone, adminPassword, timezone, currency } = req.body || {};
+  const { name, adminName, adminPhone, adminPassword, adminEmail, timezone, currency } = req.body || {};
   if (!name || !adminName || !adminPhone || !adminPassword) {
     return res.status(400).json({ error: { code: "validation_error", message: "missing required fields" } });
+  }
+  const adminEmailValue = adminEmail ? String(adminEmail).trim() : null;
+  if (adminEmailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmailValue)) {
+    return res.status(400).json({ error: { code: "validation_error", message: "invalid email" } });
   }
 
   const client = await systemPool.connect();
   let restaurantId;
   let adminId;
+  let verifyToken = null;
   try {
     await client.query("BEGIN");
     const restaurant = await client.query(
@@ -152,11 +157,27 @@ async function provisionTenant(req, res) {
     restaurantId = restaurant.rows[0].id;
 
     const passwordHash = await bcrypt.hash(adminPassword, 10);
+    const hasEmail = Boolean(adminEmailValue);
+    verifyToken = hasEmail ? crypto.randomBytes(32).toString("hex") : null;
+    const verifyTokenHash = verifyToken ? hashToken(verifyToken) : null;
+    const verifyExpires = hasEmail ? new Date(Date.now() + VERIFY_TTL_MS) : null;
     const staff = await client.query(
-      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active)
-       VALUES ($1, $2, $3, 'admin', $4, TRUE)
+      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, is_active,
+                          email, email_verified, email_verification_token, email_verification_expires,
+                          verification_sent_at)
+       VALUES ($1, $2, $3, 'admin', $4, TRUE, $5, $6, $7, $8, $9)
        RETURNING id`,
-      [restaurantId, adminName, adminPhone, passwordHash]
+      [
+        restaurantId,
+        adminName,
+        adminPhone,
+        passwordHash,
+        adminEmailValue,
+        !hasEmail,
+        verifyTokenHash,
+        verifyExpires,
+        hasEmail ? new Date() : null,
+      ]
     );
     adminId = staff.rows[0].id;
 
@@ -181,9 +202,34 @@ async function provisionTenant(req, res) {
     details: { ...operatorDetails(operator), name, admin_id: adminId },
   });
 
+  let emailSent = false;
+  let verificationRequired = false;
+  if (verifyToken) {
+    const result = await sendVerificationEmail(adminEmailValue, verifyToken);
+    emailSent = result.ok;
+    if (result.ok) {
+      verificationRequired = true;
+    } else {
+      if (req.log) req.log.warn({ reason: result.reason, admin_id: adminId }, "provision verification email not sent");
+      notifyVerificationMailFailure({ restaurantId, staffId: adminId, reason: result.reason }).catch(() => {});
+      await systemPool
+        .query(
+          `UPDATE staff
+              SET email_verified = TRUE,
+                  email_verification_token = NULL,
+                  email_verification_expires = NULL
+            WHERE id = $1`,
+          [adminId]
+        )
+        .catch(() => {});
+    }
+  }
+
   return res.status(201).json({
     restaurant_id: restaurantId,
     admin_id: adminId,
+    verification_required: verificationRequired,
+    verification_email_sent: emailSent,
   });
 }
 
@@ -549,6 +595,43 @@ async function resendVerificationEmail(req, res) {
   return res.json(generic);
 }
 
+// Set a new email on one admin and mail a fresh verification link. If the mail
+// is skipped or fails, the account stays verified and usable (never locked
+// out) and platform ops get one alert. The caller passes its own db handle:
+// the tenant pool for a signed-in admin, systemPool for the platform operator.
+async function issueEmailVerification(db, { staffId, restaurantId, email }) {
+  const token = crypto.randomBytes(32).toString("hex");
+  const expires = new Date(Date.now() + VERIFY_TTL_MS);
+  await db.query(
+    `UPDATE staff
+        SET email = $1,
+            email_verified = FALSE,
+            email_verification_token = $2,
+            email_verification_expires = $3,
+            verification_sent_at = now(),
+            verification_resend_day = NULL,
+            verification_resend_count = 0
+      WHERE id = $4 AND restaurant_id = $5`,
+    [email, hashToken(token), expires, staffId, restaurantId]
+  );
+  const result = await sendVerificationEmail(email, token);
+  if (!result.ok) {
+    notifyVerificationMailFailure({ restaurantId, staffId, reason: result.reason }).catch(() => {});
+    await db
+      .query(
+        `UPDATE staff
+            SET email_verified = TRUE,
+                email_verification_token = NULL,
+                email_verification_expires = NULL
+          WHERE id = $1 AND restaurant_id = $2`,
+        [staffId, restaurantId]
+      )
+      .catch(() => {});
+    return { sent: false, required: false, reason: result.reason };
+  }
+  return { sent: true, required: true };
+}
+
 module.exports = {
   provisionTenant,
   archiveTenant,
@@ -557,4 +640,5 @@ module.exports = {
   selfServeSignup,
   verifyEmailToken,
   resendVerificationEmail,
+  issueEmailVerification,
 };

@@ -532,6 +532,61 @@ function wireShiftSettings() {
   });
 }
 
+let accountEmail = "";
+
+async function loadAccountEmail() {
+  const box = document.getElementById("accountEmailCurrent");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/auth/me", { headers: OpUI.authHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      accountEmail = (data.user && data.user.email) || "";
+    }
+  } catch (err) {
+    /* keep the text as it is */
+  }
+  renderAccountEmail();
+}
+
+function renderAccountEmail() {
+  const box = document.getElementById("accountEmailCurrent");
+  if (!box) return;
+  box.textContent = accountEmail
+    ? t("account_email_current", { email: accountEmail })
+    : t("account_email_none");
+  const input = document.querySelector('#accountEmailForm input[name="email"]');
+  if (input && !input.value && accountEmail) input.value = accountEmail;
+}
+
+function wireAccountEmail() {
+  const form = document.getElementById("accountEmailForm");
+  if (!form) return;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    const result = await OpUI.api("PATCH", "/api/auth/email", {
+      email: data.email,
+      password: data.password,
+    });
+    if (!result.ok) return OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+    const sent = Boolean(result.data && result.data.verification_email_sent);
+    OpUI.showMsg("msg", t(sent ? "account_email_saved" : "account_email_saved_unverified"));
+    const pass = form.querySelector('input[name="password"]');
+    if (pass) pass.value = "";
+    accountEmail = (result.data && result.data.email) || accountEmail;
+    renderAccountEmail();
+  });
+  const verifyBtn = document.getElementById("sendVerifyBtn");
+  if (verifyBtn) {
+    verifyBtn.addEventListener("click", async () => {
+      const result = await OpUI.api("POST", "/api/auth/verify-email/send", {});
+      if (!result.ok) return OpUI.showMsg("msg", result.error || t("operation_failed"), true);
+      OpUI.showMsg("msg", t("verify_resend_sent"));
+    });
+  }
+}
+
 // Role-based access is enforced once by the page guard in nav.js.
 if (!OpUI.currentUser()) {
   window.location.href = "/login.html";
@@ -541,6 +596,8 @@ if (!OpUI.currentUser()) {
   loadAutoTickets();
   loadShiftSettings();
   wireShiftSettings();
+  loadAccountEmail();
+  wireAccountEmail();
   loadCancelReasons();
   loadChecklists();
   loadAggMenuItems().then(loadAggChannels);
@@ -552,6 +609,7 @@ if (window.RManI18n && window.RManI18n.onChange) {
     renderCancelReasons();
     renderChecklists();
     renderAggChannels();
+    renderAccountEmail();
     const kindSelect = document.getElementById("unitKindSelect");
     if (kindSelect) kindSelect.innerHTML = stationChoices(kindSelect.value);
   });

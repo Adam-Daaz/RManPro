@@ -1,11 +1,11 @@
 # Tenant audit report (generated)
 
-Scanned 130 files in `backend/src`: **850 statements** touch a tenant table.
+Scanned 130 files in `backend/src`: **855 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 769 | filters or inserts `restaurant_id` |
-| REVIEW | 65 | primary-key lookup or run-time WHERE; needs the named guard |
+| SCOPED | 773 | filters or inserts `restaurant_id` |
+| REVIEW | 66 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 16 | no tenant filter in the statement |
 
 Allowlist: 69 entries. Unallowed UNSCOPED: **0**.
@@ -16,7 +16,7 @@ Allowlist: 69 entries. Unallowed UNSCOPED: **0**.
 |---|---|---|---|---|---|
 | `backend/src/controllers/aggregators.js` | 19 | 13 | 6 | 0 | 0 |
 | `backend/src/controllers/audit.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/controllers/auth.js` | 10 | 10 | 0 | 0 | 0 |
+| `backend/src/controllers/auth.js` | 12 | 12 | 0 | 0 | 0 |
 | `backend/src/controllers/branches.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/controllers/budgets.js` | 10 | 10 | 0 | 0 | 0 |
 | `backend/src/controllers/cancel-reasons.js` | 4 | 4 | 0 | 0 | 0 |
@@ -53,7 +53,7 @@ Allowlist: 69 entries. Unallowed UNSCOPED: **0**.
 | `backend/src/controllers/suppliers.js` | 9 | 8 | 1 | 0 | 0 |
 | `backend/src/controllers/sync.js` | 4 | 4 | 0 | 0 | 0 |
 | `backend/src/controllers/tables.js` | 3 | 3 | 0 | 0 | 0 |
-| `backend/src/controllers/tenants.js` | 15 | 5 | 8 | 2 | 0 |
+| `backend/src/controllers/tenants.js` | 18 | 7 | 9 | 2 | 0 |
 | `backend/src/lib/audit.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/current-shift.js` | 1 | 1 | 0 | 0 | 0 |
 | `backend/src/lib/error-log.js` | 8 | 4 | 4 | 0 | 0 |
@@ -96,12 +96,13 @@ Allowlist: 69 entries. Unallowed UNSCOPED: **0**.
 | Critical (write) | `backend/src/controllers/platform.js:219` | verifyMfa | platform_mfa_recovery_codes | statement built by a helper in verifyMfa; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO platform_mfa_recovery_codes (operator_id, code_hash) VALUES ($1, $2)` |
 | Critical (write) | `backend/src/controllers/recipes.js:731` | placeholders | recipes | filter built at run time in placeholders; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (?) RETURNING id` |
 | Critical (write) | `backend/src/controllers/recipes.js:1695` | defaultDish | recipes | filter built at run time in defaultDish; confirm the added condition includes restaurant_id | `INSERT INTO recipes (?) VALUES (${cols.map((_, i) =>` |
-| Critical (write) | `backend/src/controllers/tenants.js:136` | provisionTenant | restaurants | statement built by a helper in provisionTenant; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id` |
-| Critical (write) | `backend/src/controllers/tenants.js:347` | selfServeSignup | restaurants | statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency, tax_rate) VALUES ($1, $2, $3, $4, $5) RETURNING id` |
-| Critical (write) | `backend/src/controllers/tenants.js:403` | selfServeSignup | staff | primary-key write in selfServeSignup; the parent row was read scoped at line 374 | `UPDATE staff SET email_verified = TRUE, email_verification_token = NULL, email_verification_expires = NULL WHERE id = $1` |
-| Critical (write) | `backend/src/controllers/tenants.js:432` | verifyEmailToken | staff | statement built by a helper in verifyEmailToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE staff SET email_verified = TRUE, email_verification_token = NULL, email_verification_expires = NULL WHERE email_verification_token = $1 AND (email_verification_expires IS NULL OR email_verification_expires > now()) RETURNING id` |
-| Critical (write) | `backend/src/controllers/tenants.js:480` | resendVerificationEmail | staff | primary-key write in resendVerificationEmail; the parent row was read scoped at line 467 | `UPDATE staff SET email_verification_token = $1, email_verification_expires = $2, verification_sent_at = now(), verification_resend_day = (now() AT TIME ZONE 'Asia/Riyadh')::date, verification_resend_count = CASE WHEN verification_resend_...` |
-| Critical (write) | `backend/src/controllers/tenants.js:515` | resendVerificationEmail | staff | primary-key write in resendVerificationEmail; the parent row was read scoped at line 507 | `UPDATE staff SET email_verification_token = $1, email_verification_expires = $2, verification_sent_at = $3, verification_resend_day = $4, verification_resend_count = $5 WHERE id = $6 AND email_verification_token = $7` |
+| Critical (write) | `backend/src/controllers/tenants.js:152` | provisionTenant | restaurants | statement built by a helper in provisionTenant; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency) VALUES ($1, $2, $3, $4) RETURNING id` |
+| Critical (write) | `backend/src/controllers/tenants.js:217` | provisionTenant | staff | primary-key write in provisionTenant; the parent row was read scoped at line 197 | `UPDATE staff SET email_verified = TRUE, email_verification_token = NULL, email_verification_expires = NULL WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/tenants.js:404` | selfServeSignup | restaurants | statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `INSERT INTO restaurants (name, phone, timezone, currency, tax_rate) VALUES ($1, $2, $3, $4, $5) RETURNING id` |
+| Critical (write) | `backend/src/controllers/tenants.js:460` | selfServeSignup | staff | primary-key write in selfServeSignup; the parent row was read scoped at line 431 | `UPDATE staff SET email_verified = TRUE, email_verification_token = NULL, email_verification_expires = NULL WHERE id = $1` |
+| Critical (write) | `backend/src/controllers/tenants.js:489` | verifyEmailToken | staff | statement built by a helper in verifyEmailToken; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `UPDATE staff SET email_verified = TRUE, email_verification_token = NULL, email_verification_expires = NULL WHERE email_verification_token = $1 AND (email_verification_expires IS NULL OR email_verification_expires > now()) RETURNING id` |
+| Critical (write) | `backend/src/controllers/tenants.js:537` | resendVerificationEmail | staff | primary-key write in resendVerificationEmail; the parent row was read scoped at line 524 | `UPDATE staff SET email_verification_token = $1, email_verification_expires = $2, verification_sent_at = now(), verification_resend_day = (now() AT TIME ZONE 'Asia/Riyadh')::date, verification_resend_count = CASE WHEN verification_resend_...` |
+| Critical (write) | `backend/src/controllers/tenants.js:572` | resendVerificationEmail | staff | primary-key write in resendVerificationEmail; the parent row was read scoped at line 564 | `UPDATE staff SET email_verification_token = $1, email_verification_expires = $2, verification_sent_at = $3, verification_resend_day = $4, verification_resend_count = $5 WHERE id = $6 AND email_verification_token = $7` |
 | Critical (write) | `backend/src/lib/error-log.js:68` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log WHERE resolved_at IS NOT NULL AND resolved_at < now() - make_interval(days => $1)` |
 | Critical (write) | `backend/src/lib/error-log.js:75` | prune | error_log | statement built by a helper in prune; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `DELETE FROM error_log e USING ( SELECT id FROM ( SELECT id, row_number() OVER (PARTITION BY restaurant_id ORDER BY at DESC) AS rn FROM error_log ) ranked WHERE rn > $1 ) extra WHERE e.id = extra.id` |
 | Critical (write) | `backend/src/lib/error-log.js:88` | prune | tenant_metrics_windows | no tenant filter in the literal, but restaurant_id appears at line 78 in prune; confirm the statement is covered | `DELETE FROM tenant_metrics_windows WHERE window_start < now() - make_interval(days => $1)` |
@@ -144,8 +145,8 @@ Allowlist: 69 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/reservations.js:362` | noShowReport | table_reservations | filter built at run time in noShowReport; confirm the added condition includes restaurant_id | `SELECT to_char((tr.reserved_at AT TIME ZONE '?')::date, 'YYYY-MM-DD') AS day, count(*)::int AS total, count(*) FILTER (WHERE tr.status = 'no_show')::int AS no_show FROM table_reservations tr ? GROUP BY 1 ORDER BY 1` |
 | High (read) | `backend/src/controllers/reservations.js:513` | createPublicServiceRequest | tables | primary-key lookup in createPublicServiceRequest; nearest restaurant_id mention at line 513 | `SELECT restaurant_id FROM tables WHERE id = $1` |
 | High (read) | `backend/src/controllers/suppliers.js:154` | listSupplierPrices | inventory_items, supplier_prices, suppliers | filter built at run time in listSupplierPrices; confirm the added condition includes restaurant_id | `SELECT p.id, p.inventory_item_id, i.name AS item_name, i.unit, p.supplier_id, s.name AS supplier_name, p.unit_cost, p.source, p.purchase_order_id, p.recorded_at FROM supplier_prices p JOIN inventory_items i ON i.id = p.inventory_item_id ...` |
-| High (read) | `backend/src/controllers/tenants.js:338` | selfServeSignup | staff | statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT 1 FROM staff WHERE phone = $1 LIMIT 1` |
-| High (read) | `backend/src/controllers/tenants.js:467` | resendVerificationEmail | staff | no tenant filter in the literal, but restaurant_id appears at line 467 in resendVerificationEmail; confirm the statement is covered | `SELECT id, restaurant_id, email, email_verification_token, email_verification_expires, verification_sent_at, verification_resend_day, verification_resend_count FROM staff WHERE phone = $1 AND role = 'admin' AND is_active = TRUE AND email...` |
+| High (read) | `backend/src/controllers/tenants.js:395` | selfServeSignup | staff | statement built by a helper in selfServeSignup; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT 1 FROM staff WHERE phone = $1 LIMIT 1` |
+| High (read) | `backend/src/controllers/tenants.js:524` | resendVerificationEmail | staff | no tenant filter in the literal, but restaurant_id appears at line 524 in resendVerificationEmail; confirm the statement is covered | `SELECT id, restaurant_id, email, email_verification_token, email_verification_expires, verification_sent_at, verification_resend_day, verification_resend_count FROM staff WHERE phone = $1 AND role = 'admin' AND is_active = TRUE AND email...` |
 | High (read) | `backend/src/lib/error-log.js:107` | sums | tenant_metrics_windows | filter built at run time in sums; confirm the added condition includes restaurant_id | `SELECT restaurant_id, COALESCE(SUM(requests), 0) AS requests, COALESCE(SUM(errors_5xx), 0) AS errors_5xx, COALESCE(SUM(rate_limited), 0) AS rate_limited, ? FROM tenant_metrics_windows WHERE window_start >= $1::timestamptz GROUP BY restau...` |
 | High (read) | `backend/src/services/auth-session.js:106` | parseRefreshToken | refresh_tokens | keyed by staff_id (staff) in parseRefreshToken; confirm the parent row was read scoped, nearest restaurant_id at line 96 | `SELECT id, revoked_at, expires_at, family_id FROM refresh_tokens WHERE token_hash = $1 AND staff_id = $2 AND family_id = $3` |
 | High (read) | `backend/src/services/integrations.js:70` | verifyTenantApiKey | tenant_api_keys | no tenant filter in the literal, but restaurant_id appears at line 70 in verifyTenantApiKey; confirm the statement is covered | `SELECT id, restaurant_id, scopes, revoked_at, expires_at FROM tenant_api_keys WHERE key_hash = $1` |
