@@ -197,4 +197,208 @@ describe("optional email verification (Phase 13)", () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("validation_error");
   });
+
+  it("includes a clickable link and an HTML part when PUBLIC_APP_URL is set", async () => {
+    const phone = newPhone();
+    const email = `html-${phone}@example.com`;
+    const previous = process.env.PUBLIC_APP_URL;
+    process.env.PUBLIC_APP_URL = "https://app.example.com/";
+    sendEmail.mockClear();
+    try {
+      const res = await signup({ adminPhone: phone, adminEmail: email });
+      expect(res.status).toBe(201);
+      expect(res.body.verification_required).toBe(true);
+      expect(res.body.verification_email_sent).toBe(true);
+
+      const staff = await pool.query(
+        "SELECT email_verification_token FROM staff WHERE restaurant_id = $1 AND phone = $2",
+        [res.body.restaurant_id, phone]
+      );
+      const token = staff.rows[0].email_verification_token;
+      const message = sendEmail.mock.calls[0][1];
+      const link = `https://app.example.com/signup.html?verify=${token}`;
+      expect(message.subject).toMatch(/Verify/i);
+      expect(message.text).toContain(link);
+      expect(message.text).toContain(token);
+      expect(message.html).toContain(link);
+      expect(message.html).toContain(token);
+    } finally {
+      if (previous === undefined) delete process.env.PUBLIC_APP_URL;
+      else process.env.PUBLIC_APP_URL = previous;
+    }
+  });
+
+  it("does not lock the admin when SMTP is not configured", async () => {
+    const phone = newPhone();
+    const email = `nosmtp-${phone}@example.com`;
+    sendEmail.mockClear();
+    sendEmail.mockResolvedValueOnce({ ok: false, skipped: true, reason: "smtp not configured" });
+
+    const res = await signup({ adminPhone: phone, adminEmail: email });
+    expect(res.status).toBe(201);
+    expect(res.body.verification_required).toBe(false);
+    expect(res.body.verification_email_sent).toBe(false);
+
+    const staff = await pool.query(
+      `SELECT email_verified, email_verification_token, email_verification_expires
+         FROM staff WHERE restaurant_id = $1 AND phone = $2`,
+      [res.body.restaurant_id, phone]
+    );
+    expect(staff.rows[0].email_verified).toBe(true);
+    expect(staff.rows[0].email_verification_token).toBeNull();
+    expect(staff.rows[0].email_verification_expires).toBeNull();
+
+    const login = await request(app)
+      .post("/api/auth/login")
+      .send({ phone, password: "Password123!" });
+    expect(login.status).toBe(200);
+  });
+
+  it("does not lock the admin when the mail send fails", async () => {
+    const phone = newPhone();
+    const email = `sendfail-${phone}@example.com`;
+    sendEmail.mockClear();
+    sendEmail.mockRejectedValueOnce(new Error("smtp down"));
+
+    const res = await signup({ adminPhone: phone, adminEmail: email });
+    expect(res.status).toBe(201);
+    expect(res.body.verification_required).toBe(false);
+
+    const login = await request(app)
+      .post("/api/auth/login")
+      .send({ phone, password: "Password123!" });
+    expect(login.status).toBe(200);
+  });
+});
+
+describe("resend verification email", () => {
+  it("answers the same for an unknown phone and sends nothing", async () => {
+    sendEmail.mockClear();
+    const res = await request(app)
+      .post("/api/tenants/resend-verification")
+      .send({ phone: "0500000001" });
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("requires a phone", async () => {
+    const res = await request(app).post("/api/tenants/resend-verification").send({});
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+  });
+
+  it("skips a fresh token, then issues a new one after the throttle window", async () => {
+    const phone = newPhone();
+    const email = `resend-${phone}@example.com`;
+    sendEmail.mockClear();
+    const res = await signup({ adminPhone: phone, adminEmail: email });
+    expect(res.status).toBe(201);
+    expect(res.body.verification_required).toBe(true);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+
+    const first = await pool.query(
+      "SELECT id, email_verification_token FROM staff WHERE restaurant_id = $1 AND phone = $2",
+      [res.body.restaurant_id, phone]
+    );
+    const { id, email_verification_token: firstToken } = first.rows[0];
+
+    // A token issued a moment ago is not replaced.
+    const early = await request(app)
+      .post("/api/tenants/resend-verification")
+      .send({ phone });
+    expect(early.status).toBe(200);
+    expect(early.body.ok).toBe(true);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const unchanged = await pool.query(
+      "SELECT email_verification_token FROM staff WHERE id = $1",
+      [id]
+    );
+    expect(unchanged.rows[0].email_verification_token).toBe(firstToken);
+
+    // Move the expiry back: the throttle window is over.
+    await pool.query(
+      "UPDATE staff SET email_verification_expires = now() - interval '1 minute' WHERE id = $1",
+      [id]
+    );
+    const resent = await request(app)
+      .post("/api/tenants/resend-verification")
+      .send({ phone });
+    expect(resent.status).toBe(200);
+    expect(resent.body.ok).toBe(true);
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+
+    const second = await pool.query(
+      "SELECT email_verification_token, email_verification_expires FROM staff WHERE id = $1",
+      [id]
+    );
+    const secondToken = second.rows[0].email_verification_token;
+    expect(secondToken).toMatch(/^[0-9a-f]{64}$/);
+    expect(secondToken).not.toBe(firstToken);
+    expect(new Date(second.rows[0].email_verification_expires).getTime()).toBeGreaterThan(Date.now());
+
+    const message = sendEmail.mock.calls[1][1];
+    expect(message.to).toBe(email);
+    expect(message.text).toContain(secondToken);
+    expect(message.html).toContain(secondToken);
+
+    // The new token works, the old one does not.
+    const old = await request(app).post("/api/tenants/verify-email").send({ token: firstToken });
+    expect(old.status).toBe(400);
+    const ok = await request(app).post("/api/tenants/verify-email").send({ token: secondToken });
+    expect(ok.status).toBe(200);
+  });
+
+  it("sends nothing for an account that is already verified", async () => {
+    const phone = newPhone();
+    sendEmail.mockClear();
+    const res = await signup({ adminPhone: phone, adminEmail: `verified-${phone}@example.com` });
+    expect(res.status).toBe(201);
+    await request(app).post("/api/tenants/verify-email").send({
+      token: (
+        await pool.query(
+          "SELECT email_verification_token FROM staff WHERE restaurant_id = $1 AND phone = $2",
+          [res.body.restaurant_id, phone]
+        )
+      ).rows[0].email_verification_token,
+    });
+    sendEmail.mockClear();
+    const resent = await request(app)
+      .post("/api/tenants/resend-verification")
+      .send({ phone });
+    expect(resent.status).toBe(200);
+    expect(resent.body.ok).toBe(true);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("keeps the old token when the resend fails", async () => {
+    const phone = newPhone();
+    const email = `resendfail-${phone}@example.com`;
+    sendEmail.mockClear();
+    const res = await signup({ adminPhone: phone, adminEmail: email });
+    expect(res.status).toBe(201);
+    const staff = await pool.query(
+      "SELECT id, email_verification_token FROM staff WHERE restaurant_id = $1 AND phone = $2",
+      [res.body.restaurant_id, phone]
+    );
+    const { id, email_verification_token: token } = staff.rows[0];
+    await pool.query(
+      "UPDATE staff SET email_verification_expires = now() - interval '1 minute' WHERE id = $1",
+      [id]
+    );
+    sendEmail.mockClear();
+    sendEmail.mockResolvedValueOnce({ ok: false, skipped: true, reason: "smtp not configured" });
+
+    const resent = await request(app)
+      .post("/api/tenants/resend-verification")
+      .send({ phone });
+    expect(resent.status).toBe(200);
+    expect(resent.body.ok).toBe(true);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const after = await pool.query(
+      "SELECT email_verification_token FROM staff WHERE id = $1",
+      [id]
+    );
+    expect(after.rows[0].email_verification_token).toBe(token);
+  });
 });

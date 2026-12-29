@@ -25,6 +25,67 @@ function platformSmtp() {
   };
 }
 
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+const RESEND_MIN_INTERVAL_MS = 60 * 1000;
+
+function verifyUrl(token) {
+  const base = (process.env.PUBLIC_APP_URL || "").replace(/\/$/, "");
+  return base ? `${base}/signup.html?verify=${token}` : null;
+}
+
+// One message for both text and HTML clients. The token stays in the text body
+// so mail clients that block HTML still show a usable code.
+function buildVerificationEmail(token) {
+  const link = verifyUrl(token);
+  const subject = "Verify your email for RMan";
+  const text = [
+    "Hello,",
+    "",
+    "Please confirm the email address for your new RMan admin account.",
+    "",
+    link
+      ? `Open this link to verify your email:\n${link}`
+      : "Open the sign up page and enter this code:",
+    "",
+    `Code: ${token}`,
+    "",
+    "This link works for 24 hours and can be used one time.",
+    "If you did not create an RMan account, you can ignore this email.",
+  ].join("\n");
+  const linkHtml = link ? `<p><a href="${link}">Verify my email</a></p>` : "";
+  const html = [
+    '<div dir="ltr">',
+    "<p>Hello,</p>",
+    "<p>Please confirm the email address for your new RMan admin account.</p>",
+    linkHtml,
+    `<p>Or enter this code on the sign up page:<br><b>${token}</b></p>`,
+    "<p>This link works for 24 hours and can be used one time.</p>",
+    "<p>If you did not create an RMan account, you can ignore this email.</p>",
+    "</div>",
+  ].join("");
+  return { subject, text, html };
+}
+
+// The result is returned, not dropped: the caller decides what to do when the
+// mail was skipped (no SMTP) or failed.
+async function sendVerificationEmail(email, token) {
+  const smtp = platformSmtp();
+  const { subject, text, html } = buildVerificationEmail(token);
+  // When no platform SMTP is set, platformSmtp() returns null and sendEmail
+  // answers { ok: false, skipped: true }.
+  try {
+    const result = await sendEmail(smtp, { to: email, subject, text, html });
+    if (result && result.ok === true) return { ok: true };
+    return {
+      ok: false,
+      skipped: Boolean(result && result.skipped),
+      reason: (result && result.reason) || "smtp failed",
+    };
+  } catch (err) {
+    return { ok: false, reason: (err && err.message) || "smtp failed" };
+  }
+}
+
 function parseTaxRate(value) {
   if (value === undefined || value === null || value === "") return 0.15;
   const n = Number(value);
@@ -300,19 +361,36 @@ async function selfServeSignup(req, res) {
   } finally {
     client.release();
   }
+  let emailSent = false;
+  let verificationRequired = false;
   if (verifyToken) {
-    const base = (process.env.PUBLIC_APP_URL || "").replace(/\/$/, "");
-    const link = base ? `\n${base}/signup.html?verify=${verifyToken}` : "";
-    sendEmail(platformSmtp(), {
-      to: adminEmailValue,
-      subject: "Verify your RMan account",
-      text: `Verify your RMan admin account. Token: ${verifyToken}${link}\nThe token expires in 24 hours.`,
-    }).catch(() => {});
+    const result = await sendVerificationEmail(adminEmailValue, verifyToken);
+    emailSent = result.ok;
+    if (result.ok) {
+      verificationRequired = true;
+    } else {
+      // The mail did not leave the server (no SMTP, or the send failed). The
+      // admin must not stay locked out with no way to verify the account.
+      if (req.log) req.log.warn({ reason: result.reason, admin_id: adminId }, "verification email not sent");
+      try {
+        await systemPool.query(
+          `UPDATE staff
+              SET email_verified = TRUE,
+                  email_verification_token = NULL,
+                  email_verification_expires = NULL
+            WHERE id = $1`,
+          [adminId]
+        );
+      } catch (err) {
+        if (req.log) req.log.error({ err, admin_id: adminId }, "could not unlock unverified admin");
+      }
+    }
   }
   return res.status(201).json({
     restaurant_id: restaurantId,
     admin_id: adminId,
-    verification_required: Boolean(adminEmailValue),
+    verification_required: verificationRequired,
+    verification_email_sent: emailSent,
   });
 }
 
@@ -344,4 +422,68 @@ async function verifyEmailToken(req, res) {
   }
 }
 
-module.exports = { provisionTenant, archiveTenant, restoreTenant, exportTenant, selfServeSignup, verifyEmailToken };
+// POST /api/tenants/resend-verification
+// The answer is the same for every phone so the endpoint does not reveal which
+// accounts exist. A new token is issued only for an active unverified admin,
+// and not more than once per minute.
+async function resendVerificationEmail(req, res) {
+  const phone = String((req.body && req.body.phone) || "").trim();
+  if (!phone) {
+    return res.status(400).json({ error: { code: "validation_error", message: "phone required" } });
+  }
+  const generic = {
+    ok: true,
+    message: "If this phone has an unverified account, a new verification email was sent.",
+  };
+  try {
+    const { rows } = await systemPool.query(
+      `SELECT id, email, email_verified, email_verification_token, email_verification_expires
+         FROM staff
+        WHERE phone = $1 AND role = 'admin' AND is_active = TRUE AND email IS NOT NULL`,
+      [phone]
+    );
+    const now = Date.now();
+    for (const row of rows) {
+      if (row.email_verified !== false) continue;
+      const expiresMs = row.email_verification_expires
+        ? new Date(row.email_verification_expires).getTime()
+        : 0;
+      // A token that is still fresh was issued less than a minute ago.
+      if (expiresMs - now > VERIFY_TTL_MS - RESEND_MIN_INTERVAL_MS) continue;
+      const token = crypto.randomBytes(32).toString("hex");
+      const expires = new Date(now + VERIFY_TTL_MS);
+      const updated = await systemPool.query(
+        `UPDATE staff
+            SET email_verification_token = $1,
+                email_verification_expires = $2
+          WHERE id = $3 AND email_verified = FALSE`,
+        [token, expires, row.id]
+      );
+      if (updated.rowCount === 0) continue;
+      const result = await sendVerificationEmail(row.email, token);
+      if (!result.ok) {
+        if (req.log) req.log.warn({ reason: result.reason, staff_id: row.id }, "verification email resend failed");
+        // Put the previous token back so a failed send changes nothing.
+        await systemPool
+          .query(
+            "UPDATE staff SET email_verification_token = $1, email_verification_expires = $2 WHERE id = $3",
+            [row.email_verification_token, row.email_verification_expires, row.id]
+          )
+          .catch(() => {});
+      }
+    }
+  } catch (err) {
+    if (req.log) req.log.error({ err }, "resend verification failed");
+  }
+  return res.json(generic);
+}
+
+module.exports = {
+  provisionTenant,
+  archiveTenant,
+  restoreTenant,
+  exportTenant,
+  selfServeSignup,
+  verifyEmailToken,
+  resendVerificationEmail,
+};

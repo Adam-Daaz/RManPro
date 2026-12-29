@@ -674,6 +674,75 @@ describe("A4 print page", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Signup verification: the email link opens /signup.html?verify=TOKEN. The page
+// must send the token to the API, and a resend form must post the phone.
+
+describe("signup page verification", () => {
+  function loadSignup(url, fetchImpl) {
+    const window = makeWindow(read("frontend/signup.html"), url);
+    window.fetch = jest.fn(fetchImpl);
+    window.eval(read("frontend/js/signup.js"));
+    return window;
+  }
+
+  it("reads the token from the link and verifies it", async () => {
+    const window = loadSignup("http://localhost/signup.html?verify=tok-123", () =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ verified: true }) })
+    );
+    await flush();
+    await flush();
+
+    expect(window.fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = window.fetch.mock.calls[0];
+    expect(url).toBe("/api/tenants/verify-email");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ token: "tok-123" });
+    expect(window.document.getElementById("verifyPanel").hidden).toBe(false);
+    expect(window.document.getElementById("signupForm").hidden).toBe(true);
+    expect(window.document.getElementById("verifyStatus").textContent).toContain("Email verified");
+  });
+
+  it("shows the resend form when the link is invalid or expired", async () => {
+    const window = loadSignup("http://localhost/signup.html?verify=old-token", () =>
+      Promise.resolve({
+        ok: false,
+        status: 400,
+        json: () => Promise.resolve({ error: { code: "invalid_token", message: "invalid or expired token" } }),
+      })
+    );
+    await flush();
+    await flush();
+
+    expect(window.document.getElementById("verifyStatus").textContent).toContain(
+      "invalid or expired"
+    );
+    expect(window.document.getElementById("resendForm").hidden).toBe(false);
+  });
+
+  it("posts the phone from the resend form", async () => {
+    const window = loadSignup("http://localhost/signup.html", () =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) })
+    );
+    expect(window.fetch).not.toHaveBeenCalled();
+
+    window.document.querySelector('#resendForm input[name="phone"]').value = "0500000000";
+    window.document.getElementById("resendForm").dispatchEvent(
+      new window.Event("submit", { bubbles: true, cancelable: true })
+    );
+    await flush();
+    await flush();
+
+    expect(window.fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = window.fetch.mock.calls[0];
+    expect(url).toBe("/api/tenants/resend-verification");
+    expect(JSON.parse(init.body)).toEqual({ phone: "0500000000" });
+    expect(window.document.getElementById("resendStatus").textContent).toContain(
+      "new verification email"
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Every control on every page must have a script listener.
 //
 // The CSP fix deleted the inline on*="" handlers. A control whose only handler

@@ -3,7 +3,7 @@
 Run `npm run audit:routes` in `backend/` to rebuild. Surfaces that are
 not HTTP routes are in `docs/tenant-surfaces.md`.
 
-Across 37 mounted routers: **321 handlers**.
+Across 37 mounted routers: **322 handlers**.
 
 Auth types: `token` = restaurant staff JWT, `platform_operator` = platform
 operator token, `platform_setup` = short-lived MFA setup token,
@@ -12,9 +12,9 @@ no auth middleware.
 
 | Fact | Count |
 |---|---|
-| Routes without authentication | 10 |
-| Routes that read an id from params, query or body | 94 |
-| Handlers with no mention of `restaurant_id`/`restaurantId` | 17 |
+| Routes without authentication | 11 |
+| Routes that read an id from params, query or body | 95 |
+| Handlers with no mention of `restaurant_id`/`restaurantId` | 18 |
 
 A handler with no mention of the tenant id is not automatically wrong: it may
 call a helper that scopes, or work only on the signed-in user.
@@ -32,6 +32,7 @@ call a helper that scopes, or work only on the signed-in user.
 | GET | `/api/orders/public/:id` | publicOrderStatus | params.id |
 | POST | `/api/tenants/signup` | selfServeSignup | none |
 | POST | `/api/tenants/verify-email` | verifyEmailToken | body.token, query.token |
+| POST | `/api/tenants/resend-verification` | resendVerificationEmail | body.phone |
 | POST | `/api/platform/login` | login | none |
 
 ## Handlers with no tenant id
@@ -50,7 +51,8 @@ call a helper that scopes, or work only on the signed-in user.
 | GET | `/api/recipes/import/template` | token | admin, manager | recipeImportTemplate `src/controllers/recipes.js:1475` | none |
 | POST | `/api/invoices/zatca/csr` | token | admin, manager | generateCsrEndpoint `src/controllers/invoices.js:677` | none |
 | POST | `/api/invoices/process-retries` | token | admin, manager | (inline) `src/routes/invoices.js:81` | none |
-| POST | `/api/tenants/verify-email` | public | any signed-in | verifyEmailToken `src/controllers/tenants.js:319` | body.token, query.token |
+| POST | `/api/tenants/verify-email` | public | any signed-in | verifyEmailToken `src/controllers/tenants.js:397` | body.token, query.token |
+| POST | `/api/tenants/resend-verification` | public | any signed-in | resendVerificationEmail `src/controllers/tenants.js:429` | body.phone |
 | POST | `/api/platform/login` | public | any signed-in | login `src/controllers/platform.js:35` | none |
 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | enrollMfa `src/controllers/platform.js:169` | none |
 | GET | `/api/platform/tenants/:id/subscription` | platform_operator | any signed-in | getTenantSubscription `src/controllers/platform.js:380` | none |
@@ -366,18 +368,19 @@ call a helper that scopes, or work only on the signed-in user.
 | 304 | GET | `/api/tables` | token | admin, manager, cashier, waiter | — | listTables `src/controllers/tables.js:15` | yes |
 | 305 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr `src/controllers/tables.js:95` | yes |
 | 306 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable `src/controllers/tables.js:61` | yes |
-| 307 | POST | `/api/tenants/signup` | **public** | any signed-in | — | selfServeSignup `src/controllers/tenants.js:233` | yes |
-| 308 | POST | `/api/tenants/verify-email` | **public** | any signed-in | body.token, query.token | verifyEmailToken `src/controllers/tenants.js:319` | **no** |
-| 309 | POST | `/api/tenants` | platform_operator | any signed-in | — | provisionTenant `src/controllers/tenants.js:42` | yes |
-| 310 | POST | `/api/tenants/:id/archive` | platform_operator | any signed-in | — | archiveTenant `src/controllers/tenants.js:99` | yes |
-| 311 | POST | `/api/tenants/:id/restore` | platform_operator | any signed-in | — | restoreTenant `src/controllers/tenants.js:123` | yes |
-| 312 | GET | `/api/tenants/:id/export` | platform_operator | any signed-in | — | exportTenant `src/controllers/tenants.js:149` | yes |
-| 313 | POST | `/api/platform/login` | **public** | any signed-in | — | login `src/controllers/platform.js:35` | **no** |
-| 314 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | — | enrollMfa `src/controllers/platform.js:169` | **no** |
-| 315 | POST | `/api/platform/mfa/verify` | platform_setup | any signed-in | — | verifyMfa `src/controllers/platform.js:189` | yes |
-| 316 | POST | `/api/platform/impersonate` | platform_operator | any signed-in | — | impersonate `src/controllers/platform.js:239` | yes |
-| 317 | GET | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | getTenantQuota `src/controllers/platform.js:310` | yes |
-| 318 | PUT | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | setTenantQuota `src/controllers/platform.js:328` | yes |
-| 319 | GET | `/api/platform/tenants/:id/subscription` | platform_operator | any signed-in | — | getTenantSubscription `src/controllers/platform.js:380` | **no** |
-| 320 | PUT | `/api/platform/tenants/:id/subscription` | platform_operator | any signed-in | — | setTenantSubscription `src/controllers/platform.js:405` | yes |
-| 321 | GET | `/api/internal/metrics` | metrics_secret | any signed-in | query.window | (inline) `src/routes/internal.js:28` | **no** |
+| 307 | POST | `/api/tenants/signup` | **public** | any signed-in | — | selfServeSignup `src/controllers/tenants.js:294` | yes |
+| 308 | POST | `/api/tenants/verify-email` | **public** | any signed-in | body.token, query.token | verifyEmailToken `src/controllers/tenants.js:397` | **no** |
+| 309 | POST | `/api/tenants/resend-verification` | **public** | any signed-in | body.phone | resendVerificationEmail `src/controllers/tenants.js:429` | **no** |
+| 310 | POST | `/api/tenants` | platform_operator | any signed-in | — | provisionTenant `src/controllers/tenants.js:103` | yes |
+| 311 | POST | `/api/tenants/:id/archive` | platform_operator | any signed-in | — | archiveTenant `src/controllers/tenants.js:160` | yes |
+| 312 | POST | `/api/tenants/:id/restore` | platform_operator | any signed-in | — | restoreTenant `src/controllers/tenants.js:184` | yes |
+| 313 | GET | `/api/tenants/:id/export` | platform_operator | any signed-in | — | exportTenant `src/controllers/tenants.js:210` | yes |
+| 314 | POST | `/api/platform/login` | **public** | any signed-in | — | login `src/controllers/platform.js:35` | **no** |
+| 315 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | — | enrollMfa `src/controllers/platform.js:169` | **no** |
+| 316 | POST | `/api/platform/mfa/verify` | platform_setup | any signed-in | — | verifyMfa `src/controllers/platform.js:189` | yes |
+| 317 | POST | `/api/platform/impersonate` | platform_operator | any signed-in | — | impersonate `src/controllers/platform.js:239` | yes |
+| 318 | GET | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | getTenantQuota `src/controllers/platform.js:310` | yes |
+| 319 | PUT | `/api/platform/tenants/:id/quota` | platform_operator | any signed-in | — | setTenantQuota `src/controllers/platform.js:328` | yes |
+| 320 | GET | `/api/platform/tenants/:id/subscription` | platform_operator | any signed-in | — | getTenantSubscription `src/controllers/platform.js:380` | **no** |
+| 321 | PUT | `/api/platform/tenants/:id/subscription` | platform_operator | any signed-in | — | setTenantSubscription `src/controllers/platform.js:405` | yes |
+| 322 | GET | `/api/internal/metrics` | metrics_secret | any signed-in | query.window | (inline) `src/routes/internal.js:28` | **no** |

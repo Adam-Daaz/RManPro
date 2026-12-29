@@ -59,9 +59,34 @@ function headerValue(value) {
   return `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`;
 }
 
-function buildMime({ from, to, subject, text, attachments }) {
+function buildMime({ from, to, subject, text, html, attachments }) {
   const boundary = "rman-" + Date.now().toString(16);
-  const parts = [`--${boundary}`, 'Content-Type: text/plain; charset="utf-8"', "Content-Transfer-Encoding: 8bit", "", text || ""];
+  const altBoundary = boundary + "-alt";
+  // When the message has HTML, the body is multipart/alternative: text first,
+  // then HTML. Mail clients that block HTML still show the text part.
+  let body;
+  if (html) {
+    body = [
+      `Content-Type: multipart/alternative; boundary="${altBoundary}"`,
+      "",
+      `--${altBoundary}`,
+      'Content-Type: text/plain; charset="utf-8"',
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      text || "",
+      `--${altBoundary}`,
+      'Content-Type: text/html; charset="utf-8"',
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      html,
+      `--${altBoundary}--`,
+    ].join("\r\n");
+  } else {
+    body = ['Content-Type: text/plain; charset="utf-8"', "Content-Transfer-Encoding: 8bit", "", text || ""].join(
+      "\r\n"
+    );
+  }
+  const parts = [`--${boundary}`, body];
   for (const att of attachments || []) {
     parts.push(`--${boundary}`);
     parts.push(`Content-Type: ${att.contentType || "application/octet-stream"}; name="${att.filename}"`);
@@ -109,8 +134,8 @@ async function sendEmail(smtp, message) {
   const cfg = getSmtpConfig(smtp);
   if (!cfg.host) return { ok: false, skipped: true, reason: "smtp not configured" };
 
-  const { to, subject, text, attachments } = message || {};
-  const mime = buildMime({ from: cfg.from, to, subject, text, attachments });
+  const { to, subject, text, html, attachments } = message || {};
+  const mime = buildMime({ from: cfg.from, to, subject, text, html, attachments });
 
   let socket = await connectSocket(cfg);
   socket.setMaxListeners(50);

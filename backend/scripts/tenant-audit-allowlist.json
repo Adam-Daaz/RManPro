@@ -261,6 +261,14 @@
       "reason": "Email verification token lookup is global by token (systemPool)."
     },
     {
+      "id": "backend/src/controllers/tenants.js:c83088b3e4ca",
+      "reason": "Resend verification: writes a new token on the staff row already selected by phone for an unverified admin (systemPool), guarded by email_verified = FALSE."
+    },
+    {
+      "id": "backend/src/controllers/tenants.js:44649324f14c",
+      "reason": "Resend verification: restores the previous token on the same staff row when the mail send fails (systemPool)."
+    },
+    {
       "id": "backend/src/controllers/tenants.js:fadb133fbcfa",
       "reason": "Self-serve signup: creates a new restaurant row (no tenant scope yet)."
     },
