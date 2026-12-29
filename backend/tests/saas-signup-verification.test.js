@@ -6,6 +6,7 @@ const { adminPool } = require("./helpers/db");
 
 jest.mock("../src/services/email", () => ({
   sendEmail: jest.fn().mockResolvedValue({ ok: true }),
+  platformSmtpConfig: jest.fn(() => ({ host: "smtp.test" })),
 }));
 const { sendEmail } = require("../src/services/email");
 

@@ -4,6 +4,23 @@ const net = require("node:net");
 const tls = require("node:tls");
 const { decryptSecret } = require("./mfa");
 
+// Platform inbox used by mail that has no tenant SMTP yet (signup verification).
+// PLATFORM_OPS_SMTP_HOST wins; the generic SMTP_* names are the fallback.
+function platformSmtpConfig() {
+  const prefix = process.env.PLATFORM_OPS_SMTP_HOST ? "PLATFORM_OPS_SMTP_" : "SMTP_";
+  const host = process.env[prefix + "HOST"];
+  if (!host) return null;
+  const secure = String(process.env[prefix + "SECURE"] || "").toLowerCase() === "true";
+  return {
+    host,
+    port: Number(process.env[prefix + "PORT"]) || (secure ? 465 : 587),
+    secure,
+    user: process.env[prefix + "USER"] || null,
+    password: process.env[prefix + "PASSWORD"] || null,
+    from: process.env[prefix + "FROM"] || process.env[prefix + "USER"] || null,
+  };
+}
+
 function getSmtpConfig(smtp) {
   const s = smtp || {};
   return {
@@ -168,4 +185,4 @@ async function sendEmail(smtp, message) {
   }
 }
 
-module.exports = { sendEmail, getSmtpConfig, buildMime };
+module.exports = { sendEmail, getSmtpConfig, buildMime, platformSmtpConfig };

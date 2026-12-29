@@ -14,7 +14,7 @@ no auth middleware.
 |---|---|
 | Routes without authentication | 11 |
 | Routes that read an id from params, query or body | 95 |
-| Handlers with no mention of `restaurant_id`/`restaurantId` | 18 |
+| Handlers with no mention of `restaurant_id`/`restaurantId` | 17 |
 
 A handler with no mention of the tenant id is not automatically wrong: it may
 call a helper that scopes, or work only on the signed-in user.
@@ -51,8 +51,7 @@ call a helper that scopes, or work only on the signed-in user.
 | GET | `/api/recipes/import/template` | token | admin, manager | recipeImportTemplate `src/controllers/recipes.js:1475` | none |
 | POST | `/api/invoices/zatca/csr` | token | admin, manager | generateCsrEndpoint `src/controllers/invoices.js:677` | none |
 | POST | `/api/invoices/process-retries` | token | admin, manager | (inline) `src/routes/invoices.js:81` | none |
-| POST | `/api/tenants/verify-email` | public | any signed-in | verifyEmailToken `src/controllers/tenants.js:403` | body.token, query.token |
-| POST | `/api/tenants/resend-verification` | public | any signed-in | resendVerificationEmail `src/controllers/tenants.js:435` | body.phone |
+| POST | `/api/tenants/verify-email` | public | any signed-in | verifyEmailToken `src/controllers/tenants.js:416` | body.token, query.token |
 | POST | `/api/platform/login` | public | any signed-in | login `src/controllers/platform.js:35` | none |
 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | enrollMfa `src/controllers/platform.js:169` | none |
 | GET | `/api/platform/tenants/:id/subscription` | platform_operator | any signed-in | getTenantSubscription `src/controllers/platform.js:380` | none |
@@ -368,13 +367,13 @@ call a helper that scopes, or work only on the signed-in user.
 | 304 | GET | `/api/tables` | token | admin, manager, cashier, waiter | — | listTables `src/controllers/tables.js:15` | yes |
 | 305 | GET | `/api/tables/:id/qr` | token | admin, manager | params.id, query.origin | getTableQr `src/controllers/tables.js:95` | yes |
 | 306 | PATCH | `/api/tables/:id` | token | admin, manager, cashier, waiter | — | updateTable `src/controllers/tables.js:61` | yes |
-| 307 | POST | `/api/tenants/signup` | **public** | any signed-in | — | selfServeSignup `src/controllers/tenants.js:299` | yes |
-| 308 | POST | `/api/tenants/verify-email` | **public** | any signed-in | body.token, query.token | verifyEmailToken `src/controllers/tenants.js:403` | **no** |
-| 309 | POST | `/api/tenants/resend-verification` | **public** | any signed-in | body.phone | resendVerificationEmail `src/controllers/tenants.js:435` | **no** |
-| 310 | POST | `/api/tenants` | platform_operator | any signed-in | — | provisionTenant `src/controllers/tenants.js:108` | yes |
-| 311 | POST | `/api/tenants/:id/archive` | platform_operator | any signed-in | — | archiveTenant `src/controllers/tenants.js:165` | yes |
-| 312 | POST | `/api/tenants/:id/restore` | platform_operator | any signed-in | — | restoreTenant `src/controllers/tenants.js:189` | yes |
-| 313 | GET | `/api/tenants/:id/export` | platform_operator | any signed-in | — | exportTenant `src/controllers/tenants.js:215` | yes |
+| 307 | POST | `/api/tenants/signup` | **public** | any signed-in | — | selfServeSignup `src/controllers/tenants.js:307` | yes |
+| 308 | POST | `/api/tenants/verify-email` | **public** | any signed-in | body.token, query.token | verifyEmailToken `src/controllers/tenants.js:416` | **no** |
+| 309 | POST | `/api/tenants/resend-verification` | **public** | any signed-in | body.phone | resendVerificationEmail `src/controllers/tenants.js:448` | yes |
+| 310 | POST | `/api/tenants` | platform_operator | any signed-in | — | provisionTenant `src/controllers/tenants.js:116` | yes |
+| 311 | POST | `/api/tenants/:id/archive` | platform_operator | any signed-in | — | archiveTenant `src/controllers/tenants.js:173` | yes |
+| 312 | POST | `/api/tenants/:id/restore` | platform_operator | any signed-in | — | restoreTenant `src/controllers/tenants.js:197` | yes |
+| 313 | GET | `/api/tenants/:id/export` | platform_operator | any signed-in | — | exportTenant `src/controllers/tenants.js:223` | yes |
 | 314 | POST | `/api/platform/login` | **public** | any signed-in | — | login `src/controllers/platform.js:35` | **no** |
 | 315 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | — | enrollMfa `src/controllers/platform.js:169` | **no** |
 | 316 | POST | `/api/platform/mfa/verify` | platform_setup | any signed-in | — | verifyMfa `src/controllers/platform.js:189` | yes |

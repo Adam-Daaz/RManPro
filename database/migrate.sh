@@ -163,6 +163,7 @@ MIGRATIONS="
 111_reservation_guest_email.sql
 112_subscription_tracking.sql
 113_email_verification_throttle.sql
+114_verification_mail_alert.sql
 "
 
 psql_run() {

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.966.0",
+      ar: "وضوح حالة بريد التحقق: تحذير عند تشغيل الخادم إذا لم يكن SMTP مضبوطاً، حقل في /health يبين جاهزية البريد، وتنبيه لمشغّل المنصة عند فشل إرسال بريد التحقق.",
+      en: "Verification mail visibility: a startup warning when SMTP is missing, a /health field that shows whether mail is ready, and an ops alert when a verification mail fails.",
+    },
+    {
       version: "0.965.0",
       ar: "تحسين تجربة التحقق: زر إعادة إرسال رسالة التحقق في صفحة الدخول، صفحة التسجيل والرسالة بالعربية مع اتجاه RTL وبقاء الإنجليزية، وإزالة رمز التحقق من الرابط بعد استخدامه.",
       en: "Verification experience: a resend button on the login page, the signup page and the email in Arabic with RTL and English kept, and the one-time token is removed from the link after use.",

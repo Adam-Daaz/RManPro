@@ -113,4 +113,46 @@ async function dispatchMetricAlerts(alerts) {
   return { sent, skipped };
 }
 
-module.exports = { dispatchMetricAlerts };
+// A verification mail that was skipped or failed leaves the admin unlocked with
+// an unverified address. Tell platform ops once per cooldown so the state never
+// goes quiet. Best-effort: never throws into the signup or resend request.
+async function notifyVerificationMailFailure({ restaurantId, staffId, reason } = {}) {
+  try {
+    if (!restaurantId || !UUID_RE.test(String(restaurantId))) return false;
+    const ops = platformOpsMail();
+    if (!ops.to) return false;
+    const cooldown = cooldownMinutes();
+    const kind = "verification_mail_failed";
+    return await runWithTenant(restaurantId, async () => {
+      const recent = await pool.query(
+        `SELECT 1 FROM alert_log
+          WHERE restaurant_id = $1 AND kind = $2 AND subject_key = $3
+            AND sent_at > now() - make_interval(mins => $4::int)
+          LIMIT 1`,
+        [restaurantId, kind, kind, cooldown]
+      );
+      if (recent.rows.length > 0) return false;
+      const found = await pool.query("SELECT name FROM restaurants WHERE id = $1", [restaurantId]);
+      const name = (found.rows[0] && found.rows[0].name) || restaurantId;
+      await pool.query(
+        `INSERT INTO alert_log (restaurant_id, kind, subject_key, channel, detail)
+         VALUES ($1, $2, $3, 'mail', $4::jsonb)`,
+        [restaurantId, kind, kind, JSON.stringify({ staff_id: staffId || null, reason: reason || "unknown" })]
+      );
+      await sendEmail(ops.smtp, {
+        to: ops.to,
+        subject: `تنبيه: فشل إرسال بريد التحقق — ${name}`,
+        text:
+          `فشل إرسال بريد التحقق لحساب جديد في RMan.\n\n` +
+          `المستأجر: ${name} (${restaurantId})\n` +
+          `السبب: ${reason || "unknown"}\n` +
+          `تم فتح الحساب بدون بريد مؤكد.\n`,
+      }).catch(() => {});
+      return true;
+    });
+  } catch (err) {
+    return false;
+  }
+}
+
+module.exports = { dispatchMetricAlerts, notifyVerificationMailFailure };

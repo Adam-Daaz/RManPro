@@ -20,6 +20,13 @@ try {
 const PORT = config.port;
 const HOST = config.host;
 
+const { platformSmtpConfig } = require("./services/email");
+if (!platformSmtpConfig()) {
+  console.warn(
+    "platform SMTP is not configured: signup verification mail is skipped and admins are unlocked without a verified email"
+  );
+}
+
 const app = require("./app");
 const { checkDatabase, closePool } = require("./db/pool");
 const wsServer = require("./ws/server");

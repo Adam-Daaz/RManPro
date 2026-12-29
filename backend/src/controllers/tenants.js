@@ -6,24 +6,8 @@ const z = require("zod");
 const { systemPool } = require("../db/system-pool");
 const { fanout } = require("../ws/fanout");
 const { recordAudit } = require("../lib/audit");
-const { sendEmail } = require("../services/email");
-
-// The new tenant has no SMTP settings of its own yet, so the verification mail
-// goes through the platform inbox when it is configured.
-function platformSmtp() {
-  const prefix = process.env.PLATFORM_OPS_SMTP_HOST ? "PLATFORM_OPS_SMTP_" : "SMTP_";
-  const host = process.env[prefix + "HOST"];
-  if (!host) return null;
-  const secure = String(process.env[prefix + "SECURE"] || "").toLowerCase() === "true";
-  return {
-    host,
-    port: Number(process.env[prefix + "PORT"]) || (secure ? 465 : 587),
-    secure,
-    user: process.env[prefix + "USER"] || null,
-    password: process.env[prefix + "PASSWORD"] || null,
-    from: process.env[prefix + "FROM"] || process.env[prefix + "USER"] || null,
-  };
-}
+const { sendEmail, platformSmtpConfig } = require("../services/email");
+const { notifyVerificationMailFailure } = require("../services/metrics-alerts");
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESEND_DAILY_DEFAULT = 5;
@@ -98,7 +82,7 @@ function buildVerificationEmail(token) {
 // The result is returned, not dropped: the caller decides what to do when the
 // mail was skipped (no SMTP) or failed.
 async function sendVerificationEmail(email, token) {
-  const smtp = platformSmtp();
+  const smtp = platformSmtpConfig();
   const { subject, text, html } = buildVerificationEmail(token);
   // When no platform SMTP is set, platformSmtp() returns null and sendEmail
   // answers { ok: false, skipped: true }.
@@ -402,6 +386,11 @@ async function selfServeSignup(req, res) {
       // The mail did not leave the server (no SMTP, or the send failed). The
       // admin must not stay locked out with no way to verify the account.
       if (req.log) req.log.warn({ reason: result.reason, admin_id: adminId }, "verification email not sent");
+      notifyVerificationMailFailure({
+        restaurantId,
+        staffId: adminId,
+        reason: result.reason,
+      }).catch(() => {});
       try {
         await systemPool.query(
           `UPDATE staff
@@ -467,7 +456,7 @@ async function resendVerificationEmail(req, res) {
   };
   try {
     const { rows } = await systemPool.query(
-      `SELECT id, email, email_verification_token, email_verification_expires,
+      `SELECT id, restaurant_id, email, email_verification_token, email_verification_expires,
               verification_sent_at, verification_resend_day, verification_resend_count
          FROM staff
         WHERE phone = $1 AND role = 'admin' AND is_active = TRUE
@@ -505,6 +494,11 @@ async function resendVerificationEmail(req, res) {
       const result = await sendVerificationEmail(row.email, token);
       if (!result.ok) {
         if (req.log) req.log.warn({ reason: result.reason, staff_id: row.id }, "verification email resend failed");
+        notifyVerificationMailFailure({
+          restaurantId: row.restaurant_id,
+          staffId: row.id,
+          reason: result.reason,
+        }).catch(() => {});
         // Put the previous token back so a failed send changes nothing. The
         // token check stops this from overwriting a newer resend.
         await systemPool

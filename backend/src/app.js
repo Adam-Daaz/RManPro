@@ -16,6 +16,7 @@ const jwt = require("jsonwebtoken");
 
 const config = require("./config");
 const { checkDatabase } = require("./db/pool");
+const { platformSmtpConfig } = require("./services/email");
 const docsRouter = require("./docs/swagger");
 
 // Route modules
@@ -147,6 +148,8 @@ app.get("/health", async (req, res) => {
     version: config.version,
     uptime_s: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
+    // Shows whether signup verification mail can leave this instance.
+    smtp: { verification_ready: Boolean(platformSmtpConfig()) },
   };
 
   try {
