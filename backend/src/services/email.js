@@ -76,7 +76,17 @@ function headerValue(value) {
   return `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`;
 }
 
-function buildMime({ from, to, subject, text, html, attachments }) {
+// "RMan" <noreply@example.com> when a display name is given and the address
+// has no name yet. The name is stripped of quotes and line breaks.
+function fromHeader(from, name) {
+  const addr = String(from || "");
+  if (!name || addr.includes("<")) return headerValue(addr);
+  const safeName = String(name).replace(/[\r\n"]+/g, " ").trim();
+  if (!safeName) return headerValue(addr);
+  return `"${safeName}" <${addr}>`;
+}
+
+function buildMime({ from, fromName, to, subject, text, html, replyTo, attachments }) {
   const boundary = "rman-" + Date.now().toString(16);
   const altBoundary = boundary + "-alt";
   // When the message has HTML, the body is multipart/alternative: text first,
@@ -114,9 +124,10 @@ function buildMime({ from, to, subject, text, html, attachments }) {
   }
   parts.push(`--${boundary}--`);
   const headers = [
-    `From: ${headerValue(from)}`,
+    `From: ${fromHeader(from, fromName)}`,
     `To: ${headerValue(to)}`,
     `Subject: ${headerValue(subject)}`,
+    ...(replyTo ? [`Reply-To: ${headerValue(replyTo)}`] : []),
     "MIME-Version: 1.0",
     `Content-Type: multipart/mixed; boundary="${boundary}"`,
     "",
@@ -166,10 +177,19 @@ async function sendEmail(smtp, message) {
   const cfg = getSmtpConfig(smtp);
   if (!cfg.host) return { ok: false, skipped: true, reason: "smtp not configured" };
 
-  const { to, subject, text, html, attachments } = message || {};
+  const { to, subject, text, html, fromName, replyTo, attachments } = message || {};
   // A caller can ask for a shorter socket timeout (signup must answer fast).
   const timeoutMs = Number(message && message.timeoutMs) > 0 ? Number(message.timeoutMs) : 15000;
-  const mime = buildMime({ from: cfg.from, to, subject, text, html, attachments });
+  const mime = buildMime({
+    from: cfg.from,
+    fromName,
+    to,
+    subject,
+    text,
+    html,
+    replyTo,
+    attachments,
+  });
 
   let socket = await connectSocket(cfg, timeoutMs);
   socket.setMaxListeners(50);

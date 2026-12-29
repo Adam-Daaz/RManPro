@@ -98,7 +98,15 @@ async function sendVerificationEmail(email, token) {
   let lastFailure = { ok: false, reason: "smtp failed" };
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      const result = await sendEmail(smtp, { to: email, subject, text, html, timeoutMs });
+      const result = await sendEmail(smtp, {
+        to: email,
+        subject,
+        text,
+        html,
+        timeoutMs,
+        fromName: process.env.VERIFY_EMAIL_FROM_NAME || "RMan",
+        replyTo: process.env.VERIFY_EMAIL_REPLY_TO || undefined,
+      });
       if (result && result.ok === true) return { ok: true };
       lastFailure = {
         ok: false,
@@ -114,6 +122,10 @@ async function sendVerificationEmail(email, token) {
     }
   }
   return lastFailure;
+}
+
+function normalizeEmail(value) {
+  return value ? String(value).trim().toLowerCase() : null;
 }
 
 function parseTaxRate(value) {
@@ -137,9 +149,18 @@ async function provisionTenant(req, res) {
   if (!name || !adminName || !adminPhone || !adminPassword) {
     return res.status(400).json({ error: { code: "validation_error", message: "missing required fields" } });
   }
-  const adminEmailValue = adminEmail ? String(adminEmail).trim() : null;
+  const adminEmailValue = normalizeEmail(adminEmail);
   if (adminEmailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmailValue)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid email" } });
+  }
+  if (adminEmailValue) {
+    const emailTaken = await systemPool.query(
+      "SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE LIMIT 1",
+      [adminEmailValue]
+    );
+    if (emailTaken.rows.length > 0) {
+      return res.status(409).json({ error: { code: "email_in_use", message: "this email is not available for signup" } });
+    }
   }
 
   const client = await systemPool.connect();
@@ -379,10 +400,20 @@ async function selfServeSignup(req, res) {
   if (String(adminPassword).length < 8) {
     return res.status(400).json({ error: { code: "validation_error", message: "password must be at least 8 characters" } });
   }
-  const adminEmailValue = adminEmail ? String(adminEmail).trim() : null;
+  const adminEmailValue = normalizeEmail(adminEmail);
   if (adminEmailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmailValue)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid email" } });
   }
+  if (adminEmailValue) {
+    const emailTaken = await systemPool.query(
+      "SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE LIMIT 1",
+      [adminEmailValue]
+    );
+    if (emailTaken.rows.length > 0) {
+      return res.status(409).json({ error: { code: "email_in_use", message: "this email is not available" } });
+    }
+  }
+
   const client = await systemPool.connect();
   let restaurantId;
   let adminId;
@@ -397,7 +428,12 @@ async function selfServeSignup(req, res) {
     );
     if (existing.rows.length > 0) {
       await client.query("ROLLBACK");
-      return res.status(409).json({ error: { code: "phone_in_use", message: "phone already in use" } });
+      return res.status(409).json({
+        error: {
+          code: "phone_in_use",
+          message: "this phone is not available for signup; sign in or use another phone",
+        },
+      });
     }
     const nTables = Math.max(1, Math.min(50, Math.trunc(Number(tablesCount)) || 5));
     const restaurant = await client.query(

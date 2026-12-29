@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.970.0",
+      ar: "تحسينات صغيرة: اسم مرسل RMan ورأس Reply-To اختياري، دليل SPF وDKIM، حفظ البريد بحروف صغيرة ومنع تكراره بين حسابات الأدمن، ورسالة أوضح عند رفض رقم الجوال.",
+      en: "Small improvements: an RMan sender name and optional Reply-To header, an SPF and DKIM guide, email saved in lowercase and kept unique across admin accounts, and a clearer message when a phone is refused.",
+    },
+    {
       version: "0.969.0",
       ar: "إدارة بريد الحساب: تغيير بريد الأدمن مع تأكيد كلمة المرور وإعادة التحقق، زر إرسال رابط تحقق من صفحة الإعدادات، ورسالة تحقق لحسابات الأدمن التي ينشئها مشغّل المنصة مع عدم القفل عند فشل الإرسال.",
       en: "Account email management: an admin can change the email with the current password and re-verify it, a send-verification button in the settings page, and a verification mail for admins created by the platform operator, with no lockout when mail fails.",

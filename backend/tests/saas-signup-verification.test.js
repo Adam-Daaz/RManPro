@@ -247,6 +247,8 @@ describe("optional email verification (Phase 13)", () => {
       expect(message.html).toContain(token);
       expect(message.html).toContain('dir="rtl"');
       expect(message.html).toContain('dir="ltr"');
+      expect(message.fromName).toBe("RMan");
+      expect(message.replyTo).toBeUndefined();
     } finally {
       if (previous === undefined) delete process.env.PUBLIC_APP_URL;
       else process.env.PUBLIC_APP_URL = previous;

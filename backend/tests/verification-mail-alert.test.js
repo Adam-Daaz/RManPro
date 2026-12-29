@@ -14,7 +14,7 @@ jest.mock("../src/services/email", () => {
 });
 
 const app = require("../src/app");
-const { sendEmail, platformSmtpConfig } = require("../src/services/email");
+const { sendEmail, platformSmtpConfig, buildMime } = require("../src/services/email");
 const { notifyVerificationMailFailure } = require("../src/services/metrics-alerts");
 const { adminPool } = require("./helpers/db");
 
@@ -61,6 +61,43 @@ afterAll(async () => {
     ]).catch(() => {});
   }
   await adminPool.end();
+});
+
+describe("mail headers", () => {
+  it("adds a sender display name and a Reply-To when given", () => {
+    const mime = buildMime({
+      from: "noreply@rman.test",
+      fromName: "RMan",
+      to: "owner@example.com",
+      subject: "Verify",
+      text: "body",
+      replyTo: "support@rman.test",
+    });
+    expect(mime).toContain('From: "RMan" <noreply@rman.test>');
+    expect(mime).toContain("Reply-To: support@rman.test");
+
+    const plainFrom = buildMime({
+      from: "\" Cafe \" <noreply@rman.test>",
+      fromName: "RMan",
+      to: "owner@example.com",
+      subject: "Verify",
+      text: "body",
+    });
+    expect(plainFrom).toContain('From: " Cafe " <noreply@rman.test>');
+    expect(plainFrom).not.toContain("Reply-To:");
+  });
+
+  it("does not allow a line break in the sender name or Reply-To", () => {
+    const mime = buildMime({
+      from: "noreply@rman.test",
+      fromName: "RMan\r\nBcc: evil@example.com",
+      to: "owner@example.com",
+      subject: "Verify",
+      text: "body",
+      replyTo: "support@rman.test\r\nBcc: evil@example.com",
+    });
+    expect(mime).not.toContain("\r\nBcc:");
+  });
 });
 
 describe("platform SMTP visibility", () => {

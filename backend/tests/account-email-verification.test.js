@@ -72,6 +72,41 @@ afterAll(async () => {
 });
 
 describe("admin changes the account email", () => {
+  it("stores the email in lowercase and refuses a duplicate across tenants", async () => {
+    const phoneA = newPhone();
+    const mixedEmail = `Mixed-${phoneA}@Example.COM`;
+    const first = await signup({ adminPhone: phoneA, adminEmail: mixedEmail });
+    expect(first.status).toBe(201);
+    const row = await pool.query(
+      "SELECT email FROM staff WHERE restaurant_id = $1 AND phone = $2",
+      [first.body.restaurant_id, phoneA]
+    );
+    expect(row.rows[0].email).toBe(mixedEmail.toLowerCase());
+
+    const second = await signup({
+      adminPhone: newPhone(),
+      adminEmail: mixedEmail.toLowerCase(),
+    });
+    expect(second.status).toBe(409);
+    expect(second.body.error.code).toBe("email_in_use");
+  });
+
+  it("refuses to change to an email that another admin already uses", async () => {
+    const phoneA = newPhone();
+    const takenEmail = `taken-${phoneA}@example.com`;
+    await signup({ adminPhone: phoneA, adminEmail: takenEmail });
+
+    const phoneB = newPhone();
+    await signup({ adminPhone: phoneB });
+    const signedIn = await login(phoneB);
+    const res = await request(app)
+      .patch("/api/auth/email")
+      .set({ Authorization: `Bearer ${signedIn.body.access_token}` })
+      .send({ email: takenEmail.toUpperCase(), password: "Password123!" });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("email_in_use");
+  });
+
   it("saves a new email, re-verifies it, and blocks login until confirmed", async () => {
     const phone = newPhone();
     const firstEmail = `first-${phone}@example.com`;

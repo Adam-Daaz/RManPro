@@ -329,7 +329,7 @@ async function updateEmail(req, res) {
   if (!req.user || req.user.role !== "admin") {
     return res.status(403).json({ error: { code: "forbidden", message: "admin only" } });
   }
-  const email = String((req.body && req.body.email) || "").trim();
+  const email = String((req.body && req.body.email) || "").trim().toLowerCase();
   const password = String((req.body && req.body.password) || "");
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: { code: "validation_error", message: "invalid email" } });
@@ -348,6 +348,15 @@ async function updateEmail(req, res) {
   const ok = hash ? await bcrypt.compare(password, hash) : false;
   if (!ok) {
     return res.status(401).json({ error: { code: "unauthenticated", message: "invalid password" } });
+  }
+  const taken = await systemPool.query(
+    "SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE AND id <> $2 LIMIT 1",
+    [email, req.user.sub]
+  );
+  if (taken.rows.length > 0) {
+    return res.status(409).json({
+      error: { code: "email_in_use", message: "this email is already used by another admin account" },
+    });
   }
   const outcome = await issueEmailVerification(pool, {
     staffId: req.user.sub,
