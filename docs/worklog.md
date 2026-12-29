@@ -75,3 +75,9 @@
 - Regenerated `docs/tenant-route-audit.md` after line shifts.
 - Clean-DB run (restaurant_test, migrated with --with-seed, app as rman_app non-superuser): 158/159 suites pass, 1849 tests pass, 1 failure (tenant-route-audit doc sync) fixed by regenerating the audit doc. 1 skipped suite.
 - UI: CSS/palette + sidebar alignment remains (0.986.0–0.986.1); no HTML layout changes (page-control tests preserved). Full mockup layout matching deferred (Chromium unavailable for screenshots).
+
+## 0.986.6–0.986.12 — UI HTML alignment + KDS columns (0.986.6–0.986.12)
+- login.html: centered card with shadow/radius (0.986.6). dashboard.html: metric cards grid (0.986.7). orders.html: header/filters flex (0.986.8). menu-admin.html + settings-operations.html: page headers (0.986.9).
+- KDS: renderBoard as 3 columns (جديد/بيتحضر/جاهز للتقديم) (0.986.10); order cards with colored header bars + full-width footer buttons (0.986.11).
+- KDS: 3 columns now independent flex containers (no grid holes/gaps between columns of different heights) (0.986.12). Verified via jsdom: 3 columns, colored header bars (statusColors bg), full-width footer buttons (flex:1).
+- Tests after each change: frontend-pages (103 pass), frontend-syntax (43 pass), i18n (10 pass). Chromium unavailable for screenshots.

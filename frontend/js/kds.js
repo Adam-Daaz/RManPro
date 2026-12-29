@@ -1168,28 +1168,24 @@ function renderBoard(allOrders) {
   });
 
   // Three columns matching the mockup: جديد / بيتحضر / جاهز للتقديم.
-  // Statuses map to a column; the card keeps its own status for actions.
+  // Each column is its own vertical container, so cards stack inside it and
+  // there are no empty grid holes between columns of different heights.
   const statusOrder = ["pending", "confirmed", "preparing", "ready", "served", "paid"];
   const columnOf = (s) => (s === "pending" || s === "confirmed") ? 1 : (s === "preparing" ? 2 : 3);
   const columnTitle = (n) => (n === 1 ? "جديد" : n === 2 ? "بيتحضر" : "جاهز للتقديم");
-  const columnSeen = { 1: false, 2: false, 3: false };
+  const columns = {};
+  for (let n = 1; n <= 3; n++) {
+    const col = el("div", { className: "kds-column", "data-column": String(n), style: "display:flex;flex-direction:column;gap:0.5rem;min-width:0" });
+    col.append(el("h3", { className: "kds-column-title", "data-column": String(n), text: columnTitle(n), style: "margin:0.5rem 0 0.25rem;font-size:1rem;font-weight:700" }));
+    columns[n] = col;
+    container.append(col);
+  }
   for (const status of statusOrder) {
     const group = groups[status];
     if (!group || group.length === 0) continue;
     const col = columnOf(status);
-    if (!columnSeen[col]) {
-      columnSeen[col] = true;
-      container.append(
-        el("h3", {
-          className: "kds-column-title",
-          "data-column": String(col),
-          text: columnTitle(col),
-          style: `grid-column:${col};margin:0.5rem 0 0.25rem;font-size:1rem;font-weight:700`,
-        })
-      );
-    }
 
-    const section = el("div", { className: "status-group", "data-status": status, style: `margin-bottom:1rem;grid-column:${col}` });
+    const section = el("div", { className: "status-group", "data-status": status, style: "margin-bottom:1rem" });
     section.append(
       el("h3", {
         text: statusLabel(status),
@@ -1378,7 +1374,7 @@ function renderBoard(allOrders) {
       }
     }
 
-    container.append(section);
+    columns[col].append(section);
   }
 }
 
