@@ -182,7 +182,13 @@ async function setOrderStatus(orderId, status, source, options = {}) {
         order.status = status;
         if (nextVersion) order.version = Number(nextVersion);
         else if (order.version) order.version += 1;
-        updateTicketFromMessage({ type: "order:status", orderId, status });
+        // Re-render the whole board from cached orders so cards keep their
+        // stable server order instead of jumping to the end of a group.
+        renderBoard(cachedOrders);
+        if (source === "kds_recall") {
+          const card = findTicketCard(orderId);
+          if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
+        }
       } else {
         loadOrders();
       }
@@ -1503,9 +1509,9 @@ function updateTicketFromMessage(message) {
   if (message.type === "order:new") return false;
   const order = updateCachedOrder(orderId, {});
   if (!order) return false;
-  const card = findTicketCard(orderId);
   if (message.type === "order:payment") {
     if (message.payment_status) order.payment_status = message.payment_status;
+    const card = findTicketCard(orderId);
     if (card) applyPaymentToTicket(card, order);
     return true;
   }
@@ -1519,15 +1525,18 @@ function updateTicketFromMessage(message) {
       scrolled: false,
     };
   }
+  let changed = false;
   if (newStatus && newStatus !== order.status) {
     order.status = newStatus;
+    changed = true;
   }
-  if (card) {
-    applyStatusToTicket(card, order, order.status, isRecalled || (highlightedRecall && highlightedRecall.id === orderId));
-    if (isRecalled && highlightedRecall && !highlightedRecall.scrolled) {
-      highlightedRecall.scrolled = true;
-      if (typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
-    }
+  // Re-render the whole board so cards keep their stable server order instead
+  // of jumping to the end of a status group.
+  if (changed || isRecalled) renderBoard(cachedOrders);
+  if (isRecalled) {
+    const card = findTicketCard(orderId);
+    if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
+    if (highlightedRecall) highlightedRecall.scrolled = true;
   }
   return true;
 }

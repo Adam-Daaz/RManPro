@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.4",
+      ar: "المطبخ: إصلاح ترتيب الطلبات (إعادة رسم اللوحة من التخزين المؤقت بدل نقل بطاقة واحدة).",
+      en: "Kitchen: fixed order ordering (re-render board from cache instead of moving one card).",
+    },
+    {
       version: "0.986.3",
       ar: "المطبخ: رفع صوت التنبيه إلى Gain 1؛ لوحة \"الطلبات قيد العمل\" تعرض مجموع كل صنف (مثال: حمص x 2).",
       en: "Kitchen: alert sound gain set to 1; \"Orders in progress\" panel now shows total per dish (e.g. Hummus x 2).",
