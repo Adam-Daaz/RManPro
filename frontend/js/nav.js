@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.954.0",
+      ar: "المرحلة 15: تذكيرات للضيوف (guest_email + إرسال).",
+      en: "Phase 15: guest-facing reservation reminders (guest_email + send).",
+    },
+    {
       version: "0.953.0",
       ar: "المرحلة 14: onboarding defaults (branches/tables/settings/tax) في signup.",
       en: "Phase 14: onboarding defaults (branch/tables/settings/tax) in signup.",

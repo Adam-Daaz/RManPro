@@ -160,6 +160,7 @@ MIGRATIONS="
 108_menu_item_branch_prices.sql
 109_staff_availability.sql
 110_staff_email_verification.sql
+111_reservation_guest_email.sql
 "
 
 psql_run() {

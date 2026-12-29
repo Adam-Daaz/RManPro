@@ -235,6 +235,7 @@ async function createReservation() {
   const party = document.getElementById("resParty");
   const when = document.getElementById("resWhen");
   const phone = document.getElementById("resPhone");
+  const email = document.getElementById("resEmail");
   const table = document.getElementById("resTable");
   const note = document.getElementById("resNote");
 
@@ -253,6 +254,7 @@ async function createReservation() {
   const body = {
     guest_name: guest,
     guest_phone: phone && phone.value.trim() ? phone.value.trim() : null,
+    guest_email: email && email.value.trim() ? email.value.trim() : null,
     party_size: count,
     reserved_at: new Date(when.value).toISOString(),
     table_id: table && table.value ? table.value : null,

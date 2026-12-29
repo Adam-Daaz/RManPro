@@ -113,6 +113,7 @@ async function createReservation(req, res) {
   const {
     guest_name = "",
     guest_phone = null,
+    guest_email = null,
     party_size,
     reserved_at,
     table_id = null,
@@ -138,10 +139,10 @@ async function createReservation(req, res) {
   try {
     const result = await pool.query(
       `INSERT INTO table_reservations
-         (restaurant_id, branch_id, table_id, guest_name, guest_phone,
+         (restaurant_id, branch_id, table_id, guest_name, guest_phone, guest_email,
           party_size, reserved_at, note, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING id, branch_id, table_id, guest_name, guest_phone, party_size,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING id, branch_id, table_id, guest_name, guest_phone, guest_email, party_size,
                  reserved_at, status, note, order_id, created_at`,
       [
         req.restaurant_id,
@@ -149,6 +150,7 @@ async function createReservation(req, res) {
         table_id,
         name,
         guest_phone ? String(guest_phone).trim() : null,
+        guest_email ? String(guest_email).trim() : null,
         party,
         when.toISOString(),
         note ? String(note).trim() : null,
@@ -298,7 +300,7 @@ async function sendReservationReminders(now = new Date()) {
 
     await runWithTenant(ro.id, async () => {
       const rows = await pool.query(
-        `SELECT id, guest_name, guest_phone, party_size, reserved_at, table_id
+        `SELECT id, guest_name, guest_phone, guest_email, party_size, reserved_at, table_id
            FROM table_reservations
           WHERE restaurant_id = $1
             AND status IN ('requested', 'confirmed')
@@ -308,8 +310,9 @@ async function sendReservationReminders(now = new Date()) {
         [ro.id, now.toISOString(), reminderHours]
       );
       for (const r of rows.rows) {
+        const recipient = r.guest_email || to;
         const mail = await sendEmail(smtp, {
-          to,
+          to: recipient,
           subject: `تذكير: حجز ${r.guest_name}`,
           text: `تذكير بحجز: ${r.guest_name}, ${r.party_size} أشخاص, ${new Date(r.reserved_at).toISOString()}`,
         });
