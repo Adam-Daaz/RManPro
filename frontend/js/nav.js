@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.975.0",
+      ar: "مرحلة 0: خط الأساس — تشغيل الاختبارات والـ lint والـ audit وتسجيل الأرقام؛ إصلاح trigger هجرة 116 لتجنب tombstone عند حذف مطعم.",
+      en: "Phase 0: baseline — ran tests, lint and audits and recorded counts; fixed migration 116 trigger to skip tombstones when a restaurant is purged.",
+    },
+    {
       version: "0.974.0",
       ar: "إصلاح أمان إضافي: الطابور القديم بدون وسم مطعم لا يُرسل تلقائيًا، وهجرة 116 تُسجّل حذف المنيو Hard-delete لتُ drop من كاش الجهاز.",
       en: "Extra safety fix: legacy queue entries with no restaurant tag are no longer sent automatically, and migration 116 records hard-deleted menu rows so device caches drop them.",
