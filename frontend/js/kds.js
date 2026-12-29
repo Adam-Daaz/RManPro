@@ -1253,6 +1253,9 @@ function renderBoard(allOrders) {
           const nameBox = el("span", { className: "order-item-name" }, [
             el("span", { text: it.name || t("item_fallback") }),
           ]);
+          if (it.status === "cancelled") {
+            nameBox.append(el("span", { className: "item-badge cancelled", text: t("item_cancelled_badge") }));
+          }
           const mods = Array.isArray(it.modifiers) ? it.modifiers : [];
           if (mods.length) nameBox.append(el("span", { className: "item-mods", text: mods.join(" · ") }));
           if (it.notes) nameBox.append(el("span", { className: "item-note", text: it.notes }));

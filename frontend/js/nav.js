@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.957.0",
+      ar: "المرحلة 18: badge الإلغاء في KDS.",
+      en: "Phase 18: cancellation badge in KDS.",
+    },
+    {
       version: "0.956.0",
       ar: "المرحلة 17: تحليل no-show (by day/branch) في صفحة الحجوزات.",
       en: "Phase 17: no-show analytics (by day/branch) on reservations page.",
