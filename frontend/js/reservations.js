@@ -394,7 +394,16 @@ async function loadNoShowReport() {
     const total = data.total || 0;
     const noShow = data.no_show || 0;
     const rate = Math.round((data.rate || 0) * 100);
-    box.textContent = `No-shows: ${noShow}/${total} (${rate}%)`;
+    const byDay = Array.isArray(data.by_day) ? data.by_day : [];
+    const byBranch = Array.isArray(data.by_branch) ? data.by_branch : [];
+    let html = `<strong>No-shows: ${noShow}/${total} (${rate}%)</strong>`;
+    if (byDay.length) {
+      html += "<ul>" + byDay.map((d) => `<li>${d.day || d.date}: ${d.no_show || 0}/${d.total || 0}</li>`).join("") + "</ul>";
+    }
+    if (byBranch.length) {
+      html += "<ul>" + byBranch.map((b) => `<li>${b.branch_name || b.branch_id}: ${b.no_show || 0}/${b.total || 0}</li>`).join("") + "</ul>";
+    }
+    box.innerHTML = html;
   } catch (e) {
     /* ignore */
   }
