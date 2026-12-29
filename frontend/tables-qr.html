@@ -42,6 +42,11 @@
       <p class="muted" data-i18n="tables_qr_hint">اطبع بطاقة لكل طاولة. الزبون يمسح الرمز فيفتح المنيو ويطلب من هاتفه.</p>
       <button class="btn no-print" id="printQrBtn" data-i18n="tables_qr_print">طباعة الرموز</button>
       <div id="qrMsg" class="alert" hidden role="status" aria-live="polite"></div>
+      <div class="late-legend" style="margin:.5rem 0;font-size:.85rem">
+        <span style="color:var(--muted)">● normal</span>
+        <span style="color:#d97706">● late</span>
+        <span style="color:var(--danger)">● overdue</span>
+      </div>
       <div class="grid" id="qrGrid"></div>
     </div>
   </div>

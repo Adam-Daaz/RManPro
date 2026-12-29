@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.960.0",
+      ar: "المرحلة 21: legend للطاولات المتأخرة.",
+      en: "Phase 21: late-table legend.",
+    },
+    {
       version: "0.959.0",
       ar: "المرحلة 20: تقوية restore drill (فحص عزل لجميع جداول المستأجرين).",
       en: "Phase 20: restore drill hardened (tenant isolation across all tenant tables).",
