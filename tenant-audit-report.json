@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T10:44:58.319Z",
+  "generatedAt": "2026-12-29T10:52:49.639Z",
   "files": 130,
   "statements": 847,
   "counts": {
@@ -11671,7 +11671,7 @@
     {
       "id": "backend/src/controllers/tenants.js:663e3f8cef0b",
       "file": "backend/src/controllers/tenants.js",
-      "line": 122,
+      "line": 146,
       "function": "provisionTenant",
       "class": "REVIEW",
       "tables": [
@@ -11686,7 +11686,7 @@
     {
       "id": "backend/src/controllers/tenants.js:b99020423649",
       "file": "backend/src/controllers/tenants.js",
-      "line": 131,
+      "line": 155,
       "function": "provisionTenant",
       "class": "SCOPED",
       "tables": [
@@ -11701,7 +11701,7 @@
     {
       "id": "backend/src/controllers/tenants.js:431e9707d7ce",
       "file": "backend/src/controllers/tenants.js",
-      "line": 169,
+      "line": 193,
       "function": "archiveTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11716,7 +11716,7 @@
     {
       "id": "backend/src/controllers/tenants.js:bd384664a8c3",
       "file": "backend/src/controllers/tenants.js",
-      "line": 193,
+      "line": 217,
       "function": "restoreTenant",
       "class": "UNSCOPED",
       "tables": [
@@ -11731,7 +11731,7 @@
     {
       "id": "backend/src/controllers/tenants.js:a9b58895279c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 250,
+      "line": 274,
       "function": "safeColumns",
       "class": "SCOPED",
       "tables": [
@@ -11746,7 +11746,7 @@
     {
       "id": "backend/src/controllers/tenants.js:a5321cdf0e0c",
       "file": "backend/src/controllers/tenants.js",
-      "line": 324,
+      "line": 348,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
@@ -11761,7 +11761,7 @@
     {
       "id": "backend/src/controllers/tenants.js:93db3e1cf0e4",
       "file": "backend/src/controllers/tenants.js",
-      "line": 333,
+      "line": 357,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
@@ -11776,7 +11776,7 @@
     {
       "id": "backend/src/controllers/tenants.js:57d416890fab",
       "file": "backend/src/controllers/tenants.js",
-      "line": 344,
+      "line": 368,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11791,7 +11791,7 @@
     {
       "id": "backend/src/controllers/tenants.js:8c193f5a5bcc",
       "file": "backend/src/controllers/tenants.js",
-      "line": 354,
+      "line": 378,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11806,7 +11806,7 @@
     {
       "id": "backend/src/controllers/tenants.js:0da2cd14ab15",
       "file": "backend/src/controllers/tenants.js",
-      "line": 359,
+      "line": 383,
       "function": "selfServeSignup",
       "class": "SCOPED",
       "tables": [
@@ -11821,7 +11821,7 @@
     {
       "id": "backend/src/controllers/tenants.js:e65b8e8cd599",
       "file": "backend/src/controllers/tenants.js",
-      "line": 383,
+      "line": 407,
       "function": "selfServeSignup",
       "class": "REVIEW",
       "tables": [
@@ -11829,14 +11829,14 @@
       ],
       "sql": "UPDATE staff SET email_verified = TRUE, email_verification_token = NULL, email_verification_expires = NULL WHERE id = $1",
       "hash": "e65b8e8cd599",
-      "reason": "primary-key write in selfServeSignup; the parent row was read scoped at line 359",
+      "reason": "primary-key write in selfServeSignup; the parent row was read scoped at line 383",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/tenants.js:e79e05665659",
       "file": "backend/src/controllers/tenants.js",
-      "line": 411,
+      "line": 435,
       "function": "verifyEmailToken",
       "class": "REVIEW",
       "tables": [
@@ -11851,7 +11851,7 @@
     {
       "id": "backend/src/controllers/tenants.js:e23604d85eb3",
       "file": "backend/src/controllers/tenants.js",
-      "line": 446,
+      "line": 470,
       "function": "resendVerificationEmail",
       "class": "REVIEW",
       "tables": [
@@ -11866,7 +11866,7 @@
     {
       "id": "backend/src/controllers/tenants.js:c4390c838405",
       "file": "backend/src/controllers/tenants.js",
-      "line": 458,
+      "line": 482,
       "function": "resendVerificationEmail",
       "class": "UNSCOPED",
       "tables": [
@@ -11881,7 +11881,7 @@
     {
       "id": "backend/src/controllers/tenants.js:e527ead089f1",
       "file": "backend/src/controllers/tenants.js",
-      "line": 488,
+      "line": 512,
       "function": "resendVerificationEmail",
       "class": "UNSCOPED",
       "tables": [

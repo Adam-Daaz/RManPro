@@ -700,6 +700,8 @@ describe("signup page verification", () => {
     expect(window.document.getElementById("verifyPanel").hidden).toBe(false);
     expect(window.document.getElementById("signupForm").hidden).toBe(true);
     expect(window.document.getElementById("verifyStatus").textContent).toContain("Email verified");
+    // The one-time token is removed from the address bar after the call.
+    expect(window.location.search).toBe("");
   });
 
   it("shows the resend form when the link is invalid or expired", async () => {
@@ -737,6 +739,58 @@ describe("signup page verification", () => {
     expect(url).toBe("/api/tenants/resend-verification");
     expect(JSON.parse(init.body)).toEqual({ phone: "0500000000" });
     expect(window.document.getElementById("resendStatus").textContent).toContain(
+      "new verification email"
+    );
+  });
+});
+
+describe("login page verification help", () => {
+  function loadLogin(fetchImpl) {
+    const window = makeWindow(read("frontend/login.html"), "http://localhost/login.html");
+    window.fetch = jest.fn(fetchImpl);
+    window.eval(read("frontend/js/login.js"));
+    return window;
+  }
+
+  it("shows the resend button when the admin must verify the email", async () => {
+    const window = loadLogin((url) => {
+      if (String(url) === "/api/version") {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: "0.0.0" }) });
+      }
+      if (String(url) === "/api/auth/login") {
+        return Promise.resolve({
+          ok: false,
+          status: 403,
+          json: () => Promise.resolve({ error: { code: "email_verification_required", message: "verify" } }),
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
+    });
+
+    const doc = window.document;
+    expect(doc.getElementById("verifyHelp").hidden).toBe(true);
+    doc.getElementById("phone").value = "0500000000";
+    doc.getElementById("password").value = "Password123!";
+    doc.getElementById("loginForm").dispatchEvent(
+      new window.Event("submit", { bubbles: true, cancelable: true })
+    );
+    await flush();
+    await flush();
+
+    expect(doc.getElementById("verifyHelp").hidden).toBe(false);
+    expect(doc.getElementById("msg").textContent).toContain("Verify your email");
+
+    click(window, doc.getElementById("resendVerifyBtn"));
+    await flush();
+    await flush();
+
+    const resendCall = window.fetch.mock.calls.find(
+      ([url]) => String(url) === "/api/tenants/resend-verification"
+    );
+    expect(resendCall).toBeTruthy();
+    expect(resendCall[1].method).toBe("POST");
+    expect(JSON.parse(resendCall[1].body)).toEqual({ phone: "0500000000" });
+    expect(doc.getElementById("verifyHelpStatus").textContent).toContain(
       "new verification email"
     );
   });

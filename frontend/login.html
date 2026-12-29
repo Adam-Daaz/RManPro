@@ -62,6 +62,11 @@
         <p class="mt-small" style="font-size:0.8rem;margin:0 0 0.4rem" data-i18n="demo_quick">دخول سريع للتجربة:</p>
       </div>
       <div id="msg" aria-live="polite"></div>
+      <div id="verifyHelp" hidden style="margin-top:1rem">
+        <p data-i18n="verify_required_msg">يجب تأكيد بريدك الإلكتروني قبل الدخول. اطلب رسالة تحقق جديدة.</p>
+        <button type="button" id="resendVerifyBtn" class="btn" data-i18n="verify_resend_btn">إعادة إرسال رسالة التحقق</button>
+        <div id="verifyHelpStatus" aria-live="polite"></div>
+      </div>
       <p class="mt-small" style="font-size:0.8rem;margin-top:1rem;text-align:center">
         <span data-i18n="demo_heading">بيانات تجريبية (تطوير محلي فقط — عندما RUN_SEED=true):</span><br>
         <span data-i18n="demo_phone">الجوال: 0501111111 / 0502222222</span><br>

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.965.0",
+      ar: "تحسين تجربة التحقق: زر إعادة إرسال رسالة التحقق في صفحة الدخول، صفحة التسجيل والرسالة بالعربية مع اتجاه RTL وبقاء الإنجليزية، وإزالة رمز التحقق من الرابط بعد استخدامه.",
+      en: "Verification experience: a resend button on the login page, the signup page and the email in Arabic with RTL and English kept, and the one-time token is removed from the link after use.",
+    },
+    {
       version: "0.964.0",
       ar: "حماية التسجيل وإعادة الإرسال: حد لعدد الطلبات لكل عنوان IP ولكل هاتف، وحد يومي لإعادة إرسال بريد التحقق، وتحديث شرطي واحد يمنع إرسال رسالتين في نفس اللحظة، وعمود جديد لوقت آخر إرسال.",
       en: "Signup and resend hardening: a per-IP and per-phone request limit, a daily cap on verification resends, one atomic update that stops two mails from being sent at the same moment, and a new column for the last send time.",

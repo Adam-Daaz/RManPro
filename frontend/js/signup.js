@@ -8,8 +8,34 @@
   const resendStatus = document.getElementById("resendStatus");
   if (!form) return;
 
+  // Page text follows the saved language. If the dictionary is absent (a test
+  // that loads only this script), the English text is still shown.
+  function tr(key, fallback) {
+    try {
+      if (typeof window.t === "function") {
+        const value = window.t(key);
+        if (value && value !== key) return value;
+      }
+    } catch (err) {
+      /* fall back to the English text */
+    }
+    return fallback;
+  }
+
   function showResend() {
     if (resendForm) resendForm.hidden = false;
+  }
+
+  // The token is one-time. Take it out of the address bar and the history so
+  // it is not shared by a copied link or a Referer header.
+  function clearVerifyParam() {
+    try {
+      if (window.history && typeof window.history.replaceState === "function") {
+        window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+      }
+    } catch (err) {
+      /* the page still works with the token left in the address */
+    }
   }
 
   // The verification link is /signup.html?verify=TOKEN. The token is sent to
@@ -17,9 +43,10 @@
   async function verifyFromLink() {
     const token = new URLSearchParams(window.location.search).get("verify");
     if (!token) return;
+    clearVerifyParam();
     if (verifyPanel) verifyPanel.hidden = false;
     form.hidden = true;
-    if (verifyStatus) verifyStatus.textContent = "Verifying your email...";
+    if (verifyStatus) verifyStatus.textContent = tr("signup_verify_checking", "Verifying your email...");
     try {
       const res = await fetch("/api/tenants/verify-email", {
         method: "POST",
@@ -28,11 +55,18 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error?.message || "verification failed");
-      if (verifyStatus) verifyStatus.textContent = "Email verified. You can sign in now.";
+      if (verifyStatus) {
+        verifyStatus.textContent = tr(
+          "signup_verify_done",
+          "Email verified. You can sign in now."
+        );
+      }
     } catch (err) {
       if (verifyStatus) {
-        verifyStatus.textContent =
-          "This verification link is invalid or expired. Request a new email below.";
+        verifyStatus.textContent = tr(
+          "signup_verify_failed",
+          "This verification link is invalid or expired. Request a new email below."
+        );
       }
       showResend();
     }
@@ -50,7 +84,7 @@
       taxRate: fd.get("taxRate") || 0.15,
       adminPassword: fd.get("adminPassword"),
     };
-    status.textContent = "Creating...";
+    status.textContent = tr("signup_creating", "Creating...");
     try {
       const res = await fetch("/api/tenants/signup", {
         method: "POST",
@@ -60,11 +94,13 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message || "signup failed");
       if (data.verification_required) {
-        status.textContent =
-          "Account created. Check your email to verify it, then sign in. If the email does not arrive, check the spam folder or resend it below.";
+        status.textContent = tr(
+          "signup_verify_needed",
+          "Account created. Check your email to verify it, then sign in. If the email does not arrive, check the spam folder or resend it below."
+        );
         showResend();
       } else {
-        status.textContent = "Account created. You can sign in now.";
+        status.textContent = tr("signup_done", "Account created. You can sign in now.");
       }
     } catch (err) {
       status.textContent = err.message;
@@ -75,7 +111,7 @@
     resendForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const phone = new FormData(resendForm).get("phone");
-      if (resendStatus) resendStatus.textContent = "Sending...";
+      if (resendStatus) resendStatus.textContent = tr("verify_resend_sending", "Sending...");
       try {
         const res = await fetch("/api/tenants/resend-verification", {
           method: "POST",
@@ -85,8 +121,10 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data?.error?.message || "request failed");
         if (resendStatus) {
-          resendStatus.textContent =
-            "If this phone has an unverified account, a new verification email is on its way.";
+          resendStatus.textContent = tr(
+            "verify_resend_sent",
+            "If this phone has an unverified account, a new verification email is on its way."
+          );
         }
       } catch (err) {
         if (resendStatus) resendStatus.textContent = err.message;

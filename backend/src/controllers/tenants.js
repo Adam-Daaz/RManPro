@@ -38,12 +38,26 @@ function verifyUrl(token) {
   return base ? `${base}/signup.html?verify=${token}` : null;
 }
 
-// One message for both text and HTML clients. The token stays in the text body
-// so mail clients that block HTML still show a usable code.
+// One message for both text and HTML clients, in Arabic first and English
+// after it. The token stays in the text body so mail clients that block HTML
+// still show a usable code.
 function buildVerificationEmail(token) {
   const link = verifyUrl(token);
-  const subject = "Verify your email for RMan";
+  const subject = "تأكيد بريدك الإلكتروني — Verify your email for RMan";
   const text = [
+    "مرحباً،",
+    "",
+    "يرجى تأكيد البريد الإلكتروني لحساب مدير RMan الجديد.",
+    "",
+    link ? `افتح هذا الرابط لتأكيد بريدك:\n${link}` : "افتح صفحة التسجيل وأدخل هذا الرمز:",
+    "",
+    `الرمز: ${token}`,
+    "",
+    "الرابط صالح لمدة 24 ساعة ويُستخدم مرة واحدة.",
+    "إذا لم تنشئ حساباً في RMan، يمكنك تجاهل هذه الرسالة.",
+    "",
+    "--------",
+    "",
     "Hello,",
     "",
     "Please confirm the email address for your new RMan admin account.",
@@ -58,8 +72,18 @@ function buildVerificationEmail(token) {
     "If you did not create an RMan account, you can ignore this email.",
   ].join("\n");
   const linkHtml = link ? `<p><a href="${link}">Verify my email</a></p>` : "";
+  const linkHtmlAr = link ? `<p><a href="${link}">تأكيد بريدي</a></p>` : "";
   const html = [
-    '<div dir="ltr">',
+    '<div dir="rtl" lang="ar">',
+    "<p>مرحباً،</p>",
+    "<p>يرجى تأكيد البريد الإلكتروني لحساب مدير RMan الجديد.</p>",
+    linkHtmlAr,
+    `<p>أو أدخل هذا الرمز في صفحة التسجيل:<br><b>${token}</b></p>`,
+    "<p>الرابط صالح لمدة 24 ساعة ويُستخدم مرة واحدة.</p>",
+    "<p>إذا لم تنشئ حساباً في RMan، يمكنك تجاهل هذه الرسالة.</p>",
+    "</div>",
+    "<hr>",
+    '<div dir="ltr" lang="en">',
     "<p>Hello,</p>",
     "<p>Please confirm the email address for your new RMan admin account.</p>",
     linkHtml,

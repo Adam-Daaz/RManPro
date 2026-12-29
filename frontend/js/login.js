@@ -2,6 +2,9 @@
 
 const form = document.getElementById("loginForm");
 const msg = document.getElementById("msg");
+const verifyHelp = document.getElementById("verifyHelp");
+const resendVerifyBtn = document.getElementById("resendVerifyBtn");
+const verifyHelpStatus = document.getElementById("verifyHelpStatus");
 
 // The version lives in backend/package.json and is read from /api/version.
 async function loadVersion() {
@@ -57,6 +60,10 @@ form.addEventListener("submit", async (e) => {
     } else {
       msg.className = "error";
       msg.textContent = data.error?.message || t("login_failed");
+      if (data.error?.code === "email_verification_required") {
+        msg.textContent = t("verify_required_msg");
+        if (verifyHelp) verifyHelp.hidden = false;
+      }
     }
   } catch (err) {
     msg.className = "error";
@@ -64,3 +71,26 @@ form.addEventListener("submit", async (e) => {
     console.error(err);
   }
 });
+
+// A locked admin can request a new verification mail without leaving the page.
+if (resendVerifyBtn) {
+  resendVerifyBtn.addEventListener("click", async () => {
+    const phone = (document.getElementById("phone")?.value || "").trim();
+    if (!phone) {
+      if (verifyHelpStatus) verifyHelpStatus.textContent = t("verify_phone_required");
+      return;
+    }
+    if (verifyHelpStatus) verifyHelpStatus.textContent = t("verify_resend_sending");
+    try {
+      const res = await fetch("/api/tenants/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone }),
+      });
+      if (!res.ok) throw new Error("request failed");
+      if (verifyHelpStatus) verifyHelpStatus.textContent = t("verify_resend_sent");
+    } catch (err) {
+      if (verifyHelpStatus) verifyHelpStatus.textContent = t("verify_resend_failed");
+    }
+  });
+}

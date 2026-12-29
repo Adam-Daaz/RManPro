@@ -1,36 +1,42 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sign up — RMan</title>
+  <meta name="referrer" content="no-referrer" />
+  <title data-i18n="signup_title">إنشاء حساب — RMan</title>
+  <link rel="stylesheet" href="/css/app.css?v=__ASSET_VERSION__" />
 </head>
 <body>
   <main>
-    <h1>Sign up</h1>
+    <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-bottom:0.5rem">
+      <div id="langToggle" class="lang-picker" data-lang-picker></div>
+    </div>
+    <h1 data-i18n="signup_heading">إنشاء حساب جديد</h1>
     <div id="verifyPanel" hidden>
       <p id="verifyStatus" role="status"></p>
-      <p><a href="/login.html">Go to sign in</a></p>
+      <p><a href="/login.html" data-i18n="signup_go_login">الذهاب إلى تسجيل الدخول</a></p>
     </div>
     <form id="signupForm">
-      <input name="name" placeholder="Restaurant name" required />
-      <input name="adminName" placeholder="Admin name" required />
-      <input name="adminPhone" placeholder="Phone" required />
-      <input name="adminEmail" type="email" placeholder="Email (optional)" />
-      <input name="tablesCount" type="number" min="1" max="50" value="5" placeholder="Tables" />
-      <input name="taxRate" type="number" step="0.01" min="0" max="1" value="0.15" placeholder="Tax rate" />
-      <input name="adminPassword" type="password" placeholder="Password (8 characters or more)" required />
-      <button type="submit">Create account</button>
+      <input name="name" data-i18n="signup_restaurant_name" data-i18n-attr="placeholder:signup_restaurant_name" placeholder="اسم المطعم" required />
+      <input name="adminName" data-i18n="signup_admin_name" data-i18n-attr="placeholder:signup_admin_name" placeholder="اسم مدير الحساب" required />
+      <input name="adminPhone" data-i18n="signup_phone" data-i18n-attr="placeholder:signup_phone" placeholder="رقم الجوال" required />
+      <input name="adminEmail" type="email" data-i18n="signup_email" data-i18n-attr="placeholder:signup_email" placeholder="البريد الإلكتروني (اختياري)" />
+      <input name="tablesCount" type="number" min="1" max="50" value="5" data-i18n="signup_tables" data-i18n-attr="placeholder:signup_tables" placeholder="عدد الطاولات" />
+      <input name="taxRate" type="number" step="0.01" min="0" max="1" value="0.15" data-i18n="signup_tax_rate" data-i18n-attr="placeholder:signup_tax_rate" placeholder="نسبة الضريبة" />
+      <input name="adminPassword" type="password" data-i18n="signup_password" data-i18n-attr="placeholder:signup_password" placeholder="كلمة المرور (8 أحرف أو أكثر)" required />
+      <button type="submit" data-i18n="signup_submit">إنشاء الحساب</button>
     </form>
     <div id="status" role="status"></div>
     <form id="resendForm" hidden>
-      <h2>Did not get the email?</h2>
-      <p>Enter your phone to get a new verification link.</p>
-      <input name="phone" placeholder="Phone" required />
-      <button type="submit">Resend verification email</button>
+      <h2 data-i18n="signup_resend_heading">لم تصلك الرسالة؟</h2>
+      <p data-i18n="signup_resend_hint">أدخل رقم الجوال لتصلك رسالة تحقق جديدة.</p>
+      <input name="phone" data-i18n="signup_phone" data-i18n-attr="placeholder:signup_phone" placeholder="رقم الجوال" required />
+      <button type="submit" data-i18n="verify_resend_btn">إعادة إرسال رسالة التحقق</button>
     </form>
     <div id="resendStatus" role="status"></div>
   </main>
+  <script src="/js/i18n.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/signup.js?v=__ASSET_VERSION__" defer></script>
 </body>
 </html>

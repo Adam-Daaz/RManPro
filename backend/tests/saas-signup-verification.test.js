@@ -218,10 +218,15 @@ describe("optional email verification (Phase 13)", () => {
       const message = sendEmail.mock.calls[0][1];
       const link = `https://app.example.com/signup.html?verify=${token}`;
       expect(message.subject).toMatch(/Verify/i);
+      expect(message.subject).toContain("تأكيد بريدك");
       expect(message.text).toContain(link);
       expect(message.text).toContain(token);
+      expect(message.text).toContain("مرحباً");
+      expect(message.text).toContain("Hello,");
       expect(message.html).toContain(link);
       expect(message.html).toContain(token);
+      expect(message.html).toContain('dir="rtl"');
+      expect(message.html).toContain('dir="ltr"');
     } finally {
       if (previous === undefined) delete process.env.PUBLIC_APP_URL;
       else process.env.PUBLIC_APP_URL = previous;
