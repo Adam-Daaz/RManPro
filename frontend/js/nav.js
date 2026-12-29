@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.968.0",
+      ar: "مرونة إرسال بريد التحقق: مهلة أقصر للاتصال بخادم البريد، وإعادة محاولة واحدة عند الفشل المؤقت قبل فتح الحساب، مع بقاء قاعدة عدم القفل عند فشل الإرسال.",
+      en: "Verification mail resilience: a shorter mail server timeout and one retry on a temporary failure before the account is unlocked, while the no-lockout rule stays.",
+    },
+    {
       version: "0.967.0",
       ar: "أمان تخزين رمز التحقق: قاعدة البيانات تحفظ بصمة SHA-256 للرمز فقط، والرابط في البريد يحمل الرمز الأصلي، مع ترحيل يحوّل الرموز القديمة إلى بصمات.",
       en: "Verification token storage: the database keeps only the SHA-256 hash of the token, the mail link carries the plain token, and a migration turns pending old tokens into hashes.",

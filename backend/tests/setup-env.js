@@ -55,6 +55,8 @@ process.env.SIGNUP_IP_RATE_LIMIT_MAX = process.env.SIGNUP_IP_RATE_LIMIT_MAX || "
 process.env.SIGNUP_PHONE_RATE_LIMIT_MAX = process.env.SIGNUP_PHONE_RATE_LIMIT_MAX || "100000";
 process.env.RESEND_IP_RATE_LIMIT_MAX = process.env.RESEND_IP_RATE_LIMIT_MAX || "100000";
 process.env.RESEND_PHONE_RATE_LIMIT_MAX = process.env.RESEND_PHONE_RATE_LIMIT_MAX || "100000";
+// Verification mail retry: no real wait between attempts in tests.
+process.env.VERIFY_EMAIL_RETRY_DELAY_MS = process.env.VERIFY_EMAIL_RETRY_DELAY_MS || "1";
 // The durable per-tenant limiter counts every request in the database, and the
 // whole suite speaks as the same seeded tenant. Raise it so one suite's turns
 // do not spend another suite's budget.

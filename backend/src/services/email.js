@@ -33,7 +33,7 @@ function getSmtpConfig(smtp) {
   };
 }
 
-function readResponse(socket) {
+function readResponse(socket, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
     let buffer = "";
     const cleanup = () => {
@@ -54,13 +54,13 @@ function readResponse(socket) {
     const onTimeout = () => { cleanup(); reject(new Error("smtp timeout")); };
     socket.on("data", onData);
     socket.on("error", onError);
-    socket.setTimeout(15000, onTimeout);
+    socket.setTimeout(timeoutMs, onTimeout);
   });
 }
 
-async function command(socket, cmd) {
+async function command(socket, cmd, timeoutMs = 15000) {
   if (cmd) socket.write(cmd + "\r\n");
-  const res = await readResponse(socket);
+  const res = await readResponse(socket, timeoutMs);
   const code = Number(res.slice(0, 3));
   if (code < 200 || code >= 400) {
     throw new Error(`smtp error: ${res.trim()}`);
@@ -124,24 +124,39 @@ function buildMime({ from, to, subject, text, html, attachments }) {
   return headers + "\r\n" + parts.join("\r\n") + "\r\n";
 }
 
-function connectSocket(cfg) {
+function connectSocket(cfg, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
     const opts = { host: cfg.host, port: cfg.port };
-    if (cfg.secure || cfg.port === 465) {
-      const s = tls.connect(opts, () => resolve(s));
-      s.on("error", reject);
-    } else {
-      const s = net.connect(opts, () => resolve(s));
-      s.on("error", reject);
-    }
+    let socket;
+    const timer = setTimeout(() => {
+      reject(new Error("smtp timeout"));
+      if (socket) socket.destroy();
+    }, timeoutMs);
+    const onConnect = () => {
+      clearTimeout(timer);
+      resolve(socket);
+    };
+    socket =
+      cfg.secure || cfg.port === 465 ? tls.connect(opts, onConnect) : net.connect(opts, onConnect);
+    socket.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
   });
 }
 
-async function upgradeToTls(socket, host) {
+async function upgradeToTls(socket, host, timeoutMs = 15000) {
   const tlsSocket = tls.connect({ socket, servername: host });
   await new Promise((resolve, reject) => {
-    tlsSocket.once("secureConnect", resolve);
-    tlsSocket.once("error", reject);
+    const timer = setTimeout(() => reject(new Error("smtp timeout")), timeoutMs);
+    tlsSocket.once("secureConnect", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    tlsSocket.once("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
   });
   tlsSocket.setMaxListeners(50);
   return tlsSocket;
@@ -152,33 +167,35 @@ async function sendEmail(smtp, message) {
   if (!cfg.host) return { ok: false, skipped: true, reason: "smtp not configured" };
 
   const { to, subject, text, html, attachments } = message || {};
+  // A caller can ask for a shorter socket timeout (signup must answer fast).
+  const timeoutMs = Number(message && message.timeoutMs) > 0 ? Number(message.timeoutMs) : 15000;
   const mime = buildMime({ from: cfg.from, to, subject, text, html, attachments });
 
-  let socket = await connectSocket(cfg);
+  let socket = await connectSocket(cfg, timeoutMs);
   socket.setMaxListeners(50);
 
   try {
-    await command(socket, null); // greeting
-    const ehlo = await command(socket, "EHLO rman");
+    await command(socket, null, timeoutMs); // greeting
+    const ehlo = await command(socket, "EHLO rman", timeoutMs);
 
     // STARTTLS upgrade for plain (non-implicit-TLS) connections when offered.
     if (!(cfg.secure || cfg.port === 465) && /STARTTLS/i.test(ehlo)) {
-      await command(socket, "STARTTLS");
-      socket = await upgradeToTls(socket, cfg.host);
-      await command(socket, "EHLO rman");
+      await command(socket, "STARTTLS", timeoutMs);
+      socket = await upgradeToTls(socket, cfg.host, timeoutMs);
+      await command(socket, "EHLO rman", timeoutMs);
     }
 
     if (cfg.user) {
-      await command(socket, "AUTH LOGIN");
-      await command(socket, Buffer.from(cfg.user).toString("base64"));
-      await command(socket, Buffer.from(cfg.password || "").toString("base64"));
+      await command(socket, "AUTH LOGIN", timeoutMs);
+      await command(socket, Buffer.from(cfg.user).toString("base64"), timeoutMs);
+      await command(socket, Buffer.from(cfg.password || "").toString("base64"), timeoutMs);
     }
-    await command(socket, `MAIL FROM:<${cfg.from}>`);
-    await command(socket, `RCPT TO:<${to}>`);
-    await command(socket, "DATA");
+    await command(socket, `MAIL FROM:<${cfg.from}>`, timeoutMs);
+    await command(socket, `RCPT TO:<${to}>`, timeoutMs);
+    await command(socket, "DATA", timeoutMs);
     socket.write(mime + "\r\n.\r\n");
-    await readResponse(socket);
-    await command(socket, "QUIT");
+    await readResponse(socket, timeoutMs);
+    await command(socket, "QUIT", timeoutMs);
     return { ok: true };
   } finally {
     socket.end();

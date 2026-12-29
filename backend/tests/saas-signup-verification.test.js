@@ -263,6 +263,8 @@ describe("optional email verification (Phase 13)", () => {
     expect(res.status).toBe(201);
     expect(res.body.verification_required).toBe(false);
     expect(res.body.verification_email_sent).toBe(false);
+    // A missing SMTP is not retried.
+    expect(sendEmail).toHaveBeenCalledTimes(1);
 
     const staff = await pool.query(
       `SELECT email_verified, email_verification_token, email_verification_expires
@@ -279,15 +281,38 @@ describe("optional email verification (Phase 13)", () => {
     expect(login.status).toBe(200);
   });
 
+  it("retries a temporary send failure once, then keeps verification on", async () => {
+    const phone = newPhone();
+    const email = `retry-${phone}@example.com`;
+    sendEmail.mockClear();
+    sendEmail
+      .mockRejectedValueOnce(new Error("smtp timeout"))
+      .mockResolvedValueOnce({ ok: true });
+
+    const res = await signup({ adminPhone: phone, adminEmail: email });
+    expect(res.status).toBe(201);
+    expect(res.body.verification_required).toBe(true);
+    expect(res.body.verification_email_sent).toBe(true);
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+
+    const blocked = await request(app)
+      .post("/api/auth/login")
+      .send({ phone, password: "Password123!" });
+    expect(blocked.status).toBe(403);
+  });
+
   it("does not lock the admin when the mail send fails", async () => {
     const phone = newPhone();
     const email = `sendfail-${phone}@example.com`;
     sendEmail.mockClear();
-    sendEmail.mockRejectedValueOnce(new Error("smtp down"));
+    sendEmail
+      .mockRejectedValueOnce(new Error("smtp down"))
+      .mockRejectedValueOnce(new Error("smtp down"));
 
     const res = await signup({ adminPhone: phone, adminEmail: email });
     expect(res.status).toBe(201);
     expect(res.body.verification_required).toBe(false);
+    expect(sendEmail).toHaveBeenCalledTimes(2);
 
     const login = await request(app)
       .post("/api/auth/login")

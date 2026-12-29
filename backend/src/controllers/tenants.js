@@ -85,24 +85,35 @@ function buildVerificationEmail(token) {
   return { subject, text, html };
 }
 
-// The result is returned, not dropped: the caller decides what to do when the
-// mail was skipped (no SMTP) or failed.
+// Send with a short timeout and one retry on a temporary failure, so a slow
+// mail server cannot hold the signup answer for long. A missing SMTP is not
+// retried: another try cannot help. The result is returned, not dropped: the
+// caller decides what to do when the mail was skipped or failed.
 async function sendVerificationEmail(email, token) {
   const smtp = platformSmtpConfig();
   const { subject, text, html } = buildVerificationEmail(token);
-  // When no platform SMTP is set, platformSmtp() returns null and sendEmail
-  // answers { ok: false, skipped: true }.
-  try {
-    const result = await sendEmail(smtp, { to: email, subject, text, html });
-    if (result && result.ok === true) return { ok: true };
-    return {
-      ok: false,
-      skipped: Boolean(result && result.skipped),
-      reason: (result && result.reason) || "smtp failed",
-    };
-  } catch (err) {
-    return { ok: false, reason: (err && err.message) || "smtp failed" };
+  const timeoutMs = Number(process.env.VERIFY_EMAIL_TIMEOUT_MS) || 4000;
+  const attempts = Math.max(1, Math.trunc(Number(process.env.VERIFY_EMAIL_ATTEMPTS)) || 2);
+  const retryDelayMs = Number(process.env.VERIFY_EMAIL_RETRY_DELAY_MS) || 500;
+  let lastFailure = { ok: false, reason: "smtp failed" };
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const result = await sendEmail(smtp, { to: email, subject, text, html, timeoutMs });
+      if (result && result.ok === true) return { ok: true };
+      lastFailure = {
+        ok: false,
+        skipped: Boolean(result && result.skipped),
+        reason: (result && result.reason) || "smtp failed",
+      };
+      if (lastFailure.skipped) return lastFailure;
+    } catch (err) {
+      lastFailure = { ok: false, reason: (err && err.message) || "smtp failed" };
+    }
+    if (attempt < attempts - 1) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
   }
+  return lastFailure;
 }
 
 function parseTaxRate(value) {
