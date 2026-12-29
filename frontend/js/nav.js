@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.961.0",
+      ar: "المرحلة 22: تقوية offline replay (idempotency/conflicts).",
+      en: "Phase 22: offline replay hardening (idempotency/conflicts).",
+    },
+    {
       version: "0.960.0",
       ar: "المرحلة 21: legend للطاولات المتأخرة.",
       en: "Phase 21: late-table legend.",
