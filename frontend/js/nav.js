@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.958.0",
+      ar: "المرحلة 19: تتبع الاشتراك (يدوي) — أعمدة plan/status/expires.",
+      en: "Phase 19: manual subscription tracking (plan/status/expires columns).",
+    },
+    {
       version: "0.957.0",
       ar: "المرحلة 18: badge الإلغاء في KDS.",
       en: "Phase 18: cancellation badge in KDS.",
