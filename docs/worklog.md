@@ -1,5 +1,9 @@
 # Worklog
 
+## Restore drill: NULL restaurant_id is not an orphan (0.986.22)
+- `deployment/restore-check.sh` flagged a failed `login_attempts` row with `restaurant_id = NULL` (a login before the tenant is known) as an orphan and failed CI. The orphan check now requires a non-null `restaurant_id` that points to no restaurant.
+- Local restore drill passes: 689 rows across 13 tables, all sums match.
+
 ## Offline sale across a restaurant switch (0.986.21)
 - `offline-queue.test.js`: a sale tagged restaurant A is not sent or removed while the queue belongs to restaurant B, and uploads once when back on A; an untagged legacy entry stays pending.
 - `offline-replay.test.js`: end-to-end with two restaurants: A's offline sale never lands in B, B's own sale lands in B, and A's sale uploads to A when the token returns.

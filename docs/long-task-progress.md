@@ -17,7 +17,7 @@
 | 6 | المخزون: وصفة بمادتين، إلغاء `return` ثم `waste` ثم تكرار الإلغاء | خلص |
 | 7 | الفلوس: دفع جزئي، مقسّم، تكرار الدفعة، ضريبة شاملة ومضافة مع خصم | خلص |
 | 8 | offline وتبديل المطعم: بيعة في أ لا تُمسح ولا تُرفع على ب | خلص |
-| 9 | CI أخضر على آخر commit على `beam` | ما اتعملش |
+| 9 | CI أخضر على آخر commit على `beam` | جاري |
 
 ### الجزء ب: الواجهة (خطوات 10–16)
 
@@ -201,3 +201,11 @@
   eslint=0
   ```
 - **ملفات متغيرة:** `backend/tests/offline-queue.test.js`، `backend/tests/offline-replay.test.js`، `docs/worklog.md`، `backend/package.json` (0.986.21)، `docs/long-task-progress.md`.
+
+### الخطوة 9 — CI أخضر: جاري
+
+- **أول تشغيل لآخر commit (`73e25b7`):** الـ workflow `CI` فشل. الوظائف: `fresh-install` نجح، `test` فشل عند الخطوة 14 «Restore drill» (خطوات migrations/idempotency/tenant audit/RLS/system-pool/lint/Test نجحت). خطوات «Open issue on restore drill failure» اشتغلت (ما فتحتش issue)، والـ phone layout/E2E/shift-blind اتخطّوا.
+- **السبب (تكرار محلي):** `restore-check.sh` كان بيعدّ أي صف `restaurant_id IS NULL` orphan، و`login_attempts` فيها صف فاشل بـ `restaurant_id = NULL` (محاولة قبل معرفة المطعم) — `TENANT ISOLATION FAIL: 1 orphan login_attempts rows`.
+- **الإصلاح:** في `deployment/restore-check.sh`: الـ orphan بقى `x.restaurant_id IS NOT NULL AND r.id IS NULL` (الصف اللي مالوش مطعم مش ملك لمستأجر؛ اللي له id مش موجود هو الـ orphan).
+- **تحقق محلي:** إعادة الـ dump والاستعادة → `PASS: 689 rows across 13 tables restored in 1s, all sums match` (`exit=0`)، و`tests/restore-check-isolation.test.js` 2 passed.
+- **الخطوة الجاية:** push وانتظار CI على الـ commit الجديد.
