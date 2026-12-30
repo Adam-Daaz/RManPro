@@ -175,3 +175,11 @@
 - CSS polish for remaining page classes (audit, demo, driver, promotions, recipes, settings-operations, shifts, smtp-setup, zatca).
 - Part B complete.
 - Focused tests + lint pass.
+
+## 0.987.0 — Theme unification (commit 1/2)
+- Added tokens --card, --sidebar, --header, --input-bg, --input-border, --text-strong, --text-subtle, --link, --overlay to :root and light theme.
+- Removed hardcoded light colors from page polish CSS (steps 13-16); page backgrounds now var(--bg).
+- Inventory desktop width 1200px (mobile-first, floating add button becomes static on desktop).
+- Demo page aligned: 720px centered container, standard section styling.
+- Converted login/signup/self-order inline styles to tokens; signup now loads theme.js.
+- Focused tests + lint pass.

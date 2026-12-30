@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.0",
+      ar: "توحيد General Theme (فاتح/داكن): tokens لـ --card/--sidebar/--input-*، إزالة الألوان الثابتة من صفحات 13–16، المخزون بعرض desktop (1200px) مع mobile-first، الديمو محاذي (720px متوسط).",
+      en: "Unified general theme (light/dark): added --card/--sidebar/--input-* tokens, removed hardcoded colors from pages 13-16, inventory desktop width 1200px (mobile-first), demo aligned (720px centered).",
+    },
+    {
       version: "0.986.31",
       ar: "باقي الصفحات (25 صفحة): خلفية #f8f9fc وبطاقات بحدود مستديرة لـ audit/demo/driver/promotions/recipes/settings/shifts/smtp/zatca، اكتمال الجزء ب.",
       en: "Remaining pages (25): background #f8f9fc and rounded cards for audit/demo/driver/promotions/recipes/settings/shifts/smtp/zatca, part B complete.",

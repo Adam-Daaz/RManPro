@@ -57,6 +57,15 @@
   --danger-soft: #3a1717;
   --info: #a29bfe;
   --info-soft: #1e1b3a;
+  --card: #1e1b36;
+  --sidebar: #13102a;
+  --header: #1a1635;
+  --input-bg: #241f4a;
+  --input-border: #3a3560;
+  --text-strong: #ffffff;
+  --text-subtle: #b8b2ae;
+  --link: #a29bfe;
+  --overlay: rgba(0,0,0,0.5);
 
   --radius: 14px;
   --radius-sm: 10px;
@@ -104,6 +113,15 @@
   --danger-soft: #fdeaea;
   --info: #4931d9;
   --info-soft: #eceafd;
+  --card: #ffffff;
+  --sidebar: #1a193b;
+  --header: #ffffff;
+  --input-bg: #ffffff;
+  --input-border: #d1d5db;
+  --text-strong: #1a193b;
+  --text-subtle: #6b7280;
+  --link: #4338ca;
+  --overlay: rgba(0,0,0,0.35);
   --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
   --shadow: 0 2px 10px rgba(28, 25, 23, 0.07);
   --shadow-lg: 0 10px 30px rgba(28, 25, 23, 0.1);
@@ -2045,52 +2063,17 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
   .kds-page .kds-column-title { text-align: start; }
 }
 
-/* ── Step 13: inventory (mobile) + materials polish ─────────────────────── */
-.inventory-page { background: #f5f7fc; }
-.inventory-page .max { max-width: 480px; margin: 0 auto; padding: 0 0 80px; }
-.inventory-page .ui-tabs { gap: 8px; padding: 0 12px; margin: 12px 0; }
-.inventory-page .ui-tab { min-height: 40px; padding: 0 16px; border-radius: 999px; border: none; background: #ffffff; color: #1b1c34; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
-.inventory-page .ui-tab[aria-selected="true"],
-.inventory-page .ui-tab.active { background: #23223f; color: #ffffff; }
-.inventory-page .section { background: #ffffff; border-radius: 14px; border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.05); margin: 0 12px 12px; }
-.inventory-page .section h2 { color: #b82c16; border-bottom: none; font-size: 1rem; }
-.inventory-page input[type="search"],
-.inventory-page .inv-search { width: 100%; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 12px; background: #ffffff; font-size: 0.95rem; }
-/* Expiring-soon card rows */
-.inventory-page #expiringBody tr { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; margin: 6px 0; background: #ffffff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); border: none; }
-.inventory-page #expiringBody td { border: none; padding: 0; }
-.inventory-page #expiringBody .low { color: #b82c16; font-weight: 700; }
-/* Floating add button */
-.inventory-page .inv-add-float { position: fixed; left: 12px; right: 12px; bottom: 12px; min-height: 48px; border-radius: 12px; background: #453ccd; color: #ffffff; font-weight: 700; border: none; box-shadow: 0 4px 12px rgba(69,60,205,0.35); }
+/* ── Theme unification: token-based page polish (light + dark) ───────────── */
 
-.materials-page { background: #f4f5f8; }
-.materials-page .section { border-radius: 12px; }
-.materials-page .btn { border-radius: 10px; }
-
-/* ── Step 14: dashboard + tables-qr polish ──────────────────────────────── */
-.dashboard-page { background: #f8f9fc; }
-.dashboard-page .metric { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
-.dashboard-page .metric-value { color: #1b1c34; }
-.dashboard-page .card { border-radius: 14px; border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
-.tables-qr-page { background: #f0f2f5; }
-.tables-qr-page .card { border-radius: 12px; }
-.tables-qr-page .grid .card { border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-
-/* ── Step 15: menu-admin + orders + customers + reservations polish ────── */
+/* Page backgrounds inherit from body (var(--bg)); no hardcoded light colors. */
+.inventory-page,
+.materials-page,
+.dashboard-page,
+.tables-qr-page,
 .menu-admin-page,
 .orders-page,
 .customers-page,
-.reservations-page { background: #f8f9fc; }
-.menu-admin-page .card,
-.orders-page .card,
-.customers-page .card,
-.reservations-page .card { border-radius: 14px; border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
-.menu-admin-page .metric,
-.orders-page .metric,
-.customers-page .metric,
-.reservations-page .metric { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; }
-
-/* ── Step 16: remaining pages polish ────────────────────────────────────── */
+.reservations-page,
 .audit-page,
 .demo-page,
 .driver-page,
@@ -2099,7 +2082,48 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .settings-operations-page,
 .shifts-page,
 .smtp-setup-page,
-.zatca-page { background: #f8f9fc; }
+.zatca-page { background: var(--bg); }
+
+/* Inventory: mobile-first; desktop gets normal width */
+.inventory-page .max { max-width: 1200px; margin: 0 auto; padding: 0 12px 80px; }
+@media (max-width: 767px) {
+  .inventory-page .max { padding: 0 0 80px; }
+  .inventory-page .ui-tabs { gap: 8px; padding: 0 12px; margin: 12px 0; }
+}
+.inventory-page .ui-tab { min-height: 40px; padding: 0 16px; border-radius: 999px; border: none; background: var(--card); color: var(--text); font-weight: 700; box-shadow: var(--shadow-sm); }
+.inventory-page .ui-tab[aria-selected="true"],
+.inventory-page .ui-tab.active { background: var(--accent); color: var(--accent-on); }
+.inventory-page .section { background: var(--card); border-radius: 14px; border: 1px solid var(--border); box-shadow: var(--shadow-sm); margin: 0 12px 12px; }
+.inventory-page .section h2 { color: var(--danger); border-bottom: none; font-size: 1rem; }
+.inventory-page input[type="search"],
+.inventory-page .inv-search { width: 100%; padding: 10px 14px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--input-bg); color: var(--text); font-size: 0.95rem; }
+.inventory-page #expiringBody tr { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; margin: 6px 0; background: var(--card); border-radius: 12px; box-shadow: var(--shadow-sm); border: 1px solid var(--border); }
+.inventory-page #expiringBody td { border: none; padding: 0; }
+.inventory-page #expiringBody .low { color: var(--danger); font-weight: 700; }
+.inventory-page .inv-add-float { position: fixed; left: 12px; right: 12px; bottom: 12px; min-height: 48px; border-radius: 12px; background: var(--accent); color: var(--accent-on); font-weight: 700; border: none; box-shadow: var(--shadow); }
+@media (min-width: 768px) {
+  .inventory-page .inv-add-float { position: static; margin: 12px; width: auto; }
+}
+
+.materials-page .section { border-radius: 12px; }
+.materials-page .btn { border-radius: 10px; }
+
+.dashboard-page .metric { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-sm); }
+.dashboard-page .metric-value { color: var(--text-strong); }
+.dashboard-page .card { border-radius: 14px; border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+
+.tables-qr-page .card { border-radius: 12px; border: 1px solid var(--border); }
+.tables-qr-page .grid .card { box-shadow: var(--shadow-sm); }
+
+.menu-admin-page .card,
+.orders-page .card,
+.customers-page .card,
+.reservations-page .card { border-radius: 14px; border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+.menu-admin-page .metric,
+.orders-page .metric,
+.customers-page .metric,
+.reservations-page .metric { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+
 .audit-page .card,
 .demo-page .card,
 .driver-page .card,
@@ -2108,4 +2132,10 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .settings-operations-page .card,
 .shifts-page .card,
 .smtp-setup-page .card,
-.zatca-page .card { border-radius: 14px; border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+.zatca-page .card { border-radius: 14px; border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+
+/* Demo page alignment */
+.demo-page .max { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+.demo-page .section { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-sm); padding: 20px; }
+.demo-page .demo-banner { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+
