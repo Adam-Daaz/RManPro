@@ -2089,3 +2089,23 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .orders-page .metric,
 .customers-page .metric,
 .reservations-page .metric { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; }
+
+/* ── Step 16: remaining pages polish ────────────────────────────────────── */
+.audit-page,
+.demo-page,
+.driver-page,
+.promotions-page,
+.recipes-page,
+.settings-operations-page,
+.shifts-page,
+.smtp-setup-page,
+.zatca-page { background: #f8f9fc; }
+.audit-page .card,
+.demo-page .card,
+.driver-page .card,
+.promotions-page .card,
+.recipes-page .card,
+.settings-operations-page .card,
+.shifts-page .card,
+.smtp-setup-page .card,
+.zatca-page .card { border-radius: 14px; border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }

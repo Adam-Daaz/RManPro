@@ -170,3 +170,8 @@
 ## 0.986.30 — Step 15: menu-admin + orders + customers + reservations
 - CSS polish for .menu-admin-page, .orders-page, .customers-page, .reservations-page (background #f8f9fc, rounded cards).
 - Focused tests + lint pass.
+
+## 0.986.31 — Step 16: remaining pages
+- CSS polish for remaining page classes (audit, demo, driver, promotions, recipes, settings-operations, shifts, smtp-setup, zatca).
+- Part B complete.
+- Focused tests + lint pass.

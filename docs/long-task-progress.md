@@ -29,7 +29,7 @@
 | 13 | inventory + materials | خلص (0.986.28) |
 | 14 | dashboard + tables-qr | خلص (0.986.29) |
 | 15 | menu-admin + orders + customers + reservations | خلص (0.986.30) |
-| 16 | باقي الصفحات (25 صفحة HTML) | ما اتعملش |
+| 16 | باقي الصفحات (25 صفحة HTML) | خلص (0.986.31) |
 
 ## سجل التنفيذ
 

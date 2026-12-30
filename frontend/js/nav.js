@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.31",
+      ar: "باقي الصفحات (25 صفحة): خلفية #f8f9fc وبطاقات بحدود مستديرة لـ audit/demo/driver/promotions/recipes/settings/shifts/smtp/zatca، اكتمال الجزء ب.",
+      en: "Remaining pages (25): background #f8f9fc and rounded cards for audit/demo/driver/promotions/recipes/settings/shifts/smtp/zatca, part B complete.",
+    },
+    {
       version: "0.986.30",
       ar: "القوائم والطلبات والعملاء والحجوزات: خلفية #f8f9fc وبطاقات بحدود مستديرة، تناسق مع التصميم.",
       en: "Menu-admin, orders, customers, reservations: background #f8f9fc and rounded cards, design consistency.",
