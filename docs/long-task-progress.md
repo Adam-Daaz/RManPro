@@ -246,6 +246,8 @@
   - `frontend/js/i18n.js`: مفاتيح جديدة `kds_col_new`، `kds_col_preparing`، `kds_col_ready`، `kds_late_badge`، `kds_age_minutes` بعربي/إنجليزي/أردو.
 - **الفحوص:** `frontend-syntax` + `frontend-pages` + `i18n-keys` + `i18n-completeness`.
 - **ملفات متغيرة:** `frontend/css/app.css`، `frontend/js/kds.js`، `frontend/js/i18n.js`، `frontend/js/nav.js` (changelog)، `docs/worklog.md`، `backend/package.json` (0.986.25)، هذا الملف.
+- **لقطات الشاشة (توقف التسليم بعد الخطوة 11):** شغّلنا `ui-screenshots.yml` على `ea72327`: التشغيل [52770800056](https://github.com/Adam-Daaz/RManPro/actions/runs/52770800056) نجح، والأرتيفاكت `ui-shots-part-b-10-11-ea72327d166ec10ca8401f10dbd13918e2421aa4` (92 صورة عربي/إنجليزي، ديسكتوب/موبايل، وبيانات الرحلات الثلاثة: 5 + 1 + 3 نقرات وكلها ناجحة). راجعنا `pos` و`kds` بالثيم الغامق من الأرتيفاكت وبالفاتح من متصفح المعاينة (ديسكتوب 1366 وموبايل 390)؛ لقطة الفاتح للديسكتوب أظهرت إطار حول عنوان الطاولة، فصلّحناه في `5ab2adc` (`border: 0` على `#selectedTableLabel`).
+- **الـ CI:** `ba21bb7` (الخطوة 10) و`ea72327` (الخطوة 11) خضراوين.
 
 ## حالة الجزء أ (خطوات 1–9)
 
