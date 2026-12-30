@@ -2044,3 +2044,25 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
   .kds-page .header h1 { font-size: 1.5rem; flex: 1 0 100%; }
   .kds-page .kds-column-title { text-align: start; }
 }
+
+/* ── Step 13: inventory (mobile) + materials polish ─────────────────────── */
+.inventory-page { background: #f5f7fc; }
+.inventory-page .max { max-width: 480px; margin: 0 auto; padding: 0 0 80px; }
+.inventory-page .ui-tabs { gap: 8px; padding: 0 12px; margin: 12px 0; }
+.inventory-page .ui-tab { min-height: 40px; padding: 0 16px; border-radius: 999px; border: none; background: #ffffff; color: #1b1c34; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.inventory-page .ui-tab[aria-selected="true"],
+.inventory-page .ui-tab.active { background: #23223f; color: #ffffff; }
+.inventory-page .section { background: #ffffff; border-radius: 14px; border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.05); margin: 0 12px 12px; }
+.inventory-page .section h2 { color: #b82c16; border-bottom: none; font-size: 1rem; }
+.inventory-page input[type="search"],
+.inventory-page .inv-search { width: 100%; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 12px; background: #ffffff; font-size: 0.95rem; }
+/* Expiring-soon card rows */
+.inventory-page #expiringBody tr { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; margin: 6px 0; background: #ffffff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); border: none; }
+.inventory-page #expiringBody td { border: none; padding: 0; }
+.inventory-page #expiringBody .low { color: #b82c16; font-weight: 700; }
+/* Floating add button */
+.inventory-page .inv-add-float { position: fixed; left: 12px; right: 12px; bottom: 12px; min-height: 48px; border-radius: 12px; background: #453ccd; color: #ffffff; font-weight: 700; border: none; box-shadow: 0 4px 12px rgba(69,60,205,0.35); }
+
+.materials-page { background: #f4f5f8; }
+.materials-page .section { border-radius: 12px; }
+.materials-page .btn { border-radius: 10px; }

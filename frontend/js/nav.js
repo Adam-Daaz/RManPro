@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.28",
+      ar: "المخزون والخامات: تصميم موبايل للمخزون (تبويبات pill، بحث، بطاقة «قَرّبت تخلص»، زر عائم «إضافة خامة») وتنسيق مواد (خلفية #f4f5f8، بطاقات).",
+      en: "Inventory + materials: mobile inventory layout (pill tabs, search, “expiring soon” cards, floating “add item” button) and materials polish (background #f4f5f8, cards).",
+    },
+    {
       version: "0.986.27",
       ar: "الدخول والتسجيل وطلب العميل (QR): تصميم حسب الـ Mockup — عنوان «أهلاً بيك»، زر دخول بنفسجي ورابط «مطعم جديد؟ سجّل»، بطاقة registration بأسلوب موحّد، وطلب العميل: عنوان «طاولة N»، أزرار «نادي الويتر/هات الحساب»، كروت منيو بزر +، وزر عائم «شوف طلبك (N) - المجموع». قواعد Forgorms: Enter يحفظ، Esc يقفل، كيبورد أرقام، خطأ تحت الحقل، الإدخال لا يُمسح، زر الحفظ يتقفل أثناء الإرسال.",
       en: "Login, signup and self-order (QR): layout per the mockup — “Welcome back” title, purple sign-in button with a “New restaurant? Sign up” link, a unified signup card, and self-order: “Table N” title, “Call waiter / Get bill” buttons, menu cards with a + button, and a floating “View your order (N) - total” button. Form rules: Enter saves, Esc closes, numeric keyboards, error under the field, input preserved, save button disabled while submitting.",
