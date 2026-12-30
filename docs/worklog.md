@@ -142,3 +142,9 @@
 - KDS: renderBoard as 3 columns (جديد/بيتحضر/جاهز للتقديم) (0.986.10); order cards with colored header bars + full-width footer buttons (0.986.11).
 - KDS: 3 columns now independent flex containers (no grid holes/gaps between columns of different heights) (0.986.12). Verified via jsdom: 3 columns, colored header bars (statusColors bg), full-width footer buttons (flex:1).
 - Tests after each change: frontend-pages (103 pass), frontend-syntax (43 pass), i18n (10 pass). Chromium unavailable for screenshots.
+
+## 0.986.26 — Review/simplification of POS and KDS (steps 10–11)
+- CSS: removed duplicate Phase 2/3 rules superseded by the mockup alignment blocks (`.pos-page .max/.pos-grid/.section/.pos-context/.pos-table-chip/.pos-menu-tools/.pos-menu-tabs/.menu-grid`, `.kds-page .max/.header/.header h1/.refresh-btn/.order-card`); merged two missing properties (`flex-wrap` on `.pos-table-chip`, `flex: 1` on `.kds-page .header h1`).
+- JS (kds.js): removed unused `age` variable; removed unnecessary `card.style.borderColor = ""`; simplified ticket-prep style to `font-size` only.
+- Renamed comments (Phase 2/3 → POS/KDS; dropped "step 10/11" from headings).
+- No IDs or tests changed. Focused tests + lint pass; CI on `c15f5b4` green.

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.26",
+      ar: "مراجعة/تبسيط تغييرات الكاشير والمطبخ: حذف قواعد CSS مكررة (Phase 2/3) التي تكررها كتلة mockup، وتبسيط JS (متغير غير مستخدم، إزالة borderColor غير ضروري).",
+      en: "Review/simplification of the POS and KDS changes: removed duplicate CSS rules (Phase 2/3) superseded by the mockup alignment block, and simplified JS (unused variable, unnecessary borderColor reset).",
+    },
+    {
       version: "0.986.25",
       ar: "المطبخ: تصميم حسب الـ Mockup — 3 أعمدة (جديد / يتحضر / جاهز للتقديم)، رأس كارت ملوّن برقم الطلب والوقت، زرار واحد داكن للخطوة الجاية في كل كارت، والطلب المتأخر رأسه أحمر ومكتوب «متأخر» مع الدقائق.",
       en: "KDS: layout per the mockup — 3 columns (New / Preparing / Ready to serve), a colored ticket header with the order number and age, one dark next-step button per card, and a late ticket gets a red header marked Late with the minutes.",
