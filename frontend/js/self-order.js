@@ -18,10 +18,8 @@
 
   if (cartToggleBtn) {
     cartToggleBtn.addEventListener("click", () => {
-      const panel = document.getElementById("cartItems");
-      if (!panel) return;
-      panel.hidden = !panel.hidden;
-      cartToggleBtn.setAttribute("aria-expanded", String(!panel.hidden));
+      cartItemsEl.hidden = !cartItemsEl.hidden;
+      cartToggleBtn.setAttribute("aria-expanded", String(!cartItemsEl.hidden));
     });
   }
 
@@ -40,11 +38,9 @@
   }
 
   function renderTableLabel() {
-    if (tableLabelId) {
-      tableLabel.textContent = t("table_label", { id: tableLabelId });
-    } else {
-      tableLabel.textContent = t("self_order_title");
-    }
+    tableLabel.textContent = tableLabelId
+      ? t("table_label", { id: tableLabelId })
+      : t("self_order_title");
   }
 
   // Written out, not built from the status name: the i18n check reads keys.
@@ -113,10 +109,10 @@
     bar.style.cssText = "display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0;";
     const kinds = ["waiter", "bill", "water", "help"];
     const labels = {
-      waiter: t("service_waiter") || "طلب نادل",
-      bill: t("service_bill") || "طلب حساب",
-      water: t("service_water") || "طلب ماء",
-      help: t("service_help") || "مساعدة",
+      waiter: t("service_waiter"),
+      bill: t("service_bill"),
+      water: t("service_water"),
+      help: t("service_help"),
     };
     kinds.forEach((kind) => {
       const btn = document.createElement("button");
@@ -284,8 +280,7 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message || "order failed");
       cartEl.style.display = "none";
-      const panel = document.getElementById("cartItems");
-      if (panel) panel.hidden = true;
+      cartItemsEl.hidden = true;
       Object.keys(cart).forEach((k) => delete cart[k]);
       confirmedOrder = data.order;
       renderConfirmation();

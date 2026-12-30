@@ -72,9 +72,10 @@
     }
   }
 
+  const submitBtn = document.getElementById("signupSubmitBtn");
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const submitBtn = document.getElementById("signupSubmitBtn");
     if (submitBtn) submitBtn.disabled = true;
     const fd = new FormData(form);
     const body = {
@@ -105,10 +106,10 @@
         status.textContent = tr("signup_done", "Account created. You can sign in now.");
       }
     } catch (err) {
-      if (submitBtn) submitBtn.disabled = false;
       status.textContent = err.message;
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
-    if (submitBtn) submitBtn.disabled = false;
   });
 
   if (resendForm) {

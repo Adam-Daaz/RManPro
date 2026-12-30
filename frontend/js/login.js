@@ -5,6 +5,7 @@ const msg = document.getElementById("msg");
 const verifyHelp = document.getElementById("verifyHelp");
 const resendVerifyBtn = document.getElementById("resendVerifyBtn");
 const verifyHelpStatus = document.getElementById("verifyHelpStatus");
+const submitBtn = document.getElementById("loginSubmitBtn");
 
 // The version lives in backend/package.json and is read from /api/version.
 async function loadVersion() {
@@ -33,10 +34,8 @@ const HOME_BY_ROLE = {
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const submitBtn = document.getElementById("loginSubmitBtn");
   if (submitBtn) submitBtn.disabled = true;
-  const formData = new FormData(form);
-  const obj = Object.fromEntries(formData.entries());
+  const obj = Object.fromEntries(new FormData(form).entries());
   msg.textContent = "";
   msg.className = "";
   try {
@@ -46,6 +45,20 @@ form.addEventListener("submit", async (e) => {
       body: JSON.stringify(obj),
     });
     const data = await res.json();
+    if (res.ok) {
+      localStorage.setItem("access_token", data.access_token);
+      localStorage.setItem("refresh_token", data.refresh_token);
+      localStorage.setItem("user", JSON.stringify(data.user || {}));
+      if (data.user?.restaurant?.currency && window.RManI18n?.setCurrency) {
+        window.RManI18n.setCurrency(data.user.restaurant.currency);
+      }
+      if (data.user?.theme === "light" || data.user?.theme === "dark") {
+        localStorage.setItem("rman-theme", data.user.theme);
+      }
+      window.location.href = HOME_BY_ROLE[data.user?.role] || "/pos.html";
+      return;
+    }
+    if (submitBtn) submitBtn.disabled = false;
     if (res.status === 409 && data.error?.code === "restaurant_required") {
       const select = document.getElementById("restaurant_id");
       const field = document.getElementById("restaurantField");
@@ -58,34 +71,15 @@ form.addEventListener("submit", async (e) => {
           select.appendChild(opt);
         });
         field.hidden = false;
-        if (submitBtn) submitBtn.disabled = false;
-        msg.className = "error";
-        msg.textContent = data.error?.message || t("login_failed");
       }
+    } else if (data.error?.code === "email_verification_required") {
+      msg.className = "error";
+      msg.textContent = t("verify_required_msg");
+      if (verifyHelp) verifyHelp.hidden = false;
       return;
     }
-    if (res.ok) {
-      localStorage.setItem("access_token", data.access_token);
-      localStorage.setItem("refresh_token", data.refresh_token);
-      localStorage.setItem("user", JSON.stringify(data.user || {}));
-      if (data.user && data.user.restaurant && data.user.restaurant.currency && window.RManI18n && window.RManI18n.setCurrency) {
-        window.RManI18n.setCurrency(data.user.restaurant.currency);
-      }
-      // The saved per-user theme wins over the device default.
-      if (data.user && (data.user.theme === "light" || data.user.theme === "dark")) {
-        localStorage.setItem("rman-theme", data.user.theme);
-      }
-      const role = data.user?.role;
-      window.location.href = HOME_BY_ROLE[role] || "/pos.html";
-    } else {
-      if (submitBtn) submitBtn.disabled = false;
-      msg.className = "error";
-      msg.textContent = data.error?.message || t("login_failed");
-      if (data.error?.code === "email_verification_required") {
-        msg.textContent = t("verify_required_msg");
-        if (verifyHelp) verifyHelp.hidden = false;
-      }
-    }
+    msg.className = "error";
+    msg.textContent = data.error?.message || t("login_failed");
   } catch (err) {
     if (submitBtn) submitBtn.disabled = false;
     msg.className = "error";
@@ -96,9 +90,7 @@ form.addEventListener("submit", async (e) => {
 
 // Esc closes the verification help panel.
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && verifyHelp && !verifyHelp.hidden) {
-    verifyHelp.hidden = true;
-  }
+  if (e.key === "Escape" && verifyHelp && !verifyHelp.hidden) verifyHelp.hidden = true;
 });
 
 // A locked admin can request a new verification mail without leaving the page.
