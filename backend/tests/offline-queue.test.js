@@ -320,7 +320,7 @@ describe("OfflineQueue restaurant switch", () => {
     expect(qA2.getPending()).toHaveLength(0);
   });
 
-  it("leaves a legacy entry with no restaurant tag pending on another restaurant", async () => {
+  it("parks a legacy entry with no restaurant tag as failed so it frees the queue", async () => {
     global.localStorage.setItem(
       "rman-offline-queue",
       JSON.stringify([
@@ -334,12 +334,18 @@ describe("OfflineQueue restaurant switch", () => {
         },
       ])
     );
-    const q = new OfflineQueue({ restaurantId: "b0000000-0000-0000-0000-000000000002" });
+    const q = new OfflineQueue({ restaurantId: "b0000000-0000-0000-0000-000000000002", maxEntries: 1 });
     let calls = 0;
     q.setCheckoutProcessor(async () => { calls++; });
     expect(await q.sync()).toEqual({ synced: 0, failed: 0 });
     expect(calls).toBe(0);
-    expect(q.getPending()).toHaveLength(1);
+    expect(q.getPending()).toHaveLength(0);
+    expect(q.getFailed()).toHaveLength(1);
+    expect(q.getFailed()[0].client_uuid).toBe("legacy-1");
+    expect(q.getFailed()[0].last_error).toMatch(/restaurant/);
+    // The cashier can remove it on purpose, and a new sale is accepted.
+    q.removeFailed("legacy-1");
+    expect(q.enqueueCheckout({ clientUuid: "new-sale" }).ok).toBe(true);
   });
 });
 

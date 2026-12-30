@@ -211,6 +211,20 @@
 - **بعد الـ push (`ddf7198`):** تشغيل CI رقم [52745183154](https://github.com/Adam-Daaz/RManPro/actions/runs/52745183154) — `test => success` و`fresh-install => success`، بكل الخطوات: migrations، idempotency، tenant audit، RLS، system-pool، lint، Test، Restore drill، Phone layout، E2E، Shift blind.
 - **ملفات متغيرة:** `deployment/restore-check.sh`، `docs/worklog.md`، `backend/package.json` (0.986.22)، `docs/long-task-progress.md`.
 
+## مراجعة الجزء أ — تنفيذ الاقتراحات (0.986.23)
+
+بعد اكتمال الجزء أ راجعنا التغييرات وطبّقنا 5 اقتراحات قبل بدء الجزء ب:
+
+1. **نافذة القفل تبدأ بعد آخر نجاح:** استعلام القفل في `auth.js` يعد الفشل بعد آخر نجاح لنفس (رقم + IP) داخل 15 دقيقة. 4 فشل + نجاح + فشل = فشل واحد، والإضافة في `tests/auth-lockout.test.js` عدّت.
+2. **تحذير عند فشل فحص القفل:** الـ `catch` الفاضي بقى يسجّل `console.warn` برسالة الخطأ.
+3. **قائمة صريحة للجداول المسموح فيها بمطعم NULL:** `restore-check.sh` فيها `NULL_TENANT_TABLES="error_log login_attempts"` وباقي الجداول بتعتبر NULL orphan؛ اختبار جديد في `restore-check-isolation.test.js` و`sh -n` عدّى.
+4. **بيعة offline قديمة بدون وسم:** `sync()` في `offline-queue.js` ينقلها لقائمة الفشل (تظهر للكاشير، ممكن يمسحها، وتفري مساحة الـ100) بدل ما تفضل معلّقة للأبد؛ الاختبار اتحدث وعدّى.
+5. **فهرس `login_attempts`:** هجرة جديدة `database/118_login_attempts_phone_ip_idx.sql` + إضافتها في `migrate.sh`، وتُطبقت محليًا (`idx_login_attempts_phone_ip_created`).
+
+- **تحديث العزل:** بند الـ allowlist للاستعلام الجديد (`auth.js:c197f2e43503`) وتوليد التقريرين؛ `tenant-audit.js --pass` أخضر (861 statements، 0 unallowed).
+- **الاختبارات:** `auth-lockout` + `offline-queue` + `restore-check-isolation` + `tenant-audit`: 32 passed؛ `npm run lint` نظيف.
+- **الملفات:** `backend/src/controllers/auth.js`، `backend/tests/auth-lockout.test.js`، `backend/tests/offline-queue.test.js`، `backend/tests/restore-check-isolation.test.js`، `frontend/js/offline-queue.js`، `deployment/restore-check.sh`، `database/118_login_attempts_phone_ip_idx.sql`، `database/migrate.sh`، `backend/scripts/tenant-audit-allowlist.json`، التقريران، `frontend/js/nav.js` (changelog)، `docs/worklog.md`، `backend/package.json` (0.986.23)، هذا الملف.
+
 ## حالة الجزء أ (خطوات 1–9)
 
 كل خطوات الجزء أ خلصت: 1 خط الأساس، 2 فحص العزل، 3 اختبار XFF، 4 اختبارات القفل، 5 الاختبارات الفاشلة، 6 المخزون، 7 الفلوس، 8 الـ offline وتبديل المطعم، 9 CI أخضر.

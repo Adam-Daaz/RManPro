@@ -41,10 +41,17 @@ async function login(req, res) {
   const userAgent = req.headers ? (req.headers["user-agent"] || null) : null;
 
   try {
+    // Count only the failures after the last success for this phone + IP: a
+    // successful login clears the lockout window, so 4 failures + a success +
+    // 1 failure is not 5 in a row.
     const recent = await systemPool.query(
       `SELECT COUNT(*)::int AS c FROM login_attempts
         WHERE phone = $1 AND successful = FALSE
-          AND created_at > now() - interval '15 minutes'
+          AND created_at > GREATEST(
+            now() - interval '15 minutes',
+            COALESCE((SELECT MAX(created_at) FROM login_attempts
+                       WHERE phone = $1 AND successful = TRUE
+                         AND (ip IS NOT DISTINCT FROM $2::inet)), '-infinity'::timestamptz))
           AND (ip IS NOT DISTINCT FROM $2::inet)`,
       [phone, ip]
     );
@@ -53,7 +60,10 @@ async function login(req, res) {
         error: { code: "locked_out", message: "too many failed attempts; try again later" },
       });
     }
-  } catch (err) { /* ignore */ }
+  } catch (err) {
+    // Fail open on a database error, but say so instead of hiding it.
+    console.warn(`login lockout check failed: ${err && err.message}`);
+  }
   // Phone is the login name and is unique inside a restaurant. While one
   // restaurant exists the lookup is unique on its own; a second tenant makes it
   // ambiguous, so the caller must then name the restaurant instead of logging

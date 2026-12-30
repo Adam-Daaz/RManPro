@@ -18,6 +18,13 @@ describe("restore drill tenant isolation (Phase 20)", () => {
     expect(source).not.toContain("FROM orders o LEFT JOIN restaurants r ON r.id = o.restaurant_id");
   });
 
+  it("allows a NULL restaurant_id only in the named tables", () => {
+    const source = fs.readFileSync(SCRIPT, "utf8");
+    expect(source).toContain('NULL_TENANT_TABLES="error_log login_attempts"');
+    // Every other tenant table treats a NULL restaurant_id as an orphan.
+    expect(source).toContain('ORPHAN_WHERE="r.id IS NULL"');
+  });
+
   it("is valid POSIX shell", () => {
     expect(() => execFileSync("sh", ["-n", SCRIPT], { stdio: "pipe" })).not.toThrow();
   });

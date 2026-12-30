@@ -219,4 +219,20 @@ describe("restaurant selection", () => {
     expect(r.status).toBe(200);
     expect(r.body.user.restaurant_id).toBe(restaurantId);
   });
+
+  it("resets the failed-attempt window after a successful login", async () => {
+    const ip = "198.51.100.201";
+    const failing = (password) => {
+      const body = { phone, password };
+      if (password !== "wrong") body.restaurant_id = restaurantId;
+      return request(app).post("/api/auth/login").set("X-Forwarded-For", ip).send(body);
+    };
+    for (let i = 0; i < 4; i++) {
+      expect((await failing("wrong")).status).toBe(401);
+    }
+    expect((await failing(realPassword)).status).toBe(200);
+    // One failure after the success is the first of a new window, not the fifth.
+    expect((await failing("wrong")).status).toBe(401);
+    expect((await failing(realPassword)).status).toBe(200);
+  });
 });

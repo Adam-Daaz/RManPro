@@ -202,12 +202,17 @@ if [ -z "$TENANT_TABLES" ]; then
   FAIL=$((FAIL + 1))
   printf 'TENANT ISOLATION FAIL: could not list tenant tables\n'
 fi
+# Tables that may hold rows with no tenant: a failed login before the tenant
+# is known, and the platform-wide error log. In every other tenant table a
+# NULL restaurant_id is an orphan too. Keep this list in sync with migrations.
+NULL_TENANT_TABLES="error_log login_attempts"
 for t in $TENANT_TABLES; do
-  # A row with no restaurant_id is not owned by a tenant (login attempts before
-  # the tenant is known, global error rows); only a set id that points nowhere
-  # is an orphan.
+  case " $NULL_TENANT_TABLES " in
+    *" $t "*) ORPHAN_WHERE="x.restaurant_id IS NOT NULL AND r.id IS NULL" ;;
+    *)         ORPHAN_WHERE="r.id IS NULL" ;;
+  esac
   ORPHAN=$(psql "$TARGET_URL" -X -q -v ON_ERROR_STOP=1 -tA -c \
-    "SELECT count(*) FROM \"$t\" x LEFT JOIN restaurants r ON r.id = x.restaurant_id WHERE x.restaurant_id IS NOT NULL AND r.id IS NULL" 2>/dev/null || echo 0)
+    "SELECT count(*) FROM \"$t\" x LEFT JOIN restaurants r ON r.id = x.restaurant_id WHERE $ORPHAN_WHERE" 2>/dev/null || echo 0)
   if [ "$ORPHAN" != "0" ]; then
     FAIL=$((FAIL + 1))
     printf 'TENANT ISOLATION FAIL: %s orphan %s rows\n' "$ORPHAN" "$t"

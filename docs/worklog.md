@@ -1,5 +1,14 @@
 # Worklog
 
+## Part A review suggestions applied (0.986.23)
+- Login lockout: the failed-attempt count now starts after the last success for the same phone + IP (4 failures + a success + 1 failure no longer locks). A successful login therefore resets the window. New test in `auth-lockout.test.js`.
+- Lockout check errors: the empty `catch` now logs `console.warn` with the error message, so a broken check is visible in the server log.
+- Offline queue: a legacy pending entry with no restaurant tag can never upload safely, so `sync()` now parks it in the failed list (visible to the cashier, removable, frees the 100 cap) instead of keeping it pending forever. Test updated in `offline-queue.test.js`.
+- Restore drill: the orphan check uses an explicit list `NULL_TENANT_TABLES="error_log login_attempts"`; every other tenant table treats a NULL `restaurant_id` as an orphan. Test added in `restore-check-isolation.test.js`.
+- Migration `118_login_attempts_phone_ip_idx.sql`: index `login_attempts (phone, ip, created_at DESC)` for the lockout lookup; added to `migrate.sh`. Applied locally (118 migrations).
+- Tenant audit allowlist entry updated for the new lockout query hash (`auth.js:c197f2e43503`); reports regenerated; audit green (861 statements, 0 unallowed).
+- Tests: `auth-lockout`, `offline-queue`, `restore-check-isolation`, `tenant-audit` — 32 passed. `npm run lint` clean.
+
 ## Restore drill: NULL restaurant_id is not an orphan (0.986.22)
 - `deployment/restore-check.sh` flagged a failed `login_attempts` row with `restaurant_id = NULL` (a login before the tenant is known) as an orphan and failed CI. The orphan check now requires a non-null `restaurant_id` that points to no restaurant.
 - Local restore drill passes: 689 rows across 13 tables, all sums match.

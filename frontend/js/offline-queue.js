@@ -153,8 +153,20 @@ class OfflineQueue {
     this.syncing = true;
     try {
       const now = Date.now();
-      // Never upload another restaurant's sale, and never guess the restaurant
-      // of a legacy entry that has no tag: leave it pending on this device.
+      // A legacy entry with no restaurant tag can never be uploaded safely, so
+      // it must not sit in pending forever and take room in the 100 cap. Park
+      // it as failed so the cashier sees it and can delete it on purpose.
+      if (this.restaurantId) {
+        const legacy = this.pending.filter((e) => !e.restaurant_id);
+        if (legacy.length > 0) {
+          this.pending = this.pending.filter((e) => e.restaurant_id);
+          for (const e of legacy) {
+            this.failed.push({ ...e, status: "failed", last_error: "no restaurant tag: cannot upload safely" });
+          }
+          this.save();
+        }
+      }
+      // Never upload another restaurant's sale.
       const due = this.pending.filter((e) => (e.next_attempt_at || 0) <= now &&
         (!this.restaurantId || (e.restaurant_id && e.restaurant_id === this.restaurantId)));
       if (due.length === 0) return { synced: 0, failed: 0 };

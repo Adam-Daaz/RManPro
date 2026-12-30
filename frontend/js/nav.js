@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.23",
+      ar: "مراجعة الجزء أ: نجاح الدخول يبدأ نافذة قفل جديدة (4 فشل + نجاح + فشل لا يقفل)، تحذير في سجل الخادم عند فشل فحص القفل، فهرس جديد لمحاولات الدخول (هجرة 118)، فحص الاستعادة يسمح بمطعم فارغ في جدولين فقط، والبيعة القديمة بدون وسم مطعم تنتقل لقائمة الفشل ليراها الكاشير.",
+      en: "Part A review: a successful login starts a new lockout window (4 failures + success + 1 failure does not lock), the server logs a warning when the lockout check fails, a new login_attempts index (migration 118), the restore drill allows a NULL restaurant_id only in two named tables, and a legacy untagged offline sale moves to the failed list so the cashier sees it.",
+    },
+    {
       version: "0.986.22",
       ar: "إصلاح: فحص الاستعادة ما يعتبرش صف بمطعم NULL (محاولة دخول قبل معرفة المطعم) يتيمًا؛ اختبارات واستعادة محلية وسي آي أخضر.",
       en: "Fix: restore drill no longer treats a NULL restaurant_id row (a login before the tenant is known) as an orphan; tests, local restore and CI pass.",

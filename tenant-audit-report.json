@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T11:33:01.198Z",
+  "generatedAt": "2026-12-30T13:27:38.238Z",
   "files": 130,
   "statements": 861,
   "counts": {
@@ -321,24 +321,24 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/auth.js:6648fd8e7874",
+      "id": "backend/src/controllers/auth.js:c197f2e43503",
       "file": "backend/src/controllers/auth.js",
-      "line": 45,
+      "line": 48,
       "function": "login",
       "class": "REVIEW",
       "tables": [
         "login_attempts"
       ],
-      "sql": "SELECT COUNT(*)::int AS c FROM login_attempts WHERE phone = $1 AND successful = FALSE AND created_at > now() - interval '15 minutes' AND (ip IS NOT DISTINCT FROM $2::inet)",
-      "hash": "6648fd8e7874",
+      "sql": "SELECT COUNT(*)::int AS c FROM login_attempts WHERE phone = $1 AND successful = FALSE AND created_at > GREATEST( now() - interval '15 minutes', COALESCE((SELECT MAX(created_at) FROM login_attempts WHERE phone = $1 AND successful = TRUE A...",
+      "hash": "c197f2e43503",
       "reason": "no tenant filter in the literal, but restaurant_id appears at line 29 in login; confirm the statement is covered",
       "allowed": true,
-      "allowReason": "Login lockout before the tenant is known: counts failed login_attempts for one phone + IP across tenants (same cross-tenant login path as the staff lookup by phone). It returns only a count, reads no tenant data, and is keyed by the phone the caller is trying to log in with. Making it tenant-scoped would let an attacker rotate IPs per restaurant or hide attempts; the lockout is per phone + IP on purpose."
+      "allowReason": "Login lockout before the tenant is known: counts failed login_attempts for one phone + IP across tenants, starting after the last success for that phone + IP in the last 15 minutes (same cross-tenant login path as the staff lookup by phone). It returns only a count, reads no tenant data, and is keyed by the phone the caller is trying to log in with. Making it tenant-scoped would let an attacker rotate IPs per restaurant or hide attempts; the lockout is per phone + IP on purpose. Indexed by idx_login_attempts_phone_ip_created (migration 118)."
     },
     {
       "id": "backend/src/controllers/auth.js:ec939f77bccc",
       "file": "backend/src/controllers/auth.js",
-      "line": 64,
+      "line": 74,
       "function": "login",
       "class": "SCOPED",
       "tables": [
@@ -354,7 +354,7 @@
     {
       "id": "backend/src/controllers/auth.js:733936033e7f",
       "file": "backend/src/controllers/auth.js",
-      "line": 77,
+      "line": 87,
       "function": "login",
       "class": "SCOPED",
       "tables": [
@@ -369,7 +369,7 @@
     {
       "id": "backend/src/controllers/auth.js:733936033e7f",
       "file": "backend/src/controllers/auth.js",
-      "line": 111,
+      "line": 121,
       "function": "login",
       "class": "SCOPED",
       "tables": [
@@ -384,7 +384,7 @@
     {
       "id": "backend/src/controllers/auth.js:47457a47f553",
       "file": "backend/src/controllers/auth.js",
-      "line": 120,
+      "line": 130,
       "function": "login",
       "class": "SCOPED",
       "tables": [
@@ -399,7 +399,7 @@
     {
       "id": "backend/src/controllers/auth.js:b5aa7eba17dc",
       "file": "backend/src/controllers/auth.js",
-      "line": 190,
+      "line": 200,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -415,7 +415,7 @@
     {
       "id": "backend/src/controllers/auth.js:57a3ca6417b1",
       "file": "backend/src/controllers/auth.js",
-      "line": 196,
+      "line": 206,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -431,7 +431,7 @@
     {
       "id": "backend/src/controllers/auth.js:68487786e551",
       "file": "backend/src/controllers/auth.js",
-      "line": 222,
+      "line": 232,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -446,7 +446,7 @@
     {
       "id": "backend/src/controllers/auth.js:bbf93b3cba21",
       "file": "backend/src/controllers/auth.js",
-      "line": 228,
+      "line": 238,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -461,7 +461,7 @@
     {
       "id": "backend/src/controllers/auth.js:98211cde77d8",
       "file": "backend/src/controllers/auth.js",
-      "line": 248,
+      "line": 258,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -476,7 +476,7 @@
     {
       "id": "backend/src/controllers/auth.js:3874da83d929",
       "file": "backend/src/controllers/auth.js",
-      "line": 272,
+      "line": 282,
       "function": "me",
       "class": "SCOPED",
       "tables": [
@@ -492,7 +492,7 @@
     {
       "id": "backend/src/controllers/auth.js:f78492d3891d",
       "file": "backend/src/controllers/auth.js",
-      "line": 358,
+      "line": 368,
       "function": "updateTheme",
       "class": "SCOPED",
       "tables": [
@@ -507,7 +507,7 @@
     {
       "id": "backend/src/controllers/auth.js:c36d3d5be678",
       "file": "backend/src/controllers/auth.js",
-      "line": 384,
+      "line": 394,
       "function": "updateEmail",
       "class": "SCOPED",
       "tables": [
@@ -522,7 +522,7 @@
     {
       "id": "backend/src/controllers/auth.js:f55a02faa4d5",
       "file": "backend/src/controllers/auth.js",
-      "line": 396,
+      "line": 406,
       "function": "updateEmail",
       "class": "REVIEW",
       "tables": [
@@ -530,14 +530,14 @@
       ],
       "sql": "SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE AND id <> $2 LIMIT 1",
       "hash": "f55a02faa4d5",
-      "reason": "no tenant filter in the literal, but restaurant_id appears at line 385 in updateEmail; confirm the statement is covered",
+      "reason": "no tenant filter in the literal, but restaurant_id appears at line 395 in updateEmail; confirm the statement is covered",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/auth.js:a75d42354b3d",
       "file": "backend/src/controllers/auth.js",
-      "line": 423,
+      "line": 433,
       "function": "sendMyEmailVerification",
       "class": "SCOPED",
       "tables": [
