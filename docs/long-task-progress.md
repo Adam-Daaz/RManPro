@@ -10,7 +10,7 @@
 | # | الخطوة | الحالة |
 |---|--------|--------|
 | 1 | خط الأساس: قاعدة اختبار جديدة فاضية، `migrate.sh --with-seed`، `npm test` و`npm run lint`، اتصال `rman_app` | خلص |
-| 2 | فحص العزل: `tenant-audit.js --pass` بعد إرجاع التقريرين بـ git، وشرح أمان استعلام `auth.js` | ما اتعملش |
+| 2 | فحص العزل: `tenant-audit.js --pass` بعد إرجاع التقريرين بـ git، وشرح أمان استعلام `auth.js` | خلص |
 | 3 | اختبار XFF في `auth-lockout.test.js`: `host(ip)` ومحاكاة proxy واحد | ما اتعملش |
 | 4 | اختبارات القفل: 5 محاولات من IPs مختلفة، ورقم في مطعمين | ما اتعملش |
 | 5 | الاختبارات الفاشلة: `reservation-followups`، PDF (Node 24)، ZATCA production | ما اتعملش |
@@ -59,3 +59,25 @@
   ```
 - **الفاشل:** `tests/tenant-audit.test.js` — «the static tenant audit passes with the real source tree»: `1 new REVIEW/UNSCOPED statement(s) backend/src/controllers/auth.js:6648fd8e7874`. (ده موضوع الخطوة 2.)
 - **الملفات المتغيرة:** `docs/long-task-progress.md`، `docs/worklog.md`، `backend/package.json` (0.986.14).
+
+### الخطوة 2 — فحص العزل: خلص
+
+- **الأمر:** `git checkout -- tenant-audit-report.md tenant-audit-report.json` ثم `node backend/scripts/tenant-audit.js --pass` من جذر المستودع.
+- **النتيجة الأولى (من أول تشغيلة):** فشل `exit=1`:
+  ```
+  statements 861: scoped 775, review 70, unscoped 16
+  unallowed unscoped: 0 (allowlist 69)
+  wrote tenant-audit-report.md and tenant-audit-report.json
+  tenant audit failed: 1 new REVIEW/UNSCOPED statement(s)
+    backend/src/controllers/auth.js:6648fd8e7874
+  ```
+- **السبب:** استعلام `SELECT COUNT(*) FROM login_attempts WHERE phone = $1 AND successful = FALSE AND created_at > now() - interval '15 minutes' AND (ip IS NOT DISTINCT FROM $2::inet)` في `login` (سطر 29–33 من `auth.js`) مش في تقرير الأساس.
+- **ليـه آمن:** الاستعلام بيتنفذ قبل ما نعرف المطعم (زي استعلام `staff` بالهاتف). مقيد بالهاتف + الـ IP، وبيرجع عدد بس مش بيانات مطعم. القفل مقصود يكون على (هاتف + IP) عبر المطاعم؛ لو قيّدناه بـ `restaurant_id` المحاولات تفوت من مطاعم تانية. سجّلناه في `backend/scripts/tenant-audit-allowlist.json` بسبب واضح، وأعدنا توليد التقريرين.
+- **بعد الإصلاح:** من أول تشغيلة بعد التقرير المتسجل: `statements 861: scoped 775, review 70, unscoped 16` / `unallowed unscoped: 0 (allowlist 70)` — `exit=0`.
+- **آخر 10 أسطر من ناتج التشغيلة النهائية:**
+  ```
+  statements 861: scoped 775, review 70, unscoped 16
+  unallowed unscoped: 0 (allowlist 70)
+  wrote tenant-audit-report.md and tenant-audit-report.json
+  ```
+- **الملفات المتغيرة:** `backend/scripts/tenant-audit-allowlist.json`، `tenant-audit-report.md`، `tenant-audit-report.json`، `docs/worklog.md`، `backend/package.json` (0.986.15)، `docs/long-task-progress.md`.

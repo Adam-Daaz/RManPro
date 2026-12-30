@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-29T12:53:10.306Z",
+  "generatedAt": "2026-12-30T11:33:01.198Z",
   "files": 130,
-  "statements": 859,
+  "statements": 861,
   "counts": {
-    "SCOPED": 774,
-    "REVIEW": 69,
+    "SCOPED": 775,
+    "REVIEW": 70,
     "UNSCOPED": 16
   },
-  "allowlistEntries": 69,
+  "allowlistEntries": 70,
   "unallowedUnscoped": 0,
   "findings": [
     {
@@ -321,9 +321,24 @@
       "allowReason": ""
     },
     {
+      "id": "backend/src/controllers/auth.js:6648fd8e7874",
+      "file": "backend/src/controllers/auth.js",
+      "line": 45,
+      "function": "login",
+      "class": "REVIEW",
+      "tables": [
+        "login_attempts"
+      ],
+      "sql": "SELECT COUNT(*)::int AS c FROM login_attempts WHERE phone = $1 AND successful = FALSE AND created_at > now() - interval '15 minutes' AND (ip IS NOT DISTINCT FROM $2::inet)",
+      "hash": "6648fd8e7874",
+      "reason": "no tenant filter in the literal, but restaurant_id appears at line 29 in login; confirm the statement is covered",
+      "allowed": true,
+      "allowReason": "Login lockout before the tenant is known: counts failed login_attempts for one phone + IP across tenants (same cross-tenant login path as the staff lookup by phone). It returns only a count, reads no tenant data, and is keyed by the phone the caller is trying to log in with. Making it tenant-scoped would let an attacker rotate IPs per restaurant or hide attempts; the lockout is per phone + IP on purpose."
+    },
+    {
       "id": "backend/src/controllers/auth.js:ec939f77bccc",
       "file": "backend/src/controllers/auth.js",
-      "line": 39,
+      "line": 64,
       "function": "login",
       "class": "SCOPED",
       "tables": [
@@ -337,31 +352,46 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/auth.js:e42b8203166f",
+      "id": "backend/src/controllers/auth.js:733936033e7f",
       "file": "backend/src/controllers/auth.js",
-      "line": 52,
+      "line": 77,
       "function": "login",
       "class": "SCOPED",
       "tables": [
         "login_attempts"
       ],
-      "sql": "INSERT INTO login_attempts (restaurant_id, phone, successful) VALUES (NULL, $1, FALSE)",
-      "hash": "e42b8203166f",
+      "sql": "INSERT INTO login_attempts (restaurant_id, phone, ip, user_agent, successful) VALUES (NULL, $1, $2::inet, $3, FALSE)",
+      "hash": "733936033e7f",
       "reason": "",
       "allowed": false,
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/auth.js:e42b8203166f",
+      "id": "backend/src/controllers/auth.js:733936033e7f",
       "file": "backend/src/controllers/auth.js",
-      "line": 78,
+      "line": 111,
       "function": "login",
       "class": "SCOPED",
       "tables": [
         "login_attempts"
       ],
-      "sql": "INSERT INTO login_attempts (restaurant_id, phone, successful) VALUES (NULL, $1, FALSE)",
-      "hash": "e42b8203166f",
+      "sql": "INSERT INTO login_attempts (restaurant_id, phone, ip, user_agent, successful) VALUES (NULL, $1, $2::inet, $3, FALSE)",
+      "hash": "733936033e7f",
+      "reason": "",
+      "allowed": false,
+      "allowReason": ""
+    },
+    {
+      "id": "backend/src/controllers/auth.js:47457a47f553",
+      "file": "backend/src/controllers/auth.js",
+      "line": 120,
+      "function": "login",
+      "class": "SCOPED",
+      "tables": [
+        "staff"
+      ],
+      "sql": "UPDATE staff SET failed_login_attempts = $1, locked_until = $2, updated_at = now() WHERE id = $3 AND restaurant_id = $4",
+      "hash": "47457a47f553",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -369,7 +399,7 @@
     {
       "id": "backend/src/controllers/auth.js:b5aa7eba17dc",
       "file": "backend/src/controllers/auth.js",
-      "line": 147,
+      "line": 190,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -385,7 +415,7 @@
     {
       "id": "backend/src/controllers/auth.js:57a3ca6417b1",
       "file": "backend/src/controllers/auth.js",
-      "line": 153,
+      "line": 196,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -401,7 +431,7 @@
     {
       "id": "backend/src/controllers/auth.js:68487786e551",
       "file": "backend/src/controllers/auth.js",
-      "line": 179,
+      "line": 222,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -414,16 +444,16 @@
       "allowReason": ""
     },
     {
-      "id": "backend/src/controllers/auth.js:cda399292622",
+      "id": "backend/src/controllers/auth.js:bbf93b3cba21",
       "file": "backend/src/controllers/auth.js",
-      "line": 185,
+      "line": 228,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
         "login_attempts"
       ],
-      "sql": "INSERT INTO login_attempts (restaurant_id, phone, successful) VALUES ($1, $2, TRUE)",
-      "hash": "cda399292622",
+      "sql": "INSERT INTO login_attempts (restaurant_id, phone, ip, user_agent, successful) VALUES ($1, $2, $3::inet, $4, TRUE)",
+      "hash": "bbf93b3cba21",
       "reason": "",
       "allowed": false,
       "allowReason": ""
@@ -431,7 +461,7 @@
     {
       "id": "backend/src/controllers/auth.js:98211cde77d8",
       "file": "backend/src/controllers/auth.js",
-      "line": 205,
+      "line": 248,
       "function": "completeLogin",
       "class": "SCOPED",
       "tables": [
@@ -446,7 +476,7 @@
     {
       "id": "backend/src/controllers/auth.js:3874da83d929",
       "file": "backend/src/controllers/auth.js",
-      "line": 229,
+      "line": 272,
       "function": "me",
       "class": "SCOPED",
       "tables": [
@@ -462,7 +492,7 @@
     {
       "id": "backend/src/controllers/auth.js:f78492d3891d",
       "file": "backend/src/controllers/auth.js",
-      "line": 315,
+      "line": 358,
       "function": "updateTheme",
       "class": "SCOPED",
       "tables": [
@@ -477,7 +507,7 @@
     {
       "id": "backend/src/controllers/auth.js:c36d3d5be678",
       "file": "backend/src/controllers/auth.js",
-      "line": 341,
+      "line": 384,
       "function": "updateEmail",
       "class": "SCOPED",
       "tables": [
@@ -492,7 +522,7 @@
     {
       "id": "backend/src/controllers/auth.js:f55a02faa4d5",
       "file": "backend/src/controllers/auth.js",
-      "line": 353,
+      "line": 396,
       "function": "updateEmail",
       "class": "REVIEW",
       "tables": [
@@ -500,14 +530,14 @@
       ],
       "sql": "SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE AND id <> $2 LIMIT 1",
       "hash": "f55a02faa4d5",
-      "reason": "no tenant filter in the literal, but restaurant_id appears at line 342 in updateEmail; confirm the statement is covered",
+      "reason": "no tenant filter in the literal, but restaurant_id appears at line 385 in updateEmail; confirm the statement is covered",
       "allowed": false,
       "allowReason": ""
     },
     {
       "id": "backend/src/controllers/auth.js:a75d42354b3d",
       "file": "backend/src/controllers/auth.js",
-      "line": 380,
+      "line": 423,
       "function": "sendMyEmailVerification",
       "class": "SCOPED",
       "tables": [

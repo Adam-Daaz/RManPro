@@ -1,5 +1,9 @@
 # Worklog
 
+## Tenant audit: allowlist the login lockout count (0.986.15)
+- Added allowlist entry `backend/src/controllers/auth.js:6648fd8e7874`: the failed `login_attempts` count runs before the tenant is known and is keyed by phone + IP (same cross-tenant login path as the staff lookup). It returns only a count and reads no tenant data.
+- Regenerated `tenant-audit-report.md/json` with the entry. `tenant-audit.js --pass` exits 0 from a restored report.
+
 ## Phase 0 — long task baseline (0.986.14)
 - Fresh empty database `rman_longtask` (owner restaurant_user), then `migrate.sh --with-seed` (all 117 migrations applied, exit 0). `rman_app` connects and is not a superuser.
 - Lint: clean (exit 0).

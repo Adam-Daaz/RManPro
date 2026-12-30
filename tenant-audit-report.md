@@ -1,14 +1,14 @@
 # Tenant audit report (generated)
 
-Scanned 130 files in `backend/src`: **859 statements** touch a tenant table.
+Scanned 130 files in `backend/src`: **861 statements** touch a tenant table.
 
 | Class | Count | Meaning |
 |---|---|---|
-| SCOPED | 774 | filters or inserts `restaurant_id` |
-| REVIEW | 69 | primary-key lookup or run-time WHERE; needs the named guard |
+| SCOPED | 775 | filters or inserts `restaurant_id` |
+| REVIEW | 70 | primary-key lookup or run-time WHERE; needs the named guard |
 | UNSCOPED | 16 | no tenant filter in the statement |
 
-Allowlist: 69 entries. Unallowed UNSCOPED: **0**.
+Allowlist: 70 entries. Unallowed UNSCOPED: **0**.
 
 ## Findings by file
 
@@ -16,7 +16,7 @@ Allowlist: 69 entries. Unallowed UNSCOPED: **0**.
 |---|---|---|---|---|---|
 | `backend/src/controllers/aggregators.js` | 19 | 13 | 6 | 0 | 0 |
 | `backend/src/controllers/audit.js` | 1 | 1 | 0 | 0 | 0 |
-| `backend/src/controllers/auth.js` | 13 | 12 | 1 | 0 | 0 |
+| `backend/src/controllers/auth.js` | 15 | 13 | 2 | 0 | 0 |
 | `backend/src/controllers/branches.js` | 5 | 5 | 0 | 0 | 0 |
 | `backend/src/controllers/budgets.js` | 10 | 10 | 0 | 0 | 0 |
 | `backend/src/controllers/cancel-reasons.js` | 4 | 4 | 0 | 0 | 0 |
@@ -119,7 +119,8 @@ Allowlist: 69 entries. Unallowed UNSCOPED: **0**.
 | High (read) | `backend/src/controllers/aggregators.js:257` | intakeOrder | aggregator_channels | no tenant filter in the literal, but restaurant_id appears at line 257 in intakeOrder; confirm the statement is covered | `SELECT id, restaurant_id, branch_id, is_enabled FROM aggregator_channels WHERE provider = $1 AND api_key_hash = $2` |
 | High (read) | `backend/src/controllers/aggregators.js:366` | queueStatusPush | aggregator_orders | primary-key lookup in queueStatusPush; nearest restaurant_id mention at line 366 | `SELECT a.id, a.restaurant_id FROM aggregator_orders a WHERE a.order_id = $1 AND a.status = 'accepted' ORDER BY a.created_at DESC LIMIT 1` |
 | High (read) | `backend/src/controllers/aggregators.js:400` | pushPending | aggregator_channels, aggregator_orders, aggregator_status_pushes | filter built at run time in pushPending; confirm the added condition includes restaurant_id | `SELECT p.id, p.restaurant_id, p.status, p.attempts, a.external_order_id, c.provider, c.webhook_url, c.webhook_token FROM aggregator_status_pushes p JOIN aggregator_orders a ON a.id = p.aggregator_order_id JOIN aggregator_channels c ON c....` |
-| High (read) | `backend/src/controllers/auth.js:353` | updateEmail | staff | no tenant filter in the literal, but restaurant_id appears at line 342 in updateEmail; confirm the statement is covered | `SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE AND id <> $2 LIMIT 1` |
+| High (read) | `backend/src/controllers/auth.js:45` | login | login_attempts | no tenant filter in the literal, but restaurant_id appears at line 29 in login; confirm the statement is covered | `SELECT COUNT(*)::int AS c FROM login_attempts WHERE phone = $1 AND successful = FALSE AND created_at > now() - interval '15 minutes' AND (ip IS NOT DISTINCT FROM $2::inet)` |
+| High (read) | `backend/src/controllers/auth.js:396` | updateEmail | staff | no tenant filter in the literal, but restaurant_id appears at line 385 in updateEmail; confirm the statement is covered | `SELECT 1 FROM staff WHERE lower(email) = $1 AND role = 'admin' AND is_active = TRUE AND id <> $2 LIMIT 1` |
 | High (read) | `backend/src/controllers/email-schedules.js:244` | processDueSchedules | email_schedules | statement built by a helper in processDueSchedules; the checker reads the literal, not the assembled string. confirm the helper adds restaurant_id before this runs | `SELECT * FROM email_schedules WHERE enabled = true AND next_run_at IS NOT NULL AND next_run_at <= $1 ORDER BY next_run_at LIMIT $2` |
 | High (read) | `backend/src/controllers/inventory.js:285` | expireExpiredLots | inventory_lots | filter built at run time in expireExpiredLots; confirm the added condition includes restaurant_id | `SELECT l.id, l.inventory_item_id, l.branch_id, l.remaining_qty, l.unit_cost FROM inventory_lots l ? FOR UPDATE` |
 | High (read) | `backend/src/controllers/inventory.js:491` | listInventory | inventory_items | filter built at run time in listInventory; confirm the added condition includes restaurant_id | `SELECT COUNT(*)::int AS c FROM inventory_items i ? ?` |
@@ -173,6 +174,7 @@ The scan is static: it proves a filter is in the statement, not that every route
 
 | Statement | Reason |
 |---|---|
+| `backend/src/controllers/auth.js:6648fd8e7874` | Login lockout before the tenant is known: counts failed login_attempts for one phone + IP across tenants (same cross-tenant login path as the staff lookup by phone). It returns only a count, reads no tenant data, and is keyed by the phone the caller is trying to log in with. Making it tenant-scoped would let an attacker rotate IPs per restaurant or hide attempts; the lockout is per phone + IP on purpose. |
 | `backend/src/controllers/email-schedules.js:b5770c9ad73a` | Scheduler: finds due email schedules for every tenant. Uses systemPool (Phase 13 allowlist), then works per tenant. |
 | `backend/src/controllers/inventory.js:7a96537543f8` | Scheduler: runExpirySweep lists restaurants and calls expireExpiredLots per tenant. Uses systemPool (Phase 13 allowlist). |
 | `backend/src/lib/error-log.js:4c64b4326dd5` | Global retention: deletes old error rows across tenants. Administration path, uses systemPool (Phase 13 allowlist). |

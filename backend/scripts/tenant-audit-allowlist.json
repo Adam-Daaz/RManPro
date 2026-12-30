@@ -1,6 +1,10 @@
 {
   "entries": [
     {
+      "id": "backend/src/controllers/auth.js:6648fd8e7874",
+      "reason": "Login lockout before the tenant is known: counts failed login_attempts for one phone + IP across tenants (same cross-tenant login path as the staff lookup by phone). It returns only a count, reads no tenant data, and is keyed by the phone the caller is trying to log in with. Making it tenant-scoped would let an attacker rotate IPs per restaurant or hide attempts; the lockout is per phone + IP on purpose."
+    },
+    {
       "id": "backend/src/controllers/email-schedules.js:b5770c9ad73a",
       "reason": "Scheduler: finds due email schedules for every tenant. Uses systemPool (Phase 13 allowlist), then works per tenant."
     },
