@@ -2066,3 +2066,12 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .materials-page { background: #f4f5f8; }
 .materials-page .section { border-radius: 12px; }
 .materials-page .btn { border-radius: 10px; }
+
+/* ── Step 14: dashboard + tables-qr polish ──────────────────────────────── */
+.dashboard-page { background: #f8f9fc; }
+.dashboard-page .metric { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+.dashboard-page .metric-value { color: #1b1c34; }
+.dashboard-page .card { border-radius: 14px; border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+.tables-qr-page { background: #f0f2f5; }
+.tables-qr-page .card { border-radius: 12px; }
+.tables-qr-page .grid .card { border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }

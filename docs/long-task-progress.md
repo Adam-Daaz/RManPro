@@ -27,7 +27,7 @@
 | 11 | KDS: 3 أعمدة، زرار واحد للخطوة الجاية، المتأخر أحمر ومكتوب «متأخر» — **توقف وتسليم صور 10 و11** | خلص |
 | 12 | login + signup + self-order + قواعد الفورمات | خلص (0.986.27) |
 | 13 | inventory + materials | خلص (0.986.28) |
-| 14 | dashboard + tables-qr | ما اتعملش |
+| 14 | dashboard + tables-qr | خلص (0.986.29) |
 | 15 | menu-admin + orders + customers + reservations | ما اتعملش |
 | 16 | باقي الصفحات (25 صفحة HTML) | ما اتعملش |
 

@@ -161,3 +161,8 @@
 - materials.html: background #f4f5f8 + card polish via CSS scoped to .materials-page.
 - i18n: inv_title simplified + inv_search_placeholder (ar/en/ur).
 - Focused tests + lint pass.
+
+## 0.986.29 — Step 14: dashboard + tables-qr
+- dashboard.html: background #f8f9fc, rounded metric/card polish via CSS scoped to .dashboard-page.
+- tables-qr.html: background #f0f2f5, rounded QR card polish via CSS scoped to .tables-qr-page.
+- Focused tests + lint pass.
