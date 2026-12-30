@@ -14,7 +14,7 @@
 | 3 | اختبار XFF في `auth-lockout.test.js`: `host(ip)` ومحاكاة proxy واحد | خلص |
 | 4 | اختبارات القفل: 5 محاولات من IPs مختلفة، ورقم في مطعمين | خلص |
 | 5 | الاختبارات الفاشلة: `reservation-followups`، PDF (Node 24)، ZATCA production | خلص |
-| 6 | المخزون: وصفة بمادتين، إلغاء `return` ثم `waste` ثم تكرار الإلغاء | ما اتعملش |
+| 6 | المخزون: وصفة بمادتين، إلغاء `return` ثم `waste` ثم تكرار الإلغاء | خلص |
 | 7 | الفلوس: دفع جزئي، مقسّم، تكرار الدفعة، ضريبة شاملة ومضافة مع خصم | ما اتعملش |
 | 8 | offline وتبديل المطعم: بيعة في أ لا تُمسح ولا تُرفع على ب | ما اتعملش |
 | 9 | CI أخضر على آخر commit على `beam` | ما اتعملش |
@@ -149,3 +149,22 @@
   tax exit=0                    Tests: 20 passed, 20 total
   ```
 - **ملفات متغيرة:** `docs/worklog.md`، `backend/package.json` (0.986.18)، `docs/long-task-progress.md`.
+
+### الخطوة 6 — المخزون: خلص
+
+- **الاختبارات الموجودة:** `cancel-multi-ingredient.test.js` (طبق فيه مادتين مباشرتين + صلصة بمادة ثالثة) و`ledger-cancel.test.js` و`validations-waste.test.js` — كلها عدّت قبل التعديل: 6 + 6 + 11.
+- **الإضافة:** اختبار في `cancel-multi-ingredient.test.js`: إلغاء `return` على طبق بكمية 2 (– كل مادة ترجع مرة واحدة والمخزون يرجع لأصله)، بعده محاولة `waste` ثم محاولة `return` تاني → 200 بدون أي حركة جديدة في الـ ledger والكمية ما اتغيرتش (ما تتكررش ولا مادة).
+- **الكود:** ما احتاجش تعديل، ولا migration جديدة.
+- **الأمر:** `npm test -- --runInBand tests/cancel-multi-ingredient.test.js` — `exit=0`.
+- **آخر 10 أسطر:**
+  ```
+      ✓ return gives one refund row per ingredient and stock back (101 ms)
+      ✓ waste writes one informational row per ingredient and keeps the stock down (78 ms)
+      ✓ a partial return splits every ingredient between stock and waste (84 ms)
+      ✓ a repeated cancel changes nothing and raises no 500 (85 ms)
+      ✓ a repeated waste-only cancel changes nothing either (67 ms)
+      ✓ a return cancel followed by waste and return retries changes nothing (74 ms)
+      ✓ cancelling an unconfirmed order with no disposition behaves as keep (31 ms)
+  Tests:       7 passed, 7 total
+  ```
+- **ملفات متغيرة:** `backend/tests/cancel-multi-ingredient.test.js`، `docs/worklog.md`، `backend/package.json` (0.986.19)، `docs/long-task-progress.md`.

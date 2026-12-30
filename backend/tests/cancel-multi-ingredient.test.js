@@ -295,6 +295,25 @@ describe("cancel a line with two ingredients and a sub-recipe", () => {
     expect(await stock()).toEqual(stockAfterFirst);
   });
 
+  it("a return cancel followed by waste and return retries changes nothing", async () => {
+    const before = await stock();
+    const { orderId, lineId } = await confirmedOrder(2);
+    const first = await cancelLine(orderId, lineId, { disposition: "return" });
+    expect(first.status).toBe(200);
+    const stockAfterFirst = await stock();
+    const rowsAfterFirst = (await ledger(orderId)).length;
+    // Stock is back to where it started: every material was returned once.
+    for (const id of ids()) expect(stockAfterFirst[id]).toBeCloseTo(before[id], 3);
+
+    const againWaste = await cancelLine(orderId, lineId, { disposition: "waste" });
+    expect(againWaste.status).toBe(200);
+    const againReturn = await cancelLine(orderId, lineId, { disposition: "return" });
+    expect(againReturn.status).toBe(200);
+
+    expect((await ledger(orderId)).length).toBe(rowsAfterFirst);
+    expect(await stock()).toEqual(stockAfterFirst);
+  });
+
   it("cancelling an unconfirmed order with no disposition behaves as keep", async () => {
     const before = await stock();
     const created = await request(app)

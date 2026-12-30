@@ -1,5 +1,8 @@
 # Worklog
 
+## Inventory cancel: retry after return (0.986.19)
+- Added a `cancel-multi-ingredient` case: after a `return` cancel, retries with `waste` then `return` write no new ledger rows and leave stock unchanged. Existing tests already cover return, waste, partial return and repeated cancels for a two-material recipe.
+
 ## Long task step 5: named failing tests re-run (0.986.18)
 - On Node 24.22.1, `reservation-followups` (3), `pl-period` (4, PDF), `recipes-costing` (6, PDF), `recall-report` (7, PDF), `zatca-live` (5), `invoices` (12), `regressions` (14, ZATCA mode/onboarding) and `tax` (20) all pass. No code change.
 
