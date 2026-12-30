@@ -66,6 +66,11 @@
   --text-subtle: #b8b2ae;
   --link: #a29bfe;
   --overlay: rgba(0,0,0,0.5);
+  --primary: var(--accent);
+  --success: var(--ok);
+  --warning: var(--warn);
+  --danger-on: #ffffff;
+  --danger-strong: #b91c1c;
 
   --radius: 14px;
   --radius-sm: 10px;
@@ -122,6 +127,11 @@
   --text-subtle: #6b7280;
   --link: #4338ca;
   --overlay: rgba(0,0,0,0.35);
+  --primary: var(--accent);
+  --success: var(--ok);
+  --warning: var(--warn);
+  --danger-on: #ffffff;
+  --danger-strong: #7f1d1d;
   --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
   --shadow: 0 2px 10px rgba(28, 25, 23, 0.07);
   --shadow-lg: 0 10px 30px rgba(28, 25, 23, 0.1);
@@ -292,11 +302,11 @@ button:disabled {
 
 .btn-danger {
   background: var(--danger);
-  color: #fff;
+  color: var(--danger-on);
 }
 .btn-danger:hover {
-  background: #991b1b;
-  color: #fff;
+  background: var(--danger-strong);
+  color: var(--danger-on);
 }
 
 .btn-sm {
@@ -1083,7 +1093,7 @@ td.empty,
 .rman-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--overlay);
   backdrop-filter: blur(2px);
   z-index: 1000;
   opacity: 0;
@@ -1337,7 +1347,7 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--overlay);
   display: none;
 }
 .rman-nav-backdrop.open {
@@ -1695,7 +1705,7 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 }
 
 /* Shared modal dialog */
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 60; }
+.modal { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 60; }
 .modal.hidden { display: none !important; }
 .modal-card { background: var(--surface); border-radius: 8px; padding: 1rem; max-width: 900px; width: 100%; max-height: 90vh; overflow: auto; }
 /* Shared kit: tabs, toolbars, search, table scroll, error and icon buttons. */
@@ -1860,7 +1870,7 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .pos-page .pos-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .pos-page .pos-heading h3 { margin: 0; font-size: 1.05rem; }
 .pos-page .pos-context .section { margin-bottom: 0; }
-.pos-page .pos-tag { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; background: var(--primary); color: #fff; font-weight: 700; font-size: 0.85rem; }
+.pos-page .pos-tag { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; background: var(--primary); color: var(--accent-on); font-weight: 700; font-size: 0.85rem; }
 .pos-page .table-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
 .pos-page .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
 .pos-page .legend-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
@@ -1899,7 +1909,7 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .pos-page .pos-summary .summary-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 0.9rem; }
 .pos-page .pos-summary .summary-row.grand { font-weight: 700; font-size: 1.05rem; }
 .pos-page .pos-paybar { position: sticky; bottom: 0; background: var(--card); padding: 10px 0; display: flex; gap: 8px; flex-wrap: wrap; }
-.pos-page .mobile-cart-bar { display: none; position: fixed; bottom: 12px; left: 12px; right: 12px; min-height: 48px; border-radius: var(--radius); background: var(--primary); color: #fff; border: none; font-weight: 700; z-index: 50; align-items: center; justify-content: space-between; padding: 0 14px; gap: 10px; }
+.pos-page .mobile-cart-bar { display: none; position: fixed; bottom: 12px; left: 12px; right: 12px; min-height: 48px; border-radius: var(--radius); background: var(--primary); color: var(--accent-on); border: none; font-weight: 700; z-index: 50; align-items: center; justify-content: space-between; padding: 0 14px; gap: 10px; }
 @media (max-width: 900px) { .pos-page .mobile-cart-bar { display: flex; } }
 .pos-page .mobile-cart-bar[hidden] { display: none !important; }
 @media (max-width: 900px) { .pos-page .mobile-cart-bar:not([hidden]) { display: flex; } }
@@ -1911,7 +1921,7 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 /* ── KDS ───────────────────────────────────────────────────────────── */
 .kds-page #stationFilter, .kds-page #courseFilter, .kds-page .filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .kds-page .station-btn { min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
-.kds-page .station-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.kds-page .station-btn.active { background: var(--primary); color: var(--accent-on); border-color: var(--primary); }
 .kds-page .station-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,0.2); font-size: 0.75rem; }
 .kds-page .station-btn:not(.active) .station-count { background: var(--surface-2); color: var(--muted); }
 .kds-page #allDayPanel { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }

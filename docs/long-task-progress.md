@@ -261,3 +261,9 @@
 - [x] المخزون: عرض desktop 1200px، والموبايل يبقى mobile-first.
 - [x] الديمو: حاوية 720px في المنتصف + تنسيق section موحّد.
 - [x] تحويل inline styles في login/signup/self-order إلى tokens + theme.js في signup.
+
+## 0.987.1 — مراجعة الألوان الثابتة
+- [x] تعريف aliases ناقصة (--primary/--success/--warning) و--danger-on/--danger-strong/--overlay.
+- [x] تحويل self-order.html وtables-qr.html إلى tokens.
+- [x] modal backdrop يستخدم --overlay؛ btn-danger يستخدم tokens).
+- [x] الإبقاء على ألوان الـ mockup المعتمدة (KDS navy, sidebar).

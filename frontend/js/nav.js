@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.1",
+      ar: "مراجعة الألوان الثابتة: تعريف --primary/--success/--warning/danger-on/--overlay، تحويل خلفيات ونصوص طلب العميل (self-order) ورموز الطاولات إلى tokens، نوافذ modal تستخدم --overlay. ألوان الـ mockup المعتمدة (شريط KDS البحري، السايدبار) بقيت كما هي.",
+      en: "Hardcoded color audit: defined --primary/--success/--warning/--danger-on/--overlay, converted self-order and tables-qr backgrounds/text to tokens, modals use --overlay. Approved mockup colors (KDS navy header, sidebar) kept as-is.",
+    },
+    {
       version: "0.987.0",
       ar: "توحيد General Theme (فاتح/داكن): tokens لـ --card/--sidebar/--input-*، إزالة الألوان الثابتة من صفحات 13–16، المخزون بعرض desktop (1200px) مع mobile-first، الديمو محاذي (720px متوسط).",
       en: "Unified general theme (light/dark): added --card/--sidebar/--input-* tokens, removed hardcoded colors from pages 13-16, inventory desktop width 1200px (mobile-first), demo aligned (720px centered).",

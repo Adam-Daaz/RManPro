@@ -183,3 +183,12 @@
 - Demo page aligned: 720px centered container, standard section styling.
 - Converted login/signup/self-order inline styles to tokens; signup now loads theme.js.
 - Focused tests + lint pass.
+
+## 0.987.1 — Hardcoded color audit
+- Added missing aliases --primary/--success/--warning (used by POS/KDS), --danger-on, --danger-strong, --overlay.
+- btn-danger + modal backdrops now use tokens.
+- self-order.html: body/header/cards/price/buttons/cart use tokens (dark mode fixed).
+- tables-qr.html: QR card background/text/url use tokens (print stays white).
+- Kept approved mockup colors: KDS navy header + next-step button, always-dark sidebar.
+- Kept semantic data colors: materials red/amber dots, recipes segment bars.
+- Focused tests + lint pass.
