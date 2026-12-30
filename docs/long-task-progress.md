@@ -222,7 +222,7 @@
 5. **فهرس `login_attempts`:** هجرة جديدة `database/118_login_attempts_phone_ip_idx.sql` + إضافتها في `migrate.sh`، وتُطبقت محليًا (`idx_login_attempts_phone_ip_created`).
 
 - **تحديث العزل:** بند الـ allowlist للاستعلام الجديد (`auth.js:c197f2e43503`) وتوليد التقريرين؛ `tenant-audit.js --pass` أخضر (861 statements، 0 unallowed).
-- **الاختبارات:** `auth-lockout` + `offline-queue` + `restore-check-isolation` + `tenant-audit`: 32 passed؛ `npm run lint` نظيف.
+- **الاختبارات:** `auth-lockout` + `offline-queue` + `restore-check-isolation` + `tenant-audit`: 32 passed؛ `npm run lint` نظيف. أعدنا توليد `docs/tenant-route-audit.md` (`npm run audit:routes`) لأن أرقام أسطر `auth.js` اتغيرت، والاختبار الكامل بعدها: 1861 ناجح/1 متخطى. أول تشغيل CI فشل في اختبار `tenant-route-audit` قبل التوليد.
 - **الملفات:** `backend/src/controllers/auth.js`، `backend/tests/auth-lockout.test.js`، `backend/tests/offline-queue.test.js`، `backend/tests/restore-check-isolation.test.js`، `frontend/js/offline-queue.js`، `deployment/restore-check.sh`، `database/118_login_attempts_phone_ip_idx.sql`، `database/migrate.sh`، `backend/scripts/tenant-audit-allowlist.json`، التقريران، `frontend/js/nav.js` (changelog)، `docs/worklog.md`، `backend/package.json` (0.986.23)، هذا الملف.
 
 ## حالة الجزء أ (خطوات 1–9)

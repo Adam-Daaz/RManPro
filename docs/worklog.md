@@ -8,6 +8,7 @@
 - Migration `118_login_attempts_phone_ip_idx.sql`: index `login_attempts (phone, ip, created_at DESC)` for the lockout lookup; added to `migrate.sh`. Applied locally (118 migrations).
 - Tenant audit allowlist entry updated for the new lockout query hash (`auth.js:c197f2e43503`); reports regenerated; audit green (861 statements, 0 unallowed).
 - Tests: `auth-lockout`, `offline-queue`, `restore-check-isolation`, `tenant-audit` — 32 passed. `npm run lint` clean.
+- `docs/tenant-route-audit.md` regenerated (`npm run audit:routes`): the handler line numbers in `auth.js` moved by the new lockout query and logging. Full suite after that: 158 suites, 1861 passed, 1 skipped.
 
 ## Restore drill: NULL restaurant_id is not an orphan (0.986.22)
 - `deployment/restore-check.sh` flagged a failed `login_attempts` row with `restaurant_id = NULL` (a login before the tenant is known) as an orphan and failed CI. The orphan check now requires a non-null `restaurant_id` that points to no restaurant.
