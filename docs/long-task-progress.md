@@ -12,7 +12,7 @@
 | 1 | خط الأساس: قاعدة اختبار جديدة فاضية، `migrate.sh --with-seed`، `npm test` و`npm run lint`، اتصال `rman_app` | خلص |
 | 2 | فحص العزل: `tenant-audit.js --pass` بعد إرجاع التقريرين بـ git، وشرح أمان استعلام `auth.js` | خلص |
 | 3 | اختبار XFF في `auth-lockout.test.js`: `host(ip)` ومحاكاة proxy واحد | خلص |
-| 4 | اختبارات القفل: 5 محاولات من IPs مختلفة، ورقم في مطعمين | ما اتعملش |
+| 4 | اختبارات القفل: 5 محاولات من IPs مختلفة، ورقم في مطعمين | خلص |
 | 5 | الاختبارات الفاشلة: `reservation-followups`، PDF (Node 24)، ZATCA production | ما اتعملش |
 | 6 | المخزون: وصفة بمادتين، إلغاء `return` ثم `waste` ثم تكرار الإلغاء | ما اتعملش |
 | 7 | الفلوس: دفع جزئي، مقسّم، تكرار الدفعة، ضريبة شاملة ومضافة مع خصم | ما اتعملش |
@@ -101,3 +101,25 @@
   ```
 - **فحص الفشل المتعمد:** غيّر `clientIp` مؤقتاً ليقرا أول عنوان من الهيدر → الاختبار فشل: `Expected: "203.0.113.9" / Received: "198.51.100.77"` (`mutant exit=1`). رجعنا `auth.js` لأصله (بدون تغيير).
 - **ملفات متغيرة:** `backend/tests/auth-lockout.test.js`، `docs/worklog.md`، `backend/package.json` (0.986.16)، `docs/long-task-progress.md`.
+
+### الخطوة 4 — اختبارات القفل: خلص
+
+- **التغيير:** مجموعة `lockout scope` جديدة في `backend/tests/auth-lockout.test.js` بحالتين:
+  1. رقم في مطعم واحد: 5 محاولات غلط من 5 IPs مختلفة → `failed_login_attempts = 5` و`locked_until` مش null، والدخول بعدها بـ `423 locked_out`.
+  2. رقم في مطعمين: 5 محاولات غلط من IPs مختلفة → الحسابين ما اتقفلوش (`failed_login_attempts = 0` و`locked_until = NULL`)؛ وبعدين 5 محاولات غلط من نفس الـ IP → القفل على (رقم + IP) بس (`423` من نفس الـ IP، و`200` من IP تاني بنفس الباسورد والمطعم).
+- **الكود:** ما احتاجش تعديل — السلوك الحالي عدّى الاختبارين.
+- **الأمر:** `npm test -- --runInBand tests/auth-lockout.test.js` — `exit=0`.
+- **آخر 10 أسطر:**
+  ```
+  PASS tests/auth-lockout.test.js (5.378 s)
+    login lockout
+      ✓ locks the account after 5 failed attempts (916 ms)
+    trust proxy / client IP
+      ✓ records the real address a single trusted proxy appends, not the client's fake first entry (130 ms)
+    lockout scope
+      ✓ locks the account of a one-restaurant phone after 5 failed attempts from different IPs (501 ms)
+      ✓ does not lock either account of a two-restaurant phone, and locks only phone + IP (1902 ms)
+  Test Suites: 1 passed, 1 total
+  Tests:       6 passed, 6 total
+  ```
+- **ملفات متغيرة:** `backend/tests/auth-lockout.test.js`، `docs/worklog.md`، `backend/package.json` (0.986.17)، `docs/long-task-progress.md`.

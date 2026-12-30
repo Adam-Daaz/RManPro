@@ -111,6 +111,93 @@ describe("trust proxy / client IP", () => {
   });
 });
 
+describe("lockout scope", () => {
+  // A helper client: each request comes through the one trusted proxy with its
+  // own X-Forwarded-For value, so every attempt can use a different IP.
+  const loginFrom = (ip, body) =>
+    request(app).post("/api/auth/login").set("X-Forwarded-For", ip).send(body);
+
+  const mkStaff = async (rid, p, hash) => {
+    const r = await pool.query(
+      `INSERT INTO staff (restaurant_id, name, phone, role, password_hash, monthly_salary, hired_at, is_active)
+       VALUES ($1, 'scope test', $2, 'cashier', $3, 5000, now(), TRUE) RETURNING id`,
+      [rid, p, hash]
+    );
+    return r.rows[0].id;
+  };
+
+  let hash;
+  const cleanupPhones = ["05" + String(Math.floor(Math.random() * 100000000)).padStart(8, "0"),
+    "05" + String(Math.floor(Math.random() * 100000000)).padStart(8, "0")];
+  const [onePhone, twoPhone] = cleanupPhones;
+  const createdStaff = [];
+
+  beforeAll(async () => {
+    hash = (await pool.query("SELECT password_hash FROM staff WHERE phone = '0501111111'")).rows[0].password_hash;
+    createdStaff.push(await mkStaff(restaurantId, onePhone, hash));
+    createdStaff.push(await mkStaff(restaurantId, twoPhone, hash));
+    createdStaff.push(await mkStaff(secondRestaurantId, twoPhone, hash));
+  });
+
+  afterAll(async () => {
+    await pool.query("DELETE FROM staff WHERE id = ANY($1::uuid[])", [createdStaff]);
+    await pool.query("DELETE FROM login_attempts WHERE phone = ANY($1::text[])", [cleanupPhones]);
+  });
+
+  it("locks the account of a one-restaurant phone after 5 failed attempts from different IPs", async () => {
+    for (let i = 1; i <= 5; i++) {
+      const r = await loginFrom(`198.51.100.${i}`, { phone: onePhone, password: "wrong" });
+      expect(r.status).toBe(401);
+    }
+    const acct = await pool.query(
+      "SELECT failed_login_attempts, locked_until FROM staff WHERE id = $1",
+      [createdStaff[0]]
+    );
+    expect(acct.rows[0].failed_login_attempts).toBe(5);
+    expect(acct.rows[0].locked_until).not.toBeNull();
+    const r = await loginFrom("198.51.100.99", { phone: onePhone, password: realPassword });
+    expect(r.status).toBe(423);
+    expect(r.body.error.code).toBe("locked_out");
+  });
+
+  it("does not lock either account of a two-restaurant phone, and locks only phone + IP", async () => {
+    // Failed attempts from different IPs must not lock the shared staff rows.
+    for (let i = 1; i <= 5; i++) {
+      const r = await loginFrom(`203.0.113.${i}`, { phone: twoPhone, password: "wrong" });
+      expect(r.status).toBe(401);
+    }
+    const rows = await pool.query(
+      "SELECT failed_login_attempts, locked_until FROM staff WHERE id = ANY($1::uuid[])",
+      [createdStaff.slice(1)]
+    );
+    for (const row of rows.rows) {
+      expect(row.failed_login_attempts).toBe(0);
+      expect(row.locked_until).toBeNull();
+    }
+
+    // Five failed attempts from the same IP lock that phone + IP only.
+    for (let i = 0; i < 5; i++) {
+      const r = await loginFrom("192.0.2.50", { phone: twoPhone, password: "wrong" });
+      expect(r.status).toBe(401);
+    }
+    const sameIp = await loginFrom("192.0.2.50", {
+      phone: twoPhone,
+      password: realPassword,
+      restaurant_id: restaurantId,
+    });
+    expect(sameIp.status).toBe(423);
+    expect(sameIp.body.error.code).toBe("locked_out");
+
+    // Another IP can still log in: no account was locked.
+    const otherIp = await loginFrom("192.0.2.51", {
+      phone: twoPhone,
+      password: realPassword,
+      restaurant_id: restaurantId,
+    });
+    expect(otherIp.status).toBe(200);
+  });
+});
+
 describe("restaurant selection", () => {
   beforeEach(async () => {
     await pool.query("UPDATE staff SET failed_login_attempts = 0, locked_until = NULL WHERE id = ANY($1::uuid[])", [[staffId, secondStaffId]]);

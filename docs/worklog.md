@@ -1,5 +1,8 @@
 # Worklog
 
+## Login lockout: scope tests (0.986.17)
+- Added `lockout scope` tests: a one-restaurant phone locks after 5 failed attempts from different IPs; a two-restaurant phone locks neither staff row and only locks phone + IP (same IP gets 423, another IP logs in with 200). No production code change needed.
+
 ## Login lockout: real X-Forwarded-For test (0.986.16)
 - Rewrote the trust-proxy test in `auth-lockout.test.js`: compares `host(ip)` to the real address and simulates one proxy that appends the real client address after a client-written fake entry. Fails if `clientIp` reads the first header entry (verified by a temporary mutant), passes with the current code.
 
