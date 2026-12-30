@@ -23,7 +23,7 @@
 
 | # | الخطوة | الحالة |
 |---|--------|--------|
-| 10 | POS: شريط فئات فوق، بحث، كروت كبيرة، الطلب ثابت، الإجمالي و«ادفع» بدون scroll | ما اتعملش |
+| 10 | POS: شريط فئات فوق، بحث، كروت كبيرة، الطلب ثابت، الإجمالي و«ادفع» بدون scroll | خلص |
 | 11 | KDS: 3 أعمدة، زرار واحد للخطوة الجاية، المتأخر أحمر ومكتوب «متأخر» — **توقف وتسليم صور 10 و11** | ما اتعملش |
 | 12 | login + signup + self-order + قواعد الفورمات | ما اتعملش |
 | 13 | inventory + materials | ما اتعملش |
@@ -224,6 +224,19 @@
 - **تحديث العزل:** بند الـ allowlist للاستعلام الجديد (`auth.js:c197f2e43503`) وتوليد التقريرين؛ `tenant-audit.js --pass` أخضر (861 statements، 0 unallowed).
 - **الاختبارات:** `auth-lockout` + `offline-queue` + `restore-check-isolation` + `tenant-audit`: 32 passed؛ `npm run lint` نظيف. أعدنا توليد `docs/tenant-route-audit.md` (`npm run audit:routes`) لأن أرقام أسطر `auth.js` اتغيرت، والاختبار الكامل بعدها: 1861 ناجح/1 متخطى. أول تشغيل CI فشل في اختبار `tenant-route-audit` قبل التوليد.
 - **الملفات:** `backend/src/controllers/auth.js`، `backend/tests/auth-lockout.test.js`، `backend/tests/offline-queue.test.js`، `backend/tests/restore-check-isolation.test.js`، `frontend/js/offline-queue.js`، `deployment/restore-check.sh`، `database/118_login_attempts_phone_ip_idx.sql`، `database/migrate.sh`، `backend/scripts/tenant-audit-allowlist.json`، التقريران، `frontend/js/nav.js` (changelog)، `docs/worklog.md`، `backend/package.json` (0.986.23)، هذا الملف.
+
+## الجزء ب: الواجهة
+
+### الخطوة 10 — POS: خلص (0.986.24)
+
+- **التغيير (HTML/CSS حسب صورة الكاشير):**
+  - `frontend/css/app.css`: كتلة POS جديدة في آخر الملف (بتغلب قواعد Phase 2 والصفحة): الصفحة بعرض كامل، عمود المنيو + لوحة الطلب 380px، عنوان الطاولة كبير (`#selectedTableLabel`)، بحث عريض (52px)، شرائط الفئات فوق الكروت (المختار بلون داكن)، كروت منيو 3 أعمدة (ارتفاع 140px، الاسم عريض في البداية والسعر بلون التمييز في الآخر)، خلفية الصفحة رمادية والكروت بيضاء.
+  - لوحة الطلب: `#orderList` بيسكرول جواها (بحد أقصى `calc(100vh - 500px)`) عشان الإجمالي وزرار «ابعت للمطبخ» و«ادفع» يفضلوا ظاهرين من غير تمرير الصفحة؛ الزرين تحت بعض بعرض كامل (ثانوي بإطار، أساسي ممتلئ بالمبلغ).
+  - `frontend/pos.html`: `#selectedTableBar` (العنوان + زرار تغيير الطاولة، نفس الـ IDs) اتنقل فوق قسم المنيو.
+  - `frontend/js/pos.js`: سطور الطلب بقت الاسم + إجمالي السطر + عدّاد كمية (`+` / العدد / `−`، و`−` عند 1 يحذف السطر) وزرار الحذف القديم موجود؛ زرار الدفع بيعرض المبلغ (`pos_pay_total`).
+  - `frontend/js/i18n.js`: مفاتيح جديدة `pos_pay_total`، `pos_qty_inc`، `pos_qty_dec` بعربي/إنجليزي/أردو.
+- **الفحوص:** `frontend-syntax` + `frontend-pages` + `pos-page` + `i18n-keys` + `i18n-completeness`.
+- **ملفات متغيرة:** `frontend/css/app.css`، `frontend/pos.html`، `frontend/js/pos.js`، `frontend/js/i18n.js`، `frontend/js/nav.js` (changelog)، `docs/worklog.md`، `backend/package.json` (0.986.24)، هذا الملف.
 
 ## حالة الجزء أ (خطوات 1–9)
 

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.24",
+      ar: "الكاشير: تصميم جديد حسب الـ Mockup — عنوان الطاولة كبير، بحث عريض، شريط فئات فوق الكروت، كروت منيو كبيرة 3 أعمدة بسعر بلون التمييز، ولوحة الطلب ثابتة فيها عدّاد كمية (+/−) والإجمالي وزرار «ادفع» بالمبلغ من غير تمرير.",
+      en: "POS: new layout per the mockup — large table title, wide search, category bar above the cards, large 3-column menu cards with an accent price, and a sticky order panel with a quantity stepper (+/−), the total and a Pay button that shows the amount, without scrolling.",
+    },
+    {
       version: "0.986.23",
       ar: "مراجعة الجزء أ: نجاح الدخول يبدأ نافذة قفل جديدة (4 فشل + نجاح + فشل لا يقفل)، تحذير في سجل الخادم عند فشل فحص القفل، فهرس جديد لمحاولات الدخول (هجرة 118)، فحص الاستعادة يسمح بمطعم فارغ في جدولين فقط، والبيعة القديمة بدون وسم مطعم تنتقل لقائمة الفشل ليراها الكاشير.",
       en: "Part A review: a successful login starts a new lockout window (4 failures + success + 1 failure does not lock), the server logs a warning when the lockout check fails, a new login_attempts index (migration 118), the restore drill allows a NULL restaurant_id only in two named tables, and a legacy untagged offline sale moves to the failed list so the cashier sees it.",

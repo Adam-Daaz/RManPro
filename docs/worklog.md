@@ -1,5 +1,13 @@
 # Worklog
 
+## Long task part B step 10 — POS layout per mockup (0.986.24)
+- `frontend/css/app.css`: new POS block appended (wins over the older Phase 2 rules and the page `<style>`): full-width page, menu area + 380px order panel, table title as a large heading (`#selectedTableLabel`), wide search, category pills above the cards (dark active pill), 3-column menu cards (min-height 140px, bold name at the start, accent price at the end), airy white panel look.
+- Order panel: `#orderList` scrolls inside a fixed max-height so the summary, the total and both buttons stay on screen without page scroll; buttons stacked full width (outlined Send to kitchen, filled Pay with the total).
+- `frontend/pos.html`: `#selectedTableBar` (label + change-table button, IDs kept) moved above the menu section.
+- `frontend/js/pos.js`: order lines rebuilt as name + line total + quantity stepper (`+` / count / `−`, minus at one removes the line) and the existing Remove button kept; `#payBtn` label now shows the amount (`pos_pay_total`).
+- `frontend/js/i18n.js`: new keys `pos_pay_total`, `pos_qty_inc`, `pos_qty_dec` in ar/en/ur.
+- Tests: `frontend-syntax`, `frontend-pages`, `pos-page`, `i18n-keys`, `i18n-completeness`.
+
 ## Part A review suggestions applied (0.986.23)
 - Login lockout: the failed-attempt count now starts after the last success for the same phone + IP (4 failures + a success + 1 failure no longer locks). A successful login therefore resets the window. New test in `auth-lockout.test.js`.
 - Lockout check errors: the empty `catch` now logs `console.warn` with the error message, so a broken check is visible in the server log.

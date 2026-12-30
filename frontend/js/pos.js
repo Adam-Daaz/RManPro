@@ -966,6 +966,21 @@ function removeItem(id) {
   }
 }
 
+// Plus or minus on an order line. Minus at one removes the line.
+function changeQuantity(id, delta) {
+  const cart = loadedOrder ? newItems : orderItems;
+  const item = cart.find((i) => i.id === id);
+  if (!item) return;
+  const next = Number(item.quantity) + delta;
+  if (next <= 0) {
+    removeItem(id);
+    return;
+  }
+  item.quantity = next;
+  renderOrder();
+  schedulePromotionPreview();
+}
+
 function cartKey() {
   // A loaded order is priced with its stored lines, so its id is part of the key.
   const lines = loadedOrder ? newItems : orderItems;
@@ -1053,36 +1068,63 @@ function renderOrder() {
     }
 
     const div = document.createElement("div");
-    div.className = "menu-item";
-    const line = document.createElement("div");
-    line.textContent = t("line_total", {
-      name: it.name,
-      qty: it.quantity,
-      total: lineTotal.toFixed(2),
-    });
-    if (isNew) {
-      const removeBtn = document.createElement("button");
-      removeBtn.className = "btn-small";
-      removeBtn.setAttribute("data-remove", it.id);
-      removeBtn.textContent = t("remove");
-      line.appendChild(removeBtn);
-    }
-    div.innerHTML = "";
-    div.appendChild(line);
+    div.className = "menu-item order-line";
+    const info = document.createElement("div");
+    info.className = "line-info";
+    const nameEl = document.createElement("div");
+    nameEl.className = "line-name";
+    nameEl.textContent = it.name;
+    const metaEl = document.createElement("div");
+    metaEl.className = "line-meta";
+    metaEl.textContent = `${lineTotal.toFixed(2)} ${t("currency")}`.trim();
+    info.append(nameEl, metaEl);
     // Tell the cashier and the guest how long this dish usually takes. An item
     // with no cooked history has no line.
     if (it.prep_minutes) {
       const estimate = document.createElement("div");
-      estimate.className = "muted";
-      estimate.style.fontSize = "0.75rem";
+      estimate.className = "line-meta";
       estimate.textContent = t("prep_estimate", { min: it.prep_minutes });
-      div.appendChild(estimate);
+      info.appendChild(estimate);
+    }
+    div.appendChild(info);
+    if (isNew) {
+      // Quantity stepper: plus adds a portion, minus at one removes the line.
+      const qtyBox = document.createElement("div");
+      qtyBox.className = "qty-controls";
+      const incBtn = document.createElement("button");
+      incBtn.type = "button";
+      incBtn.className = "qty-btn";
+      incBtn.setAttribute("data-inc", it.id);
+      incBtn.setAttribute("aria-label", t("pos_qty_inc", { name: it.name }));
+      incBtn.textContent = "+";
+      const qtyEl = document.createElement("span");
+      qtyEl.className = "qty-value";
+      qtyEl.textContent = String(it.quantity);
+      const decBtn = document.createElement("button");
+      decBtn.type = "button";
+      decBtn.className = "qty-btn";
+      decBtn.setAttribute("data-dec", it.id);
+      decBtn.setAttribute("aria-label", t("pos_qty_dec", { name: it.name }));
+      decBtn.textContent = "−";
+      qtyBox.append(incBtn, qtyEl, decBtn);
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "btn-small";
+      removeBtn.setAttribute("data-remove", it.id);
+      removeBtn.textContent = t("remove");
+      div.append(qtyBox, removeBtn);
     }
     container.appendChild(div);
   });
 
   container.querySelectorAll("[data-remove]").forEach((btn) => {
     btn.addEventListener("click", () => removeItem(btn.dataset.remove));
+  });
+  container.querySelectorAll("[data-inc]").forEach((btn) => {
+    btn.addEventListener("click", () => changeQuantity(btn.dataset.inc, 1));
+  });
+  container.querySelectorAll("[data-dec]").forEach((btn) => {
+    btn.addEventListener("click", () => changeQuantity(btn.dataset.dec, -1));
   });
 
   // For an inclusive restaurant the guest pays the menu price, so the sum of
@@ -1102,6 +1144,9 @@ function renderOrder() {
   document.getElementById("discount").textContent = disc.toFixed(2);
   document.getElementById("tax").textContent = roundMoney(tax).toFixed(2);
   document.getElementById("grandTotal").textContent = grandTotal.toFixed(2);
+  payBtn.textContent = t("pos_pay_total", {
+    total: `${grandTotal.toFixed(2)} ${t("currency")}`.trim(),
+  });
 
   // The side panel shows a placeholder until a table or an item is chosen.
   const empty = document.getElementById("orderEmpty");
