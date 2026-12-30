@@ -1,5 +1,9 @@
 # Worklog
 
+## Money tests: partial, split, replay, VAT with discount (0.986.20)
+- `payments.test.js`: replay with an idempotency key keeps one row and 3.00; partial payments 4.00 + 5.99 + 0.01 reach paid (overpayment 0.02 refused); a 3.00 cash + 7.00 card split marks the order paid.
+- `tax.test.js`: fixed 10 discount on a 100 item in a fresh fixture: inclusive 90.00 = 78.26 + 11.74, exclusive 90.00 + 13.50 = 103.50, order and invoice lines agree.
+
 ## Inventory cancel: retry after return (0.986.19)
 - Added a `cancel-multi-ingredient` case: after a `return` cancel, retries with `waste` then `return` write no new ledger rows and leave stock unchanged. Existing tests already cover return, waste, partial return and repeated cancels for a two-material recipe.
 

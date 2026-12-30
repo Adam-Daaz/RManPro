@@ -654,3 +654,53 @@ describe("fee VAT and invoice lines", () => {
     expect(fees.map((line) => line.line_tax_amount)).toEqual([1.5, 3]);
   });
 });
+
+describe("VAT with a discount, exact to the halala", () => {
+  const makeDiscounted = async (fixture) => {
+    const created = await request(app)
+      .post("/api/orders")
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({ items: [{ menu_item_id: fixture.itemId, quantity: 1, unit_price: 100 }] });
+    expect(created.status).toBe(201);
+    const orderId = created.body.order.id;
+    const applied = await request(app)
+      .post(`/api/orders/${orderId}/discounts`)
+      .set({ Authorization: `Bearer ${fixture.token}` })
+      .send({ type: "fixed", amount: 10, reason: "vat discount test" });
+    expect(applied.status).toBe(200);
+    const row = await pool.query(
+      "SELECT subtotal, discount_total, tax_amount, grand_total FROM orders WHERE id = $1",
+      [orderId]
+    );
+    const sums = await pool.query(
+      `SELECT COALESCE(SUM(line_total), 0) AS net, COALESCE(SUM(line_tax_amount), 0) AS tax
+         FROM order_items WHERE order_id = $1 AND status <> 'cancelled'`,
+      [orderId]
+    );
+    return { orderId, row: row.rows[0], sums: sums.rows[0] };
+  };
+
+  it("inclusive 15%: 100 minus 10 is 90.00 gross, 78.26 net and 11.74 VAT", async () => {
+    const fixture = await createTaxFixture({ taxMode: "inclusive", taxRate: 0.15 });
+    const { row, sums } = await makeDiscounted(fixture);
+    expect(Number(row.discount_total)).toBe(10);
+    expect(Number(row.grand_total)).toBe(90);
+    expect(Number(row.subtotal)).toBe(78.26);
+    expect(Number(row.tax_amount)).toBe(11.74);
+    expect(roundMoney(Number(row.subtotal) + Number(row.tax_amount))).toBe(90);
+    expect(roundMoney(Number(sums.net))).toBe(78.26);
+    expect(roundMoney(Number(sums.tax))).toBe(11.74);
+  });
+
+  it("exclusive 15%: 100 minus 10 is 90.00 net, 13.50 VAT and 103.50 gross", async () => {
+    const fixture = await createTaxFixture({ taxMode: "exclusive", taxRate: 0.15 });
+    const { row, sums } = await makeDiscounted(fixture);
+    expect(Number(row.discount_total)).toBe(10);
+    expect(Number(row.subtotal)).toBe(90);
+    expect(Number(row.tax_amount)).toBe(13.5);
+    expect(Number(row.grand_total)).toBe(103.5);
+    expect(roundMoney(Number(row.subtotal) + Number(row.tax_amount))).toBe(103.5);
+    expect(roundMoney(Number(sums.net))).toBe(90);
+    expect(roundMoney(Number(sums.tax))).toBe(13.5);
+  });
+});

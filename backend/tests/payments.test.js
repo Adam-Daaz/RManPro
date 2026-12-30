@@ -72,6 +72,87 @@ describe("payments", () => {
     expect(r1.status).toBe(200);
     expect(r2.status).toBe(200);
     expect(r2.body.message).toMatch(/idempotent/i);
+    // The replay must not book the money twice: same payment, one row, 3.00.
+    expect(r2.body.payment.id).toBe(r1.body.payment.id);
+    const rows = await pool.query(
+      "SELECT COUNT(*)::int AS c, COALESCE(SUM(amount), 0) AS total FROM payments WHERE order_id = $1",
+      [id]
+    );
+    expect(rows.rows[0].c).toBe(1);
+    expect(Number(rows.rows[0].total)).toBe(3);
+    const order = await pool.query("SELECT payment_status FROM orders WHERE id = $1", [id]);
+    expect(order.rows[0].payment_status).toBe("partial");
+  });
+
+  it("takes partial payments down to the last halala and refuses an overpayment", async () => {
+    const id = await createOrder(); // 10.00
+    await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status: "confirmed" });
+    await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status: "preparing" });
+
+    const p1 = await request(app)
+      .post(`/api/orders/${id}/payments`)
+      .set(auth())
+      .send({ amount: 4, payment_method: "cash" });
+    expect(p1.status).toBe(200);
+    expect(p1.body.order.payment_status).toBe("partial");
+
+    const p2 = await request(app)
+      .post(`/api/orders/${id}/payments`)
+      .set(auth())
+      .send({ amount: 5.99, payment_method: "card" });
+    expect(p2.status).toBe(200);
+    expect(p2.body.order.payment_status).toBe("partial");
+
+    // One halala over the remaining 0.01 is refused and books nothing.
+    const over = await request(app)
+      .post(`/api/orders/${id}/payments`)
+      .set(auth())
+      .send({ amount: 0.02, payment_method: "cash" });
+    expect(over.status).toBe(400);
+    expect(over.body.error.code).toBe("overpayment");
+    expect(over.body.error.remaining).toBeCloseTo(0.01, 5);
+
+    const p3 = await request(app)
+      .post(`/api/orders/${id}/payments`)
+      .set(auth())
+      .send({ amount: 0.01, payment_method: "cash" });
+    expect(p3.status).toBe(200);
+    expect(p3.body.order.payment_status).toBe("paid");
+
+    const rows = await pool.query(
+      "SELECT COUNT(*)::int AS c, COALESCE(SUM(amount), 0) AS total FROM payments WHERE order_id = $1",
+      [id]
+    );
+    expect(rows.rows[0].c).toBe(3);
+    expect(Number(rows.rows[0].total)).toBe(10);
+  });
+
+  it("splits one bill across two payment methods and marks it paid", async () => {
+    const id = await createOrder(); // 10.00
+    await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status: "confirmed" });
+    await request(app).patch(`/api/orders/${id}/status`).set(auth()).send({ status: "preparing" });
+
+    const cash = await request(app)
+      .post(`/api/orders/${id}/payments`)
+      .set(auth())
+      .send({ amount: 3, payment_method: "cash" });
+    expect(cash.status).toBe(200);
+    const card = await request(app)
+      .post(`/api/orders/${id}/payments`)
+      .set(auth())
+      .send({ amount: 7, payment_method: "card" });
+    expect(card.status).toBe(200);
+    expect(card.body.order.payment_status).toBe("paid");
+
+    const list = await request(app).get(`/api/orders/${id}/payments`).set(auth());
+    const byMethod = {};
+    for (const p of list.body.payments.filter((row) => row.status === "captured")) {
+      byMethod[p.method] = Number(p.amount);
+    }
+    expect(byMethod.cash).toBe(3);
+    expect(byMethod.card).toBe(7);
+    const total = Object.values(byMethod).reduce((a, b) => a + b, 0);
+    expect(total).toBe(Number(card.body.order.grand_total));
   });
 
   it("creates and approves a refund", async () => {

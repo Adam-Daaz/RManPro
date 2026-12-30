@@ -15,7 +15,7 @@
 | 4 | اختبارات القفل: 5 محاولات من IPs مختلفة، ورقم في مطعمين | خلص |
 | 5 | الاختبارات الفاشلة: `reservation-followups`، PDF (Node 24)، ZATCA production | خلص |
 | 6 | المخزون: وصفة بمادتين، إلغاء `return` ثم `waste` ثم تكرار الإلغاء | خلص |
-| 7 | الفلوس: دفع جزئي، مقسّم، تكرار الدفعة، ضريبة شاملة ومضافة مع خصم | ما اتعملش |
+| 7 | الفلوس: دفع جزئي، مقسّم، تكرار الدفعة، ضريبة شاملة ومضافة مع خصم | خلص |
 | 8 | offline وتبديل المطعم: بيعة في أ لا تُمسح ولا تُرفع على ب | ما اتعملش |
 | 9 | CI أخضر على آخر commit على `beam` | ما اتعملش |
 
@@ -168,3 +168,21 @@
   Tests:       7 passed, 7 total
   ```
 - **ملفات متغيرة:** `backend/tests/cancel-multi-ingredient.test.js`، `docs/worklog.md`، `backend/package.json` (0.986.19)، `docs/long-task-progress.md`.
+
+### الخطوة 7 — الفلوس: خلص
+
+- **الإضافات في `payments.test.js`:**
+  1. اختبار الإلغاء المتكرر (idempotent payment) بقى يتأكد إن الدفعة المعادة نفس الـ id، وسطر واحد في `payments`، والمجموع 3.00 مش 6.00، والحالة `partial`.
+  2. دفع جزئي: 4.00 ثم 5.99 على طلب 10.00 (الحالة `partial`)، محاولة 0.02 تترفض `400 overpayment` و`remaining = 0.01`، ثم 0.01 يققل الطلب `paid` — 3 صفوف ومجموع 10.00.
+  3. دفع مقسّم: 3.00 كاش + 7.00 كارت على طلب 10.00 → `paid`، والمجموع يساوي `grand_total`.
+- **الإضافات في `tax.test.js`:** مجموعة «VAT with a discount, exact to the halala» بفيلكستشر مطعم جديد لكل حالة (صنف 100، خصم ثابت 10):
+  1. شاملة 15%: إجمالي 90.00، صافي 78.26، ضريبة 11.74 — وسطور الفاتورة نفس الأرقام.
+  2. مضافة 15%: صافي 90.00، ضريبة 13.50، إجمالي 103.50 — وسطور الفاتورة نفس الأرقام.
+- **الكود:** ما احتاجش تعديل، ولا migration جديدة.
+- **الأمر:** `npm test -- --runInBand tests/payments.test.js tests/tax.test.js` — `exit=0`.
+- **آخر 10 أسطر:**
+  ```
+  Tests:       27 passed, 27 total
+  eslint=0
+  ```
+- **ملفات متغيرة:** `backend/tests/payments.test.js`، `backend/tests/tax.test.js`، `docs/worklog.md`، `backend/package.json` (0.986.20)، `docs/long-task-progress.md`.
