@@ -1,5 +1,8 @@
 # Worklog
 
+## Long task step 5: named failing tests re-run (0.986.18)
+- On Node 24.22.1, `reservation-followups` (3), `pl-period` (4, PDF), `recipes-costing` (6, PDF), `recall-report` (7, PDF), `zatca-live` (5), `invoices` (12), `regressions` (14, ZATCA mode/onboarding) and `tax` (20) all pass. No code change.
+
 ## Login lockout: scope tests (0.986.17)
 - Added `lockout scope` tests: a one-restaurant phone locks after 5 failed attempts from different IPs; a two-restaurant phone locks neither staff row and only locks phone + IP (same IP gets 423, another IP logs in with 200). No production code change needed.
 

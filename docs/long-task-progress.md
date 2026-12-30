@@ -13,7 +13,7 @@
 | 2 | فحص العزل: `tenant-audit.js --pass` بعد إرجاع التقريرين بـ git، وشرح أمان استعلام `auth.js` | خلص |
 | 3 | اختبار XFF في `auth-lockout.test.js`: `host(ip)` ومحاكاة proxy واحد | خلص |
 | 4 | اختبارات القفل: 5 محاولات من IPs مختلفة، ورقم في مطعمين | خلص |
-| 5 | الاختبارات الفاشلة: `reservation-followups`، PDF (Node 24)، ZATCA production | ما اتعملش |
+| 5 | الاختبارات الفاشلة: `reservation-followups`، PDF (Node 24)، ZATCA production | خلص |
 | 6 | المخزون: وصفة بمادتين، إلغاء `return` ثم `waste` ثم تكرار الإلغاء | ما اتعملش |
 | 7 | الفلوس: دفع جزئي، مقسّم، تكرار الدفعة، ضريبة شاملة ومضافة مع خصم | ما اتعملش |
 | 8 | offline وتبديل المطعم: بيعة في أ لا تُمسح ولا تُرفع على ب | ما اتعملش |
@@ -123,3 +123,29 @@
   Tests:       6 passed, 6 total
   ```
 - **ملفات متغيرة:** `backend/tests/auth-lockout.test.js`، `docs/worklog.md`، `backend/package.json` (0.986.17)، `docs/long-task-progress.md`.
+
+### الخطوة 5 — الاختبارات الفاشلة: خلص
+
+- **البيئة:** Node v24.22.1 (المطلوب لـ PDF).
+- **الأوامر والنتائج (كلها `exit=0`):**
+  - `npm test -- --runInBand tests/reservation-followups.test.js` → 3 passed.
+  - `npm test -- --runInBand tests/pl-period.test.js` → 4 passed (فيه PDF).
+  - `npm test -- --runInBand tests/recipes-costing.test.js` → 6 passed (فيه PDF).
+  - `npm test -- --runInBand tests/recall-report.test.js` → 7 passed (فيه PDF).
+  - `npm test -- --runInBand tests/zatca-live.test.js` → 5 passed.
+  - `npm test -- --runInBand tests/invoices.test.js` → 12 passed.
+  - `npm test -- --runInBand tests/regressions.test.js` → 14 passed (فيه ZATCA mode/onboarding).
+  - `npm test -- --runInBand tests/tax.test.js` → 20 passed.
+- **الخلاصة:** ولا واحد من الاختبارات المذكورة فشل على الشجرة الحالية. التشغيل الكامل في الخطوة 1 كان فاشل فيه `tenant-audit.test.js` بس، وده اتصلح في الخطوة 2. مافيش كود اتغير في الخطوة دي.
+- **آخر 10 أسطر (نموذج):**
+  ```
+  reservation-followups exit=0  Tests: 3 passed, 3 total
+  pl-period exit=0              Tests: 4 passed, 4 total
+  recipes-costing exit=0        Tests: 6 passed, 6 total
+  recall-report exit=0          Tests: 7 passed, 7 total
+  zatca-live exit=0             Tests: 5 passed, 5 total
+  invoices exit=0               Tests: 12 passed, 12 total
+  regressions exit=0            Tests: 14 passed, 14 total
+  tax exit=0                    Tests: 20 passed, 20 total
+  ```
+- **ملفات متغيرة:** `docs/worklog.md`، `backend/package.json` (0.986.18)، `docs/long-task-progress.md`.
