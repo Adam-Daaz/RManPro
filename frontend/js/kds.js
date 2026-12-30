@@ -900,6 +900,25 @@ const statusColors = {
   served: "var(--info)",
   paid: "var(--accent-strong)",
 };
+// Ticket header bars per mockup: dark navy for new/preparing, indigo for ready,
+// red for a late ticket.
+const HEADER_COLORS = {
+  pending: "#3a3563",
+  confirmed: "#3a3563",
+  preparing: "#3d3766",
+  ready: "#4338ca",
+  served: "#4338ca",
+  paid: "#4338ca",
+};
+function headerColor(status, overdue) {
+  return overdue ? "#b91c1c" : (HEADER_COLORS[status] || "#3a3563");
+}
+function orderAgeText(order, overdue) {
+  const mins = ageMinutes(order);
+  return overdue
+    ? t("kds_late_badge", { minutes: mins })
+    : t("kds_age_minutes", { minutes: mins });
+}
 
 const offlineQueue = (typeof window !== "undefined" && window.OfflineQueue)
   ? new window.OfflineQueue({ storageKey: "rman-kds-queue", restaurantId: (function(){ try { return JSON.parse(localStorage.getItem("user")||"null")?.restaurant_id || null; } catch(e){ return null;} })() })
@@ -1172,7 +1191,7 @@ function renderBoard(allOrders) {
   // there are no empty grid holes between columns of different heights.
   const statusOrder = ["pending", "confirmed", "preparing", "ready", "served", "paid"];
   const columnOf = (s) => (s === "pending" || s === "confirmed") ? 1 : (s === "preparing" ? 2 : 3);
-  const columnTitle = (n) => (n === 1 ? "جديد" : n === 2 ? "بيتحضر" : "جاهز للتقديم");
+  const columnTitle = (n) => t(n === 1 ? "kds_col_new" : n === 2 ? "kds_col_preparing" : "kds_col_ready");
   const columns = {};
   for (let n = 1; n <= 3; n++) {
     const col = el("div", { className: "kds-column", "data-column": String(n), style: "display:flex;flex-direction:column;gap:0.5rem;min-width:0" });
@@ -1185,7 +1204,7 @@ function renderBoard(allOrders) {
     if (!group || group.length === 0) continue;
     const col = columnOf(status);
 
-    const section = el("div", { className: "status-group", "data-status": status, style: "margin-bottom:1rem" });
+    const section = el("div", { className: "status-group", "data-status": status });
     section.append(
       el("h3", {
         text: statusLabel(status),
@@ -1201,7 +1220,7 @@ function renderBoard(allOrders) {
       const card = el("div", {
         className: `order-card ${status}${overdue ? " sla-overdue" : ""}${isRecalled ? " recalled" : ""}`,
         "data-order-id": order.id,
-        style: `border-color: ${overdue ? "var(--danger)" : statusColors[status] || "var(--border)"};${isRecalled ? "box-shadow:0 0 0 2px var(--info,#4338ca)" : overdue ? "box-shadow:0 0 0 2px color-mix(in srgb, var(--danger) 35%, transparent)" : ""}`,
+        style: isRecalled ? "box-shadow:0 0 0 2px var(--info,#4338ca)" : "",
       });
 
       const headerParts = [
@@ -1237,11 +1256,10 @@ function renderBoard(allOrders) {
       headerParts.push(
         el("span", {
           className: "order-age",
-          text: `${age}m`,
-          style: `margin-inline-start:auto;font-size:0.8125rem;color:${overdue ? "var(--danger)" : "var(--muted)"}`,
+          text: orderAgeText(order, overdue),
         })
       );
-      card.append(el("div", { className: "order-header", style: `background:${statusColors[status] || "var(--surface-2)"};color:var(--accent-on,#fff)` }, headerParts));
+      card.append(el("div", { className: "order-header", style: `background:${headerColor(status, overdue)};color:var(--accent-on,#fff)` }, headerParts));
 
       // A unit sees its own readiness: the bar can be done while the kitchen cooks.
       const unitSummary = selectedStation !== "all"
@@ -1292,6 +1310,7 @@ function renderBoard(allOrders) {
           if (mods.length) nameBox.append(el("span", { className: "item-mods", text: mods.join(" · ") }));
           if (it.notes) nameBox.append(el("span", { className: "item-note", text: it.notes }));
           const line = el("div", { className: `order-item${it.status === "cancelled" ? " item-cancelled" : ""}` }, [
+            el("span", { className: "order-item-qty", text: t("item_unit", { qty: it.quantity || 1 }) }),
             nameBox,
             // On the "all" view of a mixed order, say which unit each line is for.
             ...(selectedStation === "all" && unitsInOrder.size > 1
@@ -1306,7 +1325,6 @@ function renderBoard(allOrders) {
                   }),
                 ]
               : []),
-            el("span", { className: "order-item-qty", text: t("item_unit", { qty: it.quantity || 1 }) }),
           ]);
           // A line owns its own readiness; cancelled and served lines are final.
           if (lineEditable && it.status !== "cancelled" && it.status !== "served") {
@@ -1327,7 +1345,8 @@ function renderBoard(allOrders) {
 
       const next = NEXT_STATUS[status];
       const lockedByOther = Boolean(order.locked_by && order.locked_by !== currentUserId());
-      const footer = el("div", { className: "order-footer" });
+      // The next-step button sits alone at the bottom of the card (mockup), as
+      // a direct child so the kitchen journey finds it in one click.
       if (next) {
         const nextBtn = el("button", {
           type: "button",
@@ -1336,8 +1355,9 @@ function renderBoard(allOrders) {
         });
         if (lockedByOther) nextBtn.disabled = true;
         nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds", { button: nextBtn }));
-        footer.append(nextBtn);
+        card.append(nextBtn);
       }
+      const footer = el("div", { className: "order-footer" });
 
       // A paid or partly paid ticket cannot go back to the kitchen.
       const unpaid = !order.payment_status || order.payment_status === "unpaid";
@@ -1448,7 +1468,6 @@ function refreshTicketActions(card, order) {
   const status = order.status;
   const next = NEXT_STATUS[status];
   const lockedByOther = Boolean(order.locked_by && order.locked_by !== currentUserId());
-  const footer = el("div", { className: "order-footer" });
   if (next) {
     const nextBtn = el("button", {
       type: "button",
@@ -1457,8 +1476,9 @@ function refreshTicketActions(card, order) {
     });
     if (lockedByOther) nextBtn.disabled = true;
     nextBtn.addEventListener("click", () => setOrderStatus(order.id, next.status, "kds", { button: nextBtn }));
-    footer.append(nextBtn);
+    card.append(nextBtn);
   }
+  const footer = el("div", { className: "order-footer" });
   const unpaid = !order.payment_status || order.payment_status === "unpaid";
   if ((status === "ready" || status === "served") && unpaid) {
     const recallBtn = el("button", {
@@ -1489,22 +1509,17 @@ function refreshTicketActions(card, order) {
 function applyStatusToTicket(card, order, newStatus, isRecalled) {
   const overdue = isOverdue(order);
   card.className = `order-card ${newStatus}${overdue ? " sla-overdue" : ""}${isRecalled ? " recalled" : ""}`;
-  card.style.borderColor = overdue ? "var(--danger)" : (statusColors[newStatus] || "var(--border)");
-  card.style.boxShadow = isRecalled
-    ? "0 0 0 2px var(--info,#4338ca)"
-    : overdue
-      ? "0 0 0 2px color-mix(in srgb, var(--danger) 35%, transparent)"
-      : "";
+  card.style.borderColor = "";
+  card.style.boxShadow = isRecalled ? "0 0 0 2px var(--info,#4338ca)" : "";
   const statusEl = card.querySelector(".order-status");
   if (statusEl) statusEl.textContent = statusLabel(newStatus);
   const ageEl = card.querySelector(".order-age");
   if (ageEl) {
-    ageEl.textContent = `${ageMinutes(order)}m`;
-    ageEl.style.color = overdue ? "var(--danger)" : "var(--muted)";
+    ageEl.textContent = orderAgeText(order, overdue);
   }
   const header = card.querySelector(".order-header");
   if (header) {
-    header.style.background = statusColors[newStatus] || "var(--surface-2)";
+    header.style.background = headerColor(newStatus, overdue);
     let badge = header.querySelector(".recall-badge");
     if (isRecalled && !badge) {
       badge = el("span", { className: "recall-badge", text: recallBadgeText() });

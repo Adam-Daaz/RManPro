@@ -2016,3 +2016,48 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
   .pos-page .pos-menu-tabs .ui-tab { min-height: 42px; padding: 0 16px; }
   .pos-page .pos-table-chip .pos-tag { font-size: 1.4rem; }
 }
+
+/* ── KDS mockup alignment (step 11) ──────────────────────────────── */
+.kds-page .max { max-width: 100%; padding: 0 24px 24px; }
+.kds-page .header { background: transparent; border: 0; padding: 0; margin: 16px 0 8px; gap: 10px; }
+.kds-page .header h1 { font-size: 1.9rem; font-weight: 800; color: var(--text); }
+.kds-page .header .refresh-btn { background: var(--card, var(--surface)); color: var(--text); border: 1px solid var(--border); border-radius: 999px; min-height: 44px; padding: 0 18px; font-size: 0.95rem; font-weight: 700; box-shadow: var(--shadow-sm); margin: 0; }
+.kds-page .header .refresh-btn:hover { background: var(--surface-2); color: var(--text); }
+.kds-page #ordersList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.kds-page .kds-column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.kds-page .kds-column-title { margin: 4px 0 2px; font-size: 1.15rem; font-weight: 800; color: var(--text); text-align: center; }
+.kds-page .status-group { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.kds-page .status-group > h3 { display: none; }
+.kds-page .order-card { padding: 0; margin: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--card, var(--surface)); box-shadow: var(--shadow-sm); }
+.kds-page .order-card.ready, .kds-page .order-card.preparing, .kds-page .order-card.pending, .kds-page .order-card.paid { background: var(--card, var(--surface)); border: 0; }
+.kds-page .order-card.sla-overdue { box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 45%, transparent); }
+.kds-page .order-card .order-header { margin: 0; padding: 12px 16px; border-radius: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #fff; }
+.kds-page .order-card .order-header .order-id { font-size: 1.25rem; font-weight: 800; }
+.kds-page .order-card .order-header .order-status { background: rgba(255,255,255,0.18); color: #fff; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; }
+.kds-page .order-card .order-header .recall-badge,
+.kds-page .order-card .order-header .lock-badge { background: rgba(255,255,255,0.18); color: #fff; border-radius: 999px; font-size: 0.72rem; padding: 2px 8px; }
+.kds-page .order-card .order-header .ticket-prep { color: #fff !important; opacity: 0.85; }
+.kds-page .order-card .order-header .order-age { margin-inline-start: auto; font-size: 0.95rem; font-weight: 600; color: #fff !important; opacity: 0.92; }
+.kds-page .order-card .order-items { margin: 0; padding: 14px 16px 6px; }
+.kds-page .order-card .order-item { margin: 6px 0; padding: 0; font-size: 1.1rem; font-weight: 600; color: var(--text); justify-content: flex-start; gap: 8px; }
+.kds-page .order-card .order-item-name { flex: 1 1 auto; }
+.kds-page .order-card .order-item-qty { background: transparent; padding: 0; border-radius: 0; font-weight: 800; font-size: 1.1rem; color: var(--text); }
+.kds-page .order-card .item-chip { font-size: 0.72rem; padding: 1px 8px; }
+.kds-page .order-card .item-btn { min-height: 34px; font-size: 0.78rem; border-radius: 8px; margin: 0; }
+.kds-page .order-card .unit-progress { padding: 0 16px; margin: 4px 0; }
+.kds-page .order-card .order-footer-btn.primary { display: flex; width: calc(100% - 32px); margin: 8px 16px 14px; min-height: 48px; border-radius: 10px; background: #2a2747; color: #fff; border: 0; font-size: 1rem; font-weight: 700; }
+.kds-page .order-card .order-footer-btn.primary:hover { background: #3a3563; }
+.kds-page .order-card .order-footer-btn.primary:disabled { background: var(--surface-2); color: var(--muted); }
+.kds-page .order-card .order-footer { flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; margin-top: 0; }
+.kds-page .order-card .order-footer-btn:not(.primary) { min-height: 34px; font-size: 0.78rem; border-radius: 8px; background: transparent; color: var(--text); border: 1px solid var(--border); }
+.kds-page .order-card .order-footer-btn.danger:not(.primary) { color: var(--danger); border-color: var(--danger); }
+.kds-page .order-card .order-footer-btn:not(.primary):hover { background: var(--surface-2); }
+.kds-page #allDayPanel { background: var(--card, var(--surface)); border: 1px solid var(--border); border-radius: 12px; }
+.kds-page .all-day-chip { background: var(--surface-2); border-color: var(--border); }
+@media (max-width: 900px) {
+  .kds-page .max { padding: 0 12px 24px; }
+  .kds-page #ordersList { grid-template-columns: 1fr; gap: 16px; }
+  .kds-page .header { flex-wrap: wrap; }
+  .kds-page .header h1 { font-size: 1.5rem; flex: 1 0 100%; }
+  .kds-page .kds-column-title { text-align: start; }
+}

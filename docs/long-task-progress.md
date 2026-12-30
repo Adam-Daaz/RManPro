@@ -24,7 +24,7 @@
 | # | الخطوة | الحالة |
 |---|--------|--------|
 | 10 | POS: شريط فئات فوق، بحث، كروت كبيرة، الطلب ثابت، الإجمالي و«ادفع» بدون scroll | خلص |
-| 11 | KDS: 3 أعمدة، زرار واحد للخطوة الجاية، المتأخر أحمر ومكتوب «متأخر» — **توقف وتسليم صور 10 و11** | ما اتعملش |
+| 11 | KDS: 3 أعمدة، زرار واحد للخطوة الجاية، المتأخر أحمر ومكتوب «متأخر» — **توقف وتسليم صور 10 و11** | خلص |
 | 12 | login + signup + self-order + قواعد الفورمات | ما اتعملش |
 | 13 | inventory + materials | ما اتعملش |
 | 14 | dashboard + tables-qr | ما اتعملش |
@@ -237,6 +237,15 @@
   - `frontend/js/i18n.js`: مفاتيح جديدة `pos_pay_total`، `pos_qty_inc`، `pos_qty_dec` بعربي/إنجليزي/أردو.
 - **الفحوص:** `frontend-syntax` + `frontend-pages` + `pos-page` + `i18n-keys` + `i18n-completeness`.
 - **ملفات متغيرة:** `frontend/css/app.css`، `frontend/pos.html`، `frontend/js/pos.js`، `frontend/js/i18n.js`، `frontend/js/nav.js` (changelog)، `docs/worklog.md`، `backend/package.json` (0.986.24)، هذا الملف.
+
+### الخطوة 11 — KDS: خلص (0.986.25)
+
+- **التغيير (HTML/CSS حسب صورة المطبخ):**
+  - `frontend/css/app.css`: 3 أعمدة متساوية بعناوين في النص، كروت بيضاء بحواف مدوّرة ورأس ملوّن ملتصق بالأعلى، سطور أصناف نصية، زرار واحد داكن بعرض الكارت للخطوة الجاية في الآخر، والأزرار الثانوية (قفل/استرجاع) لسه ظاهرة تحته بحجم أصغر.
+  - `frontend/js/kds.js`: ألوان رأس الكارت حسب الصورة (كحلي للجديد/التحضير، نيلي للجاهز، أحمر للمتأخر)؛ الوقت في الرأس بيتكتب «متأخر {دقائق} دقيقة» للمتأخر و«{دقائق} دقيقة» لغيره؛ عناوين الأعمدة من مفاتيح الترجمة؛ زرار الخطوة الجاية أصبح ابن مباشر للكارت؛ سطر الصنف بيبدأ بالكمية.
+  - `frontend/js/i18n.js`: مفاتيح جديدة `kds_col_new`، `kds_col_preparing`، `kds_col_ready`، `kds_late_badge`، `kds_age_minutes` بعربي/إنجليزي/أردو.
+- **الفحوص:** `frontend-syntax` + `frontend-pages` + `i18n-keys` + `i18n-completeness`.
+- **ملفات متغيرة:** `frontend/css/app.css`، `frontend/js/kds.js`، `frontend/js/i18n.js`، `frontend/js/nav.js` (changelog)، `docs/worklog.md`، `backend/package.json` (0.986.25)، هذا الملف.
 
 ## حالة الجزء أ (خطوات 1–9)
 

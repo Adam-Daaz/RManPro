@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.25",
+      ar: "المطبخ: تصميم حسب الـ Mockup — 3 أعمدة (جديد / يتحضر / جاهز للتقديم)، رأس كارت ملوّن برقم الطلب والوقت، زرار واحد داكن للخطوة الجاية في كل كارت، والطلب المتأخر رأسه أحمر ومكتوب «متأخر» مع الدقائق.",
+      en: "KDS: layout per the mockup — 3 columns (New / Preparing / Ready to serve), a colored ticket header with the order number and age, one dark next-step button per card, and a late ticket gets a red header marked Late with the minutes.",
+    },
+    {
       version: "0.986.24",
       ar: "الكاشير: تصميم جديد حسب الـ Mockup — عنوان الطاولة كبير، بحث عريض، شريط فئات فوق الكروت، كروت منيو كبيرة 3 أعمدة بسعر بلون التمييز، ولوحة الطلب ثابتة فيها عدّاد كمية (+/−) والإجمالي وزرار «ادفع» بالمبلغ من غير تمرير.",
       en: "POS: new layout per the mockup — large table title, wide search, category bar above the cards, large 3-column menu cards with an accent price, and a sticky order panel with a quantity stepper (+/−), the total and a Pay button that shows the amount, without scrolling.",

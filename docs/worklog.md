@@ -1,5 +1,11 @@
 # Worklog
 
+## Long task part B step 11 — KDS layout per mockup (0.986.25)
+- `frontend/css/app.css`: KDS block appended — 3 equal columns with centered column titles, white rounded cards with a flush colored header bar, plain item lines, one full-width dark next-step button at the bottom of each card, compact secondary buttons (lock/recall) kept below it.
+- `frontend/js/kds.js`: ticket header colors per mockup (dark navy new/preparing, indigo ready, red when overdue); the age reads `kds_late_badge` on an overdue ticket and `kds_age_minutes` otherwise; column titles use new i18n keys; the next-step button is a direct child of the card; item lines show the quantity first.
+- `frontend/js/i18n.js`: new keys `kds_col_new`, `kds_col_preparing`, `kds_col_ready`, `kds_late_badge`, `kds_age_minutes` in ar/en/ur.
+- Tests: `frontend-syntax`, `frontend-pages`, `i18n-keys`, `i18n-completeness`.
+
 ## Long task part B step 10 — POS layout per mockup (0.986.24)
 - `frontend/css/app.css`: new POS block appended (wins over the older Phase 2 rules and the page `<style>`): full-width page, menu area + 380px order panel, table title as a large heading (`#selectedTableLabel`), wide search, category pills above the cards (dark active pill), 3-column menu cards (min-height 140px, bold name at the start, accent price at the end), airy white panel look.
 - Order panel: `#orderList` scrolls inside a fixed max-height so the summary, the total and both buttons stay on screen without page scroll; buttons stacked full width (outlined Send to kitchen, filled Pay with the total).
