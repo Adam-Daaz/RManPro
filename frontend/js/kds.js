@@ -1214,7 +1214,6 @@ function renderBoard(allOrders) {
 
     for (const order of group) {
       const overdue = isOverdue(order);
-      const age = ageMinutes(order);
       if (highlightedRecall && Date.now() >= highlightedRecall.until) highlightedRecall = null;
       const isRecalled = Boolean(highlightedRecall && highlightedRecall.id === order.id);
       const card = el("div", {
@@ -1249,7 +1248,7 @@ function renderBoard(allOrders) {
           el("span", {
             className: "ticket-prep",
             text: t("ticket_prep_time", { min: Math.max(1, Math.round(ticketPrep / 60)) }),
-            style: "font-size:0.75rem;color:var(--muted)",
+            style: "font-size:0.75rem",
           })
         );
       }
@@ -1509,7 +1508,6 @@ function refreshTicketActions(card, order) {
 function applyStatusToTicket(card, order, newStatus, isRecalled) {
   const overdue = isOverdue(order);
   card.className = `order-card ${newStatus}${overdue ? " sla-overdue" : ""}${isRecalled ? " recalled" : ""}`;
-  card.style.borderColor = "";
   card.style.boxShadow = isRecalled ? "0 0 0 2px var(--info,#4338ca)" : "";
   const statusEl = card.querySelector(".order-status");
   if (statusEl) statusEl.textContent = statusLabel(newStatus);

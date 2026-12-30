@@ -1835,23 +1835,14 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
   }
 }
 
-/* ── Phase 2 — POS redesign ────────────────────────────────────────── */
-.pos-page .max { max-width: 100%; padding: 0 12px 24px; }
+/* ── POS ───────────────────────────────────────────────────────────── */
 .pos-page .page-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 8px; }
 .pos-page .page-header h2 { margin: 0; font-size: 1.25rem; }
 .pos-page .page-header .muted { margin: 0; }
-.pos-page .pos-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; align-items: start; }
-@media (max-width: 900px) { .pos-page .pos-grid { grid-template-columns: 1fr; } }
-.pos-page .pos-main, .pos-page .pos-order { min-width: 0; }
-.pos-page .section { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 12px; }
 .pos-page .pos-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .pos-page .pos-heading h3 { margin: 0; font-size: 1.05rem; }
-.pos-page .pos-context { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-bottom: 12px; }
-@media (max-width: 900px) { .pos-page .pos-context { grid-template-columns: 1fr; } }
 .pos-page .pos-context .section { margin-bottom: 0; }
-.pos-page .pos-table-chip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pos-page .pos-tag { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; background: var(--primary); color: #fff; font-weight: 700; font-size: 0.85rem; }
-.pos-page .pos-table-chip .ui-icon-btn { min-height: 36px; }
 .pos-page .table-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
 .pos-page .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
 .pos-page .legend-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
@@ -1860,10 +1851,7 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .pos-page .legend-item.selected .legend-dot { background: var(--primary); }
 .pos-page .legend-item.late .legend-dot { background: var(--warning); }
 .pos-page .pos-step-hint { margin: 4px 0 8px; font-size: 0.85rem; }
-.pos-page .pos-menu-tools { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-.pos-page .pos-menu-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .pos-page .ui-tabs .ui-tab { min-height: 36px; }
-.pos-page .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .pos-page .menu-item { min-height: 72px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; transition: transform 0.1s ease, border-color 0.1s ease; }
 .pos-page .menu-item:hover { border-color: var(--primary); }
 .pos-page .menu-item:active { transform: scale(0.98); }
@@ -1902,11 +1890,7 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .pos-page .menu-category { margin: 8px 0 4px; font-size: 0.9rem; grid-column: 1 / -1; }
 .pos-page .menu-category-name { color: var(--muted); }
 
-/* ── Phase 3 — KDS redesign ────────────────────────────────────────── */
-.kds-page .max { max-width: 1200px; padding: 0 12px 24px; }
-.kds-page .header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 8px; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
-.kds-page .header h1 { margin: 0; font-size: 1.25rem; flex: 1; }
-.kds-page .header .refresh-btn { min-height: 44px; }
+/* ── KDS ───────────────────────────────────────────────────────────── */
 .kds-page #stationFilter, .kds-page #courseFilter, .kds-page .filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .kds-page .station-btn { min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .kds-page .station-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -1915,7 +1899,6 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .kds-page #allDayPanel { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .kds-page .all-day-label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
 .kds-page .all-day-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font-size: 0.85rem; }
-.kds-page .order-card { border-radius: var(--radius); }
 .kds-page .order-item { padding: 6px 0; }
 .kds-page .item-btn { min-height: 44px; }
 .kds-page .no-orders { border-radius: var(--radius); }
@@ -1950,7 +1933,7 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .empty-state, .loading-state { padding: 1rem; color: var(--muted); text-align: center; font-size: 0.9rem; }
 .loading-state { opacity: 0.7; }
 
-/* ── POS mockup alignment (step 10) ───────────────────────────────── */
+/* ── POS mockup alignment ──────────────────────────────────────────── */
 .pos-page .max { max-width: 100%; padding: 0 20px 24px; }
 .pos-page .pos-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
 .pos-page .pos-main, .pos-page .pos-side { min-width: 0; }
@@ -1959,7 +1942,7 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .pos-page .section { background: var(--card, var(--surface)); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
 .pos-page .pos-context { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; margin-bottom: 12px; }
 .pos-page .pos-context h3 { margin-top: 0; margin-bottom: 8px; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
-.pos-page .pos-table-chip { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 14px; }
+.pos-page .pos-table-chip { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 2px 0 14px; }
 .pos-page .pos-table-chip[hidden] { display: none; }
 .pos-page .pos-table-chip .pos-tag { background: transparent; border: 0; color: var(--text); padding: 0; border-radius: 0; font-size: 1.75rem; font-weight: 800; line-height: 1.2; }
 .pos-page .pos-table-chip .ui-icon-btn { min-height: 40px; font-size: 0.85rem; }
@@ -2017,10 +2000,10 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
   .pos-page .pos-table-chip .pos-tag { font-size: 1.4rem; }
 }
 
-/* ── KDS mockup alignment (step 11) ──────────────────────────────── */
+/* ── KDS mockup alignment ─────────────────────────────────────────── */
 .kds-page .max { max-width: 100%; padding: 0 24px 24px; }
 .kds-page .header { background: transparent; border: 0; padding: 0; margin: 16px 0 8px; gap: 10px; }
-.kds-page .header h1 { font-size: 1.9rem; font-weight: 800; color: var(--text); }
+.kds-page .header h1 { font-size: 1.9rem; font-weight: 800; color: var(--text); flex: 1; }
 .kds-page .header .refresh-btn { background: var(--card, var(--surface)); color: var(--text); border: 1px solid var(--border); border-radius: 999px; min-height: 44px; padding: 0 18px; font-size: 0.95rem; font-weight: 700; box-shadow: var(--shadow-sm); margin: 0; }
 .kds-page .header .refresh-btn:hover { background: var(--surface-2); color: var(--text); }
 .kds-page #ordersList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
