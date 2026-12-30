@@ -1,5 +1,11 @@
 # Worklog
 
+## Phase 0 — long task baseline (0.986.14)
+- Fresh empty database `rman_longtask` (owner restaurant_user), then `migrate.sh --with-seed` (all 117 migrations applied, exit 0). `rman_app` connects and is not a superuser.
+- Lint: clean (exit 0).
+- Tests (`npm test -- --runInBand`): 157 suites passed, 1 failed, 1 skipped; 1849 tests passed, 1 failed, 1 skipped. The failure is `tests/tenant-audit.test.js`: one new REVIEW/UNSCOPED statement `backend/src/controllers/auth.js:6648fd8e7874` (the login_attempts count query).
+- Added `docs/long-task-progress.md` to track the 16 long-task steps.
+
 ## KDS: order ordering fix (0.986.4)
 - On status change (confirm/ready/served/recall) and WS status messages, re-render the whole board from cachedOrders instead of moving a single card to the end of a status group. Keeps stable server order.
 
