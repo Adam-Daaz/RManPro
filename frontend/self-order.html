@@ -11,29 +11,30 @@
   <style>
     html { max-width: 100%; overflow-x: hidden; }
     @supports (overflow-x: clip) { html { overflow-x: clip; } }
-    body { font-family: "Cairo", system-ui, sans-serif; margin: 0; background: var(--bg, #f7f6f3); color: var(--text, #1c1917); }
-    header { background: var(--surface, #fff); color: var(--text, #1c1917); border-bottom: 3px solid var(--accent, #b45309); padding: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; }
-    header h1 { flex: 1 1 100%; margin: 0; font-size: 1.35rem; }
-    main { max-width: 720px; margin: 0 auto; padding: 1rem; }
-    .cat { margin: 1.2rem 0; }
-    .cat h2 { border-bottom: 2px solid var(--accent, #b45309); padding-bottom: .3rem; }
-    .item { background: var(--surface, #fff); color: var(--text, #1c1917); border: 1px solid var(--border, #e4e0d8); border-radius: 12px; padding: .8rem 1rem; margin: .5rem 0; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.08)); }
-    .item .meta { flex: 1; }
-    .item .name { font-weight: 600; }
-    .item .price { color: var(--accent-strong, #92400e); font-weight: 700; }
+    body { font-family: "Cairo", system-ui, sans-serif; margin: 0; background: #f0f4f8; color: #1f2937; }
+    header { background: transparent; color: #1f2937; border: 0; padding: 1rem 1rem .25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: .5rem; }
+    header h1 { flex: 1 1 100%; margin: 0; font-size: 1.6rem; font-weight: 800; }
+    main { max-width: 720px; margin: 0 auto; padding: 0 1rem 6rem; }
+    .cat { margin: 1rem 0; }
+    .cat h2 { font-size: 1rem; font-weight: 700; color: #374151; margin: 0 0 .5rem; }
+    .item { background: #fff; color: #1f2937; border: 0; border-radius: 16px; padding: .9rem 1.1rem; margin: .5rem 0; display: flex; justify-content: space-between; align-items: center; gap: .75rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .item .meta { flex: 1; min-width: 0; }
+    .item .name { font-weight: 700; font-size: 1.1rem; }
+    .item .price { color: #4f46e5; font-weight: 700; font-size: 1rem; }
     button { cursor: pointer; border: none; border-radius: 10px; padding: .45rem .9rem; font-family: inherit; }
-    .add { background: var(--accent, #b45309); color: var(--accent-on, #fff); }
-    .cart { position: sticky; bottom: 0; background: var(--surface, #fff); border-top: 1px solid var(--border, #ddd); padding: 1rem; }
-    .cart-items { max-height: 190px; overflow: auto; font-size: .9rem; }
-    .cart-line { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; border-bottom: 1px dashed var(--border, #ddd); }
+    .add { background: #4f46e5; color: #fff; width: 44px; height: 44px; min-width: 44px; padding: 0; font-size: 1.4rem; font-weight: 700; border-radius: 12px; }
+    .service-btn { background: #fff; color: #1f2937; border: 1px solid #e5e7eb; border-radius: 12px; padding: .5rem .9rem; font-size: .95rem; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .cart { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; background: transparent; border: 0; padding: 0; max-width: 720px; margin: 0 auto; }
+    .cart-items { max-height: 190px; overflow: auto; font-size: .9rem; background: #fff; border-radius: 16px; padding: .5rem .9rem; margin-bottom: .5rem; box-shadow: 0 4px 16px rgba(0,0,0,.1); }
+    .cart-line { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; border-bottom: 1px dashed #e5e7eb; }
     .cart-line:last-child { border-bottom: 0; }
     .cart-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .cart-controls { display: inline-flex; align-items: center; gap: .25rem; }
-    .cart-qty-btn { background: var(--surface-2, #f1efea); color: var(--text, #1c1917); border: 1px solid var(--border, #ddd); min-width: 34px; min-height: 34px; padding: 0; font-size: 1rem; }
+    .cart-qty-btn { background: #f3f4f6; color: #1f2937; border: 1px solid #e5e7eb; min-width: 34px; min-height: 34px; padding: 0; font-size: 1rem; }
     .cart-qty { min-width: 1.2rem; text-align: center; }
     .cart-line-total { min-width: 3.5rem; text-align: end; font-weight: 600; }
-    .submit { width: 100%; background: var(--accent, #b45309); color: var(--accent-on, #fff); padding: .7rem; font-size: 1rem; margin-top: .5rem; min-height: 44px; }
-    .submit:disabled { background: var(--surface-2, #d1d5db); color: var(--muted, #374151); }
+    .submit { width: 100%; background: #4f46e5; color: #fff; padding: .9rem 1rem; font-size: 1.05rem; font-weight: 700; margin-top: .25rem; min-height: 52px; border-radius: 999px; box-shadow: 0 4px 16px rgba(79,70,229,.3); }
+    .submit:disabled { background: #d1d5db; color: #374151; box-shadow: none; }
     .status-message { text-align: center; padding: 1rem; color: var(--muted, #78716c); }
     .confirm { background: var(--ok-soft, #e8f5e9); border: 1px solid var(--ok, #a5d6a7); border-radius: 12px; padding: 1rem; text-align: center; }
     :focus-visible{outline:2px solid var(--accent, #2563eb);outline-offset:2px}
@@ -43,18 +44,19 @@
 <style id="rman-a11y">:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}a.skip-link{position:absolute;inset-inline-start:0;top:0;z-index:9999;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:.5rem 1rem;background:var(--accent,#2563eb);color:#fff;border-radius:4px}.skip-link:focus{width:auto;height:auto;overflow:visible;clip-path:none;inset-inline-start:1rem;top:1rem}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}</style>
 </head>
 <body class="self-order-page rman-page">
-  <header><h1 data-i18n="self_order_title">طلب ذاتي — Self Order</h1><div id="tableLabel"></div><button type="button" class="theme-btn" data-theme-toggle data-i18n-attr="aria-label:theme_day" aria-label="الوضع النهاري">☀</button><div class="lang-picker" data-lang-picker></div></header>
+  <header><h1 id="tableLabel" data-i18n="self_order_title">طلب ذاتي — Self Order</h1><button type="button" class="theme-btn" data-theme-toggle data-i18n-attr="aria-label:theme_day" aria-label="الوضع النهاري">☀</button><div class="lang-picker" data-lang-picker></div></header>
   <main id="main-content" role="main" tabindex="-1">
     <div id="menu"></div>
     <div id="status" class="status-message"></div>
     <div id="confirm"></div>
   </main>
   <div class="cart" id="cart" style="display:none;">
-    <div class="cart-items" id="cartItems"></div>
-    <div style="display:flex;justify-content:space-between;margin:.5rem 0;font-weight:700;">
+    <div class="cart-items" id="cartItems" hidden></div>
+    <div class="cart-summary" style="display:flex;justify-content:space-between;align-items:center;margin:.5rem 0;font-weight:700;background:#fff;border-radius:16px;padding:.6rem 1rem;box-shadow:0 4px 16px rgba(0,0,0,.08);">
       <span data-i18n="grand_total">الإجمالي</span><span id="cartTotal">0.00</span>
     </div>
-    <button class="submit" id="submitBtn" data-i18n="submit_order">إرسال الطلب</button>
+    <button class="submit" id="cartToggleBtn" type="button" aria-expanded="false"></button>
+    <button class="submit" id="submitBtn" data-i18n="submit_order" style="margin-top:.5rem;background:#fff;color:#4f46e5;border:1px solid #D1D5DB;box-shadow:none">إرسال الطلب</button>
   </div>
   <script src="/js/i18n.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/self-order.js?v=__ASSET_VERSION__" defer></script>

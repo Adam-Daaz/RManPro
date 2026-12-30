@@ -148,3 +148,10 @@
 - JS (kds.js): removed unused `age` variable; removed unnecessary `card.style.borderColor = ""`; simplified ticket-prep style to `font-size` only.
 - Renamed comments (Phase 2/3 → POS/KDS; dropped "step 10/11" from headings).
 - No IDs or tests changed. Focused tests + lint pass; CI on `c15f5b4` green.
+
+## 0.986.27 — Step 12: login + signup + self-order + form rules
+- login.html: mockup alignment (background #F5F6F8, card, title "أهلاً بيك", purple button, secondary signup link); labels "رقم الموبايل"/"الباسورد" via new keys; submit button disables during fetch, Esc closes verify help.
+- signup.html: unified card styling, inputmode for phone/tables/tax, submit disables during fetch.
+- self-order.html: mockup alignment (title "طاولة N", service buttons, menu cards with +, floating "شوف طلبك (N) - total" toggle).
+- i18n: keys login_welcome, login_phone_label, login_password_label, signup_link, self_order_view_cart, service_waiter/bill/water/help (ar/en/ur).
+- Focused tests + lint pass.

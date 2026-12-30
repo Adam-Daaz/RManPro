@@ -11,15 +11,16 @@
   <style>
     html{max-width:100%;overflow-x:hidden}
     @supports (overflow-x:clip){html{overflow-x:clip}}
-    body{font-family:'Cairo',Tahoma,Arial,sans-serif;margin:0;padding:1.5rem;background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center}
+    body{font-family:'Cairo',Tahoma,Arial,sans-serif;margin:0;padding:1.5rem;background:#F5F6F8;color:#1f2937;min-height:100vh;display:flex;align-items:center;justify-content:center}
     .max{max-width:380px;width:100%;margin:0 auto}
-    .card{background:var(--surface);padding:2.5rem;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08)}
-    h2{text-align:center;margin-bottom:1.5rem;font-size:1.5rem}
+    .card{background:#fff;padding:2.5rem;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,0.06)}
+    h2{margin:0 0 1.5rem;font-size:1.6rem;font-weight:800;color:#1f2937;text-align:start}
     .form-group{margin-bottom:1rem}
-    .form-group label{display:block;margin-bottom:0.4rem;font-size:0.9rem}
-    .form-group input{width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:4px;font-size:1rem}
-    .btn{width:100%;padding:0.7rem;margin-top:1rem;background:var(--accent);color:var(--accent-on);border:none;border-radius:4px;font-size:1rem;cursor:pointer}
-    .btn:disabled{background:#6b7280;cursor:not-allowed}
+    .form-group label{display:block;margin-bottom:0.4rem;font-size:0.9rem;color:#374151}
+    .form-group input{width:100%;padding:0.75rem 1rem;border:1px solid #D1D5DB;border-radius:10px;font-size:1rem;background:#fff}
+    .btn{width:100%;padding:0.85rem;margin-top:1rem;background:#4B43B7;color:#fff;border:none;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer}
+    .btn:disabled{background:#9ca3af;cursor:not-allowed}
+    .btn-secondary{width:100%;padding:0.85rem;margin-top:0.75rem;background:#fff;color:#4B43B7;border:1px solid #D1D5DB;border-radius:12px;font-size:1rem;font-weight:600;cursor:pointer}
     .error{background:var(--danger-soft);color:var(--danger);padding:0.7rem;border-radius:4px;margin-bottom:1rem;border:1px solid color-mix(in srgb, var(--danger) 30%, transparent)}
     .success{background:var(--ok-soft);color:var(--ok);padding:0.7rem;border-radius:4px;margin-bottom:1rem;border:1px solid color-mix(in srgb, var(--ok) 30%, transparent)}
     a{color:var(--accent-strong);text-decoration:none;margin-inline-start:0.5rem}
@@ -46,22 +47,23 @@
         <button type="button" class="theme-btn" data-theme-toggle data-i18n-attr="aria-label:theme_day" aria-label="الوضع النهاري">☀</button>
         <div id="langToggle" class="lang-picker" data-lang-picker></div>
       </div>
-      <h2 data-i18n="login_heading">تسجيل الدخول</h2>
+      <h2 data-i18n="login_welcome">أهلاً بيك</h2>
       <form id="loginForm">
         <div class="form-group">
-          <label for="phone" data-i18n="phone_label">رقم الجوال</label>
+          <label for="phone" data-i18n="login_phone_label">رقم الموبايل</label>
           <input type="tel" id="phone" name="phone" data-i18n-attr="placeholder:phone_placeholder" placeholder="050... Required" required>
         </div>
         <div class="form-group">
-          <label for="password" data-i18n="password_label">كلمة المرور</label>
+          <label for="password" data-i18n="login_password_label">الباسورد</label>
           <input type="password" id="password" name="password" data-i18n-attr="placeholder:password_placeholder" placeholder="Admin@1234 Required" required>
         </div>
         <div class="form-group" id="restaurantField" hidden>
           <label for="restaurant_id" data-i18n="restaurant_label">المطعم</label>
           <select id="restaurant_id" name="restaurant_id" style="width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:4px;font-size:1rem"></select>
         </div>
-        <button type="submit" class="btn" data-i18n="login_btn">دخول</button>
+        <button type="submit" class="btn" data-i18n="login_btn" id="loginSubmitBtn">دخول</button>
       </form>
+      <a href="/signup.html" class="btn-secondary" style="display:block;text-align:center;text-decoration:none;margin-top:0.75rem" data-i18n="signup_link">مطعم جديد؟ سجّل</a>
       <div id="demoShortcuts" hidden style="margin:0.8rem 0;text-align:center">
         <p class="mt-small" style="font-size:0.8rem;margin:0 0 0.4rem" data-i18n="demo_quick">دخول سريع للتجربة:</p>
       </div>

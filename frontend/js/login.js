@@ -33,6 +33,8 @@ const HOME_BY_ROLE = {
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
+  const submitBtn = document.getElementById("loginSubmitBtn");
+  if (submitBtn) submitBtn.disabled = true;
   const formData = new FormData(form);
   const obj = Object.fromEntries(formData.entries());
   msg.textContent = "";
@@ -56,6 +58,7 @@ form.addEventListener("submit", async (e) => {
           select.appendChild(opt);
         });
         field.hidden = false;
+        if (submitBtn) submitBtn.disabled = false;
         msg.className = "error";
         msg.textContent = data.error?.message || t("login_failed");
       }
@@ -75,6 +78,7 @@ form.addEventListener("submit", async (e) => {
       const role = data.user?.role;
       window.location.href = HOME_BY_ROLE[role] || "/pos.html";
     } else {
+      if (submitBtn) submitBtn.disabled = false;
       msg.className = "error";
       msg.textContent = data.error?.message || t("login_failed");
       if (data.error?.code === "email_verification_required") {
@@ -83,9 +87,17 @@ form.addEventListener("submit", async (e) => {
       }
     }
   } catch (err) {
+    if (submitBtn) submitBtn.disabled = false;
     msg.className = "error";
     msg.textContent = t("conn_error");
     console.error(err);
+  }
+});
+
+// Esc closes the verification help panel.
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && verifyHelp && !verifyHelp.hidden) {
+    verifyHelp.hidden = true;
   }
 });
 

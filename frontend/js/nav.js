@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.27",
+      ar: "الدخول والتسجيل وطلب العميل (QR): تصميم حسب الـ Mockup — عنوان «أهلاً بيك»، زر دخول بنفسجي ورابط «مطعم جديد؟ سجّل»، بطاقة registration بأسلوب موحّد، وطلب العميل: عنوان «طاولة N»، أزرار «نادي الويتر/هات الحساب»، كروت منيو بزر +، وزر عائم «شوف طلبك (N) - المجموع». قواعد Forgorms: Enter يحفظ، Esc يقفل، كيبورد أرقام، خطأ تحت الحقل، الإدخال لا يُمسح، زر الحفظ يتقفل أثناء الإرسال.",
+      en: "Login, signup and self-order (QR): layout per the mockup — “Welcome back” title, purple sign-in button with a “New restaurant? Sign up” link, a unified signup card, and self-order: “Table N” title, “Call waiter / Get bill” buttons, menu cards with a + button, and a floating “View your order (N) - total” button. Form rules: Enter saves, Esc closes, numeric keyboards, error under the field, input preserved, save button disabled while submitting.",
+    },
+    {
       version: "0.986.26",
       ar: "مراجعة/تبسيط تغييرات الكاشير والمطبخ: حذف قواعد CSS مكررة (Phase 2/3) التي تكررها كتلة mockup، وتبسيط JS (متغير غير مستخدم، إزالة borderColor غير ضروري).",
       en: "Review/simplification of the POS and KDS changes: removed duplicate CSS rules (Phase 2/3) superseded by the mockup alignment block, and simplified JS (unused variable, unnecessary borderColor reset).",

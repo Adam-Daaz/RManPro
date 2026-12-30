@@ -13,7 +13,17 @@
   const cartItemsEl = document.getElementById("cartItems");
   const cartTotalEl = document.getElementById("cartTotal");
   const submitBtn = document.getElementById("submitBtn");
+  const cartToggleBtn = document.getElementById("cartToggleBtn");
   const tableLabel = document.getElementById("tableLabel");
+
+  if (cartToggleBtn) {
+    cartToggleBtn.addEventListener("click", () => {
+      const panel = document.getElementById("cartItems");
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      cartToggleBtn.setAttribute("aria-expanded", String(!panel.hidden));
+    });
+  }
 
   const cart = {}; // itemId -> { item, qty }
   let tableLabelId = ""; // short id shown in the header, "" when there is no table
@@ -30,7 +40,11 @@
   }
 
   function renderTableLabel() {
-    tableLabel.textContent = tableLabelId ? t("table_label", { id: tableLabelId }) : "";
+    if (tableLabelId) {
+      tableLabel.textContent = t("table_label", { id: tableLabelId });
+    } else {
+      tableLabel.textContent = t("self_order_title");
+    }
   }
 
   // Written out, not built from the status name: the i18n check reads keys.
@@ -98,11 +112,16 @@
     const bar = document.createElement("div");
     bar.style.cssText = "display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0;";
     const kinds = ["waiter", "bill", "water", "help"];
-    const labels = { waiter: "طلب نادل", bill: "طلب حساب", water: "طلب ماء", help: "مساعدة" };
+    const labels = {
+      waiter: t("service_waiter") || "طلب نادل",
+      bill: t("service_bill") || "طلب حساب",
+      water: t("service_water") || "طلب ماء",
+      help: t("service_help") || "مساعدة",
+    };
     kinds.forEach((kind) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "add";
+      btn.className = "service-btn";
       btn.textContent = labels[kind];
       btn.addEventListener("click", async () => {
         try {
@@ -233,6 +252,10 @@
       cartItemsEl.appendChild(row);
     });
     cartTotalEl.textContent = total.toFixed(2);
+    if (cartToggleBtn) {
+      const count = ids.reduce((sum, id) => sum + cart[id].qty, 0);
+      cartToggleBtn.textContent = t("self_order_view_cart", { count, total: total.toFixed(2) });
+    }
   }
 
   submitBtn.addEventListener("click", async () => {
@@ -261,6 +284,8 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message || "order failed");
       cartEl.style.display = "none";
+      const panel = document.getElementById("cartItems");
+      if (panel) panel.hidden = true;
       Object.keys(cart).forEach((k) => delete cart[k]);
       confirmedOrder = data.order;
       renderConfirmation();
