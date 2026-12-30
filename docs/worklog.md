@@ -1,5 +1,9 @@
 # Worklog
 
+## Offline sale across a restaurant switch (0.986.21)
+- `offline-queue.test.js`: a sale tagged restaurant A is not sent or removed while the queue belongs to restaurant B, and uploads once when back on A; an untagged legacy entry stays pending.
+- `offline-replay.test.js`: end-to-end with two restaurants: A's offline sale never lands in B, B's own sale lands in B, and A's sale uploads to A when the token returns.
+
 ## Money tests: partial, split, replay, VAT with discount (0.986.20)
 - `payments.test.js`: replay with an idempotency key keeps one row and 3.00; partial payments 4.00 + 5.99 + 0.01 reach paid (overpayment 0.02 refused); a 3.00 cash + 7.00 card split marks the order paid.
 - `tax.test.js`: fixed 10 discount on a 100 item in a fresh fixture: inclusive 90.00 = 78.26 + 11.74, exclusive 90.00 + 13.50 = 103.50, order and invoice lines agree.

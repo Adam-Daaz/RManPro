@@ -284,6 +284,65 @@ describe("OfflineQueue sync", () => {
   });
 });
 
+describe("OfflineQueue restaurant switch", () => {
+  it("keeps restaurant A's sale queued on restaurant B and never sends it to B", async () => {
+    const idA = "a0000000-0000-0000-0000-000000000001";
+    const idB = "b0000000-0000-0000-0000-000000000002";
+    const qA = new OfflineQueue({ restaurantId: idA });
+    qA.enqueueCheckout({ clientUuid: "a-sale-1", restaurantId: idA, grandTotal: 10 });
+    expect(qA.getPending()).toHaveLength(1);
+    expect(qA.getPending()[0].restaurant_id).toBe(idA);
+
+    // The cashier now logs in to restaurant B on the same device.
+    const sentToB = [];
+    const qB = new OfflineQueue({ restaurantId: idB });
+    qB.setBatchProcessor(async (entries) => {
+      sentToB.push(...entries.map((e) => e.client_uuid));
+      return entries.map((e) => ({ client_uuid: e.client_uuid, ok: true }));
+    });
+    expect(await qB.sync()).toEqual({ synced: 0, failed: 0 });
+    expect(sentToB).toHaveLength(0);
+    // Still there, still tagged with A: not deleted, not moved to failed.
+    expect(qB.getPending()).toHaveLength(1);
+    expect(qB.getFailed()).toHaveLength(0);
+    expect(qB.getPending()[0].restaurant_id).toBe(idA);
+
+    // Back on restaurant A: the sale goes up once and leaves the queue.
+    const sentToA = [];
+    const qA2 = new OfflineQueue({ restaurantId: idA });
+    qA2.setBatchProcessor(async (entries) => {
+      sentToA.push(...entries.map((e) => e.client_uuid));
+      return entries.map((e) => ({ client_uuid: e.client_uuid, ok: true }));
+    });
+    const resA = await qA2.sync();
+    expect(resA.synced).toBe(1);
+    expect(sentToA).toEqual(["a-sale-1"]);
+    expect(qA2.getPending()).toHaveLength(0);
+  });
+
+  it("leaves a legacy entry with no restaurant tag pending on another restaurant", async () => {
+    global.localStorage.setItem(
+      "rman-offline-queue",
+      JSON.stringify([
+        {
+          id: "legacy-1",
+          client_uuid: "legacy-1",
+          payload: { clientUuid: "legacy-1" },
+          attempts: 0,
+          next_attempt_at: 0,
+          status: "pending",
+        },
+      ])
+    );
+    const q = new OfflineQueue({ restaurantId: "b0000000-0000-0000-0000-000000000002" });
+    let calls = 0;
+    q.setCheckoutProcessor(async () => { calls++; });
+    expect(await q.sync()).toEqual({ synced: 0, failed: 0 });
+    expect(calls).toBe(0);
+    expect(q.getPending()).toHaveLength(1);
+  });
+});
+
 describe("OfflineQueue permanent rejection", () => {
   it("moves a refused cancel to the failed list and keeps replaying the rest", async () => {
     const q = new OfflineQueue();

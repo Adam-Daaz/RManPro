@@ -16,7 +16,7 @@
 | 5 | الاختبارات الفاشلة: `reservation-followups`، PDF (Node 24)، ZATCA production | خلص |
 | 6 | المخزون: وصفة بمادتين، إلغاء `return` ثم `waste` ثم تكرار الإلغاء | خلص |
 | 7 | الفلوس: دفع جزئي، مقسّم، تكرار الدفعة، ضريبة شاملة ومضافة مع خصم | خلص |
-| 8 | offline وتبديل المطعم: بيعة في أ لا تُمسح ولا تُرفع على ب | ما اتعملش |
+| 8 | offline وتبديل المطعم: بيعة في أ لا تُمسح ولا تُرفع على ب | خلص |
 | 9 | CI أخضر على آخر commit على `beam` | ما اتعملش |
 
 ### الجزء ب: الواجهة (خطوات 10–16)
@@ -186,3 +186,18 @@
   eslint=0
   ```
 - **ملفات متغيرة:** `backend/tests/payments.test.js`، `backend/tests/tax.test.js`، `docs/worklog.md`، `backend/package.json` (0.986.20)، `docs/long-task-progress.md`.
+
+### الخطوة 8 — الـ offline وتبديل المطعم: خلص
+
+- **الكود:** `frontend/js/offline-queue.js` بيفلتر الإرسال بـ `restaurantId` ويحفظ `restaurant_id` مع كل بيعة؛ والسيرفر `POST /api/sync/orders` بيكتب دايمًا بمطعم التوكن. مااحتاجش تعديل.
+- **الإضافات في `offline-queue.test.js`:**
+  1. بيعة في مطعم أ → دخول مطعم ب على نفس الجهاز → `sync()` بيرجع `{synced:0, failed:0}`، الـ batch processor ما اتنداش، والبيعة لسه في الطابور ومعلّمة أ ومش في `failed`. الرجوع لمطعم أ → تترفع مرة واحدة وتخرج من الطابور.
+  2. بيعة قديمة بدون علامة مطعم تفضل في الطابور على مطعم تاني (ما تتمسحش وما تترفعش).
+- **الإضافة في `offline-replay.test.js`:** تكامل حقيقي بمطعمين (أ = مطعم الـ seed، ب = مطعم جديد): بيعة offline لـ أ → sync بتوكن ب → مفيش طلب في ب والبيعة لسه في الطابور؛ بيعة ب تترفع على ب بس؛ الرجوع لتوكن أ → بيعة أ تترفع على أ مرة واحدة والطابور يفضى.
+- **الأمر:** `npm test -- --runInBand tests/offline-queue.test.js tests/offline-replay.test.js` — `exit=0`.
+- **آخر 10 أسطر:**
+  ```
+  Tests:       22 passed, 22 total
+  eslint=0
+  ```
+- **ملفات متغيرة:** `backend/tests/offline-queue.test.js`، `backend/tests/offline-replay.test.js`، `docs/worklog.md`، `backend/package.json` (0.986.21)، `docs/long-task-progress.md`.
