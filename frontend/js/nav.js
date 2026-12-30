@@ -219,6 +219,51 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.22",
+      ar: "إصلاح: فحص الاستعادة ما يعتبرش صف بمطعم NULL (محاولة دخول قبل معرفة المطعم) يتيمًا؛ اختبارات واستعادة محلية وسي آي أخضر.",
+      en: "Fix: restore drill no longer treats a NULL restaurant_id row (a login before the tenant is known) as an orphan; tests, local restore and CI pass.",
+    },
+    {
+      version: "0.986.21",
+      ar: "البيع دون اتصال عبر تبديل المطاعم: بيعة مطعم أ تبقى في الطابور ولا تُرفع على ب، وتُرفع على أ مرة واحدة.",
+      en: "Offline sale across a restaurant switch: restaurant A's sale stays queued, never uploads to B, and uploads once on A.",
+    },
+    {
+      version: "0.986.20",
+      ar: "اختبارات المال: دفع جزئي ومقسّم وتكرار دفعة، وضريبة 15% مع خصم 10 (شاملة ومضافة) دقيقة للهللة.",
+      en: "Money tests: partial, split and replayed payments, and 15% VAT with a 10 discount (inclusive and exclusive), exact to the halala.",
+    },
+    {
+      version: "0.986.19",
+      ar: "اختبارات المخزون: إلغاء return ثم إعادة waste وreturn لا تضيف حركات ولا تغيّر الكمية.",
+      en: "Inventory tests: a return cancel followed by waste and return retries adds no ledger rows and keeps stock unchanged.",
+    },
+    {
+      version: "0.986.18",
+      ar: "تحقق: اختبارات الدفعات والـ PDF وZATCA production عدّت على Node 24 بدون تعديل كود.",
+      en: "Check: the batches, PDF and ZATCA production tests pass on Node 24 with no code change.",
+    },
+    {
+      version: "0.986.17",
+      ar: "قفل الدخول: اختبارات نطاق القفل — رقم بمطعم واحد يُقفل حسابه بعد 5 محاولات من IPs مختلفة، ورقم بمطعمين يُقفل (رقم + IP) فقط.",
+      en: "Login lockout: scope tests — a one-restaurant phone locks its account after 5 attempts from different IPs; a two-restaurant phone locks only phone + IP.",
+    },
+    {
+      version: "0.986.16",
+      ar: "قفل الدخول: اختبار يثبت أن الـ IP المسجّل هو الحقيقي اللي يضيفه proxy واحد، لا أول قيمة يكتبها العميل في X-Forwarded-For.",
+      en: "Login lockout: test proves the recorded IP is the real one a single proxy appends, not the client's fake first entry in X-Forwarded-For.",
+    },
+    {
+      version: "0.986.15",
+      ar: "فحص العزل: استعلام عدد محاولات الدخول قبل معرفة المطعم أُضيف لقائمة السماح بتبرير مكتوب؛ التقرير أُعيد توليده.",
+      en: "Tenant audit: the login attempt count before the tenant is known is allowlisted with a written reason; the report is regenerated.",
+    },
+    {
+      version: "0.986.14",
+      ar: "بداية المهمة الطويلة: قاعدة فاضية جديدة، 117 هجرة، lint نظيف، خط أساس للاختبارات (1849 ناجح) وملف متابعة للخطوات.",
+      en: "Long task baseline: fresh empty database, 117 migrations, clean lint, test baseline (1849 pass) and a step tracker.",
+    },
+    {
       version: "0.986.13",
       ar: "الإعدادات: محاذاة صفحة الإعدادات إلى Mockup (6 صفوف) مع الإبقاء على جميع معرفات عناصر التحكم.",
       en: "Settings: align settings-operations page to settings-hub mockup (6 rows) while keeping all control IDs.",
