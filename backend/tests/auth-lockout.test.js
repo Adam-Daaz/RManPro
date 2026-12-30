@@ -76,7 +76,11 @@ describe("login lockout", () => {
 });
 
 describe("trust proxy / client IP", () => {
-  it("does not honour a client-supplied X-Forwarded-For for the lockout IP", async () => {
+  // One proxy in front of the app (app.set("trust proxy", 1)): the client
+  // writes a fake address in X-Forwarded-For, the proxy appends the real one
+  // after it. The recorded IP must be the real one the proxy appended, never
+  // the first header entry the client controls.
+  it("records the real address a single trusted proxy appends, not the client's fake first entry", async () => {
     const p = "05" + String(Math.floor(Math.random() * 100000000)).padStart(8, "0");
     const hashRow = await pool.query("SELECT password_hash FROM staff WHERE phone='0501111111'");
     await pool.query(
@@ -86,17 +90,20 @@ describe("trust proxy / client IP", () => {
     );
     const staffRows = await pool.query("SELECT id FROM staff WHERE phone = $1", [p]);
     const sid = staffRows.rows[0].id;
+    const fakeClient = "198.51.100.77";
+    const realClient = "203.0.113.9";
     try {
       await request(app)
         .post("/api/auth/login")
-        .set("X-Forwarded-For", "203.0.113.9")
+        .set("X-Forwarded-For", `${fakeClient}, ${realClient}`)
         .send({ phone: p, password: "wrong" });
       const rows = await pool.query(
-        "SELECT ip::text AS ip FROM login_attempts WHERE phone = $1 ORDER BY created_at DESC LIMIT 1",
+        "SELECT host(ip) AS ip FROM login_attempts WHERE phone = $1 ORDER BY created_at DESC LIMIT 1",
         [p]
       );
       expect(rows.rows.length).toBe(1);
-      expect(rows.rows[0].ip).not.toBe("203.0.113.9");
+      expect(rows.rows[0].ip).toBe(realClient);
+      expect(rows.rows[0].ip).not.toBe(fakeClient);
     } finally {
       await pool.query("DELETE FROM staff WHERE id = $1", [sid]);
       await pool.query("DELETE FROM login_attempts WHERE phone = $1", [p]);

@@ -11,7 +11,7 @@
 |---|--------|--------|
 | 1 | خط الأساس: قاعدة اختبار جديدة فاضية، `migrate.sh --with-seed`، `npm test` و`npm run lint`، اتصال `rman_app` | خلص |
 | 2 | فحص العزل: `tenant-audit.js --pass` بعد إرجاع التقريرين بـ git، وشرح أمان استعلام `auth.js` | خلص |
-| 3 | اختبار XFF في `auth-lockout.test.js`: `host(ip)` ومحاكاة proxy واحد | ما اتعملش |
+| 3 | اختبار XFF في `auth-lockout.test.js`: `host(ip)` ومحاكاة proxy واحد | خلص |
 | 4 | اختبارات القفل: 5 محاولات من IPs مختلفة، ورقم في مطعمين | ما اتعملش |
 | 5 | الاختبارات الفاشلة: `reservation-followups`، PDF (Node 24)، ZATCA production | ما اتعملش |
 | 6 | المخزون: وصفة بمادتين، إلغاء `return` ثم `waste` ثم تكرار الإلغاء | ما اتعملش |
@@ -81,3 +81,23 @@
   wrote tenant-audit-report.md and tenant-audit-report.json
   ```
 - **الملفات المتغيرة:** `backend/scripts/tenant-audit-allowlist.json`، `tenant-audit-report.md`، `tenant-audit-report.json`، `docs/worklog.md`، `backend/package.json` (0.986.15)، `docs/long-task-progress.md`.
+
+### الخطوة 3 — اختبار X-Forwarded-For: خلص
+
+- **التغيير:** اختبار `trust proxy / client IP` في `backend/tests/auth-lockout.test.js` بقى يقرا `host(ip)` بدل `ip::text`، ويحاكي proxy واحد: العميل يبعت `X-Forwarded-For: 198.51.100.77, 203.0.113.9` (المزيف الأول والنحيقي بعد منه).
+- **الأمر:** `npm test -- --runInBand tests/auth-lockout.test.js` — `exit=0`.
+- **آخر 10 أسطر:**
+  ```
+  PASS tests/auth-lockout.test.js
+    login lockout
+      ✓ locks the account after 5 failed attempts (875 ms)
+    trust proxy / client IP
+      ✓ records the real address a single trusted proxy appends, not the client's fake first entry (143 ms)
+    restaurant selection
+      ✓ returns restaurant_required when the phone exists in more than one restaurant (168 ms)
+      ✓ logs in when restaurant_id is supplied (130 ms)
+  Test Suites: 1 passed, 1 total
+  Tests:       4 passed, 4 total
+  ```
+- **فحص الفشل المتعمد:** غيّر `clientIp` مؤقتاً ليقرا أول عنوان من الهيدر → الاختبار فشل: `Expected: "203.0.113.9" / Received: "198.51.100.77"` (`mutant exit=1`). رجعنا `auth.js` لأصله (بدون تغيير).
+- **ملفات متغيرة:** `backend/tests/auth-lockout.test.js`، `docs/worklog.md`، `backend/package.json` (0.986.16)، `docs/long-task-progress.md`.

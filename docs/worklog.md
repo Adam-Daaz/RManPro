@@ -1,5 +1,8 @@
 # Worklog
 
+## Login lockout: real X-Forwarded-For test (0.986.16)
+- Rewrote the trust-proxy test in `auth-lockout.test.js`: compares `host(ip)` to the real address and simulates one proxy that appends the real client address after a client-written fake entry. Fails if `clientIp` reads the first header entry (verified by a temporary mutant), passes with the current code.
+
 ## Tenant audit: allowlist the login lockout count (0.986.15)
 - Added allowlist entry `backend/src/controllers/auth.js:6648fd8e7874`: the failed `login_attempts` count runs before the tenant is known and is keyed by phone + IP (same cross-tenant login path as the staff lookup). It returns only a count and reads no tenant data.
 - Regenerated `tenant-audit-report.md/json` with the entry. `tenant-audit.js --pass` exits 0 from a restored report.
