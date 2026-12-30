@@ -1961,7 +1961,7 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .pos-page .pos-context h3 { margin-top: 0; margin-bottom: 8px; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
 .pos-page .pos-table-chip { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 14px; }
 .pos-page .pos-table-chip[hidden] { display: none; }
-.pos-page .pos-table-chip .pos-tag { background: transparent; color: var(--text); padding: 0; border-radius: 0; font-size: 1.75rem; font-weight: 800; line-height: 1.2; }
+.pos-page .pos-table-chip .pos-tag { background: transparent; border: 0; color: var(--text); padding: 0; border-radius: 0; font-size: 1.75rem; font-weight: 800; line-height: 1.2; }
 .pos-page .pos-table-chip .ui-icon-btn { min-height: 40px; font-size: 0.85rem; }
 .pos-page .pos-side .pos-tag { background: var(--accent-soft); color: var(--accent-strong, var(--accent)); font-size: 0.75rem; padding: 4px 10px; }
 .pos-page #menuSection { background: transparent; border: 0; box-shadow: none; padding: 0; margin: 0; }
