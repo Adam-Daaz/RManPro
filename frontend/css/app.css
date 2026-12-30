@@ -2075,3 +2075,17 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .tables-qr-page { background: #f0f2f5; }
 .tables-qr-page .card { border-radius: 12px; }
 .tables-qr-page .grid .card { border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+
+/* ── Step 15: menu-admin + orders + customers + reservations polish ────── */
+.menu-admin-page,
+.orders-page,
+.customers-page,
+.reservations-page { background: #f8f9fc; }
+.menu-admin-page .card,
+.orders-page .card,
+.customers-page .card,
+.reservations-page .card { border-radius: 14px; border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+.menu-admin-page .metric,
+.orders-page .metric,
+.customers-page .metric,
+.reservations-page .metric { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; }

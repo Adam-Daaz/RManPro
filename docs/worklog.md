@@ -166,3 +166,7 @@
 - dashboard.html: background #f8f9fc, rounded metric/card polish via CSS scoped to .dashboard-page.
 - tables-qr.html: background #f0f2f5, rounded QR card polish via CSS scoped to .tables-qr-page.
 - Focused tests + lint pass.
+
+## 0.986.30 — Step 15: menu-admin + orders + customers + reservations
+- CSS polish for .menu-admin-page, .orders-page, .customers-page, .reservations-page (background #f8f9fc, rounded cards).
+- Focused tests + lint pass.

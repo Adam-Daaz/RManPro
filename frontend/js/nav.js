@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.986.30",
+      ar: "القوائم والطلبات والعملاء والحجوزات: خلفية #f8f9fc وبطاقات بحدود مستديرة، تناسق مع التصميم.",
+      en: "Menu-admin, orders, customers, reservations: background #f8f9fc and rounded cards, design consistency.",
+    },
+    {
       version: "0.986.29",
       ar: "لوحة التحكم ورموز الطاولات: خلفية #f8f9fc/#f0f2f5، بطاقات مقاييس وبطاقات بحدود مستديرة، تناسق مع التصميم.",
       en: "Dashboard + tables-qr: backgrounds #f8f9fc/#f0f2f5, rounded metric and QR cards, design consistency.",
