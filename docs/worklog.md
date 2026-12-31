@@ -334,3 +334,7 @@
 - `frontend/login.html`: center `.btn-secondary` (flex, min-height, line-height).
 - `frontend/signup.html`: add login-brand, back link, theme toggle + lang picker; reuse classes; set dir rtl.
 - Files: above + version 0.987.24 + nav.js + docs.
+
+## 0.987.25 — fix login signup button alignment
+- `frontend/login.html`: force padding/flex/min-height on .btn/.btn-secondary to override app.css.
+- Files + version 0.987.25 + nav.js + docs.

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.25",
+      ar: "إصلاح محاذاة نص زر 'مطعم جديد؟ سجّل' (padding/flex).",
+      en: "Fix alignment of 'new restaurant' button text (padding/flex).",
+    },
+    {
       version: "0.987.24",
       ar: "تحسين صفحات تسجيل الدخول/التسجيل: توسيط زر 'مطعم جديد؟' وإضافة لوجو/زر رجوع/تبديل ثيم في signup.",
       en: "Polish login/signup pages: center 'new restaurant' button; add logo, back link, theme toggle to signup.",
