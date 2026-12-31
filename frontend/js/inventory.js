@@ -361,7 +361,9 @@ function renderInventoryPager() {
   const currentPage = Math.floor(invOffset / INV_LIMIT) + 1;
   el.innerHTML = `
     <button class="btn btn-sm btn-secondary" id="invPrev" ${currentPage <= 1 ? "disabled" : ""}>${escapeHtml(t("prev"))}</button>
-    <span class="muted">Page ${currentPage} / ${totalPages} (${invTotal} items)</span>
+    <span class="muted">${escapeHtml(
+      t("items_pager_summary", { page: currentPage, pages: totalPages, count: invTotal })
+    )}</span>
     <button class="btn btn-sm btn-secondary" id="invNext" ${currentPage >= totalPages ? "disabled" : ""}>${escapeHtml(t("next"))}</button>
   `;
   const prev = document.getElementById("invPrev");

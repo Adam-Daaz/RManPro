@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.11",
+      ar: "نص الترقيم في سجل المخزون (رقم الصفحة وعدد الأصناف) بقى يتبع اللغة بالعربي والإنجليزي والأردو.",
+      en: "The inventory items pager text (page number and item count) now follows the language (Arabic, English, Urdu).",
+    },
+    {
       version: "0.987.10",
       ar: "نص الترقيم في سجل حركات المخزون (رقم الصفحة وعدد الحركات) بقى يتبع اللغة بالعربي والإنجليزي والأردو.",
       en: "The inventory transactions pager text (page number and transaction count) now follows the language (Arabic, English, Urdu).",

@@ -267,3 +267,8 @@
 - `frontend/js/inventory.js`: the inventory transactions pager summary now uses the new `tx_pager_summary` i18n key with `{page}`, `{pages}` and `{count}` placeholders instead of hard-coded "Page X / Y (N tx)".
 - `frontend/js/i18n.js`: added `tx_pager_summary` for ar (`صفحة {page} / {pages} ({count} حركة)`), en (`Page {page} / {pages} ({count} tx)`) and ur (`صفحہ {page} / {pages} ({count} حرکات)`).
 - Files: `frontend/js/inventory.js`, `frontend/js/i18n.js`, `backend/package.json` (0.987.10), `frontend/js/nav.js`, docs.
+
+## 0.987.11 — inventory items pager summary translated
+- `frontend/js/inventory.js`: the inventory items pager summary now uses the new `items_pager_summary` i18n key with `{page}`, `{pages}` and `{count}` placeholders instead of hard-coded "Page X / Y (N items)".
+- `frontend/js/i18n.js`: added `items_pager_summary` for ar (`صفحة {page} / {pages} ({count} صنف)`), en (`Page {page} / {pages} ({count} items)`) and ur (`صفحہ {page} / {pages} ({count} اشیاء)`).
+- Files: `frontend/js/inventory.js`, `frontend/js/i18n.js`, `backend/package.json` (0.987.11), `frontend/js/nav.js`, docs.
