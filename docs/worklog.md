@@ -329,3 +329,8 @@
 - `backend/src/routes/staff.js`: build a patched request view with defineProperty instead of mutating read-only req.query.
 - `docs/tenant-route-audit.md`: regenerated.
 - Files: above + version 0.987.23 + nav.js + docs.
+
+## 0.987.24 — polish login/signup pages
+- `frontend/login.html`: center `.btn-secondary` (flex, min-height, line-height).
+- `frontend/signup.html`: add login-brand, back link, theme toggle + lang picker; reuse classes; set dir rtl.
+- Files: above + version 0.987.24 + nav.js + docs.

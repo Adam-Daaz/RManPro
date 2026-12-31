@@ -367,3 +367,6 @@
 
 ## 0.987.23 — إصلاح تصدير الحضور (Express 5)
 - [x] **staff:** patched request view + audit doc.
+
+## 0.987.24 — تحسين صفحات login/signup
+- [x] **ui:** توسيط زر 'مطعم جديد؟' + لوجو/رجوع/ثيم في signup.

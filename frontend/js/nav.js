@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.24",
+      ar: "تحسين صفحات تسجيل الدخول/التسجيل: توسيط زر 'مطعم جديد؟' وإضافة لوجو/زر رجوع/تبديل ثيم في signup.",
+      en: "Polish login/signup pages: center 'new restaurant' button; add logo, back link, theme toggle to signup.",
+    },
+    {
       version: "0.987.23",
       ar: "إصلاح CI: إصلاح تصدير الحضور (Express 5 req.query للقراءة فقط) + audit doc.",
       en: "CI fix: payroll export under Express 5 read-only req.query + audit doc.",
