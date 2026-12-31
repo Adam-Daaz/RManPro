@@ -280,3 +280,7 @@
 ## 0.987.13 — simplify kds “orders in progress” logic
 - `frontend/js/kds.js`: added `isPaidAndDone(order)` helper; `renderAllDay` now counts only `pending`/`confirmed`/`preparing` orders; `renderBoard` uses the helper in the station loop and board filter.
 - Files: `frontend/js/kds.js`, `backend/package.json` (0.987.13), `frontend/js/nav.js`, docs.
+
+## 0.987.14 — modal close label i18n
+- `frontend/js/modal.js`: modal close button aria-label now uses `form_close` i18n key instead of hard-coded "Close".
+- Files: `frontend/js/modal.js`, `backend/package.json` (0.987.14), `frontend/js/nav.js`, docs.

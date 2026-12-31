@@ -19,7 +19,7 @@
     dialog.innerHTML =
       '<div class="rman-modal-head">' +
       '  <h2 id="rmanModalTitle" class="rman-modal-title"></h2>' +
-      '  <button type="button" class="rman-modal-close" aria-label="Close">×</button>' +
+      '  <button type="button" class="rman-modal-close" aria-label="' + (typeof t === 'function' ? t('form_close') : 'Close') + '">×</button>' +
       "</div>" +
       '<div class="rman-modal-body" id="rmanModalBody"></div>';
 

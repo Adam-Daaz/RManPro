@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.14",
+      ar: "إغلاق النافذة المنبثقة بقى يتبع اللغة (إغلاق) بدل النص الإنجليزي الثابت.",
+      en: "The modal close button label now follows the language (Close) instead of hard-coded English.",
+    },
+    {
       version: "0.987.13",
       ar: "تبسيط لوحة «الطلبات قيد العمل» في شاشة المطبخ: إضافة دالة isPaidAndDone وإزالة التكرار.",
       en: "Simplified the kitchen “Orders in progress” panel: added isPaidAndDone helper and removed duplicated logic.",
