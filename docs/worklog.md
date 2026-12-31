@@ -317,3 +317,10 @@
 - `backend/src/controllers/staff.js`: merged CSV export into `getPayroll` via `format=csv`; removed duplicate `exportPayroll`.
 - `backend/src/routes/staff.js`: `/payroll/export` now delegates to `getPayroll`.
 - Files: above + `backend/package.json` (0.987.21), `frontend/js/nav.js`, docs.
+
+## 0.987.22 — fix CI audit/sample for payroll export
+- `backend/tests/helpers/tenant-leak-samples.js`: added `GET /api/staff/payroll/export` sample.
+- `backend/src/controllers/staff.js`: robust req.query access in getPayroll.
+- `backend/src/routes/staff.js`: robust req.query in export route.
+- `docs/tenant-route-audit.md`: regenerated via audit:routes.
+- Files: above + version 0.987.22 + nav.js + docs.

@@ -25,6 +25,7 @@ router.get("/payroll", authenticateToken, mgmt, async (req, res) => {
 });
 
 router.get("/payroll/export", authenticateToken, mgmt, async (req, res) => {
+  req.query = req.query || {};
   req.query.format = "csv";
   await getPayroll(req, res);
 });

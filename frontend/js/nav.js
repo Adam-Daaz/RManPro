@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.22",
+      ar: "إصلاح CI: إضافة sample لـ payroll/export وتحديث audit doc.",
+      en: "CI fix: add sample for payroll/export and update audit doc.",
+    },
+    {
       version: "0.987.21",
       ar: "تبسيط: دمج تصدير الحضور في getPayroll (format=csv) وإزالة التكرار.",
       en: "Simplified: merged attendance export into getPayroll (format=csv) and removed duplication.",

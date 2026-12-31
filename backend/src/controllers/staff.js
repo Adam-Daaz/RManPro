@@ -336,7 +336,8 @@ async function getAttendance(req, res) {
 }
 
 async function getPayroll(req, res) {
-  const { month } = req.query;
+  const query = req.query || {};
+  const month = query.month;
   if (!month) {
     return res.status(400).json({ error: { code: "validation_error", message: "month query param required (YYYY-MM)" } });
   }
@@ -353,7 +354,7 @@ async function getPayroll(req, res) {
          ORDER BY s.name`,
       [req.restaurant_id, month]
     );
-    if (req.query.format === "csv") {
+    if (query.format === "csv") {
       const esc = (v) => {
         const str = String(v == null ? "" : v);
         return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;

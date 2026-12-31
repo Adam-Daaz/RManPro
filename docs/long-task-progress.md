@@ -361,3 +361,6 @@
 
 ## 0.987.21 — تبسيط تصدير الحضور
 - [x] **staff:** دمج تصدير CSV في getPayroll (format=csv) وإزالة التكرار.
+
+## 0.987.22 — إصلاح CI لـ payroll/export
+- [x] **tests:** sample + audit doc regeneration.
