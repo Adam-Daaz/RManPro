@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.23",
+      ar: "إصلاح CI: إصلاح تصدير الحضور (Express 5 req.query للقراءة فقط) + audit doc.",
+      en: "CI fix: payroll export under Express 5 read-only req.query + audit doc.",
+    },
+    {
       version: "0.987.22",
       ar: "إصلاح CI: إضافة sample لـ payroll/export وتحديث audit doc.",
       en: "CI fix: add sample for payroll/export and update audit doc.",

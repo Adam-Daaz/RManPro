@@ -14,7 +14,7 @@ no auth middleware.
 |---|---|
 | Routes without authentication | 11 |
 | Routes that read an id from params, query or body | 96 |
-| Handlers with no mention of `restaurant_id`/`restaurantId` | 17 |
+| Handlers with no mention of `restaurant_id`/`restaurantId` | 18 |
 
 A handler with no mention of the tenant id is not automatically wrong: it may
 call a helper that scopes, or work only on the signed-in user.
@@ -51,6 +51,7 @@ call a helper that scopes, or work only on the signed-in user.
 | GET | `/api/recipes/import/template` | token | admin, manager | recipeImportTemplate `src/controllers/recipes.js:1475` | none |
 | POST | `/api/invoices/zatca/csr` | token | admin, manager | generateCsrEndpoint `src/controllers/invoices.js:677` | none |
 | POST | `/api/invoices/process-retries` | token | admin, manager | (inline) `src/routes/invoices.js:81` | none |
+| GET | `/api/staff/payroll/export` | token | manager, admin | (inline) `src/routes/staff.js:27` | none |
 | POST | `/api/tenants/verify-email` | public | any signed-in | verifyEmailToken `src/controllers/tenants.js:520` | body.token, query.token |
 | POST | `/api/platform/login` | public | any signed-in | login `src/controllers/platform.js:35` | none |
 | POST | `/api/platform/mfa/enroll` | platform_setup | any signed-in | enrollMfa `src/controllers/platform.js:169` | none |
@@ -355,7 +356,7 @@ call a helper that scopes, or work only on the signed-in user.
 | 292 | GET | `/api/sync/catalog` | token | any signed-in | — | syncCatalog `src/controllers/sync.js:79` | yes |
 | 293 | POST | `/api/sync/orders` | token | admin, manager, cashier | — | syncOrders `src/controllers/sync.js:278` | yes |
 | 294 | GET | `/api/staff/payroll` | token | manager, admin | — | getPayroll `src/controllers/staff.js:338` | yes |
-| 295 | GET | `/api/staff/payroll/export` | token | manager, admin | — | getPayroll `src/controllers/staff.js:338` | yes |
+| 295 | GET | `/api/staff/payroll/export` | token | manager, admin | — | (inline) `src/routes/staff.js:27` | **no** |
 | 296 | GET | `/api/staff/schedule/suggest` | token | manager, admin | query.from, query.to | suggestSchedule `src/controllers/staff.js:376` | yes |
 | 297 | GET | `/api/staff/schedules` | token | any signed-in | — | listSchedules `src/controllers/staff.js:187` | yes |
 | 298 | POST | `/api/staff/schedules` | token | manager, admin | — | createSchedule `src/controllers/staff.js:208` | yes |

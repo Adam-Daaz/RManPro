@@ -324,3 +324,8 @@
 - `backend/src/routes/staff.js`: robust req.query in export route.
 - `docs/tenant-route-audit.md`: regenerated via audit:routes.
 - Files: above + version 0.987.22 + nav.js + docs.
+
+## 0.987.23 — fix payroll export under Express 5
+- `backend/src/routes/staff.js`: build a patched request view with defineProperty instead of mutating read-only req.query.
+- `docs/tenant-route-audit.md`: regenerated.
+- Files: above + version 0.987.23 + nav.js + docs.

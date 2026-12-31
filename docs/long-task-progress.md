@@ -364,3 +364,6 @@
 
 ## 0.987.22 — إصلاح CI لـ payroll/export
 - [x] **tests:** sample + audit doc regeneration.
+
+## 0.987.23 — إصلاح تصدير الحضور (Express 5)
+- [x] **staff:** patched request view + audit doc.

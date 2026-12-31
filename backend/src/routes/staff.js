@@ -25,9 +25,15 @@ router.get("/payroll", authenticateToken, mgmt, async (req, res) => {
 });
 
 router.get("/payroll/export", authenticateToken, mgmt, async (req, res) => {
-  req.query = req.query || {};
-  req.query.format = "csv";
-  await getPayroll(req, res);
+  // Express 5 makes req.query read-only, so build a request view that
+  // carries the csv format flag instead of mutating req.query.
+  const patched = Object.create(req);
+  Object.defineProperty(patched, "query", {
+    value: { ...(req.query || {}), format: "csv" },
+    writable: true,
+    enumerable: true,
+  });
+  await getPayroll(patched, res);
 });
 
 router.get("/schedule/suggest", authenticateToken, mgmt, async (req, res) => {
@@ -58,7 +64,6 @@ router.get("/:id/attendance", authenticateToken, mgmt, async (req, res) => {
   await getAttendance(req, res);
 });
 
-// Staff rows include monthly_salary, so the list is management-only.
 router.get("/", authenticateToken, mgmt, async (req, res) => {
   await listStaff(req, res);
 });
