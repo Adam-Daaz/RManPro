@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.6",
+      ar: "إصلاح ملاحظات الصور: أيقونة تبديل الثيم بقت SVG واضحة في الفاتح والغامق، فورم مسح الديمو بقى مرتّب عمودياً على الموبايل، وزرار «إضافة خامة» في المخزون بقى جوه الكارت مش عائم فمش بيغطي النص.",
+      en: "Screenshot review fixes: the theme switch icon is now a clear SVG in light and dark, the demo wipe form stacks cleanly on mobile, and the inventory add button sits inside the card instead of floating, so it no longer covers text.",
+    },
+    {
       version: "0.987.5",
       ar: "مراجعة صور الثيمين: فحص self-order وtables-qr وinventory وdemo بالفاتح والغامق على 1366 و390. ملاحظات متبقية: أيقونة تبديل الثيم باهتة في الفاتح (self-order)، زرار الإضافة العائم في المخزون يغطي نص أول كارت في لقطة الموبايل، وصف تأكيد مسح الديمو مزنوق على الموبايل.",
       en: "Theme screenshot review: checked self-order, tables-qr, inventory and demo in light and dark at 1366 and 390. Remaining findings: theme-toggle icon is faint in light (self-order), the inventory floating add button covers the first card hint in the mobile capture, and the demo wipe confirmation row is cramped on mobile.",

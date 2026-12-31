@@ -243,3 +243,9 @@
 - demo: contrast good in both themes. Mobile 390 confirmation row is cramped: "اكتب WIPE للتأكيد" sits next to the "تحديد كل البيانات" button and the input has no clear label (both themes); desktop fine.
 - CI on 9fc3f8d: push run 52959598654 success, pull_request run 52959704402 success.
 - Files: docs, `backend/package.json` (0.987.5), `frontend/js/nav.js`.
+
+## 0.987.6 — fix remaining screenshot review issues
+- self-order: theme switch uses solid inline SVG sun/moon icons (`theme.js`) with `--text-strong` color; fixes low contrast of the thin ☾ glyph on the light button.
+- demo: `#wipeForm` is a vertical flex stack (select-all button, full-width WIPE field, wipe button); buttons stretch on phones.
+- inventory: `.inv-add-float` is static inside the first card on mobile (full card width), not fixed, so it no longer overlaps the hint text.
+- Files: `frontend/js/theme.js`, `frontend/css/app.css`, `backend/package.json` (0.987.6), `frontend/js/nav.js`, docs.

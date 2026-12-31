@@ -750,12 +750,18 @@ td.empty,
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
   background: var(--surface-2);
-  color: var(--text);
+  color: var(--text-strong);
   font-family: inherit;
   font-size: 1rem;
   line-height: 1;
   cursor: pointer;
   transition: background-color 0.15s var(--ease);
+}
+.theme-btn svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
 .theme-btn:hover {
   background: var(--surface);
@@ -2110,9 +2116,9 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .inventory-page #expiringBody tr { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; margin: 6px 0; background: var(--card); border-radius: 12px; box-shadow: var(--shadow-sm); border: 1px solid var(--border); }
 .inventory-page #expiringBody td { border: none; padding: 0; }
 .inventory-page #expiringBody .low { color: var(--danger); font-weight: 700; }
-.inventory-page .inv-add-float { position: fixed; left: 12px; right: 12px; bottom: 12px; min-height: 48px; border-radius: 12px; background: var(--accent); color: var(--accent-on); font-weight: 700; border: none; box-shadow: var(--shadow); }
+.inventory-page .inv-add-float { position: static; display: block; width: calc(100% - 24px); margin: 12px; min-height: 48px; border-radius: 12px; background: var(--accent); color: var(--accent-on); font-weight: 700; border: none; box-shadow: var(--shadow); }
 @media (min-width: 768px) {
-  .inventory-page .inv-add-float { position: static; margin: 12px; width: auto; }
+  .inventory-page .inv-add-float { display: inline-flex; align-items: center; justify-content: center; width: auto; }
 }
 
 .materials-page .section { border-radius: 12px; }
@@ -2148,6 +2154,14 @@ html.rman-has-sidebar .rman-nav .rman-nav-footer { border-top-color: rgba(255, 2
 .demo-page .max { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
 .demo-page .section { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-sm); padding: 20px; }
 .demo-page .demo-banner { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+/* Wipe form: stack button, confirm field and submit on separate lines. */
+.demo-page #wipeForm { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.demo-page #wipeForm .field { display: flex; flex-direction: column; gap: 6px; margin-top: 0; }
+.demo-page #wipeForm .field input { width: 100%; box-sizing: border-box; }
+.demo-page #wipeForm .btn { align-self: flex-start; }
+@media (max-width: 640px) {
+  .demo-page #wipeForm .btn { align-self: stretch; }
+}
 
 
 /* Form rules: add/edit in a side panel (full screen on phones), field errors, busy buttons */
