@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.21",
+      ar: "تبسيط: دمج تصدير الحضور في getPayroll (format=csv) وإزالة التكرار.",
+      en: "Simplified: merged attendance export into getPayroll (format=csv) and removed duplication.",
+    },
+    {
       version: "0.987.20",
       ar: "تصدير حضور الموظفين (أيام present، ساعات) كملف CSV لشهر محدد.",
       en: "Export staff attendance (days present, hours) as a CSV for a chosen month.",

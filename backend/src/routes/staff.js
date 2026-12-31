@@ -14,7 +14,6 @@ const {
   checkOut,
   getAttendance,
   getPayroll,
-  exportPayroll,
   suggestSchedule,
 } = require("../controllers/staff");
 
@@ -26,7 +25,8 @@ router.get("/payroll", authenticateToken, mgmt, async (req, res) => {
 });
 
 router.get("/payroll/export", authenticateToken, mgmt, async (req, res) => {
-  await exportPayroll(req, res);
+  req.query.format = "csv";
+  await getPayroll(req, res);
 });
 
 router.get("/schedule/suggest", authenticateToken, mgmt, async (req, res) => {

@@ -312,3 +312,8 @@
 - `frontend/dashboard.html`, `frontend/js/dashboard.js`: added “Export CSV” button with auth fetch + download.
 - `frontend/js/i18n.js`: added `payroll_export` key (ar/en/ur).
 - Files: above + `backend/package.json` (0.987.20), `frontend/js/nav.js`, docs.
+
+## 0.987.21 — simplify attendance export
+- `backend/src/controllers/staff.js`: merged CSV export into `getPayroll` via `format=csv`; removed duplicate `exportPayroll`.
+- `backend/src/routes/staff.js`: `/payroll/export` now delegates to `getPayroll`.
+- Files: above + `backend/package.json` (0.987.21), `frontend/js/nav.js`, docs.
