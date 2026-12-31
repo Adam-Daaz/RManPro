@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.5",
+      ar: "مراجعة صور الثيمين: فحص self-order وtables-qr وinventory وdemo بالفاتح والغامق على 1366 و390. ملاحظات متبقية: أيقونة تبديل الثيم باهتة في الفاتح (self-order)، زرار الإضافة العائم في المخزون يغطي نص أول كارت في لقطة الموبايل، وصف تأكيد مسح الديمو مزنوق على الموبايل.",
+      en: "Theme screenshot review: checked self-order, tables-qr, inventory and demo in light and dark at 1366 and 390. Remaining findings: theme-toggle icon is faint in light (self-order), the inventory floating add button covers the first card hint in the mobile capture, and the demo wipe confirmation row is cramped on mobile.",
+    },
+    {
       version: "0.987.4",
       ar: "صور واجهة الفاتح والغامق: سكريبت اللقطات بيلتقط كل صفحة بالثيمين (light/dark) وبالعربي والإنجليزي وعلى 1366 و390.",
       en: "Light and dark UI screenshots: the screenshot script now captures every page in both themes (light/dark), in Arabic and English, at 1366 and 390.",

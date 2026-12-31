@@ -234,3 +234,12 @@
 - `backend/scripts/ui-baseline.js`: loops `THEMES = ["light", "dark"]` and writes `OUT_DIR/<theme>/<language>/<size>/<page>.png` (and `login.png`); failures carry the theme. Journeys stay dark.
 - `ui-screenshots.yml` uploads the same artifact name; artifact now contains both themes.
 - Files: `backend/scripts/ui-baseline.js`, `backend/package.json` (0.987.4), `frontend/js/nav.js`, docs.
+
+## 0.987.5 — screenshot review (self-order, tables-qr, inventory, demo)
+- Ran `ui-screenshots` on `beam` (dark-only artifact: beam has no 0.987.4 yet) and on the PR branch (light + dark). Reviewed ar desktop 1366 and mobile 390 screenshots for both themes.
+- self-order: general contrast good; light theme theme-toggle moon icon is very low contrast on its light button background (desktop + mobile). Dark is fine.
+- tables-qr: no contrast or layout issues in either theme or size.
+- inventory: desktop content spans 1031px with 39px gap to sidebar (no width bug). Mobile 390: the fixed `.inv-add-float` "إضافة خامة" button covers the first card hint text in the full-page screenshot (both themes); likely fixed-element capture artifact, verify on a real 390x844 viewport. Pager Prev/Next labels are English in the Arabic UI.
+- demo: contrast good in both themes. Mobile 390 confirmation row is cramped: "اكتب WIPE للتأكيد" sits next to the "تحديد كل البيانات" button and the input has no clear label (both themes); desktop fine.
+- CI on 9fc3f8d: push run 52959598654 success, pull_request run 52959704402 success.
+- Files: docs, `backend/package.json` (0.987.5), `frontend/js/nav.js`.
