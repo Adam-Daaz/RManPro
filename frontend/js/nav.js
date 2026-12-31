@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.19",
+      ar: "تسجيل الاستعلامات البطيئة (أعلى حد من متغير البيئة) في سجل الخادم.",
+      en: "Slow queries (above an env threshold) are now logged on the server.",
+    },
+    {
       version: "0.987.18",
       ar: "مزامنة المبيعات غير المتصلة بقى تُظهر نتيجة الإرسال (أُرسل N، فشل M) بدل الصمت.",
       en: "Offline sale sync now shows its result (sent N, failed M) instead of staying silent.",

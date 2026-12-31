@@ -301,3 +301,7 @@
 - `frontend/js/pos.js`: added `runOfflineSync()` that shows a toast with sent/failed counts; replaced silent `sync().then(...)` calls.
 - `frontend/js/i18n.js`: added `sync_summary` key (ar/en/ur).
 - Files: `frontend/js/pos.js`, `frontend/js/i18n.js`, `backend/package.json` (0.987.18), `frontend/js/nav.js`, docs.
+
+## 0.987.19 — slow query logging
+- `backend/src/db/pool.js`: `query` and wrapped clients now log queries slower than `SLOW_QUERY_MS` (default 1000ms) to the server console.
+- Files: `backend/src/db/pool.js`, `backend/package.json` (0.987.19), `frontend/js/nav.js`, docs.

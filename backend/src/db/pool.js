@@ -54,7 +54,13 @@ function wrapClient(client, err) {
   let released = false;
   return {
     query(text, values) {
-      return client.query(text, values);
+      const start = Date.now();
+      const promise = client.query(text, values);
+      promise.then(
+        () => logSlowQuery(text, Date.now() - start),
+        () => logSlowQuery(text, Date.now() - start)
+      );
+      return promise;
     },
     release(releaseErr) {
       if (released) return;
@@ -66,12 +72,23 @@ function wrapClient(client, err) {
   };
 }
 
+const SLOW_QUERY_MS = Number(process.env.SLOW_QUERY_MS) || 1000;
+
+function logSlowQuery(text, ms) {
+  if (ms < SLOW_QUERY_MS) return;
+  const snippet = String(text || "").replace(/\s+/g, " ").slice(0, 200);
+  console.warn(`slow query (${ms}ms): ${snippet}`);
+}
+
 async function query(text, values) {
   const client = await rawPool.connect();
   const tenant = getTenantId();
   try {
     await setTenant(client, tenant);
-    return await client.query(text, values);
+    const start = Date.now();
+    const result = await client.query(text, values);
+    logSlowQuery(text, Date.now() - start);
+    return result;
   } finally {
     try {
       await clearTenant(client);
