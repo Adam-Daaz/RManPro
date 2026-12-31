@@ -3,7 +3,8 @@
 /* global document, localStorage */
 
 // UI baseline for the refresh plan.
-// 1. Screenshots every screen at 1366x768 and 390x844, in Arabic and English.
+// 1. Screenshots every screen at 1366x768 and 390x844, in Arabic and English,
+//    in the light and dark themes.
 // 2. Counts the clicks in three daily journeys:
 //    a. order 3 items for a table and send them to the kitchen;
 //    b. pay that order;
@@ -27,6 +28,7 @@ const SIZES = [
   { name: "mobile", width: 390, height: 844 },
 ];
 const LANGS = ["ar", "en"];
+const THEMES = ["light", "dark"];
 
 const SCREEN_PAGES = [
   ["dashboard", "/dashboard.html"],
@@ -99,67 +101,70 @@ async function prepareData(token) {
 
 async function captureScreens(browser, token, tableId) {
   const report = { total: 0, failed: [] };
-  for (const language of LANGS) {
-    for (const size of SIZES) {
-      const dir = path.join(OUT_DIR, language, size.name);
-      fs.mkdirSync(dir, { recursive: true });
+  for (const theme of THEMES) {
+    for (const language of LANGS) {
+      for (const size of SIZES) {
+        const dir = path.join(OUT_DIR, theme, language, size.name);
+        fs.mkdirSync(dir, { recursive: true });
 
-      const authContext = await browser.newContext({ viewport: { width: size.width, height: size.height } });
-      await authContext.addInitScript(
-        ({ token, language }) => {
-          localStorage.setItem("access_token", token);
-          localStorage.setItem("rman-lang", language);
-          localStorage.setItem("rman-theme", "dark");
-        },
-        { token, language }
-      );
+        const authContext = await browser.newContext({ viewport: { width: size.width, height: size.height } });
+        await authContext.addInitScript(
+          ({ token, language, theme }) => {
+            localStorage.setItem("access_token", token);
+            localStorage.setItem("rman-lang", language);
+            localStorage.setItem("rman-theme", theme);
+          },
+          { token, language, theme }
+        );
 
-      const pages = SCREEN_PAGES.slice();
-      if (tableId) pages.push(["self-order", `/self-order.html?table=${tableId}`]);
+        const pages = SCREEN_PAGES.slice();
+        if (tableId) pages.push(["self-order", `/self-order.html?table=${tableId}`]);
 
-      for (const [name, url] of pages) {
-        report.total += 1;
-        const page = await authContext.newPage();
-        try {
-          const res = await page.goto(BASE + url, { waitUntil: "load", timeout: 30000 });
-          if (res && res.status() >= 400) throw new Error(`HTTP ${res.status()}`);
-          await page.waitForTimeout(name === "kds" || name === "dashboard" ? 1200 : 700);
-          await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
-        } catch (err) {
-          report.failed.push({ language, size: size.name, name, url, error: err.message.split("\n")[0] });
-        } finally {
-          await page.close();
+        for (const [name, url] of pages) {
+          report.total += 1;
+          const page = await authContext.newPage();
+          try {
+            const res = await page.goto(BASE + url, { waitUntil: "load", timeout: 30000 });
+            if (res && res.status() >= 400) throw new Error(`HTTP ${res.status()}`);
+            await page.waitForTimeout(name === "kds" || name === "dashboard" ? 1200 : 700);
+            await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
+          } catch (err) {
+            report.failed.push({ theme, language, size: size.name, name, url, error: err.message.split("\n")[0] });
+          } finally {
+            await page.close();
+          }
         }
-      }
-      await authContext.close();
+        await authContext.close();
 
-      // Login is public: capture it in a context with no session token.
-      report.total += 1;
-      const publicContext = await browser.newContext({ viewport: { width: size.width, height: size.height } });
-      await publicContext.addInitScript(
-        ({ language }) => {
-          localStorage.setItem("rman-lang", language);
-          localStorage.setItem("rman-theme", "dark");
-        },
-        { language }
-      );
-      const loginPage = await publicContext.newPage();
-      try {
-        const res = await loginPage.goto(BASE + "/login.html", { waitUntil: "load", timeout: 30000 });
-        if (res && res.status() >= 400) throw new Error(`HTTP ${res.status()}`);
-        await loginPage.waitForTimeout(500);
-        await loginPage.screenshot({ path: path.join(dir, "login.png"), fullPage: true });
-      } catch (err) {
-        report.failed.push({
-          language,
-          size: size.name,
-          name: "login",
-          url: "/login.html",
-          error: err.message.split("\n")[0],
-        });
-      } finally {
-        await loginPage.close();
-        await publicContext.close();
+        // Login is public: capture it in a context with no session token.
+        report.total += 1;
+        const publicContext = await browser.newContext({ viewport: { width: size.width, height: size.height } });
+        await publicContext.addInitScript(
+          ({ language, theme }) => {
+            localStorage.setItem("rman-lang", language);
+            localStorage.setItem("rman-theme", theme);
+          },
+          { language, theme }
+        );
+        const loginPage = await publicContext.newPage();
+        try {
+          const res = await loginPage.goto(BASE + "/login.html", { waitUntil: "load", timeout: 30000 });
+          if (res && res.status() >= 400) throw new Error(`HTTP ${res.status()}`);
+          await loginPage.waitForTimeout(500);
+          await loginPage.screenshot({ path: path.join(dir, "login.png"), fullPage: true });
+        } catch (err) {
+          report.failed.push({
+            theme,
+            language,
+            size: size.name,
+            name: "login",
+            url: "/login.html",
+            error: err.message.split("\n")[0],
+          });
+        } finally {
+          await loginPage.close();
+          await publicContext.close();
+        }
       }
     }
   }

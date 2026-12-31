@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.4",
+      ar: "صور واجهة الفاتح والغامق: سكريبت اللقطات بيلتقط كل صفحة بالثيمين (light/dark) وبالعربي والإنجليزي وعلى 1366 و390.",
+      en: "Light and dark UI screenshots: the screenshot script now captures every page in both themes (light/dark), in Arabic and English, at 1366 and 390.",
+    },
+    {
       version: "0.987.3",
       ar: "قواعد الفورمات لخطوات 14–16: الإضافة/التعديل في لوحة جانبية (شاشة كاملة على الموبايل)، Enter يحفظ وEsc يقفل مع تنبيه قبل فقد التغييرات، تركيز أول حقل، كيبورد أرقام للأسعار والكميات مع قبول الأرقام العربية، الخطأ تحت الحقل مع الاحتفاظ بالمكتوب، وزرار الحفظ يتقفل أثناء الإرسال. الملف المشترك: frontend/js/form-rules.js.",
       en: "Form rules for steps 14–16: add/edit in a side panel (full screen on phones), Enter saves and Esc closes with an unsaved-changes prompt, focus on the first field, numeric keyboards for prices and quantities with Arabic digits accepted, errors under the field with typed values kept, and the save button locked while sending. Shared file: frontend/js/form-rules.js.",

@@ -229,3 +229,8 @@
 - Added `backend/tests/form-rules.test.js` (5 tests: panel/focus, inputmodes + Arabic digits, field error + kept input, Enter/lock/unlock, Esc dirty confirm).
 - Checks: `npm run lint` exit 0; focused Jest (form-rules, frontend-stage78, frontend-pages, i18n-keys, i18n-completeness, frontend-syntax, frontend-recipes, reservation-followups, pos-page) 158 passed.
 - Files: frontend/js/form-rules.js (new), frontend/css/app.css, frontend/js/i18n.js, frontend/js/modal.js, frontend/js/modal-forms.js, frontend/js/reservations.js, frontend/js/menu-admin.js, frontend/js/orders-admin.js, frontend/js/customers.js, frontend/js/settings-operations.js, frontend/js/recipes.js, 15 HTML pages, backend/tests/form-rules.test.js (new), backend/package.json, frontend/js/nav.js, docs.
+
+## 0.987.4 — UI screenshots in both themes
+- `backend/scripts/ui-baseline.js`: loops `THEMES = ["light", "dark"]` and writes `OUT_DIR/<theme>/<language>/<size>/<page>.png` (and `login.png`); failures carry the theme. Journeys stay dark.
+- `ui-screenshots.yml` uploads the same artifact name; artifact now contains both themes.
+- Files: `backend/scripts/ui-baseline.js`, `backend/package.json` (0.987.4), `frontend/js/nav.js`, docs.

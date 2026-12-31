@@ -299,3 +299,6 @@
 **ما اتعملش بشكل عام:** «الحقول الأساسية بس والباقي تحت تفاصيل أكتر»، «حفظ وإضافة تاني»، قيم افتراضية من آخر اختيار، بحث في القوايم الطويلة. (مش جزء من ملخص القواعد الستة، لكنها في البريف الأصلي.)
 
 **الفحوص:** `npm run lint` → exit 0. Jest: `form-rules` + `frontend-stage78` + `frontend-pages` + `i18n-keys` + `i18n-completeness` + `frontend-syntax` + `frontend-recipes` + `reservation-followups` + `pos-page` → 158 passed.
+
+## 0.987.4 — صور الثيمين
+- [x] `ui-baseline.js` يصور فاتح وغامق: `ui-shots/<label>/<theme>/<lang>/<size>/<page>.png`.
