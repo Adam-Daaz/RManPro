@@ -344,10 +344,10 @@ function renderForecast(rows) {
     ? rows
         .map(
           (row) => `<tr>
-            <td data-label="الصنف">${escapeHtml(row.name)}</td>
-            <td data-label="الرصيد">${UI.money(row.current_stock)}</td>
-            <td data-label="متوسط يومي">${UI.money(row.avg_daily_usage)}</td>
-            <td data-label="أيام متبقية">${row.days_remaining == null ? "—" : row.days_remaining}</td>
+            <td data-label="${escapeHtml(t("recipes_item"))}">${escapeHtml(row.name)}</td>
+            <td data-label="${escapeHtml(t("inv_qty"))}">${UI.money(row.current_stock)}</td>
+            <td data-label="${escapeHtml(t("inv_sug_avg"))}">${UI.money(row.avg_daily_usage)}</td>
+            <td data-label="${escapeHtml(t("inv_days_left"))}">${row.days_remaining == null ? "—" : row.days_remaining}</td>
           </tr>`
         )
         .join("")

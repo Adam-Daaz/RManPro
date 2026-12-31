@@ -292,3 +292,7 @@
 ## 0.987.16 — form-rules on inventory and materials
 - `frontend/inventory.html`, `frontend/materials.html`: included `form-rules.js`.
 - Files: frontend html, `backend/package.json` (0.987.16), `frontend/js/nav.js`, docs.
+
+## 0.987.17 — inventory forecast headers i18n
+- `frontend/js/inventory.js`: `renderForecast` now uses i18n keys for column labels instead of hard-coded Arabic.
+- Files: `frontend/js/inventory.js`, `backend/package.json` (0.987.17), `frontend/js/nav.js`, docs.

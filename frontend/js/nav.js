@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.17",
+      ar: "ترجمة ترويسات جدول التنبؤ بالمخزون (صنف، رصيد، متوسط يومي، أيام متبقية).",
+      en: "Translated inventory forecast table headers (item, stock, daily average, days left).",
+    },
+    {
       version: "0.987.16",
       ar: "تطبيق قواعد النماذج (التحقق، Enter/Esc، قفل الإرسال) على صفحات المخزون والمواد.",
       en: "Applied form rules (validation, Enter/Esc, submit lock) to inventory and materials pages.",
