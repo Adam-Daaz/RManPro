@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.15",
+      ar: "تحسينات للجوال: أزرار بارتفاع 44px على الأقل على الشاشات الصغيرة.",
+      en: "Mobile polish: buttons are at least 44px tall on small screens.",
+    },
+    {
       version: "0.987.14",
       ar: "إغلاق النافذة المنبثقة بقى يتبع اللغة (إغلاق) بدل النص الإنجليزي الثابت.",
       en: "The modal close button label now follows the language (Close) instead of hard-coded English.",

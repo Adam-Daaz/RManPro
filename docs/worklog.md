@@ -284,3 +284,7 @@
 ## 0.987.14 — modal close label i18n
 - `frontend/js/modal.js`: modal close button aria-label now uses `form_close` i18n key instead of hard-coded "Close".
 - Files: `frontend/js/modal.js`, `backend/package.json` (0.987.14), `frontend/js/nav.js`, docs.
+
+## 0.987.15 — mobile touch targets
+- `frontend/css/app.css`: buttons are at least 44px tall on screens up to 640px.
+- Files: `frontend/css/app.css`, `backend/package.json` (0.987.15), `frontend/js/nav.js`, docs.
