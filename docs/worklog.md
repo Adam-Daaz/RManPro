@@ -276,3 +276,7 @@
 ## 0.987.12 — kitchen “orders in progress” excludes served/ready orders
 - `frontend/js/kds.js`: `renderAllDay` now skips orders whose status is `ready` or `served`, so the “Orders in progress” panel no longer aggregates dishes from orders that are already served or ready to serve.
 - Files: `frontend/js/kds.js`, `backend/package.json` (0.987.12), `frontend/js/nav.js`, docs.
+
+## 0.987.13 — simplify kds “orders in progress” logic
+- `frontend/js/kds.js`: added `isPaidAndDone(order)` helper; `renderAllDay` now counts only `pending`/`confirmed`/`preparing` orders; `renderBoard` uses the helper in the station loop and board filter.
+- Files: `frontend/js/kds.js`, `backend/package.json` (0.987.13), `frontend/js/nav.js`, docs.

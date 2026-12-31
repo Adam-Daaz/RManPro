@@ -79,6 +79,15 @@ function isOverdue(order) {
   return threshold != null && ageMinutes(order) >= threshold;
 }
 
+// A paid order whose non-cancelled lines are all served (or none remain) is
+// finished: it should not appear as a card or count in the in-progress totals.
+function isPaidAndDone(order) {
+  if (order.payment_status !== "paid") return false;
+  const open = (order.items || []).filter((i) => i.status !== "cancelled");
+  if (open.length === 0) return true;
+  return open.every((i) => i.status === "served");
+}
+
 function showKdsMessage(text, kind = "error") {
   const box = document.getElementById("kdsMsg");
   if (!box) return;
@@ -1014,20 +1023,17 @@ async function loadServiceRequests() {
 }
 
 // "Orders in progress": total quantity of each dish the kitchen is still
-// working on, summed over every open (not yet delivered) ticket. Cancelled,
-// ready and served lines are already done. Each chip shows the dish name and
-// its total quantity, e.g. "حمص x 2".
+// working on, summed over every open (not yet delivered) ticket. Only orders
+// that are still being prepared count; served, ready-to-serve, cancelled and
+// fully-served-paid orders are excluded even if some of their lines are still
+// pending. Each chip shows the dish name and its total quantity, e.g. "حمص x 2".
 function renderAllDay(orders) {
   const panel = document.getElementById("allDayPanel");
   if (!panel) return;
   const totals = new Map();
   for (const order of orders) {
-    const _paidDone = order.payment_status === "paid" &&
-      (order.items || []).filter((i) => i.status !== "cancelled").length > 0 &&
-      (order.items || []).filter((i) => i.status !== "cancelled").every((i) => i.status === "served");
-    // "Orders in progress" must not include orders that are already served or
-    // ready to serve, even if some of their lines are still pending/preparing.
-    if (order.status === "cancelled" || order.status === "ready" || order.status === "served" || _paidDone) continue;
+    // An order contributes only while it is still being prepared.
+    if (order.status !== "pending" && order.status !== "confirmed" && order.status !== "preparing") continue;
     for (const it of order.items || []) {
       if (it.kds_visible === false) continue;
       if (selectedStation !== "all" && unitKey(it) !== selectedStation) continue;
@@ -1099,10 +1105,7 @@ function renderBoard(allOrders) {
   const unitOpen = new Map();
   let allOpen = 0;
   for (const order of allOrders) {
-    const _paidDone = order.payment_status === "paid" &&
-      (order.items || []).filter((i) => i.status !== "cancelled").length > 0 &&
-      (order.items || []).filter((i) => i.status !== "cancelled").every((i) => i.status === "served");
-    if (order.status === "cancelled" || _paidDone) continue;
+    if (order.status === "cancelled" || isPaidAndDone(order)) continue;
     for (const it of order.items || []) {
       if (it.kds_visible === false) continue;
       if (!units.has(unitKey(it))) units.set(unitKey(it), unitLabel(it));
@@ -1161,12 +1164,7 @@ function renderBoard(allOrders) {
   }
 
   const orders = allOrders
-    .filter((o) => {
-      if (o.payment_status !== "paid") return true;
-      const open = (o.items || []).filter((i) => i.status !== "cancelled");
-      if (open.length === 0) return false;
-      return !open.every((i) => i.status === "served");
-    })
+    .filter((o) => !isPaidAndDone(o))
     .filter((o) => selectedStation === "all" || (o.items || []).some((i) => unitKey(i) === selectedStation))
     .filter((o) => selectedCourse === "all" || (o.items || []).some((i) => itemCourse(i) === selectedCourse));
   renderAllDay(orders);

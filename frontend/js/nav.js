@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.13",
+      ar: "تبسيط لوحة «الطلبات قيد العمل» في شاشة المطبخ: إضافة دالة isPaidAndDone وإزالة التكرار.",
+      en: "Simplified the kitchen “Orders in progress” panel: added isPaidAndDone helper and removed duplicated logic.",
+    },
+    {
       version: "0.987.12",
       ar: "لوحة «الطلبات قيد العمل» في شاشة المطبخ لا تشمل الآن الطلبات المقدَّمة أو الجاهزة للتقديم.",
       en: "The kitchen “Orders in progress” panel no longer includes served or ready-to-serve orders.",
