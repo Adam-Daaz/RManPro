@@ -272,3 +272,7 @@
 - `frontend/js/inventory.js`: the inventory items pager summary now uses the new `items_pager_summary` i18n key with `{page}`, `{pages}` and `{count}` placeholders instead of hard-coded "Page X / Y (N items)".
 - `frontend/js/i18n.js`: added `items_pager_summary` for ar (`صفحة {page} / {pages} ({count} صنف)`), en (`Page {page} / {pages} ({count} items)`) and ur (`صفحہ {page} / {pages} ({count} اشیاء)`).
 - Files: `frontend/js/inventory.js`, `frontend/js/i18n.js`, `backend/package.json` (0.987.11), `frontend/js/nav.js`, docs.
+
+## 0.987.12 — kitchen “orders in progress” excludes served/ready orders
+- `frontend/js/kds.js`: `renderAllDay` now skips orders whose status is `ready` or `served`, so the “Orders in progress” panel no longer aggregates dishes from orders that are already served or ready to serve.
+- Files: `frontend/js/kds.js`, `backend/package.json` (0.987.12), `frontend/js/nav.js`, docs.

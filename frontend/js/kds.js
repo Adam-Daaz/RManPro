@@ -1025,7 +1025,9 @@ function renderAllDay(orders) {
     const _paidDone = order.payment_status === "paid" &&
       (order.items || []).filter((i) => i.status !== "cancelled").length > 0 &&
       (order.items || []).filter((i) => i.status !== "cancelled").every((i) => i.status === "served");
-    if (order.status === "cancelled" || _paidDone) continue;
+    // "Orders in progress" must not include orders that are already served or
+    // ready to serve, even if some of their lines are still pending/preparing.
+    if (order.status === "cancelled" || order.status === "ready" || order.status === "served" || _paidDone) continue;
     for (const it of order.items || []) {
       if (it.kds_visible === false) continue;
       if (selectedStation !== "all" && unitKey(it) !== selectedStation) continue;

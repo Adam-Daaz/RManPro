@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.12",
+      ar: "لوحة «الطلبات قيد العمل» في شاشة المطبخ لا تشمل الآن الطلبات المقدَّمة أو الجاهزة للتقديم.",
+      en: "The kitchen “Orders in progress” panel no longer includes served or ready-to-serve orders.",
+    },
+    {
       version: "0.987.11",
       ar: "نص الترقيم في سجل المخزون (رقم الصفحة وعدد الأصناف) بقى يتبع اللغة بالعربي والإنجليزي والأردو.",
       en: "The inventory items pager text (page number and item count) now follows the language (Arabic, English, Urdu).",
