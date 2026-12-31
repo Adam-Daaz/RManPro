@@ -288,3 +288,7 @@
 ## 0.987.15 — mobile touch targets
 - `frontend/css/app.css`: buttons are at least 44px tall on screens up to 640px.
 - Files: `frontend/css/app.css`, `backend/package.json` (0.987.15), `frontend/js/nav.js`, docs.
+
+## 0.987.16 — form-rules on inventory and materials
+- `frontend/inventory.html`, `frontend/materials.html`: included `form-rules.js`.
+- Files: frontend html, `backend/package.json` (0.987.16), `frontend/js/nav.js`, docs.

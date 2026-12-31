@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.16",
+      ar: "تطبيق قواعد النماذج (التحقق، Enter/Esc، قفل الإرسال) على صفحات المخزون والمواد.",
+      en: "Applied form rules (validation, Enter/Esc, submit lock) to inventory and materials pages.",
+    },
+    {
       version: "0.987.15",
       ar: "تحسينات للجوال: أزرار بارتفاع 44px على الأقل على الشاشات الصغيرة.",
       en: "Mobile polish: buttons are at least 44px tall on small screens.",
