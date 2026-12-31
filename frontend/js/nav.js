@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.2",
+      ar: "إصلاح اختبار تذكيرات الحجوزات: الاختبار كان يسأل عن حجوزات «اليوم» بينما الحجز بعد ساعتين قد يقع في يوم الرياض التالي بعد 10 مساءً، فكان يفشل ليلاً (مثل 30 ديسمبر 10:30 مساءً). صار يستخدم يوم الحجز نفسه وينظّف الحجوزات التي أنشأها.",
+      en: "Reservation reminder test fix: it listed today's bookings while a booking two hours ahead can fall on the next Riyadh day after 10 pm, so it failed late at night (for example 30 December at 10:30 pm). It now lists the booking's own day and cleans up the reservations it creates.",
+    },
+    {
       version: "0.987.1",
       ar: "مراجعة الألوان الثابتة: تعريف --primary/--success/--warning/danger-on/--overlay، تحويل خلفيات ونصوص طلب العميل (self-order) ورموز الطاولات إلى tokens، نوافذ modal تستخدم --overlay. ألوان الـ mockup المعتمدة (شريط KDS البحري، السايدبار) بقيت كما هي.",
       en: "Hardcoded color audit: defined --primary/--success/--warning/--danger-on/--overlay, converted self-order and tables-qr backgrounds/text to tokens, modals use --overlay. Approved mockup colors (KDS navy header, sidebar) kept as-is.",

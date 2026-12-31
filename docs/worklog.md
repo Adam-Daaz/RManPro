@@ -192,3 +192,9 @@
 - Kept approved mockup colors: KDS navy header + next-step button, always-dark sidebar.
 - Kept semantic data colors: materials red/amber dots, recipes segment bars.
 - Focused tests + lint pass.
+
+## 0.987.2 — reservation-followups late-night failure (30 December)
+- Cause: the test booked `now + 2h` and then listed `riyadhDayPlus(0)`. Between 22:00 and 24:00 Riyadh (for example 22:30 on 30 December) the booking falls on the next Riyadh day, so the list for "today" did not contain it and `listed.guest_email` threw `TypeError: Cannot read properties of undefined`.
+- Reproduced with a frozen-clock Jest setup file at `2026-12-30T19:30:00Z` (22:30 Riyadh): failed before the change, passed at 19:30, 20:45 and 11:00 UTC after it.
+- Fix: `riyadhDayOf(new Date(when))` for the list query, and track created reservation ids to delete them in `afterAll` (no leftover rows with `branch_id = NULL`).
+- Files: `backend/tests/reservation-followups.test.js`, `backend/package.json` (0.987.2), `frontend/js/nav.js`, `docs/worklog.md`, `docs/long-task-progress.md`.

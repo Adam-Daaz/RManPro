@@ -15,17 +15,21 @@ let token;
 let restaurantId;
 let branchId;
 let originalSettings;
+const createdReservationIds = [];
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
 
-function riyadhDayPlus(days) {
-  const base = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+function riyadhDayOf(date) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Riyadh",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(base);
+  }).format(date);
+}
+
+function riyadhDayPlus(days) {
+  return riyadhDayOf(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
 }
 
 beforeAll(async () => {
@@ -51,6 +55,11 @@ afterAll(async () => {
     "UPDATE restaurants SET settings = $1::jsonb WHERE id = $2",
     [JSON.stringify(originalSettings), restaurantId]
   );
+  if (createdReservationIds.length) {
+    await pool.query("DELETE FROM table_reservations WHERE id = ANY($1::uuid[])", [
+      createdReservationIds,
+    ]);
+  }
   if (branchId) {
     await pool.query("DELETE FROM table_reservations WHERE branch_id = $1", [branchId]);
     await pool.query("DELETE FROM branches WHERE id = $1", [branchId]);
@@ -85,6 +94,7 @@ describe("guest reservation reminders (Phase 15)", () => {
         reserved_at: when,
       });
     expect(guest.status).toBe(201);
+    createdReservationIds.push(guest.body.reservation.id);
     expect(guest.body.reservation.guest_email).toBe("guest@example.com");
 
     const noEmail = await request(app)
@@ -96,6 +106,7 @@ describe("guest reservation reminders (Phase 15)", () => {
         reserved_at: when,
       });
     expect(noEmail.status).toBe(201);
+    createdReservationIds.push(noEmail.body.reservation.id);
 
     const first = await sendReservationReminders(new Date());
     expect(first).toBeGreaterThanOrEqual(2);
@@ -115,7 +126,8 @@ describe("guest reservation reminders (Phase 15)", () => {
     expect(sendEmail.mock.calls.length).toBe(callsAfterFirst);
 
     // The reservation list carries the guest email for the cashier screen.
-    const date = riyadhDayPlus(0);
+    // Use the reservation's own Riyadh day: late at night now + 2h is tomorrow.
+    const date = riyadhDayOf(new Date(when));
     const list = await request(app).get(`/api/reservations?date=${date}`).set(auth());
     expect(list.status).toBe(200);
     const listed = list.body.reservations.find((r) => r.id === guest.body.reservation.id);
@@ -147,6 +159,7 @@ describe("guest reservation reminders (Phase 15)", () => {
         reserved_at: when,
       });
     expect(created.status).toBe(201);
+    createdReservationIds.push(created.body.reservation.id);
 
     await sendReservationReminders(new Date());
     expect(sendEmail.mock.calls.some((call) => call[1].to === "guest-only@example.com")).toBe(true);

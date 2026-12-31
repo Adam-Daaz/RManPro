@@ -267,3 +267,9 @@
 - [x] تحويل self-order.html وtables-qr.html إلى tokens.
 - [x] modal backdrop يستخدم --overlay؛ btn-danger يستخدم tokens).
 - [x] الإبقاء على ألوان الـ mockup المعتمدة (KDS navy, sidebar).
+
+## 0.987.2 — إصلاح reservation-followups (30 ديسمبر)
+- [x] السبب: الحجز `now + 2h` بعد 10 مساءً بتوقيت الرياض يقع في اليوم التالي، والاختبار كان يستعلم عن `riyadhDayPlus(0)` (اليوم) فيفشل `listed undefined`.
+- [x] التصحيح: الاستعلام عن يوم الحجز نفسه `riyadhDayOf(new Date(when))` + حذف الحجوزات المنشأة في `afterAll`.
+- [x] التحقق: تشغيل بساعة مجمّدة (19:30 و20:45 UTC = 22:30 و23:45 الرياض 30 ديسمبر) + التشغيل العادي: 3/3 ناجح.
+- الملفات: `backend/tests/reservation-followups.test.js`.
