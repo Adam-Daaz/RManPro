@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.18",
+      ar: "مزامنة المبيعات غير المتصلة بقى تُظهر نتيجة الإرسال (أُرسل N، فشل M) بدل الصمت.",
+      en: "Offline sale sync now shows its result (sent N, failed M) instead of staying silent.",
+    },
+    {
       version: "0.987.17",
       ar: "ترجمة ترويسات جدول التنبؤ بالمخزون (صنف، رصيد، متوسط يومي، أيام متبقية).",
       en: "Translated inventory forecast table headers (item, stock, daily average, days left).",

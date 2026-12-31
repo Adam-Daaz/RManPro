@@ -75,6 +75,19 @@ function renderSyncChip() {
   renderFailedSales(offlineQueue.getFailed());
 }
 
+// Run a sync and tell the cashier the result, instead of syncing silently.
+function runOfflineSync() {
+  offlineQueue.sync().then((res) => {
+    if (res && (res.synced || res.failed)) {
+      const msg = t("sync_summary", { synced: res.synced || 0, failed: res.failed || 0 });
+      if (window.RManUI && typeof window.RManUI.toast === "function") {
+        window.RManUI.toast(msg, (res.failed || 0) > 0 ? "warning" : "success");
+      }
+    }
+    renderSyncChip();
+  }, renderSyncChip);
+}
+
 // The chip only counts the rejected sales. This list lets the cashier see the
 // reason and clear each one, so the queue cannot sit full for days.
 function renderFailedSales(failed) {
@@ -103,7 +116,7 @@ function renderFailedSales(failed) {
     retry.textContent = t("sync_retry");
     retry.addEventListener("click", () => {
       offlineQueue.retryFailed(entry.id);
-      offlineQueue.sync().then(renderSyncChip, renderSyncChip);
+      runOfflineSync();
     });
     const remove = document.createElement("button");
     remove.type = "button";
@@ -149,7 +162,7 @@ function showConflictResolution(conflicts) {
     keepLocal.textContent = t("sync_conflict_keep_local");
     keepLocal.addEventListener("click", () => {
       if (offlineQueue.retryFailed(entry.id)) {
-        offlineQueue.sync().then(renderSyncChip, renderSyncChip);
+        runOfflineSync();
       }
       li.remove();
       if (!list.children.length) modal.hidden = true;
@@ -1916,7 +1929,7 @@ async function processBatch(entries) {
 }
 
 offlineQueue.setBatchProcessor(processBatch);
-if (navigator.onLine) offlineQueue.sync().then(renderSyncChip, renderSyncChip);
+if (navigator.onLine) runOfflineSync();
 renderSyncChip();
 
 // Live availability: the kitchen flags an item once and every till drops it.

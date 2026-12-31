@@ -296,3 +296,8 @@
 ## 0.987.17 — inventory forecast headers i18n
 - `frontend/js/inventory.js`: `renderForecast` now uses i18n keys for column labels instead of hard-coded Arabic.
 - Files: `frontend/js/inventory.js`, `backend/package.json` (0.987.17), `frontend/js/nav.js`, docs.
+
+## 0.987.18 — offline sync result toast
+- `frontend/js/pos.js`: added `runOfflineSync()` that shows a toast with sent/failed counts; replaced silent `sync().then(...)` calls.
+- `frontend/js/i18n.js`: added `sync_summary` key (ar/en/ur).
+- Files: `frontend/js/pos.js`, `frontend/js/i18n.js`, `backend/package.json` (0.987.18), `frontend/js/nav.js`, docs.
