@@ -260,10 +260,14 @@ document.getElementById("itemForm").addEventListener("submit", async (event) => 
   const price = Number(data.price);
   if (!data.category_id) {
     showMsg(t("add_category_first"), true);
+    const categoryField = form.querySelector('[name="category_id"]');
+    if (window.RManForms) window.RManForms.showFieldError(categoryField, t("add_category_first"));
     return;
   }
   if (Number.isNaN(price) || price < 0) {
     showMsg(t("enter_valid_price"), true);
+    const priceField = form.querySelector('[name="price"]');
+    if (window.RManForms) window.RManForms.showFieldError(priceField, t("enter_valid_price"));
     return;
   }
   const courseSort = Number(data.course_sort || 0);

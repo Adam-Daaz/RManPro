@@ -47,6 +47,17 @@
     if (backdrop) backdrop.classList.add("open");
     if (dialog) dialog.classList.add("open");
     document.body.style.overflow = "hidden";
+    if (window.RManForms && window.RManForms.enhance && body) window.RManForms.enhance(body);
+    const first = dialog && dialog.querySelector(
+      'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea'
+    );
+    if (first && typeof first.focus === "function") {
+      try {
+        first.focus();
+      } catch (err) {
+        /* ignore */
+      }
+    }
     window.RManModal._onClose = typeof options.onClose === "function" ? options.onClose : null;
     window.RManModal._lastFocus = document.activeElement;
   }

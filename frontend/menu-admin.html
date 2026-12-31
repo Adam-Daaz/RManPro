@@ -59,7 +59,7 @@
 
     <div class="section">
       <h2 data-i18n="add_category">إضافة فئة</h2>
-      <form id="categoryForm" class="form-row">
+      <form id="categoryForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="name">الاسم</span>
           <input name="name" required maxlength="100">
         </label>
@@ -75,7 +75,7 @@
 
     <div class="section">
       <h2 data-i18n="add_item">إضافة صنف</h2>
-      <form id="itemForm" class="form-row">
+      <form id="itemForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="category">الفئة</span>
           <select name="category_id" id="itemCategory" required></select>
         </label>
@@ -129,7 +129,7 @@
 
     <div class="section">
       <h2 data-i18n="modifiers_heading">مجموعات الإضافات</h2>
-      <form id="groupForm" class="form-row">
+      <form id="groupForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="name">الاسم</span>
           <input name="name" required maxlength="80">
         </label>
@@ -149,7 +149,7 @@
 
     <div class="section">
       <h2 data-i18n="modifiers_link">ربط الإضافات بصنف</h2>
-      <form id="linkForm" class="form-row">
+      <form id="linkForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="modifiers_item">الصنف</span>
           <select name="item_id" id="linkItem" required></select>
         </label>
@@ -164,6 +164,7 @@
 
   <script src="/js/i18n.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/nav.js?v=__ASSET_VERSION__" defer></script>
+  <script src="/js/form-rules.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/menu-admin.js?v=__ASSET_VERSION__" defer></script>
 </body>
 </html>

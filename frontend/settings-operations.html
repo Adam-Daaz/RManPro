@@ -88,7 +88,7 @@
     <div class="section" id="sec-account">
       <h2 data-i18n="account_email_heading">بريد الحساب</h2>
       <p class="muted" id="accountEmailCurrent"></p>
-      <form id="accountEmailForm" class="form-row">
+      <form id="accountEmailForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="signup_email">البريد الإلكتروني (اختياري)</span>
           <input name="email" type="email" dir="ltr" required placeholder="name@example.com">
         </label>
@@ -116,7 +116,7 @@
         <span data-i18n="auto_tickets_label">طباعة تذاكر المطبخ تلقائيًا عند إرسال الطلب</span>
       </label>
       <div id="unitsList"></div>
-      <form id="unitForm" class="form-row">
+      <form id="unitForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="name">الاسم</span>
           <input name="name" required maxlength="80">
         </label>
@@ -140,7 +140,7 @@
       <h2 data-i18n="cancel_reasons_heading">أسباب الإلغاء</h2>
       <p class="muted" data-i18n="cancel_reasons_help">الشيف يختار سببًا عند إلغاء بند، والتقارير تُجمَّع حسبه. السبب الذي يحتاج مديرًا لا يقبله الخادم من غيره.</p>
       <div id="cancelReasonsList"></div>
-      <form id="cancelReasonForm" class="form-row">
+      <form id="cancelReasonForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="cancel_reason_code">الكود</span>
           <input name="code" required maxlength="40" pattern="[a-z0-9_]{2,40}" placeholder="late_order" dir="ltr">
         </label>
@@ -176,7 +176,7 @@
       <p class="muted" data-i18n="agg_help">اربط قناة لكل تطبيق توصيل. المفتاح يظهر مرة واحدة فقط عند إنشائها أو تجديدها، فاحفظه عند مزوّد التطبيق. اربط رمز كل صنف عندهم بصنف من قائمتك قبل أول طلب.</p>
       <div id="aggKeyBox" class="alert" role="status" aria-live="polite"></div>
       <div id="aggChannels"></div>
-      <form id="aggChannelForm" class="form-row">
+      <form id="aggChannelForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="agg_provider">التطبيق</span>
           <select name="provider">
             <option value="hungerstation">HungerStation</option>
@@ -192,7 +192,7 @@
 
       <h3 style="font-size:.95rem;margin:1.2rem 0 .4rem" data-i18n="agg_map_heading">ربط أصناف التطبيق</h3>
       <p class="muted" data-i18n="agg_map_help">اكتب رمز الصنف في تطبيقهم واختر الصنف المقابل في قائمتك.</p>
-      <form id="aggMapForm" class="form-row">
+      <form id="aggMapForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="agg_map_channel">القناة</span>
           <select name="channel_id" id="aggMapChannel"></select>
         </label>
@@ -210,6 +210,7 @@
 
   <script src="/js/i18n.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/nav.js?v=__ASSET_VERSION__" defer></script>
+  <script src="/js/form-rules.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/admin-common.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/settings-operations.js?v=__ASSET_VERSION__" defer></script>
 </body>

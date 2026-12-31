@@ -28,10 +28,6 @@ function riyadhDayOf(date) {
   }).format(date);
 }
 
-function riyadhDayPlus(days) {
-  return riyadhDayOf(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
-}
-
 beforeAll(async () => {
   const login = await request(app)
     .post("/api/auth/login")

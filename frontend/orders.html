@@ -85,7 +85,7 @@
       </div>
 
       <h3 style="font-size:0.95rem" data-i18n="orders_splits">تقسيم الفاتورة</h3>
-      <form id="splitForm" class="form-row">
+      <form id="splitForm" class="form-row" data-panel-form data-panel-title-key="orders_splits">
         <label class="field"><span data-i18n="orders_split_label">الاسم</span><input name="label" required maxlength="60"></label>
         <label class="field"><span data-i18n="amount">المبلغ</span><input name="amount" type="number" min="0.01" step="0.01" required style="width:110px"></label>
         <button class="btn" type="submit" data-i18n="orders_add_split">إضافة قسم</button>
@@ -99,7 +99,7 @@
       </table></div>
 
       <h3 style="font-size:0.95rem;margin-top:1rem" data-i18n="orders_refund">استرجاع</h3>
-      <form id="refundForm" class="form-row">
+      <form id="refundForm" class="form-row" data-panel-form data-panel-title-key="orders_refund">
         <label class="field"><span data-i18n="amount">المبلغ</span><input name="amount" type="number" min="0.01" step="0.01" required style="width:110px"></label>
         <label class="field"><span data-i18n="reason">السبب</span><input name="reason" required maxlength="120"></label>
         <button class="btn btn-danger" type="submit" data-i18n="orders_request_refund">طلب استرجاع</button>
@@ -138,6 +138,7 @@
 
   <script src="/js/i18n.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/nav.js?v=__ASSET_VERSION__" defer></script>
+  <script src="/js/form-rules.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/admin-common.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/modal.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/orders-admin.js?v=__ASSET_VERSION__" defer></script>

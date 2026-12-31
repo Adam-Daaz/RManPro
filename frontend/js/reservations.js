@@ -37,6 +37,10 @@ function showStatus(message, type) {
   if (window.RManUI) window.RManUI.toast(message, type === "success" ? "success" : "error");
 }
 
+function showFieldError(input, message) {
+  if (input && window.RManForms) window.RManForms.showFieldError(input, message);
+}
+
 function clearStatus() {
   const box = document.getElementById("resStatus");
   if (!box) return;
@@ -243,11 +247,19 @@ async function createReservation() {
   const count = party ? Number(party.value) : 0;
   if (!guest || !Number.isInteger(count) || count < 1) {
     showStatus(t("res_missing"), "error");
-    if (name && !guest) name.focus();
+    if (name && !guest) {
+      showFieldError(name, t("res_missing"));
+      name.focus();
+    } else if (party) {
+      showFieldError(party, t("res_missing"));
+      party.focus();
+    }
     return;
   }
   if (!when || !when.value) {
     showStatus(t("res_missing"), "error");
+    showFieldError(when, t("res_missing"));
+    if (when) when.focus();
     return;
   }
 
@@ -423,6 +435,7 @@ async function createServiceRequest() {
   const kind = document.getElementById("srKind");
   if (!table || !table.value) {
     showStatus(t("sr_pick_table"), "error");
+    showFieldError(table, t("sr_pick_table"));
     return;
   }
   const button = document.getElementById("srAddBtn");
@@ -501,6 +514,30 @@ function init() {
   if (resTable) resTable.addEventListener("change", clearStatus);
   const srTable = document.getElementById("srTable");
   if (srTable) srTable.addEventListener("change", clearStatus);
+
+  // The reservation and service blocks are not <form> elements; Enter saves.
+  ["resName", "resPhone", "resEmail", "resParty", "resWhen", "resTable", "resNote"].forEach((id) => {
+    const field = document.getElementById(id);
+    if (field) {
+      field.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.isComposing) {
+          event.preventDefault();
+          createReservation();
+        }
+      });
+    }
+  });
+  ["srTable", "srKind"].forEach((id) => {
+    const field = document.getElementById(id);
+    if (field) {
+      field.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.isComposing) {
+          event.preventDefault();
+          createServiceRequest();
+        }
+      });
+    }
+  });
 
   loadTables().catch(() => {});
   loadReservations().catch(() => {});

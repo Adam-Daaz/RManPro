@@ -215,7 +215,12 @@ document.getElementById("customerForm").addEventListener("submit", async (event)
     address: data.address || undefined,
     notes: data.notes || undefined,
   });
-  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  if (!result.ok) {
+    if (window.RManForms) {
+      window.RManForms.showFieldError(event.target.querySelector('[name="phone"]'), result.error);
+    }
+    return UI.showMsg("msg", result.error, true);
+  }
   UI.showMsg("msg", t("customers_created"));
   event.target.reset();
   loadCustomers();
@@ -232,6 +237,9 @@ document.getElementById("loyaltyForm").addEventListener("submit", async (event) 
   if (!selectedId) return;
   const points = Number(data.points);
   if (!Number.isInteger(points) || points === 0) {
+    if (window.RManForms) {
+      window.RManForms.showFieldError(event.target.querySelector('[name="points"]'), t("customers_points_invalid"));
+    }
     return UI.showMsg("msg", t("customers_points_invalid"), true);
   }
   const result = await UI.api("POST", `/api/customers/${selectedId}/loyalty`, {

@@ -55,7 +55,7 @@
 
     <div class="section">
       <h2 data-i18n="zatca_csr_heading">١) توليد CSR</h2>
-      <form id="csrForm" class="form-row">
+      <form id="csrForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="zatca_cn">الاسم الشائع</span><input name="commonName" maxlength="120" placeholder="RMan POS"></label>
         <label class="field"><span data-i18n="zatca_vat">الرقم الضريبي</span><input name="organizationIdentifier" maxlength="20" placeholder="300000000000003"></label>
         <button class="btn" type="submit" data-i18n="zatca_generate">توليد</button>
@@ -68,7 +68,7 @@
 
     <div class="section">
       <h2 data-i18n="zatca_onboard_heading">٢) شهادة الامتثال (OTP + CSR)</h2>
-      <form id="onboardForm" class="form-row">
+      <form id="onboardForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="zatca_otp">رمز OTP</span><input name="otp" required maxlength="10"></label>
         <label class="field" style="flex-basis:100%"><span data-i18n="zatca_csr">CSR</span>
           <textarea name="csr" required></textarea>
@@ -80,7 +80,7 @@
 
     <div class="section">
       <h2 data-i18n="zatca_store_heading">أو تخزين CSID يدوياً</h2>
-      <form id="csidForm" class="form-row">
+      <form id="csidForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="zatca_csid">CSID</span><input name="csid" required></label>
         <label class="field"><span data-i18n="zatca_cert">الشهادة (اختياري)</span><input name="certificate"></label>
         <button class="btn" type="submit" data-i18n="save">حفظ</button>
@@ -89,7 +89,7 @@
 
     <div class="section">
       <h2 data-i18n="zatca_production_heading">٣) شهادة الإنتاج</h2>
-      <form id="productionForm" class="form-row">
+      <form id="productionForm" data-panel-form class="form-row">
         <label class="field"><span data-i18n="zatca_request_id">رقم طلب الامتثال (اختياري)</span><input name="compliance_request_id"></label>
         <button class="btn" type="submit" data-i18n="zatca_upgrade">ترقية للإنتاج</button>
       </form>
@@ -99,6 +99,7 @@
 
   <script src="/js/i18n.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/nav.js?v=__ASSET_VERSION__" defer></script>
+  <script src="/js/form-rules.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/admin-common.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/zatca.js?v=__ASSET_VERSION__" defer></script>
 </body>

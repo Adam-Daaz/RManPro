@@ -34,7 +34,7 @@
     <div class="card">
       <h2 data-i18n="smtp_heading">إعدادات SMTP (البريد المجدول)</h2>
       <div id="msg" class="alert" role="status" aria-live="polite" style="display:none"></div>
-      <form id="smtpForm">
+      <form id="smtpForm" data-panel-form>
         <label class="field"><span data-i18n="smtp_enabled">مفعّل</span>
           <select name="enabled">
             <option value="false" data-i18n="inactive">معطّل</option>
@@ -75,7 +75,7 @@
       <h2 data-i18n="alerts_heading">تنبيهات المالك</h2>
       <p class="hint" data-i18n="alerts_desc">رسالة بريد عندما يصل صنف إلى حد النقص. تحتاج إعداد SMTP أعلاه.</p>
       <div id="alertMsg" class="alert" role="status" aria-live="polite" style="display:none"></div>
-      <form id="alertsForm">
+      <form id="alertsForm" data-panel-form>
         <label class="field"><span data-i18n="alerts_email">بريد المالك</span>
           <input name="email" type="email" maxlength="320" placeholder="owner@example.com" autocomplete="email">
         </label>
@@ -162,7 +162,7 @@
     <div class="card">
       <h2 data-i18n="currency_heading">العملة</h2>
       <div id="currencyMsg" class="alert" role="status" aria-live="polite" style="display:none"></div>
-      <form id="currencyForm">
+      <form id="currencyForm" data-panel-form>
         <label class="field"><span data-i18n="currency_code_label">رمز العملة (ISO-4217)</span>
           <select name="currency">
             <option value="SAR" data-i18n="currency_opt_SAR">SAR — ريال سعودي</option>
@@ -180,6 +180,7 @@
 
   <script src="/js/i18n.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/nav.js?v=__ASSET_VERSION__" defer></script>
+  <script src="/js/form-rules.js?v=__ASSET_VERSION__" defer></script>
   <script src="/js/smtp-setup.js?v=__ASSET_VERSION__" defer></script>
 </body>
 </html>

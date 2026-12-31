@@ -177,7 +177,10 @@ document.getElementById("splitForm").addEventListener("submit", async (event) =>
     type: "amount",
     amount_or_item_ids: { amounts: [Number(data.amount)] },
   });
-  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  if (!result.ok) {
+    if (window.RManForms) window.RManForms.showFieldError(event.target.querySelector('[name="amount"]'), result.error);
+    return UI.showMsg("msg", result.error, true);
+  }
   UI.showMsg("msg", t("orders_split_added"));
   event.target.reset();
   loadSelected();
@@ -235,7 +238,10 @@ document.getElementById("refundForm").addEventListener("submit", async (event) =
     amount: Number(data.amount),
     reason: data.reason,
   });
-  if (!result.ok) return UI.showMsg("msg", result.error, true);
+  if (!result.ok) {
+    if (window.RManForms) window.RManForms.showFieldError(event.target.querySelector('[name="amount"]'), result.error);
+    return UI.showMsg("msg", result.error, true);
+  }
   UI.showMsg("msg", t("orders_refund_created"));
   event.target.reset();
   loadSelected();

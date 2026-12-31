@@ -91,7 +91,10 @@ document.getElementById("unitForm").addEventListener("submit", async (event) => 
   const form = event.target;
   const data = Object.fromEntries(new FormData(form).entries());
   const body = { name: (data.name || "").trim(), station_kind: data.station_kind };
-  if (!body.name) return OpUI.showMsg("msg", t("unit_enter_name"), true);
+  if (!body.name) {
+    if (window.RManForms) window.RManForms.showFieldError(form.querySelector('[name="name"]'), t("unit_enter_name"));
+    return OpUI.showMsg("msg", t("unit_enter_name"), true);
+  }
   if (data.name_en && data.name_en.trim()) body.name_en = data.name_en.trim();
   if (data.printer_key && data.printer_key.trim()) body.printer_key = data.printer_key.trim();
   if (data.warning_minutes) body.warning_minutes = Number(data.warning_minutes);

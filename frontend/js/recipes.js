@@ -1483,7 +1483,10 @@ $("categoryForm").addEventListener("submit", async (e) => {
   const name = f.elements.namedItem("name").value.trim();
   const kind = f.elements.namedItem("kind").value;
   const isSellable = f.elements.namedItem("is_sellable").value === "true";
-  if (!name) return showMsg(t("js_category_name_required"), "error");
+  if (!name) {
+    if (window.RManForms) window.RManForms.showFieldError(f.querySelector('[name="name"]'), t("js_category_name_required"));
+    return showMsg(t("js_category_name_required"), "error");
+  }
   const res = await AdminUI.api("POST", "/api/recipes/categories", { name, kind, is_sellable: isSellable });
   if (!res.ok) return showMsg(res.error || t("js_category_add_failed"), "error");
   f.reset();

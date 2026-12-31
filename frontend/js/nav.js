@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.3",
+      ar: "قواعد الفورمات لخطوات 14–16: الإضافة/التعديل في لوحة جانبية (شاشة كاملة على الموبايل)، Enter يحفظ وEsc يقفل مع تنبيه قبل فقد التغييرات، تركيز أول حقل، كيبورد أرقام للأسعار والكميات مع قبول الأرقام العربية، الخطأ تحت الحقل مع الاحتفاظ بالمكتوب، وزرار الحفظ يتقفل أثناء الإرسال. الملف المشترك: frontend/js/form-rules.js.",
+      en: "Form rules for steps 14–16: add/edit in a side panel (full screen on phones), Enter saves and Esc closes with an unsaved-changes prompt, focus on the first field, numeric keyboards for prices and quantities with Arabic digits accepted, errors under the field with typed values kept, and the save button locked while sending. Shared file: frontend/js/form-rules.js.",
+    },
+    {
       version: "0.987.2",
       ar: "إصلاح اختبار تذكيرات الحجوزات: الاختبار كان يسأل عن حجوزات «اليوم» بينما الحجز بعد ساعتين قد يقع في يوم الرياض التالي بعد 10 مساءً، فكان يفشل ليلاً (مثل 30 ديسمبر 10:30 مساءً). صار يستخدم يوم الحجز نفسه وينظّف الحجوزات التي أنشأها.",
       en: "Reservation reminder test fix: it listed today's bookings while a booking two hours ahead can fall on the next Riyadh day after 10 pm, so it failed late at night (for example 30 December at 10:30 pm). It now lists the booking's own day and cleans up the reservations it creates.",

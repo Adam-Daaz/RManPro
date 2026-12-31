@@ -198,3 +198,34 @@
 - Reproduced with a frozen-clock Jest setup file at `2026-12-30T19:30:00Z` (22:30 Riyadh): failed before the change, passed at 19:30, 20:45 and 11:00 UTC after it.
 - Fix: `riyadhDayOf(new Date(when))` for the list query, and track created reservation ids to delete them in `afterAll` (no leftover rows with `branch_id = NULL`).
 - Files: `backend/tests/reservation-followups.test.js`, `backend/package.json` (0.987.2), `frontend/js/nav.js`, `docs/worklog.md`, `docs/long-task-progress.md`.
+
+## 0.987.3 — Form rules for steps 14–16 (page by page)
+- Shared `frontend/js/form-rules.js` loaded on all 15 pages (dashboard, tables-qr, menu-admin, orders, customers, reservations, audit, demo, driver, promotions, recipes, settings-operations, shifts, smtp-setup, zatca):
+  - side panel for `[data-panel-form]` and `.modal`/`.rman-modal` (full screen at <=640px), trigger button, first field focus;
+  - Enter saves (native validation + submit), Esc closes the open panel/modal with an unsaved-changes confirm;
+  - numeric keyboards for number/tel fields, Arabic-Indic digits normalized on beforeinput/input;
+  - `.field-error` under the field on invalid; typed input is never cleared on error;
+  - submit button locked while fetch is in flight (duplicate submit blocked), unlock after settle.
+- `frontend/css/app.css`: side-panel/modal CSS, `.field-error`, `[aria-invalid]`, busy button style.
+- `frontend/js/modal.js`: enhance dynamic modal body, focus first field. `frontend/js/modal-forms.js`: focus first field, dirty confirm before close.
+- i18n: `form_required`, `form_invalid`, `form_unsaved`, `form_add`, `form_close` (ar/en/ur).
+- Page details:
+  - dashboard.html: 6 existing modals (plExpense, budget, staff, schedule, branch, branchSettings) are side panels via CSS + modal-forms; all rules apply.
+  - tables-qr.html: no forms (script only).
+  - menu-admin.html: side panels for categoryForm, itemForm, groupForm, linkForm; itemForm category/price errors under field. NOT DONE: inline row edit forms (category-header/item-row) stay inline.
+  - orders.html: side panels for splitForm (title orders_splits) and refundForm (orders_refund); server error under amount field.
+  - customers.html: customerForm side panel; edit form opens in RManModal side panel; phone/points errors under field. NOT DONE: loyaltyForm stays inline in the detail card.
+  - reservations.html: inline sections (NOT DONE: side panel); added Enter saves, field errors under name/party/when/table, numeric inputmode for party, existing button lock kept.
+  - audit.html: filter form only, Enter/Esc/field-error lock via shared helper.
+  - demo.html: wipe form inline (destructive confirmation, not add/edit), required confirm error under field, lock.
+  - driver.html: no forms.
+  - promotions.html: promoForm in side panel.
+  - recipes.html: categoryForm is in the categories modal (side panel via CSS); recipeForm keeps its existing on-page panel (NOT DONE: side panel); filters/targets stay inline; category name error under field.
+  - settings-operations.html: side panels for accountEmailForm, unitForm, cancelReasonForm, aggChannelForm, aggMapForm; unit name error under field. NOT DONE: dynamic checklist forms stay inline.
+  - shifts.html: no <form> elements; inputs already numeric; buttons already lock during fetch. NOT DONE: Enter save / Esc close / side panel (core shift actions stay inline).
+  - smtp-setup.html: smtpForm, alertsForm, currencyForm in side panels.
+  - zatca.html: csrForm, onboardForm, csidForm, productionForm in side panels.
+- Not done overall: "basic fields only, rest under More details", last-choice defaults, long-list search, "Save and add another" (not in the six rule summary; still unimplemented).
+- Added `backend/tests/form-rules.test.js` (5 tests: panel/focus, inputmodes + Arabic digits, field error + kept input, Enter/lock/unlock, Esc dirty confirm).
+- Checks: `npm run lint` exit 0; focused Jest (form-rules, frontend-stage78, frontend-pages, i18n-keys, i18n-completeness, frontend-syntax, frontend-recipes, reservation-followups, pos-page) 158 passed.
+- Files: frontend/js/form-rules.js (new), frontend/css/app.css, frontend/js/i18n.js, frontend/js/modal.js, frontend/js/modal-forms.js, frontend/js/reservations.js, frontend/js/menu-admin.js, frontend/js/orders-admin.js, frontend/js/customers.js, frontend/js/settings-operations.js, frontend/js/recipes.js, 15 HTML pages, backend/tests/form-rules.test.js (new), backend/package.json, frontend/js/nav.js, docs.

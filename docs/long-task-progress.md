@@ -27,9 +27,9 @@
 | 11 | KDS: 3 أعمدة، زرار واحد للخطوة الجاية، المتأخر أحمر ومكتوب «متأخر» — **توقف وتسليم صور 10 و11** | خلص |
 | 12 | login + signup + self-order + قواعد الفورمات | خلص (0.986.27) |
 | 13 | inventory + materials | خلص (0.986.28) |
-| 14 | dashboard + tables-qr | خلص (0.986.29) |
-| 15 | menu-admin + orders + customers + reservations | خلص (0.986.30) |
-| 16 | باقي الصفحات (25 صفحة HTML) | خلص (0.986.31) |
+| 14 | dashboard + tables-qr | dashboard خلص (0.987.3)؛ tables-qr ما فيهوش فورمات |
+| 15 | menu-admin + orders + customers + reservations | جزئي (0.987.3): orders خلص؛ menu-admin/customers/reservations فيهم بنود «ما اتعملتش» تحت |
+| 16 | باقي الصفحات (25 صفحة HTML) | جزئي (0.987.3): promotions/smtp-setup/zatca خلصوا؛ recipes/shifts/settings-operations فيهم بنود «ما اتعملتش» تحت |
 
 ## سجل التنفيذ
 
@@ -273,3 +273,29 @@
 - [x] التصحيح: الاستعلام عن يوم الحجز نفسه `riyadhDayOf(new Date(when))` + حذف الحجوزات المنشأة في `afterAll`.
 - [x] التحقق: تشغيل بساعة مجمّدة (19:30 و20:45 UTC = 22:30 و23:45 الرياض 30 ديسمبر) + التشغيل العادي: 3/3 ناجح.
 - الملفات: `backend/tests/reservation-followups.test.js`.
+
+## 0.987.3 — قواعد الفورمات لخطوات 14–16 (صفحة صفحة)
+
+الملف المشترك: `frontend/js/form-rules.js` (جديد) + CSS في `frontend/css/app.css` + مفاتيح i18n (`form_required`, `form_invalid`, `form_unsaved`, `form_add`, `form_close`) + اختبار `backend/tests/form-rules.test.js` (5 اختبارات).
+
+| الصفحة | الملفات اللي اتغيرت | اللي اتعمل | اللي ما اتعملش |
+|---|---|---|---|
+| dashboard | `dashboard.html`, `form-rules.js`, `modal.js`, `modal-forms.js`, `app.css` | 6 مودالات بقت لوحة جانبية (شاشة كاملة موبايل)، تركيز أول حقل، Enter/Esc، تنبيه تغييرات، أخطاء تحت الحقل، قفل الحفظ | — |
+| tables-qr | `tables-qr.html` | تحميل form-rules (الصفحة فيها زر طباعة فقط) | ما فيهوش فورمات |
+| menu-admin | `menu-admin.html`, `menu-admin.js`, `form-rules.js` | لوحة جانبية لـ categoryForm/itemForm/groupForm/linkForm؛ أخطاء الفئة والسعر تحت الحقل؛ باقي القواعد | تعديل الفئة/الصنف داخل الصفوف (category-header/item-row) لسه inline |
+| orders | `orders.html`, `orders-admin.js` | لوحة جانبية لـ splitForm وrefundForm، خطأ تحت حقل المبلغ، Enter/Esc/قفل | — |
+| customers | `customers.html`, `customers.js` | customerForm لوحة جانبية، نموذج التعديل داخل RManModal (لوحة جانبية)، أخطاء الهاتف والنقاط تحت الحقل | loyaltyForm لسه inline في كارت التفاصيل |
+| reservations | `reservations.html`, `reservations.js` | Enter يحفظ، أخطاء تحت اسم الضيف/العدد/الوقت/الطاولة، كيبورد أرقام للعدد، قفل الزر أثناء الإرسال | لوحة جانبية: ما اتعملتش (الفورمات inline) |
+| audit | `audit.html` | فورم فلترة فقط: Enter يبحث، قفل أثناء الإرسال، أخطاء تحت الحقل | ما فيهوش إضافة/تعديل |
+| demo | `demo.html` | فورم المسح inline (تأكيد): Enter، خطأ required تحت الحقل، قفل | لوحة جانبية: ما اتعملتش (فورم مسح مش إضافة/تعديل) |
+| driver | `driver.html` | تحميل form-rules | ما فيهوش فورمات |
+| promotions | `promotions.html` | promoForm لوحة جانبية + كل القواعد | — |
+| recipes | `recipes.html`, `recipes.js` | categoryForm داخل المودال (لوحة جانبية)، Esc يقفل المودالات، خطأ اسم التصنيف تحت الحقل، باقي القواعد | نموذج الوصفة `recipeForm` لسه panel عادي مش جانبي؛ filters/targets inline |
+| settings-operations | `settings-operations.html`, `settings-operations.js` | لوحة جانبية لـ accountEmailForm/unitForm/cancelReasonForm/aggChannelForm/aggMapForm؛ خطأ اسم الوحدة تحت الحقل | فورمات قوائم الفحص الديناميكية لسه inline |
+| shifts | `shifts.html` | كيبورد الأرقام وقفل الأزرار أثناء الإرسال موجودين | Enter يحفظ / Esc يقفل / لوحة جانبية: ما اتعملوش (الصفحة مفيهاش `<form>` وأزرار الوردية الأساسية inline) |
+| smtp-setup | `smtp-setup.html` | smtpForm/alertsForm/currencyForm لوحة جانبية + كل القواعد | — |
+| zatca | `zatca.html` | csrForm/onboardForm/csidForm/productionForm لوحة جانبية + كل القواعد | — |
+
+**ما اتعملش بشكل عام:** «الحقول الأساسية بس والباقي تحت تفاصيل أكتر»، «حفظ وإضافة تاني»، قيم افتراضية من آخر اختيار، بحث في القوايم الطويلة. (مش جزء من ملخص القواعد الستة، لكنها في البريف الأصلي.)
+
+**الفحوص:** `npm run lint` → exit 0. Jest: `form-rules` + `frontend-stage78` + `frontend-pages` + `i18n-keys` + `i18n-completeness` + `frontend-syntax` + `frontend-recipes` + `reservation-followups` + `pos-page` → 158 passed.
