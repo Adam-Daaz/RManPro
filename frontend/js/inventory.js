@@ -381,7 +381,9 @@ function renderTransactionsPager(total) {
   const currentPage = Math.floor(txOffset / TX_LIMIT) + 1;
   el.innerHTML = `
     <button class="btn btn-sm btn-secondary" id="txPrev" ${currentPage <= 1 ? "disabled" : ""}>${escapeHtml(t("prev"))}</button>
-    <span class="muted">Page ${currentPage} / ${totalPages} (${txTotal} tx)</span>
+    <span class="muted">${escapeHtml(
+      t("tx_pager_summary", { page: currentPage, pages: totalPages, count: txTotal })
+    )}</span>
     <button class="btn btn-sm btn-secondary" id="txNext" ${currentPage >= totalPages ? "disabled" : ""}>${escapeHtml(t("next"))}</button>
   `;
   const prev = document.getElementById("txPrev");
