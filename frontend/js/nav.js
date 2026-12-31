@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.8",
+      ar: "أزرار الترقيم Prev/Next في صفحة الطلبات بقت مترجمة بالعربي والإنجليزي والأردو بدل ما تكون ثابتة بالإنجليزي.",
+      en: "The orders page pager Prev/Next buttons now follow the language (Arabic, English, Urdu) instead of hard-coded English.",
+    },
+    {
       version: "0.987.7",
       ar: "أزرار الترقيم Prev/Next في المخزون بقت مترجمة بالعربي والإنجليزي والأردو بدل ما تكون ثابتة بالإنجليزي.",
       en: "The inventory pager Prev/Next buttons now follow the language (Arabic, English, Urdu) instead of hard-coded English.",
