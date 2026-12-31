@@ -249,3 +249,7 @@
 - demo: `#wipeForm` is a vertical flex stack (select-all button, full-width WIPE field, wipe button); buttons stretch on phones.
 - inventory: `.inv-add-float` is static inside the first card on mobile (full card width), not fixed, so it no longer overlaps the hint text.
 - Files: `frontend/js/theme.js`, `frontend/css/app.css`, `backend/package.json` (0.987.6), `frontend/js/nav.js`, docs.
+
+## 0.987.7 — inventory pager labels translated
+- `frontend/js/inventory.js`: both inventory pagers (items and transactions) use the existing `prev`/`next` i18n keys instead of hard-coded "Prev"/"Next", so the labels show Arabic in the Arabic UI (and English/Urdu in those languages; the keys already had ar/en/ur entries, including Urdu `پچھلا`/`اگلا`).
+- Files: `frontend/js/inventory.js`, `backend/package.json` (0.987.7), `frontend/js/nav.js`, docs.

@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.7",
+      ar: "أزرار الترقيم Prev/Next في المخزون بقت مترجمة بالعربي والإنجليزي والأردو بدل ما تكون ثابتة بالإنجليزي.",
+      en: "The inventory pager Prev/Next buttons now follow the language (Arabic, English, Urdu) instead of hard-coded English.",
+    },
+    {
       version: "0.987.6",
       ar: "إصلاح ملاحظات الصور: أيقونة تبديل الثيم بقت SVG واضحة في الفاتح والغامق، فورم مسح الديمو بقى مرتّب عمودياً على الموبايل، وزرار «إضافة خامة» في المخزون بقى جوه الكارت مش عائم فمش بيغطي النص.",
       en: "Screenshot review fixes: the theme switch icon is now a clear SVG in light and dark, the demo wipe form stacks cleanly on mobile, and the inventory add button sits inside the card instead of floating, so it no longer covers text.",

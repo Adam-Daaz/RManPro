@@ -360,9 +360,9 @@ function renderInventoryPager() {
   const totalPages = Math.max(1, Math.ceil(invTotal / INV_LIMIT));
   const currentPage = Math.floor(invOffset / INV_LIMIT) + 1;
   el.innerHTML = `
-    <button class="btn btn-sm btn-secondary" id="invPrev" ${currentPage <= 1 ? "disabled" : ""}>Prev</button>
+    <button class="btn btn-sm btn-secondary" id="invPrev" ${currentPage <= 1 ? "disabled" : ""}>${escapeHtml(t("prev"))}</button>
     <span class="muted">Page ${currentPage} / ${totalPages} (${invTotal} items)</span>
-    <button class="btn btn-sm btn-secondary" id="invNext" ${currentPage >= totalPages ? "disabled" : ""}>Next</button>
+    <button class="btn btn-sm btn-secondary" id="invNext" ${currentPage >= totalPages ? "disabled" : ""}>${escapeHtml(t("next"))}</button>
   `;
   const prev = document.getElementById("invPrev");
   const next = document.getElementById("invNext");
@@ -380,9 +380,9 @@ function renderTransactionsPager(total) {
   const totalPages = Math.max(1, Math.ceil(txTotal / TX_LIMIT));
   const currentPage = Math.floor(txOffset / TX_LIMIT) + 1;
   el.innerHTML = `
-    <button class="btn btn-sm btn-secondary" id="txPrev" ${currentPage <= 1 ? "disabled" : ""}>Prev</button>
+    <button class="btn btn-sm btn-secondary" id="txPrev" ${currentPage <= 1 ? "disabled" : ""}>${escapeHtml(t("prev"))}</button>
     <span class="muted">Page ${currentPage} / ${totalPages} (${txTotal} tx)</span>
-    <button class="btn btn-sm btn-secondary" id="txNext" ${currentPage >= totalPages ? "disabled" : ""}>Next</button>
+    <button class="btn btn-sm btn-secondary" id="txNext" ${currentPage >= totalPages ? "disabled" : ""}>${escapeHtml(t("next"))}</button>
   `;
   const prev = document.getElementById("txPrev");
   const next = document.getElementById("txNext");
