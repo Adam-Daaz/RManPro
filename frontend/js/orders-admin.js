@@ -57,7 +57,9 @@ function renderOrdersPager() {
   const currentPage = Math.floor(ordersOffset / ORDERS_LIMIT) + 1;
   el.innerHTML = `
     <button class="btn btn-sm btn-secondary" id="ordPrev" ${currentPage <= 1 ? "disabled" : ""}>${escapeHtml(t("prev"))}</button>
-    <span class="muted">Page ${currentPage} / ${totalPages} (${ordersTotal} orders)</span>
+    <span class="muted">${escapeHtml(
+      t("pager_summary", { page: currentPage, pages: totalPages, count: ordersTotal })
+    )}</span>
     <button class="btn btn-sm btn-secondary" id="ordNext" ${currentPage >= totalPages ? "disabled" : ""}>${escapeHtml(t("next"))}</button>
   `;
   const prev = document.getElementById("ordPrev");

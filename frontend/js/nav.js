@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.9",
+      ar: "نص الترقيم في صفحة الطلبات (رقم الصفحة وعدد الطلبات) بقى يتبع اللغة بالعربي والإنجليزي والأردو.",
+      en: "The orders page pager text (page number and order count) now follows the language (Arabic, English, Urdu).",
+    },
+    {
       version: "0.987.8",
       ar: "أزرار الترقيم Prev/Next في صفحة الطلبات بقت مترجمة بالعربي والإنجليزي والأردو بدل ما تكون ثابتة بالإنجليزي.",
       en: "The orders page pager Prev/Next buttons now follow the language (Arabic, English, Urdu) instead of hard-coded English.",

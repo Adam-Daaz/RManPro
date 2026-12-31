@@ -257,3 +257,8 @@
 ## 0.987.8 — orders pager labels translated
 - `frontend/js/orders-admin.js`: the orders pager uses the existing `prev`/`next` i18n keys instead of hard-coded "Prev"/"Next", so the labels show Arabic in the Arabic UI (and English/Urdu in those languages; the keys already had ar/en/ur entries, including Urdu `پچھلا`/`اگلا`).
 - Files: `frontend/js/orders-admin.js`, `backend/package.json` (0.987.8), `frontend/js/nav.js`, docs.
+
+## 0.987.9 — orders pager summary translated
+- `frontend/js/orders-admin.js`: the orders pager summary now uses the new `pager_summary` i18n key with `{page}`, `{pages}` and `{count}` placeholders instead of hard-coded "Page X / Y (N orders)".
+- `frontend/js/i18n.js`: added `pager_summary` for ar (`صفحة {page} / {pages} ({count} طلب)`), en (`Page {page} / {pages} ({count} orders)`) and ur (`صفحہ {page} / {pages} ({count} آرڈرز)`).
+- Files: `frontend/js/orders-admin.js`, `frontend/js/i18n.js`, `backend/package.json` (0.987.9), `frontend/js/nav.js`, docs.
