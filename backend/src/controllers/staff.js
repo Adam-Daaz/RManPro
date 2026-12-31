@@ -359,6 +359,40 @@ async function getPayroll(req, res) {
   }
 }
 
+async function exportPayroll(req, res) {
+  const { month } = req.query;
+  if (!month) {
+    return res.status(400).json({ error: { code: "validation_error", message: "month query param required (YYYY-MM)" } });
+  }
+  try {
+    const result = await pool.query(
+      `SELECT s.id, s.name, s.role, s.monthly_salary,
+              COUNT(a.id)::int AS days_present,
+              COALESCE(SUM(EXTRACT(EPOCH FROM (a.check_out - a.check_in))/3600), 0) AS hours_worked
+         FROM staff s
+         LEFT JOIN attendance a ON a.staff_id = s.id
+            AND to_char(a.work_date, 'YYYY-MM') = $2
+         WHERE s.restaurant_id = $1 AND s.is_active = TRUE
+         GROUP BY s.id
+         ORDER BY s.name`,
+      [req.restaurant_id, month]
+    );
+    const esc = (v) => {
+      const str = String(v == null ? "" : v);
+      return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    };
+    const header = "name,role,days_present,hours_worked,monthly_salary";
+    const lines = result.rows.map((r) =>
+      [esc(r.name), esc(r.role), r.days_present, Number(r.hours_worked).toFixed(2), r.monthly_salary == null ? "" : Number(r.monthly_salary).toFixed(2)].join(",")
+    );
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="attendance-${month}.csv"`);
+    res.send([header, ...lines].join("\n"));
+  } catch (err) {
+    handleError(res, err, req);
+  }
+}
+
 async function suggestSchedule(req, res) {
   const restaurantId = req.restaurant_id;
   const from = req.query.from;
@@ -431,5 +465,6 @@ module.exports = {
   checkOut,
   getAttendance,
   getPayroll,
+  exportPayroll,
   suggestSchedule,
 };

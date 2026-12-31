@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.20",
+      ar: "تصدير حضور الموظفين (أيام present، ساعات) كملف CSV لشهر محدد.",
+      en: "Export staff attendance (days present, hours) as a CSV for a chosen month.",
+    },
+    {
       version: "0.987.19",
       ar: "تسجيل الاستعلامات البطيئة (أعلى حد من متغير البيئة) في سجل الخادم.",
       en: "Slow queries (above an env threshold) are now logged on the server.",

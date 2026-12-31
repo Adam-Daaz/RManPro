@@ -14,6 +14,7 @@ const {
   checkOut,
   getAttendance,
   getPayroll,
+  exportPayroll,
   suggestSchedule,
 } = require("../controllers/staff");
 
@@ -22,6 +23,10 @@ const mgmt = authorizeRoles("manager", "admin");
 
 router.get("/payroll", authenticateToken, mgmt, async (req, res) => {
   await getPayroll(req, res);
+});
+
+router.get("/payroll/export", authenticateToken, mgmt, async (req, res) => {
+  await exportPayroll(req, res);
 });
 
 router.get("/schedule/suggest", authenticateToken, mgmt, async (req, res) => {

@@ -1312,6 +1312,34 @@ function initStaff() {
 
   document.getElementById("payrollBtn").addEventListener("click", loadPayroll);
 
+  const exportBtn = document.getElementById("payrollExportBtn");
+  if (exportBtn) {
+    exportBtn.addEventListener("click", () => {
+      const monthInput = document.getElementById("payrollMonth");
+      const month = monthInput && monthInput.value ? monthInput.value : new Date().toISOString().slice(0, 7);
+      const url = `/api/staff/payroll/export?month=${encodeURIComponent(month)}`;
+      const a = document.createElement("a");
+      a.href = url;
+      a.setAttribute("download", `attendance-${month}.csv`);
+      // carry auth via fetch instead of direct link
+      (async () => {
+        try {
+          const res = await fetch(url, { headers: authHeaders() });
+          if (!res.ok) { if (window.RManUI) window.RManUI.toast(t("conn_error"), "error"); return; }
+          const blob = await res.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          a.href = objectUrl;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(objectUrl);
+        } catch (err) {
+          if (window.RManUI) window.RManUI.toast(t("conn_error"), "error");
+        }
+      })();
+    });
+  }
+
   // Branch assignment for an existing staff member.
   document.getElementById("staffList").addEventListener("change", async (event) => {
     const select = event.target.closest("select[data-action='assign-branch']");

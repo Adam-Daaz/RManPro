@@ -305,3 +305,10 @@
 ## 0.987.19 — slow query logging
 - `backend/src/db/pool.js`: `query` and wrapped clients now log queries slower than `SLOW_QUERY_MS` (default 1000ms) to the server console.
 - Files: `backend/src/db/pool.js`, `backend/package.json` (0.987.19), `frontend/js/nav.js`, docs.
+
+## 0.987.20 — attendance CSV export
+- `backend/src/controllers/staff.js`: added `exportPayroll` returning CSV (name, role, days_present, hours_worked, monthly_salary) for a month.
+- `backend/src/routes/staff.js`: `GET /api/staff/payroll/export?month=...`.
+- `frontend/dashboard.html`, `frontend/js/dashboard.js`: added “Export CSV” button with auth fetch + download.
+- `frontend/js/i18n.js`: added `payroll_export` key (ar/en/ur).
+- Files: above + `backend/package.json` (0.987.20), `frontend/js/nav.js`, docs.
