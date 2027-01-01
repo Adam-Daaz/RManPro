@@ -8,6 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/js/theme.js?v=__ASSET_VERSION__"></script>
+  <link rel="stylesheet" href="/css/app.css?v=__ASSET_VERSION__">
   <style>
     html{max-width:100%;overflow-x:hidden}
     @supports (overflow-x:clip){html{overflow-x:clip}}
@@ -18,9 +20,9 @@
     .form-group{margin-bottom:1rem}
     .form-group label{display:block;margin-bottom:0.4rem;font-size:0.9rem;color:var(--muted)}
     .form-group input{width:100%;padding:0.75rem 1rem;border:1px solid var(--input-border);border-radius:10px;font-size:1rem;background:var(--input-bg);color:var(--text)}
-    .btn{width:100%;padding:0.85rem !important;margin-top:1rem;background:var(--accent);color:var(--accent-on);border:none;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer;display:flex !important;align-items:center !important;justify-content:center !important;min-height:44px !important;line-height:1.2 !important}
+    .btn{width:100%;padding:0.85rem;margin-top:1rem;background:var(--accent);color:var(--accent-on);border:none;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:44px;line-height:1.2}
     .btn:disabled{background:var(--muted);cursor:not-allowed;opacity:0.6}
-    .btn-secondary{width:100%;padding:0.85rem !important;margin-top:0.75rem;background:var(--card);color:var(--accent);border:1px solid var(--input-border);border-radius:12px;font-size:1rem;font-weight:600;cursor:pointer;display:flex !important;align-items:center !important;justify-content:center !important;min-height:44px !important;line-height:1.2 !important}
+    .btn-secondary{width:100%;padding:0.85rem;margin-top:0.75rem;background:var(--card);color:var(--accent);border:1px solid var(--input-border);border-radius:12px;font-size:1rem;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:44px;line-height:1.2}
     .error{background:var(--danger-soft);color:var(--danger);padding:0.7rem;border-radius:4px;margin-bottom:1rem;border:1px solid color-mix(in srgb, var(--danger) 30%, transparent)}
     .success{background:var(--ok-soft);color:var(--ok);padding:0.7rem;border-radius:4px;margin-bottom:1rem;border:1px solid color-mix(in srgb, var(--ok) 30%, transparent)}
     a{color:var(--accent-strong);text-decoration:none;margin-inline-start:0.5rem}
@@ -29,8 +31,6 @@
     .app-version{font-size:0.6em;font-weight:600;color:var(--muted);margin-inline-start:0.25rem;letter-spacing:0}
     @media(max-width:480px){.card{padding:1.5rem}}
   </style>
-  <script src="/js/theme.js?v=__ASSET_VERSION__"></script>
-  <link rel="stylesheet" href="/css/app.css?v=__ASSET_VERSION__">
 <style id="rman-a11y">:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}a.skip-link{position:absolute;inset-inline-start:0;top:0;z-index:9999;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:.5rem 1rem;background:var(--accent,#2563eb);color:#fff;border-radius:4px}.skip-link:focus{width:auto;height:auto;overflow:visible;clip-path:none;inset-inline-start:1rem;top:1rem}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}</style>
 </head>
 <body class="rman-page">
@@ -63,7 +63,7 @@
         </div>
         <button type="submit" class="btn" data-i18n="login_btn" id="loginSubmitBtn">دخول</button>
       </form>
-      <a href="/signup.html" class="btn-secondary" style="display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;margin-top:0.75rem;padding:0.85rem 1rem;min-height:44px" data-i18n="signup_link">مطعم جديد؟ سجّل</a>
+      <a href="/signup.html" class="btn-secondary" data-i18n="signup_link">مطعم جديد؟ سجّل</a>
       <div id="demoShortcuts" hidden style="margin:0.8rem 0;text-align:center">
         <p class="mt-small" style="font-size:0.8rem;margin:0 0 0.4rem" data-i18n="demo_quick">دخول سريع للتجربة:</p>
       </div>

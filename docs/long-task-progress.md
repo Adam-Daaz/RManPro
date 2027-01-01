@@ -373,3 +373,6 @@
 
 ## 0.987.25 — إصلاح محاذاة زر signup
 - [x] **ui:** padding/flex !important.
+
+## 0.987.26 — تنظيف CSS زر login
+- [x] **ui:** إعادة ترتيب app.css، إزالة !important، إصلاح resendForm المخفي.

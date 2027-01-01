@@ -219,6 +219,11 @@
   // 12-hour English output into an Arabic screen.
   const CHANGELOG = [
     {
+      version: "0.987.26",
+      ar: "تنظيف تجاوزات CSS لزر تسجيل الدخول بدون !important + إصلاح نموذج إعادة الإرسال المخفي.",
+      en: "Clean login button CSS overrides without !important; fix hidden resend form.",
+    },
+    {
       version: "0.987.25",
       ar: "إصلاح محاذاة نص زر 'مطعم جديد؟ سجّل' (padding/flex).",
       en: "Fix alignment of 'new restaurant' button text (padding/flex).",

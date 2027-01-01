@@ -338,3 +338,8 @@
 ## 0.987.25 — fix login signup button alignment
 - `frontend/login.html`: force padding/flex/min-height on .btn/.btn-secondary to override app.css.
 - Files + version 0.987.25 + nav.js + docs.
+
+## 0.987.26 — clean login CSS overrides
+- Reordered app.css before page styles; removed !important and inline anchor style.
+- signup: fixed hidden resend form (removed inline display:flex).
+- Visually checked login/signup dark + signup light.
